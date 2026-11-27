@@ -13,8 +13,11 @@ Render disk because the app stores private files on its filesystem.
    `supabase db push` against this database, because that uses a separate
    migration history and would try to apply the same SQL again.
 3. Do not run the demo seed script against production.
-4. Use the Supabase direct PostgreSQL connection string for `DATABASE_URL` on
-   Render. Keep the password in the provider's secret environment field.
+4. Use the Supabase session pooler connection string for `DATABASE_URL` on
+   Render. Its IPv4 endpoint is reachable from Render; the direct endpoint is
+   IPv6-only for this project. Keep the password in the provider's secret
+   environment field. The repository image includes Supabase's public root CA
+   at `/app/certs/supabase-prod-ca-2021.crt`.
 
 ## Render
 
@@ -25,7 +28,8 @@ paid Render resources; review the current price in Render before provisioning.
 
 Set these values in the Render service's secret environment fields:
 
-- `DATABASE_URL`: Supabase PostgreSQL connection string, including SSL mode.
+- `DATABASE_URL`: Supabase session-pooler PostgreSQL URI, with the dashboard's
+  `postgres.<project-ref>` username and `?sslmode=verify-full&sslrootcert=/app/certs/supabase-prod-ca-2021.crt` appended. This verifies both the server certificate and hostname.
 - `SESSION_SECRET`: a random value with at least 32 characters.
 - `TOTP_ENCRYPTION_KEY`: exactly 64 hexadecimal characters (32 random bytes).
 - `APP_ORIGINS`: the exact public Vercel origin, such as
