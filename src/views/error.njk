@@ -1,0 +1,19 @@
+{# Error page #}
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title or 'Error' }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="error-page">
+  <div class="error-code">{{ code or 500 }}</div>
+  <h1 class="error-title">{{ title or 'Something went wrong' }}</h1>
+  <p class="error-message">{{ message or 'An unexpected error occurred. Please try again.' }}</p>
+  {% if reference %}
+  <p class="text-caption">Reference: <span class="mono">{{ reference }}</span></p>
+  {% endif %}
+  <div class="error-actions">
+    <a href="/dashboard" class="btn btn-primary">{{ icon('home', 'b-icon', 15) }} Go to dashboard</a>
+    <a href="/login" class="btn btn-secondary">Sign in again</a>
+  </div>
+</div>
+{% endblock %}

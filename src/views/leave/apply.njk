@@ -1,0 +1,55 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Apply for Leave{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/leave" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Leave Requests</a>
+    <h1>Apply for Leave</h1>
+    <p class="subtitle">Submit an official leave request for approval by the Head Teacher or Director.</p>
+  </div>
+</div>
+
+
+
+<div class="card" style="max-width: 600px;">
+  <form method="POST" action="/leave/apply">
+    <div class="form-group" style="margin-bottom: 1.25rem;">
+      <label for="leave_type">Leave Type <span style="color: var(--color-danger);">*</span></label>
+      <select id="leave_type" name="leave_type" class="form-control" required>
+        <option value="">-- Select Type --</option>
+        <option value="annual" {% if formData.leave_type == 'annual' %}selected{% endif %}>Annual Leave</option>
+        <option value="sick" {% if formData.leave_type == 'sick' %}selected{% endif %}>Sick Leave</option>
+        <option value="personal" {% if formData.leave_type == 'personal' %}selected{% endif %}>Personal Leave</option>
+        <option value="maternity" {% if formData.leave_type == 'maternity' %}selected{% endif %}>Maternity Leave</option>
+        <option value="paternity" {% if formData.leave_type == 'paternity' %}selected{% endif %}>Paternity Leave</option>
+        <option value="compassionate" {% if formData.leave_type == 'compassionate' %}selected{% endif %}>Compassionate Leave</option>
+        <option value="other" {% if formData.leave_type == 'other' %}selected{% endif %}>Other</option>
+      </select>
+    </div>
+
+    <div class="form-row" style="margin-bottom: 1.25rem;">
+      <div class="form-group">
+        <label for="start_date">Start Date <span style="color: var(--color-danger);">*</span></label>
+        <input type="date" id="start_date" name="start_date" class="form-control" value="{{ formData.start_date or today }}" required>
+      </div>
+
+      <div class="form-group">
+        <label for="end_date">End Date <span style="color: var(--color-danger);">*</span></label>
+        <input type="date" id="end_date" name="end_date" class="form-control" value="{{ formData.end_date or today }}" required>
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 1.5rem;">
+      <label for="reason">Reason / Remarks</label>
+      <textarea id="reason" name="reason" class="form-control" rows="4" placeholder="Briefly describe the circumstances or handover arrangements...">{{ formData.reason }}</textarea>
+    </div>
+
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <button type="submit" class="btn btn-primary">Submit Application</button>
+      <a href="/leave" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

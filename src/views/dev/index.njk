@@ -1,0 +1,105 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>{{ title }}</h1>
+    <p class="subtitle">Aggregate system counts only. No personal data, payroll, welfare or message content is available here.</p>
+  </div>
+  <div class="flex gap-2">
+    <form method="POST" action="/dev/backup" class="inline-form">
+      <button type="submit" class="btn btn-primary">{{ icon('download', 'b-icon', 15) }} Back up now</button>
+    </form>
+    <a href="/audit" class="btn btn-secondary">{{ icon('audit', 'b-icon', 15) }} View audit log</a>
+  </div>
+</div>
+
+
+
+<section class="stat-grid" aria-label="System counts">
+  {% for metric in metrics %}
+  <div class="stat">
+    <div class="stat-head">
+      <span class="stat-label">{{ metric.label }}</span>
+      <span class="stat-icon">{{ icon(metric.icon, 'b-icon', 15) }}</span>
+    </div>
+    <div class="stat-value">{{ metric.value }}</div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card dev-role-summary">
+  <div class="card-header"><h2>{{ icon('users', 'b-icon', 17) }} Accounts by role</h2></div>
+  {% if roles.length %}
+    <div class="dev-role-grid">
+      {% for role in roles %}
+      <div class="list-row">
+        <div class="list-row-main">
+          <div class="list-row-title">{{ role.label | title }}</div>
+          <div class="list-row-meta">accounts</div>
+        </div>
+        <span class="badge badge-neutral">{{ role.count }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">{{ icon('users', 'b-icon', 28) }}<p>No accounts recorded.</p></div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>{{ icon('chat', 'b-icon', 17) }} Private developer support</h2>
+    <a href="/dev/support" class="btn btn-primary btn-sm">Open support inbox</a>
+  </div>
+  <div class="card-body">
+    <p class="subtitle">{{ supportOverview.active }} active conversation{{ 's' if supportOverview.active != 1 }} · {{ supportOverview.urgent }} urgent · {{ supportOverview.tickets }} resolved evidence ticket{{ 's' if supportOverview.tickets != 1 }}</p>
+    <p class="muted">Users contact the Developer through a private thread. Resolved requests are retained as read-only support tickets.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>{{ icon('download', 'b-icon', 17) }} Database backups</h2>
+    <span class="badge badge-neutral">{{ backupDirLabel }}</span>
+  </div>
+  <div class="card-body">
+    <p class="subtitle">Last daily backup: <strong>{{ backupStatus.daily }}</strong> &bull; Last weekly backup: <strong>{{ backupStatus.weekly }}</strong></p>
+    {% if backups.length %}
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Backup file</th>
+            <th>Schedule</th>
+            <th>Created (UTC)</th>
+            <th class="num">Size</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for backup in backups %}
+          <tr>
+            <td><code>{{ backup.filename }}</code></td>
+            <td><span class="badge badge-info">{{ backup.kind | capitalize }}</span></td>
+            <td>{{ backup.createdAt | date('short') if backup.createdAt else '—' }}</td>
+            <td class="num">{% if backup.sizeBytes %}{{ (backup.sizeBytes / 1024) | round(1) }} KB{% else %}&mdash;{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">{{ icon('download', 'b-icon', 28) }}<p>No backups recorded yet. Use &ldquo;Back up now&rdquo; to create one.</p></div>
+    {% endif %}
+    <p class="muted">Backups are stored on the server with owner-only permissions. File contents are never shown here. For unattended backups, schedule <code>scripts/backup_weekly.js</code> (add <code>--daily</code> for a daily job) with your OS scheduler; no extra npm packages are required.</p>
+  </div>
+</section>
+
+<div class="alert alert-info">
+  {{ icon('info', 'b-icon', 16) }}
+  <div>Schema changes are applied through database migrations. Direct record editing and raw SQL tools are not available to the Developer role.</div>
+</div>
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% if not isPrintMode %}
+<div class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Pilot Implementation & Feedback Report</h1>
+    <p class="subtitle">Direct mapping of Mary Royal School requirements with verbatim feedback preserved beside every built capability.</p>
+  </div>
+  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <form method="POST" action="/pilot/seed" style="display: inline;">
+      <button type="submit" class="btn btn-outline">Seed Feedback Items</button>
+    </form>
+    <form method="POST" action="/pilot/generate" style="display: inline;">
+      <button type="submit" class="btn btn-primary">Generate Draft Report</button>
+    </form>
+    {% if report %}
+      <a href="/pilot/print" class="btn btn-outline" target="_blank">{{ icon('print', 'b-icon', 16) }} Print Report</a>
+    {% endif %}
+  </div>
+</div>
+
+
+
+{% endif %}
+
+{% if report %}
+  <div class="card" style="margin-bottom: 2rem; border-top: 4px solid var(--color-primary);">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+      <div>
+        <h2 style="margin: 0; color: var(--color-primary);">{{ report.content.title }}</h2>
+        <div style="font-size: 0.9rem; color: #666; margin-top: 0.25rem;">
+          {{ report.content.institution }} &bull; Academic Year {{ report.content.academic_year }}
+        </div>
+      </div>
+      <div>
+        {% if report.status == 'approved' %}
+          <div class="badge badge-success" style="font-size: 1rem; padding: 0.5rem 1rem;">
+            Approved on {{ report.approved_at | date('short') }} by {{ report.approver_name }}
+          </div>
+        {% else %}
+          <span class="badge badge-warning" style="font-size: 1rem; padding: 0.5rem 1rem;">Draft Report</span>
+          {% if user.role == 'director' or user.role == 'developer' %}
+            <form method="POST" action="/pilot/approve" style="display: inline; margin-left: 0.5rem;">
+              <input type="hidden" name="report_id" value="{{ report.id }}">
+              <button type="submit" class="btn btn-success">Approve as Director</button>
+            </form>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <p style="line-height: 1.6; color: #333; margin-bottom: 1.5rem;">
+      {{ report.content.executive_summary }}
+    </p>
+
+    <!-- Side-by-side Verbatim Feedback vs Implemented Capabilities -->
+    <h3>Feedback Implementation Matrix</h3>
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 50px;">#</th>
+            <th style="width: 35%; background-color: #f7f9fd;">Verbatim Feedback (Exact Source)</th>
+            <th>What System Does (Built Capability)</th>
+            <th style="width: 100px;">Status</th>
+            <th style="width: 80px;">Priority</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in report.content.entries %}
+            <tr>
+              <td><strong>{{ entry.item_number }}</strong></td>
+              <!-- Exact verbatim feedback on left -->
+              <td style="background-color: #f7f9fd; font-style: italic; line-height: 1.5; color: #1a1a1a;">
+                "{{ entry.verbatim_text }}"
+              </td>
+              <!-- Implemented capability on right -->
+              <td>
+                <div style="font-weight: 600; color: var(--color-primary); margin-bottom: 0.25rem;">
+                  {{ entry.what_school_asked }}
+                </div>
+                <div style="font-size: 0.9rem; line-height: 1.5; margin-bottom: 0.5rem;">
+                  {{ entry.what_system_does }}
+                </div>
+                {% if entry.open_items %}
+                  <div style="font-size: 0.8rem; color: #666; background: #fafafa; padding: 0.35rem 0.5rem; border-left: 2px solid #ccc;">
+                    <strong>Open / Roadmap:</strong> {{ entry.open_items }}
+                  </div>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge {% if entry.status == 'built' or entry.status == 'tested' %}badge-success{% else %}badge-warning{% endif %}">
+                  {{ entry.status | capitalize }}
+                </span>
+              </td>
+              <td>
+                <span class="badge badge-info">{{ entry.suggested_priority }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <!-- No report generated yet -->
+  <div class="card" style="text-align: center; padding: 3rem;">
+    <h2>No Pilot Report Generated Yet</h2>
+    <p style="color: #666; max-width: 500px; margin: 0 auto 1.5rem auto;">
+      Click "Seed Feedback Items" to populate the requirements from the Mary Royal School pilot review, then click "Generate Draft Report".
+    </p>
+    <form method="POST" action="/pilot/seed" style="display: inline;">
+      <button type="submit" class="btn btn-primary">Seed Feedback Items Now</button>
+    </form>
+  </div>
+{% endif %}
+
+{% if items.length > 0 %}
+  <h3>Loaded Pilot Feedback Items ({{ items.length }})</h3>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Verbatim Feedback</th>
+          <th>Source</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+          <tr>
+            <td>{{ item.item_number }}</td>
+            <td style="font-style: italic;">"{{ item.verbatim_text }}"</td>
+            <td><code>{{ item.source_document }}</code></td>
+            <td>
+              <span class="badge badge-info">{{ item.status | capitalize }}</span>
+              {% if item.is_placeholder %}
+              <div class="text-caption" data-placeholder-label>Placeholder: not the school's words. Replace with the official feedback file.</div>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
+{% if isPrintMode %}
+  <script>
+    window.onload = function() {
+      window.print();
+    }
+  </script>
+{% endif %}
+{% endblock %}

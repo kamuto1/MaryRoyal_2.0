@@ -1,0 +1,120 @@
+{% extends "layouts/base.njk" %}
+{% block title %}{{ title }} | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/finance" class="back-link">&larr; Back to Finance Overview</a>
+    <h1>{{ targetClass.name }} — Fee Summary {{ currentYear }}</h1>
+    <p class="subtitle">Per-learner payment status for {{ currentYear }}. {{ totalItems }} learner{{ 's' if totalItems != 1 else '' }}.</p>
+  </div>
+  <div>
+    <a href="/finance/payments/record?class_id={{ targetClass.id }}" class="btn btn-primary">{{ icon('plus', 'b-icon', 15) }} Record Payment</a>
+  </div>
+</div>
+
+{# Filters #}
+<div class="card" style="margin-bottom:1.5rem;">
+  <form method="GET" action="/finance/class/{{ targetClass.id }}" style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;">
+    <div>
+      <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem;">Search</label>
+      <input type="text" name="q" value="{{ search }}" placeholder="Name or admission no." style="padding:.45rem .75rem;border:1px solid var(--border);border-radius:6px;min-width:180px;">
+    </div>
+    <div>
+      <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem;">Status</label>
+      <select name="status" style="padding:.45rem .75rem;border:1px solid var(--border);border-radius:6px;">
+        <option value="">All</option>
+        <option value="Paid" {% if statusFilter == 'Paid' %}selected{% endif %}>Paid</option>
+        <option value="Partial" {% if statusFilter == 'Partial' %}selected{% endif %}>Partial</option>
+        <option value="Unpaid" {% if statusFilter == 'Unpaid' %}selected{% endif %}>Unpaid</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/finance/class/{{ targetClass.id }}" class="btn btn-outline">Reset</a>
+  </form>
+</div>
+
+{# Mobile cards #}
+<div class="learner-fee-cards">
+  {% if learners.length == 0 %}
+    <p style="text-align:center;padding:2rem;color:#888;">No learners found.</p>
+  {% endif %}
+  {% for l in learners %}
+  <div class="card" style="margin-bottom:.75rem;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;">
+      <div>
+        <div style="font-weight:700;">{{ l.full_name }}</div>
+        <div style="font-size:.8rem;color:#888;">{{ l.admission_no }}</div>
+      </div>
+      <span class="badge {% if l.payStatus == 'Paid' %}badge-success{% elif l.payStatus == 'Partial' %}badge-warning{% else %}badge-danger{% endif %}">{{ l.payStatus }}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.75rem;font-size:.85rem;">
+      <div><div style="font-size:.7rem;color:#888;text-transform:uppercase;font-weight:600;">Expected</div>{{ l.total_fee | currency }}</div>
+      <div><div style="font-size:.7rem;color:#888;text-transform:uppercase;font-weight:600;">Paid</div><span style="color:var(--color-success);font-weight:700;">{{ l.total_paid | currency }}</span></div>
+      <div><div style="font-size:.7rem;color:#888;text-transform:uppercase;font-weight:600;">Balance</div><span style="color:{% if l.balance > 0 %}var(--color-danger){% else %}var(--color-success){% endif %};font-weight:700;">{{ l.balance | currency }}</span></div>
+    </div>
+    <div style="margin-top:.5rem;">
+      <a href="/finance/payments?learner_id={{ l.id }}" class="btn btn-sm btn-outline" style="font-size:.78rem;">View Payments</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{# Desktop table #}
+<div class="learner-fee-table">
+<div style="overflow-x:auto;">
+<table class="data-table" style="width:100%;min-width:500px;">
+  <thead>
+    <tr>
+      <th>Learner</th>
+      <th>Adm No.</th>
+      <th style="text-align:right;">Expected</th>
+      <th style="text-align:right;">Paid</th>
+      <th style="text-align:right;">Balance</th>
+      <th style="text-align:center;">Status</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% if learners.length == 0 %}
+    <tr><td colspan="7" style="text-align:center;padding:2rem;color:#888;">No learners found.</td></tr>
+    {% endif %}
+    {% for l in learners %}
+    <tr>
+      <td><strong>{{ l.full_name }}</strong></td>
+      <td style="font-size:.85rem;color:#666;">{{ l.admission_no }}</td>
+      <td style="text-align:right;">{{ l.total_fee | currency }}</td>
+      <td style="text-align:right;color:var(--color-success);font-weight:600;">{{ l.total_paid | currency }}</td>
+      <td style="text-align:right;color:{% if l.balance > 0 %}var(--color-danger){% else %}var(--color-success){% endif %};font-weight:600;">{{ l.balance | currency }}</td>
+      <td style="text-align:center;">
+        <span class="badge {% if l.payStatus == 'Paid' %}badge-success{% elif l.payStatus == 'Partial' %}badge-warning{% else %}badge-danger{% endif %}">{{ l.payStatus }}</span>
+      </td>
+      <td>
+        <a href="/finance/payments?learner_id={{ l.id }}" class="btn btn-sm btn-outline" style="font-size:.78rem;">Payments</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+
+{# Pagination #}
+{% if totalPages > 1 %}
+<div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center;margin-top:1.5rem;">
+  {% for p in range(1, totalPages + 1) %}
+  <a href="{{ baseUrl }}?page={{ p }}{% if statusFilter %}&status={{ statusFilter }}{% endif %}{% if search %}&q={{ search }}{% endif %}"
+     class="btn btn-sm {% if p == page %}btn-primary{% else %}btn-outline{% endif %}">{{ p }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<style>
+  .learner-fee-cards { display:block; }
+  .learner-fee-table { display:none; }
+  @media (min-width: 641px) {
+    .learner-fee-cards { display:none; }
+    .learner-fee-table { display:block; }
+  }
+</style>
+{% endblock %}

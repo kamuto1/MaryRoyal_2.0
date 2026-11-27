@@ -1,0 +1,96 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Manage Anonymous Feedback{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Anonymous Staff Feedback</h1>
+    <p class="subtitle">Review candid feedback submitted anonymously by school staff.</p>
+  </div>
+</div>
+
+<div class="metrics-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+  <div class="card" style="text-align: center;">
+    <div style="font-size: 2rem; font-weight: bold; color: var(--color-warning);">{{ stats.unread }}</div>
+    <div style="font-size: 0.9rem; color: #666;">Unread</div>
+  </div>
+  <div class="card" style="text-align: center;">
+    <div style="font-size: 2rem; font-weight: bold; color: var(--color-primary);">{{ stats.read }}</div>
+    <div style="font-size: 0.9rem; color: #666;">Read / Reviewed</div>
+  </div>
+  <div class="card" style="text-align: center;">
+    <div style="font-size: 2rem; font-weight: bold; color: var(--color-success);">{{ stats.actioned }}</div>
+    <div style="font-size: 0.9rem; color: #666;">Actioned</div>
+  </div>
+</div>
+
+
+
+
+<div class="card" style="margin-bottom: 1.5rem;">
+  <form method="GET" action="/feedback/manage" class="filter-form">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="category">Category</label>
+        <select id="category" name="category" class="form-control">
+          <option value="">-- All Categories --</option>
+          <option value="suggestion" {% if selectedCategory == 'suggestion' %}selected{% endif %}>Suggestions</option>
+          <option value="concern" {% if selectedCategory == 'concern' %}selected{% endif %}>Concerns</option>
+          <option value="recommendation" {% if selectedCategory == 'recommendation' %}selected{% endif %}>Recommendations</option>
+          <option value="other" {% if selectedCategory == 'other' %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="status">Status</label>
+        <select id="status" name="status" class="form-control">
+          <option value="">-- All Statuses --</option>
+          <option value="unread" {% if selectedStatus == 'unread' %}selected{% endif %}>Unread</option>
+          <option value="read" {% if selectedStatus == 'read' %}selected{% endif %}>Read</option>
+          <option value="actioned" {% if selectedStatus == 'actioned' %}selected{% endif %}>Actioned</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="align-self: flex-end;">
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="/feedback/manage" class="btn btn-outline" style="margin-left: 0.5rem;">Reset</a>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="feedback-list">
+  {% if feedbackList.length == 0 %}
+    <div class="card" style="text-align: center; padding: 3rem;">
+      <p style="color: #666;">No feedback submissions found matching criteria.</p>
+    </div>
+  {% endif %}
+
+  {% for item in feedbackList %}
+    <div class="card" style="margin-bottom: 1rem; border-left: 4px solid {% if item.status == 'unread' %}var(--color-warning){% elif item.status == 'read' %}var(--color-primary){% else %}var(--color-success){% endif %};">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+        <div>
+          <span class="badge badge-info" style="margin-right: 0.5rem;">{{ item.category | capitalize }}</span>
+          <span class="badge {% if item.status == 'unread' %}badge-warning{% elif item.status == 'read' %}badge-primary{% else %}badge-success{% endif %}">
+            {{ item.status | capitalize }}
+          </span>
+          <span style="font-size: 0.85rem; color: #666; margin-left: 0.5rem;">Submitted on {{ item.created_at | date('short') }}</span>
+        </div>
+
+        <form method="POST" action="/feedback/{{ item.id }}/status" style="display: flex; gap: 0.5rem; align-items: center;">
+          <select name="status" class="form-control" style="font-size: 0.85rem; padding: 0.25rem 0.5rem; height: 36px;">
+            <option value="unread" {% if item.status == 'unread' %}selected{% endif %}>Unread</option>
+            <option value="read" {% if item.status == 'read' %}selected{% endif %}>Read</option>
+            <option value="actioned" {% if item.status == 'actioned' %}selected{% endif %}>Actioned</option>
+          </select>
+          <button type="submit" class="btn btn-sm btn-outline" style="min-height: 36px;">Update</button>
+        </form>
+      </div>
+
+      <div style="white-space: pre-wrap; line-height: 1.6; color: #1a1a1a;">{{ item.body }}</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

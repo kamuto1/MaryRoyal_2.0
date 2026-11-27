@@ -1,0 +1,151 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Curriculum Sources - Mary Royal School{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/curriculum-workspace.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+{% if flash == 'approved' %}<p class="mrs-toast mrs-toast--show" role="status">Design approved</p>{% endif %}
+{% if flash == 'rejected' %}<p class="mrs-toast mrs-toast--show" role="status">Design rejected</p>{% endif %}
+
+<header class="page-header">
+  <div>
+    <h1>{{ icon('curriculum', 'b-icon', 22) }} Curriculum designs</h1>
+    <p class="subtitle">Uploaded curriculum documents, approved scheme data and review status.</p>
+  </div>
+  <div class="page-actions">
+    <a href="/curriculum/assistant" class="btn btn-primary">Curriculum Assistant</a>
+    <a href="/curriculum/assistant?term=1" class="btn btn-secondary">Browse lessons by week</a>
+    <a href="/curriculum/progress" class="btn btn-secondary">Processing progress</a>
+    {% if canUpload %}
+    {% if canUploadCsv %}<a href="/curriculum/upload-scheme" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Upload grade curriculum CSV</a>{% endif %}
+    <a href="/curriculum/upload" class="btn btn-outline">Upload curriculum design</a>
+    {% endif %}
+  </div>
+</header>
+
+<section class="card card-flush">
+  <div class="card-header">
+    <h2>{{ icon('file-text', 'b-icon', 17) }} Curriculum files</h2>
+    <span class="list-row-meta">{{ sources.length }} document{{ '' if sources.length == 1 else 's' }}</span>
+  </div>
+
+  <form method="GET" action="/curriculum" class="filter-form curriculum-filter-form">
+    <div class="form-group">
+      <label class="form-label" for="q">Search</label>
+      <input type="search" id="q" name="q" class="form-control" value="{{ search }}" placeholder="Grade or subject">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="grade">Grade</label>
+      <select id="grade" name="grade" class="form-control">
+        <option value="">All grades</option>
+        {% for g in grades %}<option value="{{ g }}" {% if gradeFilter == g %}selected{% endif %}>Grade {{ g }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="status">Status</label>
+      <select id="status" name="status" class="form-control">
+        <option value="">All statuses</option>
+        <option value="pending" {% if statusFilter == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="approved" {% if statusFilter == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if statusFilter == 'rejected' %}selected{% endif %}>Rejected</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary">Search</button>
+      <a href="/curriculum" class="btn btn-outline">Clear</a>
+    </div>
+  </form>
+
+  {% if sources.length > 0 %}
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Grade</th>
+          <th>Subject</th>
+          <th>Status</th>
+          <th class="num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sources %}
+        <tr>
+          <td><strong>Grade {{ s.grade }}</strong></td>
+          <td>
+            <div class="font-semibold">{{ s.subject }}</div>
+            {% if s.source_type == 'school_scheme' %}
+            <div class="list-row-meta">All terms · {{ s.year or '—' }}</div>
+            {% elif s.term or s.year %}
+            <div class="list-row-meta">Term {{ s.term or '—' }} · {{ s.year or '—' }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <div>
+              {% if s.status == 'approved' %}<span class="badge badge-success">Approved</span>
+              {% elif s.status == 'rejected' %}<span class="badge badge-danger">Rejected</span>
+              {% else %}<span class="badge badge-warning">Pending approval</span>{% endif %}
+            </div>
+            <div class="mt-1">
+              {% if s.source_type == 'school_scheme' and s.scheme_id %}
+              <span class="badge badge-success">{{ s.scheme_status | capitalize }} scheme</span>
+              <div class="list-row-meta">{{ s.lesson_count }} lesson entries</div>
+              {% else %}
+              {% if s.pending_count > 0 %}<span class="badge badge-info">{{ s.pending_count }} pending</span>{% endif %}
+              {% if s.accepted_count > 0 %}<span class="badge badge-success">{{ s.accepted_count }} accepted</span>{% endif %}
+              {% if s.pending_count == 0 and s.accepted_count == 0 %}<span class="list-row-meta">Not extracted</span>{% endif %}
+              {% if s.source_type == 'official_kicd' %}<div class="list-row-meta">Available to teachers</div>{% endif %}
+              {% endif %}
+            </div>
+            {% if s.processing_status == 'failed' %}
+            <div class="mt-1"><span class="badge badge-danger">Processing failed</span></div>
+            {% endif %}
+          </td>
+          <td>
+            <div class="table-actions">
+              {% if s.source_type == 'school_scheme' and s.scheme_id %}
+              {% if s.status == 'pending' and canReview %}
+              <a href="/curriculum/{{ s.id }}/review" class="btn btn-sm btn-primary">Review import</a>
+              {% else %}
+              <a href="/curriculum/assistant?scheme={{ s.scheme_id }}" class="btn btn-sm btn-primary">Open scheme</a>
+              {% endif %}
+              {% else %}
+              {% if s.source_type in ['official_kicd', 'school_design'] %}
+              <a href="/curriculum/{{ s.id }}/pdf" class="btn btn-sm btn-outline">View PDF</a>
+              {% endif %}
+              {% if canApproveSource and s.status == 'pending' and s.uploaded_by != user.id %}
+              <form action="/curriculum/{{ s.id }}/approve-source" method="POST" class="inline-form">
+                <input type="hidden" name="from" value="list">
+                <button type="submit" class="btn btn-sm btn-primary">Approve</button>
+              </form>
+              <form action="/curriculum/{{ s.id }}/reject-source" method="POST" class="inline-form">
+                <button type="submit" class="btn btn-sm btn-outline">Reject</button>
+              </form>
+              {% endif %}
+              {% if canReview %}<a href="/curriculum/{{ s.id }}/review" class="btn btn-sm btn-secondary">Review</a>{% endif %}
+              <a href="/curriculum/{{ s.id }}/progress" class="btn btn-sm btn-outline">Progress</a>
+              {% if s.candidate_count == 0 and canReview %}
+              <form action="/curriculum/{{ s.id }}/extract" method="POST" class="inline-form">
+                <button type="submit" class="btn btn-sm btn-primary">Extract</button>
+              </form>
+              {% endif %}
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    {{ icon('upload', 'b-icon', 30) }}
+    <h3>No curriculum files found</h3>
+    <p>Try clearing the filters, or open the Curriculum Assistant to check available schemes.</p>
+    {% if canUploadCsv %}<a href="/curriculum/upload-scheme" class="btn btn-primary">Upload grade curriculum CSV</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

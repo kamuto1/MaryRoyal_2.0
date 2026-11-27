@@ -1,0 +1,93 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Learner Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--learner">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Learner portal &middot; {{ year }}</p>
+      <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
+      <p class="dash-sub">Your results, attendance, timetable and school requests.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/exams/my-results" class="btn btn-primary">{{ icon('results', 'b-icon', 16) }} My results</a>
+    </div>
+  </header>
+
+  <section class="dash-stats dash-stats--two" aria-label="My school details">
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Admission number</span>
+        <span class="dash-stat-icon">{{ icon('id-card', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Admission No'] }}</div>
+      <div class="dash-stat-meta">Your school identity number</div>
+    </div>
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Class</span>
+        <span class="dash-stat-icon">{{ icon('classes', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Class'] }}</div>
+      <div class="dash-stat-meta">Your current class placement</div>
+      <a href="/timetable" class="dash-stat-link">Class timetable {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="Quick actions">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Quick actions</h2>
+        <p class="dash-section-note">Everything you need for the term</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      {% for link in quickLinks %}
+      <a href="{{ link.url }}" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">{{ link.title }}</span>
+          <span class="dash-tile-meta">{{ link.desc }}</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="Recent exam results">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Recent exam results</h2>
+        <p class="dash-section-note">Your latest published scores</p>
+      </div>
+      <a href="/exams/my-results" class="dash-section-link">View all {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+    <div class="dash-card">
+      {% if extraData.recentResults and extraData.recentResults.length > 0 %}
+      <ul class="dash-list">
+        {% for res in extraData.recentResults %}
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">{{ res.subject_name }}</div>
+            <div class="dash-row-meta">{{ res.exam_name }}</div>
+          </div>
+          <div class="dash-row-side">
+            <span class="dash-score">{{ res.score }}</span>
+            {% if res.grade %}<span class="badge badge-info">{{ res.grade }}</span>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('results', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">No results yet</p>
+        <p class="dash-empty-copy">Published exam results will appear here.</p>
+        <a href="/exams/my-results" class="btn btn-secondary">View my results</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

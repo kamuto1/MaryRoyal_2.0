@@ -1,0 +1,156 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Schemes of Work{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/scheme-review.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+{% set readOnlyReviewer = user.role in ['head_teacher', 'director'] %}
+{% set canReview = user.role in ['head_teacher', 'deputy', 'senior_teacher', 'developer'] %}
+<div class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to dashboard</a>
+    <h1>Schemes of Work</h1>
+    <p class="subtitle">{% if canReview %}Review each complete weekly plan before approving or returning it.{% else %}Curriculum schemes aligned with approved CBE learning outcomes.{% endif %}</p>
+  </div>
+  <div>
+    {% if canUploadSchemePdf %}
+      <a href="/schemes/documents/upload" class="btn btn-outline">{{ icon('upload', 'b-icon', 15) }} Upload scheme PDF</a>
+    {% endif %}
+  </div>
+</div>
+
+<section class="scheme-document-library" aria-labelledby="scheme-pdf-title">
+  <div class="scheme-document-header">
+    <div>
+      <h2 id="scheme-pdf-title">Scheme of work PDFs</h2>
+      <p>Uploaded PDFs are shared with teachers after approval by the Deputy, Senior Teacher or Head Teacher.</p>
+    </div>
+    <span class="badge {{ 'badge-warning' if pendingDocumentCount else 'badge-info' }}">
+      {{ pendingDocumentCount }} awaiting approval &middot; {{ schemeDocuments.length }} PDF{{ '' if schemeDocuments.length == 1 else 's' }}
+    </span>
+  </div>
+  <form method="GET" action="/schemes" class="scheme-document-filters">
+    <div class="form-group">
+      <label class="form-label" for="document_grade">Grade</label>
+      <select class="form-control" id="document_grade" name="grade">
+        <option value="">All grades</option>
+        {% for grade in [0,1,2,3,4,5,6,7,8,9] %}
+        <option value="{{ grade }}" {% if documentFilters.grade == grade %}selected{% endif %}>
+          {{ 'PP1 / PP2' if grade == 0 else 'Grade ' + grade }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="document_subject">Subject</label>
+      <input class="form-control" id="document_subject" name="subject" value="{{ documentFilters.subject }}" placeholder="Search subject">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="document_term">Term</label>
+      <select class="form-control" id="document_term" name="term">
+        <option value="">All terms</option>
+        {% for term in [1,2,3] %}
+        <option value="{{ term }}" {% if documentFilters.term == term %}selected{% endif %}>Term {{ term }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="document_year">Year</label>
+      <input class="form-control" id="document_year" name="year" type="number" min="2000" max="2100"
+             value="{{ documentFilters.year or '' }}" placeholder="Any year">
+    </div>
+    <div class="scheme-document-filter-actions">
+      <button type="submit" class="btn btn-primary btn-sm">Find schemes</button>
+      <a href="/schemes" class="btn btn-outline btn-sm">Clear</a>
+    </div>
+  </form>
+
+  {% if schemeDocuments.length %}
+  <div class="scheme-document-grid">
+    {% for document in schemeDocuments %}
+    <article class="scheme-document-card">
+      <div class="scheme-document-card-meta">
+        <span class="scheme-document-grade">{{ 'PP1 / PP2' if document.grade == 0 else 'Grade ' + document.grade }}</span>
+        <span>Term {{ document.term }} · {{ document.year }}</span>
+      </div>
+      <h3>{{ document.subject }}</h3>
+      <p>{{ document.file_name }}</p>
+      <p>
+        <span class="badge {% if document.status == 'approved' %}badge-success{% elif document.status == 'returned' %}badge-danger{% else %}badge-warning{% endif %}">
+          {{ document.status | replace('_', ' ') | title }}
+        </span>
+      </p>
+      <a class="btn btn-sm {% if canReviewDocuments and document.status == 'pending' %}btn-primary{% else %}btn-outline{% endif %}"
+         href="/schemes/documents/{{ document.id }}">
+        {% if canReviewDocuments and document.status == 'pending' %}Review PDF{% else %}View PDF{% endif %}
+      </a>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="scheme-empty scheme-document-empty">
+    <h2>No scheme PDFs match</h2>
+    <p>Change the filters{% if canUploadSchemePdf %}, or publish a scheme PDF for teachers to browse{% endif %}.</p>
+    {% if canUploadSchemePdf %}<a href="/schemes/documents/upload" class="btn btn-outline">Upload scheme PDF</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+
+{% if canReview %}
+<section class="scheme-review-intro" aria-label="Approval queue">
+  <h2>{{ pendingCount }} scheme{% if pendingCount != 1 %}s{% endif %} waiting for review</h2>
+  <p>Open a submitted scheme to review its outcomes, inquiry questions, learning experiences and assessment.</p>
+</section>
+{% endif %}
+
+<div class="table-container">
+  <table class="data-table stack-cards">
+    <thead>
+      <tr>
+        <th>Subject</th>
+        <th>Class / Grade</th>
+        <th>Term / Year</th>
+        <th>Teacher</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if schemes.length == 0 %}
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 2.5rem;">
+            No schemes of work created yet. Teachers submit schemes here for academic review.
+          </td>
+        </tr>
+      {% endif %}
+
+      {% for s in schemes %}
+        <tr>
+          <td data-label="Subject"><strong>{{ s.subject_name }}</strong></td>
+          <td data-label="Class / Grade">{{ s.class_name }} (Grade {{ s.grade }})</td>
+          <td data-label="Term / Year">Term {{ s.term }}, {{ s.year }}</td>
+          <td data-label="Teacher">{{ s.teacher_name }}</td>
+          <td data-label="Status">
+            <span class="badge {% if s.status in ['saved', 'approved'] %}badge-success{% elif s.status == 'returned' %}badge-danger{% else %}badge-warning{% endif %}">
+              {% if s.status in ['submitted', 'pending_approval'] %}Waiting for review
+              {% elif s.status == 'returned' %}Changes requested
+              {% else %}{{ s.status | replace('_', ' ') | title }}{% endif %}
+            </span>
+          </td>
+          <td data-label="Actions">
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <a href="/schemes/{{ s.id }}" class="btn btn-sm {% if canReview and s.status in ['submitted', 'pending_approval'] %}btn-primary{% else %}btn-outline{% endif %}" style="min-height: 32px; padding: 0.2rem 0.5rem;">{% if canReview and s.status in ['submitted', 'pending_approval'] %}Review scheme{% elif readOnlyReviewer %}View{% else %}View / Edit{% endif %}</a>
+              {% if s.status == 'saved' %}
+                <a href="/schemes/{{ s.id }}/print" class="btn btn-sm btn-primary" style="min-height: 32px; padding: 0.2rem 0.5rem;" target="_blank">{{ icon('print', 'b-icon', 14) }} Print</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

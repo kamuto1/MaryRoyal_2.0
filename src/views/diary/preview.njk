@@ -1,0 +1,98 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Confirm Send — Diary | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div style="margin-bottom:.5rem;">
+    <a href="/diary/compose" style="color:#002EA8;text-decoration:none;font-size:.85rem;">&larr; Back to Edit</a>
+  </div>
+  <h1 class="text-headline">Confirm Diary Message</h1>
+  <p class="text-body" style="color:#555;">Review targeting breakdown before dispatching message.</p>
+</div>
+
+<!-- Targeting Stats Breakdown -->
+<div class="stat-row" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem;">
+  <div class="stat-card" style="background:#E8EEFB;border-radius:8px;padding:1rem 1.5rem;min-width:140px;">
+    <div class="stat-label" style="font-size:.75rem;color:#002EA8;text-transform:uppercase;letter-spacing:.05em;">Targeted Learners</div>
+    <div class="stat-value" style="font-size:1.5rem;font-weight:700;color:#002EA8;">{{ learnerCount }}</div>
+  </div>
+  <div class="stat-card" style="background:#E8EEFB;border-radius:8px;padding:1rem 1.5rem;min-width:140px;">
+    <div class="stat-label" style="font-size:.75rem;color:#002EA8;text-transform:uppercase;letter-spacing:.05em;">Guardians Receiving</div>
+    <div class="stat-value" style="font-size:1.5rem;font-weight:700;color:#002EA8;">{{ guardianCount }}</div>
+  </div>
+  <div class="stat-card" style="background:{% if skippedCount > 0 %}#fff1f0{% else %}#E8EEFB{% endif %};border-radius:8px;padding:1rem 1.5rem;min-width:140px;">
+    <div class="stat-label" style="font-size:.75rem;color:{% if skippedCount > 0 %}#c00{% else %}#002EA8{% endif %};text-transform:uppercase;letter-spacing:.05em;">Skipped (No Guardian)</div>
+    <div class="stat-value" style="font-size:1.5rem;font-weight:700;color:{% if skippedCount > 0 %}#c00{% else %}#002EA8{% endif %};">{{ skippedCount }}</div>
+  </div>
+</div>
+
+{% if targetClass %}
+<div style="background:#fffbe6;border-left:4px solid #faad14;padding:1rem 1.25rem;border-radius:6px;margin-bottom:1.5rem;">
+  <strong>Grade-Wide Broadcast Notice:</strong> This message targets all active learners in <strong>{{ targetClass.name }}</strong> ({{ learnerCount }} learners).
+</div>
+{% endif %}
+
+{% if skipped and skipped.length > 0 %}
+<!-- Skipped Learners Alert -->
+<section class="card" style="margin-bottom:1.5rem;border-color:#ffa39e;">
+  <div class="card-header" style="padding:.75rem 1rem;background:#fff1f0;border-bottom:1px solid #ffa39e;">
+    <h3 style="margin:0;font-size:.9rem;color:#cf1322;">Skipped Learners ({{ skipped.length }}) — Will be recorded in audit</h3>
+  </div>
+  <div style="padding:1rem;font-size:.85rem;">
+    <ul style="margin:0;padding-left:1.25rem;">
+      {% for s in skipped %}
+      <li><strong>{{ s.learner_name }}</strong>: {{ s.reason }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+<!-- Message Details Card -->
+<section class="card" style="margin-bottom:2rem;max-width:760px;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Message Preview</h2>
+  </div>
+  <div style="padding:1.25rem;">
+    <div style="margin-bottom:1rem;">
+      <span style="font-size:.75rem;text-transform:uppercase;color:#888;">Subject</span>
+      <div style="font-size:1.1rem;font-weight:600;color:#1A1A1A;">{{ subject }}</div>
+    </div>
+    <div style="margin-bottom:1.5rem;">
+      <span style="font-size:.75rem;text-transform:uppercase;color:#888;">Body</span>
+      <div style="padding:1rem;background:#f8f9fa;border-radius:6px;border:1px solid #e9ecef;white-space:pre-wrap;font-size:.9rem;">{{ body }}</div>
+    </div>
+    <div style="margin-bottom:1.5rem;font-size:.85rem;color:#555;">
+      <strong>Replies:</strong> {% if allow_replies %}<span style="color:#1a7a1a;">Enabled — Parents can reply</span>{% else %}<span style="color:#c00;">Disabled — Read-only broadcast</span>{% endif %}
+    </div>
+
+    <!-- Final Dispatch Form -->
+    <form method="POST" action="/diary/send">
+      <input type="hidden" name="subject" value="{{ subject }}">
+      <input type="hidden" name="body" value="{{ body }}">
+      <input type="hidden" name="allow_replies" value="{% if allow_replies %}true{% else %}false{% endif %}">
+      {% if grade_id %}
+      <input type="hidden" name="grade_id" value="{{ grade_id }}">
+      {% endif %}
+      {% for lid in selectedLearnerIds %}
+      <input type="hidden" name="learner_ids" value="{{ lid }}">
+      {% endfor %}
+
+      {% if targetClass %}
+      <div style="margin-bottom:1.25rem;padding:.75rem;background:#f0f5ff;border:1px solid #adc6ff;border-radius:6px;">
+        <label style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;font-weight:600;cursor:pointer;">
+          <input type="checkbox" name="confirm_grade_wide" value="true" required>
+          <span>I confirm broadcasting this message to all {{ guardianCount }} guardians of {{ targetClass.name }}</span>
+        </label>
+      </div>
+      {% endif %}
+
+      <div>
+        <button type="submit" class="btn btn-primary" style="padding:.6rem 1.5rem;">Send Diary Message Now &rarr;</button>
+        <a href="/diary/compose" class="btn btn-secondary" style="margin-left:.5rem;">Edit Message</a>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,87 @@
+{
+  "date": "2026-11-22T00:18:25.348Z",
+  "profile": "Lighthouse mobile, Slow 4G simulation (375px, 4x CPU)",
+  "note": "Measured against the authenticated local server. Node HTTP timings are not an acceptance measure.",
+  "results": [
+    {
+      "page": "/dashboard",
+      "bytes": 25109,
+      "ttiMs": 1051,
+      "lcpMs": 1051,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/exams",
+      "bytes": 23931,
+      "ttiMs": 959,
+      "lcpMs": 752,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/attendance",
+      "bytes": 24159,
+      "ttiMs": 756,
+      "lcpMs": 756,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/schemes",
+      "bytes": 22624,
+      "ttiMs": 757,
+      "lcpMs": 757,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/lesson-plans",
+      "bytes": 22899,
+      "ttiMs": 758,
+      "lcpMs": 758,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/learners",
+      "bytes": 26064,
+      "ttiMs": 758,
+      "lcpMs": 758,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/curriculum/items",
+      "bytes": 24779,
+      "ttiMs": 755,
+      "lcpMs": 755,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/welfare/member",
+      "bytes": 23525,
+      "ttiMs": 758,
+      "lcpMs": 758,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/diary",
+      "bytes": 23843,
+      "ttiMs": 755,
+      "lcpMs": 755,
+      "score": 100,
+      "pass": true
+    },
+    {
+      "page": "/finance",
+      "bytes": 26252,
+      "ttiMs": 754,
+      "lcpMs": 754,
+      "score": 100,
+      "pass": true
+    }
+  ]
+}

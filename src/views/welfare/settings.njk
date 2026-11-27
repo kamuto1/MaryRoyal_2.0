@@ -1,0 +1,83 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Welfare Settings | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="text-headline">Welfare Scheme Settings</h1>
+  <p class="text-body" style="color:#555;">Configure scheme parameters. Changes take effect immediately.</p>
+</div>
+
+<section class="card" style="max-width:520px;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Parameters</h2>
+  </div>
+  <div style="padding:1.25rem;display:flex;flex-direction:column;gap:1rem;">
+
+    <!-- max_advance_kes -->
+    <form method="POST" action="/welfare/settings" style="display:flex;gap:.75rem;align-items:flex-end;">
+      <input type="hidden" name="key" value="max_advance_kes">
+      <div style="flex:1;">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Max Advance (KES)</label>
+        <input type="number" name="value" min="0" step="0.01" value="{{ settings.max_advance_kes or '' }}"
+          style="width:100%;padding:.5rem .75rem;border:1px solid #cdd4e0;border-radius:6px;">
+      </div>
+      <button type="submit" class="btn btn-outline btn-sm">Save</button>
+    </form>
+
+    <!-- max_advance_outstanding -->
+    <form method="POST" action="/welfare/settings" style="display:flex;gap:.75rem;align-items:flex-end;">
+      <input type="hidden" name="key" value="max_advance_outstanding">
+      <div style="flex:1;">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Max Outstanding Advances</label>
+        <input type="number" name="value" min="0" step="1" value="{{ settings.max_advance_outstanding or '' }}"
+          style="width:100%;padding:.5rem .75rem;border:1px solid #cdd4e0;border-radius:6px;">
+      </div>
+      <button type="submit" class="btn btn-outline btn-sm">Save</button>
+    </form>
+
+    <!-- loan_interest_rate -->
+    <form method="POST" action="/welfare/settings" style="display:flex;gap:.75rem;align-items:flex-end;">
+      <input type="hidden" name="key" value="loan_interest_rate">
+      <div style="flex:1;">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">
+          Loan Interest Rate (annual, decimal — e.g. 0.12 for 12%)
+          {% if not settings.loan_interest_rate %}
+          <span style="display:block;color:#c00;font-weight:400;font-size:.8rem;">⚠ Not set — loans are blocked until this is configured.</span>
+          {% endif %}
+        </label>
+        <input type="number" name="value" min="0" max="1" step="0.0001" value="{{ settings.loan_interest_rate or '' }}"
+          placeholder="e.g. 0.1200"
+          style="width:100%;padding:.5rem .75rem;border:1px solid {% if not settings.loan_interest_rate %}#c00{% else %}#cdd4e0{% endif %};border-radius:6px;">
+      </div>
+      <button type="submit" class="btn btn-outline btn-sm">Save</button>
+    </form>
+
+    <!-- loan_term_months -->
+    <form method="POST" action="/welfare/settings" style="display:flex;gap:.75rem;align-items:flex-end;">
+      <input type="hidden" name="key" value="loan_term_months">
+      <div style="flex:1;">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Loan Term (months)</label>
+        <input type="number" name="value" min="1" step="1" value="{{ settings.loan_term_months or '' }}"
+          style="width:100%;padding:.5rem .75rem;border:1px solid #cdd4e0;border-radius:6px;">
+      </div>
+      <button type="submit" class="btn btn-outline btn-sm">Save</button>
+    </form>
+
+    <!-- loan_max_pct_contributions -->
+    <form method="POST" action="/welfare/settings" style="display:flex;gap:.75rem;align-items:flex-end;">
+      <input type="hidden" name="key" value="loan_max_pct_contributions">
+      <div style="flex:1;">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Max Loan as % of Contributions</label>
+        <input type="number" name="value" min="0" max="100" step="0.1" value="{{ settings.loan_max_pct_contributions or '' }}"
+          style="width:100%;padding:.5rem .75rem;border:1px solid #cdd4e0;border-radius:6px;">
+      </div>
+      <button type="submit" class="btn btn-outline btn-sm">Save</button>
+    </form>
+
+  </div>
+  <div style="padding:.75rem 1.25rem;border-top:1px solid #dde3f0;">
+    <a href="/welfare" style="font-size:.85rem;color:#002EA8;">← Back to Welfare Dashboard</a>
+  </div>
+</section>
+{% endblock %}

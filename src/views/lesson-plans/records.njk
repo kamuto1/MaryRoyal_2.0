@@ -1,0 +1,131 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Records of Work{% endblock %}
+
+{% block content %}
+<div class="header-action no-print">
+  <div>
+    <a href="/lesson-plans" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Lesson Plans</a>
+    <h1>Records of Work</h1>
+    <p class="subtitle">Official teaching record compiled from completed Curriculum Assistant lessons and approved lesson plans.</p>
+  </div>
+  <div class="btn-group">
+    <a href="/lesson-plans/records.pdf?class_id={{ selectedClassId }}&subject_id={{ selectedSubjectId }}" class="btn btn-outline">{{ icon('download', 'b-icon', 16) }} Download PDF</a>
+    <button type="button" data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print record of work</button>
+  </div>
+</div>
+
+{# Plain GET form: changing either select submits immediately; the button is the no-JS fallback. #}
+<div class="card no-print" style="margin-bottom: 1.25rem;">
+  <form method="GET" action="/lesson-plans/records" class="filter-bar" id="recordFilterForm">
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="class_id">Class</label>
+      <select id="class_id" name="class_id" class="form-control">
+        {% for c in classes %}
+          <option value="{{ c.id }}" {% if selectedClassId == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="subject_id">Learning Area (Subject)</label>
+      <select id="subject_id" name="subject_id" class="form-control">
+        {% for s in subjects %}
+          <option value="{{ s.id }}" {% if selectedSubjectId == s.id %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-bar-actions" style="margin-bottom:0;">
+      <button type="submit" class="btn btn-primary">{{ icon('filter', 'b-icon', 14) }} View Record</button>
+    </div>
+  </form>
+</div>
+
+<div class="printable-card record-of-work" style="background: white; border: 2px solid var(--color-primary); padding: 1rem; max-width: 100%; box-sizing: border-box;">
+  <div style="border-bottom: 2px solid var(--color-primary); padding-bottom: 1rem; margin-bottom: 1.25rem; text-align: center;">
+    <h1 style="margin: 0; color: var(--color-primary); font-size: 1.5rem;">MARY ROYAL SCHOOL</h1>
+    <div style="font-size: 0.85rem; color: #555;">P.O. Box 2445, Obunga, Kisumu, Kenya</div>
+    <h2 style="margin: 0.5rem 0 0 0; font-size: 1.2rem;">TEACHER'S RECORD OF WORK</h2>
+    <div class="record-meta-grid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem 1.5rem;margin-top:.75rem;text-align:left;max-width:900px;margin-left:auto;margin-right:auto;">
+      <div><span style="font-size:.7rem;text-transform:uppercase;color:#888;font-weight:700;letter-spacing:.05em;">Class</span><br><strong>{{ targetClass.name if targetClass else '—' }}</strong></div>
+      <div><span style="font-size:.7rem;text-transform:uppercase;color:#888;font-weight:700;letter-spacing:.05em;">Learning Area</span><br><strong>{{ targetSubject.name if targetSubject else '—' }}</strong></div>
+      <div>
+        <span style="font-size:.7rem;text-transform:uppercase;color:#888;font-weight:700;letter-spacing:.05em;">Teacher</span><br>
+        <strong>{{ teacherName or '—' }}</strong>
+      </div>
+      <div><span style="font-size:.7rem;text-transform:uppercase;color:#888;font-weight:700;letter-spacing:.05em;">Year</span><br><strong>{{ year }}</strong></div>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table stack-cards record-table" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+      <thead>
+        <tr style="background-color: var(--color-primary); color: white;">
+          <th style="padding: 0.5rem; width: 90px;">Date</th>
+          <th style="padding: 0.5rem; width: 25%;">Strand &amp; Sub-strand</th>
+          <th style="padding: 0.5rem; width: 35%;">Work Done / Objectives Taught</th>
+          <th style="padding: 0.5rem; width: 15%;">Date Covered</th>
+          <th style="padding: 0.5rem; width: 15%;">Teacher Signature</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if records.length == 0 %}
+          <tr>
+            <td colspan="5" style="text-align: center; padding: 2.5rem;">
+              No saved lesson plans or coverage records found for {{ targetClass.name if targetClass else 'this class' }} and {{ targetSubject.name if targetSubject else 'this learning area' }}.
+              Complete a matching lesson in Curriculum Assistant or approve a lesson plan to populate the record.
+            </td>
+          </tr>
+        {% endif %}
+
+        {% for rec in records %}
+          <tr style="border-bottom: 1px solid #ddd; vertical-align: top;">
+            <td style="padding: 0.5rem; white-space: nowrap;" data-label="Date"><strong>{{ rec.plan_date | date }}</strong></td>
+            <td style="padding: 0.5rem;" data-label="Strand &amp; Sub-strand">
+              <strong>{{ rec.strand_title }}</strong><br>
+              {{ rec.sub_strand_title }}
+            </td>
+            <td style="padding: 0.5rem; white-space: pre-wrap;" data-label="Work Done / Objectives Taught">
+              {% if rec.record_source == 'curriculum_assistant' %}<span class="badge badge-info">Curriculum Assistant</span><br>{% endif %}
+              {{ rec.objectives }}
+            </td>
+            <td style="padding: 0.5rem;" data-label="Date Covered">
+              {% if rec.covered_on %}
+                <span class="badge badge-success">{{ icon('success', 'b-icon', 14) }} {{ rec.covered_on | date }}</span>
+              {% else %}
+                <span class="badge badge-warning">In Progress</span>
+              {% endif %}
+            </td>
+            <td style="padding: 0.5rem; font-size: 0.8rem;" data-label="Teacher Signature">{{ rec.teacher_name }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="record-signatures" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid #ccc; font-size: 0.85rem;">
+    <div>
+      <p style="margin-bottom: 2rem;"><strong>Subject Teacher Signature:</strong> _______________________</p>
+      <p>Date: _______________</p>
+    </div>
+    <div style="text-align: right;">
+      <p style="margin-bottom: 2rem;"><strong>Head Teacher Remarks / Stamp:</strong> _______________________</p>
+      <p>Date Checked: _______________</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Change a filter and the record updates immediately. The submit button
+  // remains as the progressive-enhancement fallback when JavaScript is off.
+  (function () {
+    var form = document.getElementById('recordFilterForm');
+    if (!form) return;
+    ['class_id', 'subject_id'].forEach(function (id) {
+      var select = document.getElementById(id);
+      if (select) select.addEventListener('change', function () { form.submit(); });
+    });
+  })();
+</script>
+{% endblock %}

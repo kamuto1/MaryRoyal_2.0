@@ -1,0 +1,122 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Official Receipt - {{ receipt.receipt_no }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="no-print flex-between flex-wrap gap-2" style="max-width: 800px; margin: 0 auto 20px;">
+  <a href="{% if user.role == 'parent' %}/learners/{{ receipt.learner_id }}{% else %}/finance{% endif %}" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} {% if user.role == 'parent' %}Back to learner profile{% else %}Back to Finance{% endif %}</a>
+  <div class="flex gap-2">
+    {% if user.role != 'parent' %}
+    <a href="/finance/payments/record" class="btn btn-secondary">{{ icon('plus', 'b-icon', 14) }} Record Another</a>
+    {% endif %}
+    <a href="/finance/receipts/{{ receipt.receipt_no }}/pdf" class="btn btn-secondary">{{ icon('download', 'b-icon', 15) }} Download PDF</a>
+    <button data-print class="btn btn-primary">{{ icon('printer', 'b-icon', 15) }} Print Receipt (A4)</button>
+  </div>
+</div>
+
+<div class="receipt-container" style="max-width: 800px; margin: 0 auto; background: var(--white); border: 2px solid var(--royal-blue); padding: 36px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+  <!-- Receipt Header -->
+  <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--royal-blue); padding-bottom: 20px; margin-bottom: 24px;">
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <!-- School Crest -->
+      <img src="/img/logo.png" alt="Mary Royal School crest" width="72" height="72" style="width: 72px; height: 72px; object-fit: contain;">
+      <div>
+        <h1 style="font-size: 24px; color: var(--royal-blue); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px;">Mary Royal School</h1>
+        <div style="font-style: italic; color: var(--royal-blue); font-weight: 600; font-size: 13px;">"Hard Works Pays"</div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">P.O. Box 2445, Obunga, Kisumu, Kenya &bull; Tel: 0718216374 &bull; Email: maryroyalschool@gmail.com</div>
+      </div>
+    </div>
+    <div style="text-align: right;">
+      <div style="font-size: 13px; text-transform: uppercase; font-weight: 700; color: var(--royal-blue); letter-spacing: 1px;">Official Fee Receipt</div>
+      <div style="font-size: 20px; font-weight: 800; color: var(--text-color); margin-top: 4px;">{{ receipt.receipt_no }}</div>
+      <div style="font-size: 13px; color: var(--text-muted); margin-top: 2px;">Date: <strong>{{ receipt.receipt_date | date('short') }}</strong></div>
+    </div>
+  </div>
+
+  <!-- Learner & Payment Information -->
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: #F8FAFD; border: 1px solid var(--border-color); padding: 18px; border-radius: 6px; margin-bottom: 24px;">
+    <div>
+      <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 4px;">Learner Details</div>
+      <div style="font-size: 17px; font-weight: 700; color: var(--royal-blue);">{{ receipt.learner_name }}</div>
+      <div style="font-size: 14px; margin-top: 2px;">Admission No: <strong>{{ receipt.admission_no }}</strong></div>
+      <div style="font-size: 14px; margin-top: 2px;">Class: <strong>{{ receipt.class_name }}</strong></div>
+    </div>
+
+    <div>
+      <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 4px;">Payment Specifics</div>
+      <div style="font-size: 14px;">Payment Date: <strong>{{ receipt.payment_date | date('short') }}</strong></div>
+      <div style="font-size: 14px; margin-top: 2px;">Method: <strong>{{ receipt.method | capitalize }}</strong></div>
+      <div style="font-size: 14px; margin-top: 2px;">Reference: <strong>{{ receipt.reference or 'N/A' }}</strong></div>
+      <div style="font-size: 14px; margin-top: 2px;">Issued By: <strong>{{ receipt.received_by_name or 'Accounts Office' }}</strong></div>
+    </div>
+  </div>
+
+  <!-- Payment Table -->
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
+    <thead>
+      <tr style="background: var(--card-bg); border-top: 1px solid var(--border-color); border-bottom: 2px solid var(--royal-blue);">
+        <th style="padding: 12px; text-align: left; color: var(--royal-blue);">Description</th>
+        <th style="padding: 12px; text-align: center; color: var(--royal-blue);">Payment Method</th>
+        <th style="padding: 12px; text-align: right; color: var(--royal-blue);">Amount (KES)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--border-color);">
+        <td style="padding: 16px 12px;">
+          <strong>School Fee Payment - Academic Year {{ payYear }}</strong>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Payment Reference: {{ receipt.reference or 'Direct' }}</div>
+        </td>
+        <td style="padding: 16px 12px; text-align: center; font-weight: 600;">
+          {{ receipt.method | capitalize }}
+        </td>
+        <td style="padding: 16px 12px; text-align: right; font-size: 18px; font-weight: 800; color: var(--royal-blue);">
+          {{ receipt.amount | currency }}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Fee Balance Breakdown -->
+  <div style="display: flex; justify-content: flex-end; margin-bottom: 32px;">
+    <div style="width: 320px; background: #F8FAFD; border: 1px solid var(--border-color); border-radius: 6px; padding: 14px;">
+      <div style="display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0;">
+        <span style="color: var(--text-muted);">Total Expected Fees ({{ payYear }}):</span>
+        <strong>{{ totalFee | currency }}</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; border-bottom: 1px dashed var(--border-color);">
+        <span style="color: var(--text-muted);">Total Paid to Date:</span>
+        <strong style="color: var(--success);">{{ totalPaid | currency }}</strong>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 15px; padding: 8px 0 2px; font-weight: 800;">
+        <span style="color: var(--text-color);">Current Balance Due:</span>
+        <span style="color: {% if balanceRemaining > 0 %}var(--danger){% else %}var(--success){% endif %};">
+          {{ balanceRemaining | currency }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Signatures and Verification -->
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 40px; padding-top: 24px; border-top: 1px dashed var(--border-color);">
+    <div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 40px;">Received with thanks by:</div>
+      <div style="border-top: 1px solid var(--text-color); width: 220px; padding-top: 6px;">
+        <div style="font-size: 13px; font-weight: 700;">{{ receipt.received_by_name or 'Accounts Clerk' }}</div>
+        <div style="font-size: 11px; color: var(--text-muted);">Authorized School Bursar / Accounts</div>
+      </div>
+    </div>
+
+    <div style="text-align: right;">
+      <div style="display: inline-block; text-align: center; border: 2px dashed #002EA8; padding: 12px 20px; border-radius: 4px;">
+        <div style="font-size: 11px; font-weight: 800; color: #002EA8; text-transform: uppercase;">Mary Royal School</div>
+        <div style="font-size: 14px; font-weight: 900; color: #002EA8; margin: 4px 0;">PAID &amp; VERIFIED</div>
+        <div style="font-size: 10px; color: var(--text-muted);">{{ receipt.receipt_date | date('short') }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align: center; margin-top: 30px; font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 12px;">
+    Official computerized receipt generated by the Mary Royal School Management System. Valid without manual signature when stamped.
+  </div>
+</div>
+{% endblock %}

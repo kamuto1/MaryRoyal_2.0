@@ -1,0 +1,98 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Syllabus coverage - {{ targetClass.name }}{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/curriculum/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to coverage dashboard</a>
+    <h1>Syllabus coverage &middot; {{ targetClass.name }}</h1>
+    <p class="subtitle">Record completion of CBE curriculum sub-strands.</p>
+  </div>
+</header>
+
+<form method="GET" action="/curriculum/coverage/{{ targetClass.id }}" class="filter-form">
+  <div class="form-group">
+    <label class="form-label" for="subject_id">Subject</label>
+    <select id="subject_id" name="subject_id" class="form-control">
+      {% for s in subjects %}
+      <option value="{{ s.id }}" {% if selectedSubjectId == s.id %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Show</button>
+  </div>
+</form>
+
+{% if subStrands.length == 0 %}
+<div class="card" style="margin-bottom: 20px; border-left: 4px solid var(--warning); background: var(--amber-50); padding: 16px 20px;">
+  <h3 style="color: var(--amber-700); margin-bottom: 4px;">{{ icon('warning', 'b-icon', 18) }} Awaiting Head Teacher approval</h3>
+  <p style="color: var(--text-secondary); margin-bottom: 0;">No approved curriculum for Grade {{ targetClass.grade }} {{ selectedSubject.name }} yet. Curriculum design must be reviewed and approved by the Head Teacher.</p>
+</div>
+
+<div class="table-container">
+  <table>
+    <thead>
+      <tr>
+        <th>Sub-strand</th>
+        <th>Strand</th>
+        <th>Status</th>
+        <th>Date covered</th>
+        <th class="num">Record</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td colspan="5" style="text-align: center; padding: 30px; color: var(--text-muted);">
+          No approved sub-strands available. Awaiting Head Teacher approval.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% else %}
+
+<div class="table-container">
+  <table>
+    <thead>
+      <tr>
+        <th>Sub-strand</th>
+        <th>Strand</th>
+        <th>Status</th>
+        <th>Date covered</th>
+        <th class="num">Record</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for ss in subStrands %}
+      {% set cov = coverageMap[ss.id] %}
+      <tr>
+        <td><strong>{{ ss.item_text }}</strong></td>
+        <td>{{ ss.parent_text or '&ndash;' | safe }}</td>
+        <td>
+          {% if cov %}
+          <span class="badge badge-success">{{ icon('success', 'b-icon', 12) }} Covered</span>
+          {% else %}
+          <span class="badge badge-warning">Pending</span>
+          {% endif %}
+        </td>
+        <td class="nowrap">{% if cov %}{{ cov.covered_on | date('short') }}{% else %}&ndash;{% endif %}</td>
+        <td>
+          <form method="POST" action="/curriculum/coverage" class="flex items-center gap-2" style="justify-content: flex-end;">
+            <input type="hidden" name="class_id" value="{{ targetClass.id }}">
+            <input type="hidden" name="subject_id" value="{{ selectedSubjectId }}">
+            <input type="hidden" name="sub_strand_id" value="{{ ss.id }}">
+            <input type="date" name="covered_on" value="{{ cov.covered_on if cov else today }}" class="form-control" style="width: 150px;" required>
+            <button type="submit" class="btn btn-sm {{ 'btn-secondary' if cov else 'btn-primary' }}">
+              {{ 'Update' if cov else 'Mark covered' }}
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

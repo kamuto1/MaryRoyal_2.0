@@ -1,0 +1,104 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Draft Lesson Plan{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/lesson-plans" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Lesson Plans</a>
+    <h1>Draft Lesson Plan</h1>
+    <p class="subtitle">Create a lesson plan from a strand in the active Curriculum Assistant scheme.</p>
+  </div>
+</div>
+
+
+
+<div class="card" style="max-width: 650px; margin-bottom: 1.25rem; border-left: 3px solid var(--color-primary);">
+  <h2 style="margin-top: 0; font-size: 1.05rem;">Prefer a guided conversation?</h2>
+  <p class="form-hint" style="margin-bottom: 0.75rem;">The Lesson Plan Assistant guides you through your class, learning area and available curriculum strands.</p>
+  <a href="/lesson-plans/assistant" class="btn btn-primary">{{ icon('lightbulb', 'b-icon', 16) }} Open the Lesson Plan Assistant</a>
+</div>
+
+<div class="card" style="max-width: 650px;">
+  <!-- Selector step to load sub-strands -->
+  <form method="GET" action="/lesson-plans/create" style="margin-bottom: 1.5rem;">
+    <div class="form-row">
+      <div class="form-group">
+        <label for="class_id">Class <span style="color: var(--color-danger);">*</span></label>
+        <select id="class_id" name="class_id" class="form-control" onchange="this.form.submit()" required>
+          <option value="">-- Choose Class --</option>
+          {% for c in classes %}
+            <option value="{{ c.id }}" {% if selectedClassId == c.id %}selected{% endif %}>{{ c.name }} (Grade {{ c.grade }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="subject_id">Subject <span style="color: var(--color-danger);">*</span></label>
+        <select id="subject_id" name="subject_id" class="form-control" onchange="this.form.submit()" required
+          {% if not subjects.length %}disabled{% endif %}>
+          <option value="">-- Choose Subject --</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selectedSubjectId == s.id %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+        {% if subjects.length %}
+          <div class="form-hint">Only learning areas assigned to the selected class are shown.</div>
+        {% elif selectedClassId %}
+          <div class="form-hint" role="status">No learning areas are assigned to this class yet.</div>
+        {% endif %}
+      </div>
+    </div>
+  </form>
+
+  <!-- Plan submission form -->
+  <form method="POST" action="/lesson-plans/create">
+    <input type="hidden" name="class_id" value="{{ selectedClassId }}">
+    <input type="hidden" name="subject_id" value="{{ selectedSubjectId }}">
+
+    <div class="form-row" style="margin-bottom: 1.25rem;">
+      <div class="form-group">
+        <label for="plan_date">Lesson Date <span style="color: var(--color-danger);">*</span></label>
+        <input type="date" id="plan_date" name="plan_date" value="{{ today }}" class="form-control" required>
+      </div>
+
+      <div class="form-group">
+        {% if curriculumLessons.length %}
+          <label for="curriculum_lesson_key">Curriculum Assistant strand <span style="color: var(--color-danger);">*</span></label>
+          <select id="curriculum_lesson_key" name="curriculum_lesson_key" class="form-control" required>
+            <option value="">-- Select a strand --</option>
+            {% for lesson in curriculumLessons %}
+              <option value="{{ lesson.lesson_key }}">{{ lesson.strand }} &bull; {{ lesson.sub_strand }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-hint">Showing active strands for this grade and learning area. Selection is not restricted by week or term.</div>
+        {% elif subStrands.length %}
+          <label for="sub_strand_id">Approved curriculum sub-strand <span style="color: var(--color-danger);">*</span></label>
+          <select id="sub_strand_id" name="sub_strand_id" class="form-control" required>
+            <option value="">-- Select a sub-strand --</option>
+            {% for ss in subStrands %}
+              <option value="{{ ss.id }}">{{ ss.strand_title }} &bull; {{ ss.item_text }}{% if ss.source_page %} &middot; KICD p{{ ss.source_page }}{% endif %}</option>
+            {% endfor %}
+          </select>
+          <div class="form-hint">No active imported scheme is available, so approved curriculum sub-strands are shown.</div>
+        {% else %}
+          <label for="curriculum_lesson_key">Curriculum Assistant strand</label>
+          <select id="curriculum_lesson_key" name="curriculum_lesson_key" class="form-control" disabled>
+            <option value="">No active strands are available</option>
+          </select>
+          <div class="form-hint">No active Curriculum Assistant strands or approved sub-strands are available for this grade and learning area.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <p class="form-hint">The draft uses approved outcomes and a school planning template. Review it before submitting.</p>
+
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <button type="submit" class="btn btn-primary" {% if not selectedClassId or not selectedSubjectId %}disabled{% endif %}>
+        Draft Plan &amp; Continue
+      </button>
+      <a href="/lesson-plans" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

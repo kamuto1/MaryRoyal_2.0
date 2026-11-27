@@ -1,0 +1,12 @@
+node_modules/
+.env.local
+.env
+dist/
+*.log
+.DS_Store
+Thumbs.db
+coverage/
+test-results/
+playwright-report/
+uploads/
+supabase/.temp/

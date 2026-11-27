@@ -1,0 +1,201 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Head Teacher Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--head-teacher">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Head teacher &middot; academic supervision</p>
+      <h1 class="dash-title">Academic overview</h1>
+      <p class="dash-sub">Welcome, {{ user.full_name }}. Coverage, approvals and assessment at a glance.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/curriculum/dashboard" class="btn btn-primary">{{ icon('chart-line', 'b-icon', 16) }} Coverage dashboard</a>
+      <a href="/exams" class="btn btn-secondary">{{ icon('exams', 'b-icon', 16) }} Examinations</a>
+    </div>
+  </header>
+
+  {% set designApprovals = academicApprovals.curriculumDesigns if academicApprovals else 0 %}
+  {% set schemeApprovals = (academicApprovals.schemePdfs + academicApprovals.schemes) if academicApprovals else 0 %}
+  {% set recordApprovals = academicApprovals.recordsOfWork if academicApprovals else 0 %}
+  {% set approvalTotal = designApprovals + schemeApprovals + recordApprovals %}
+
+  <section class="dash-stats" aria-label="Key indicators">
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Curriculum coverage</span>
+        <span class="dash-stat-icon">{{ icon('curriculum', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ coverageSummary.percentage }}%</div>
+      <div class="dash-stat-meta">{{ coverageSummary.covered }} of {{ coverageSummary.total }} sub-strands covered</div>
+      <a href="/curriculum/dashboard" class="dash-stat-link">Coverage details {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Approvals due</span>
+        <span class="dash-stat-icon {{ 'is-warn' if approvalTotal > 0 else 'is-ok' }}">{{ icon('list-check', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ approvalTotal }}</div>
+      <div class="dash-stat-meta">Designs, schemes and records of work</div>
+      <a href="/curriculum" class="dash-stat-link">Review approvals {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Pending leave</span>
+        <span class="dash-stat-icon {{ 'is-warn' if pendingLeave.length > 0 else 'is-ok' }}">{{ icon('leave', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ pendingLeave.length }}</div>
+      <div class="dash-stat-meta">Staff applications awaiting review</div>
+      <a href="/leave" class="dash-stat-link">Leave register {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Active exams</span>
+        <span class="dash-stat-icon">{{ icon('exams', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ activeExams.length }}</div>
+      <div class="dash-stat-meta">Current assessment sessions</div>
+      <a href="/exams" class="dash-stat-link">Manage exams {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="Supervision">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Supervision</h2>
+        <p class="dash-section-note">Decisions and records that need your attention</p>
+      </div>
+    </div>
+    <div class="dash-grid">
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('list-check', 'b-icon', 17) }} Approval queue</h2>
+            <p class="dash-card-sub">Academic work submitted for review</p>
+          </div>
+          <a href="/curriculum" class="dash-card-link">All approvals {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if approvalTotal > 0 %}
+        <ul class="dash-list">
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">Curriculum designs</div>
+              <div class="dash-row-meta">{{ designApprovals }} awaiting approval</div>
+            </div>
+            <div class="dash-row-side"><a href="/curriculum" class="btn btn-sm btn-primary">Review</a></div>
+          </li>
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">Schemes of work</div>
+              <div class="dash-row-meta">{{ schemeApprovals }} awaiting approval</div>
+            </div>
+            <div class="dash-row-side"><a href="/schemes" class="btn btn-sm btn-primary">Review</a></div>
+          </li>
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">Records of work</div>
+              <div class="dash-row-meta">{{ recordApprovals }} awaiting approval</div>
+            </div>
+            <div class="dash-row-side"><a href="/lesson-plans" class="btn btn-sm btn-primary">Review</a></div>
+          </li>
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('success', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">All approvals complete</p>
+          <p class="dash-empty-copy">No designs, schemes or records need your review.</p>
+          <a href="/curriculum" class="btn btn-secondary">Open curriculum</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('leave', 'b-icon', 17) }} Staff leave applications</h2>
+            <p class="dash-card-sub">Requests awaiting your decision</p>
+          </div>
+          <a href="/leave" class="dash-card-link">All applications {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if pendingLeave and pendingLeave.length > 0 %}
+        <ul class="dash-list">
+          {% for req in pendingLeave %}
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ req.staff_name }} <span class="muted">({{ req.staff_role | replace('_', ' ') }})</span></div>
+              <div class="dash-row-meta">{{ req.leave_type | capitalize }} &middot; {{ req.start_date | date('short') }} &ndash; {{ req.end_date | date('short') }}</div>
+            </div>
+            <div class="dash-row-side"><a href="/leave" class="btn btn-sm btn-primary">Decide</a></div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('success', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">Nothing pending</p>
+          <p class="dash-empty-copy">No staff leave applications await your decision.</p>
+          <a href="/leave" class="btn btn-secondary">Open leave register</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('exams', 'b-icon', 17) }} Active exam sessions</h2>
+            <p class="dash-card-sub">Current assessment windows</p>
+          </div>
+          <a href="/exams" class="dash-card-link">Manage exams {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if activeExams and activeExams.length > 0 %}
+        <ul class="dash-list">
+          {% for exam in activeExams %}
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ exam.name }}</div>
+              <div class="dash-row-meta">Term {{ exam.term }}, {{ exam.year }} &middot; max {{ exam.max_marks }} marks</div>
+            </div>
+            <div class="dash-row-side">
+              {% if reportClassId %}<a href="/exams/{{ exam.id }}/results/{{ reportClassId }}" class="btn btn-sm btn-secondary">Broadsheet</a>{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('exams', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">No active exams</p>
+          <p class="dash-empty-copy">Create an exam session to begin recording marks.</p>
+          <a href="/exams" class="btn btn-primary">Create an exam</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('apps', 'b-icon', 17) }} Supervision tools</h2>
+            <p class="dash-card-sub">Short cuts to daily monitoring</p>
+          </div>
+        </div>
+        <div class="dash-tiles">
+          <a href="/attendance/dashboard" class="dash-tile">
+            <span class="dash-tile-icon">{{ icon('attendance', 'b-icon', 18) }}</span>
+            <span><span class="dash-tile-title">Daily attendance</span><span class="dash-tile-meta">Whole-school register overview</span></span>
+          </a>
+          <a href="/curriculum/assistant?term=1&week=1" class="dash-tile">
+            <span class="dash-tile-icon">{{ icon('search', 'b-icon', 18) }}</span>
+            <span><span class="dash-tile-title">Curriculum assistant</span><span class="dash-tile-meta">Approved guidance and outcomes</span></span>
+          </a>
+        </div>
+      </section>
+
+    </div>
+  </section>
+</div>
+{% endblock %}

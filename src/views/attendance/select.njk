@@ -1,0 +1,65 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Attendance Selection - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>Daily Attendance Registers</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Today is <strong>{{ today | date('long') }}</strong>. Select a class to take or review register.</p>
+  </div>
+  {% if canViewDashboard %}
+  <div>
+    <a href="/attendance/dashboard" class="btn btn-secondary">{{ icon('chart', 'b-icon', 16) }} Attendance Dashboard</a>
+  </div>
+  {% endif %}
+  {% if canViewClassRegisters %}
+  <div>
+    <a href="/attendance/class-register" class="btn btn-primary">{{ icon('download', 'b-icon', 16) }} Class Registers</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="grid grid-3">
+  {% for c in classes %}
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div class="flex-between" style="margin-bottom: 8px;">
+        <h3 class="card-title" style="margin-bottom: 0;">{{ c.name }}</h3>
+        <span class="badge badge-info">Grade {{ c.grade }}</span>
+      </div>
+
+      <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 8px;">
+        Class Teacher: <strong>{{ c.class_teacher_name or ( 'You' if c.is_class_teacher else 'Assigned' ) }}</strong>
+      </p>
+
+      <div style="margin-bottom: 16px; font-size: 14px;">
+        <div style="display: flex; align-items: center; gap: 6px;">{{ icon('learners', 'b-icon', 15) }} Total Learners: <strong>{{ c.total_learners }}</strong></div>
+        <div style="margin-top: 6px;">
+          Today's Status:
+          {% if c.confirmed_at %}
+          <span class="badge badge-success">{{ icon('check-circle', 'b-icon', 13) }} Confirmed — view only</span>
+          {% elif c.submitted_at %}
+          <span class="badge badge-info">{{ icon('check-circle', 'b-icon', 13) }} Submitted at {{ c.submitted_time }} — still editable</span>
+          {% elif c.register_id %}
+          <span class="badge badge-success">{{ icon('check-circle', 'b-icon', 13) }} Marked ({{ c.marked_count }} recorded)</span>
+          {% else %}
+          <span class="badge badge-warning">{{ icon('alert', 'b-icon', 13) }} Not Marked Today</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <a href="/attendance/{{ c.id }}" class="btn btn-primary btn-block">
+        {{ icon('clipboard', 'b-icon', 15) }} {% if user.role == 'secretary' or user.role == 'director' %}View Register{% elif c.confirmed_at %}View Register{% elif c.submitted_at %}Edit Submitted Register{% elif c.register_id %}Review / Update Register{% else %}Mark Register Now{% endif %}
+      </a>
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+    <p style="color: var(--text-muted);">No classes assigned to you for attendance.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

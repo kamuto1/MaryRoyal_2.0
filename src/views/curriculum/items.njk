@@ -1,0 +1,116 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Approved Curriculum Items{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to sources</a>
+    <h1>Approved curriculum items</h1>
+    <p class="subtitle">Approved strands, sub-strands, learning outcomes and assessments.</p>
+  </div>
+  {% if user.role == 'developer' %}
+  <div class="page-actions">
+    <a href="/curriculum/upload-scheme" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Upload scheme CSV</a>
+    <a href="/curriculum/upload" class="btn btn-outline">Upload curriculum design</a>
+  </div>
+  {% endif %}
+</header>
+
+{% if selectedGrade and selectedSubject and ['developer', 'head_teacher'].includes(user.role) %}
+<section class="card" aria-label="Subject curriculum approval">
+  <div class="card-header">
+    <h2>Grade {{ selectedGrade }} · {{ selectedSubject }}</h2>
+    {% if subjectApproval and not subjectApproval.withdrawn_at %}
+    <span class="badge badge-success">Approved</span>
+    {% else %}
+    <span class="badge badge-warning">Awaiting approval</span>
+    {% endif %}
+  </div>
+  <p class="muted">Teachers can use these curriculum items only after subject approval.</p>
+  {% if subjectApproval and not subjectApproval.withdrawn_at %}
+  <form method="POST" action="/curriculum/{{ selectedGrade }}/{{ selectedSubject | urlencode }}/withdraw-approval">
+    <button type="submit" class="btn btn-outline">Withdraw approval</button>
+  </form>
+  {% else %}
+  <form method="POST" action="/curriculum/{{ selectedGrade }}/{{ selectedSubject | urlencode }}/approve">
+    <button type="submit" class="btn btn-primary">Approve curriculum</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<form method="GET" action="/curriculum/items" class="filter-form">
+  <div class="form-group">
+    <label class="form-label" for="grade">Grade</label>
+    <select id="grade" name="grade" class="form-control">
+      <option value="">All grades</option>
+      {% for g in grades %}
+      <option value="{{ g }}" {% if selectedGrade == g %}selected{% endif %}>Grade {{ g }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label class="form-label" for="subject">Subject</label>
+    <select id="subject" name="subject" class="form-control">
+      <option value="">All subjects</option>
+      {% for s in subjects %}
+      <option value="{{ s }}" {% if selectedSubject == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/curriculum/items" class="btn btn-outline">Reset</a>
+  </div>
+</form>
+
+<div class="table-container">
+  <table>
+    <thead>
+      <tr>
+        <th>Grade</th>
+        <th>Subject</th>
+        <th>Type</th>
+        <th>Curriculum content / learning outcome</th>
+        <th>Source page</th>
+        <th>Approved by</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if items.length == 0 %}
+      <tr>
+        <td colspan="6">
+          <div class="empty-state">
+            {{ icon('curriculum', 'b-icon', 28) }}
+            <h3>No approved items</h3>
+            <p>Approved items from active schemes and verified curriculum sources appear here.</p>
+          </div>
+        </td>
+      </tr>
+      {% endif %}
+
+      {% for item in items %}
+      <tr>
+        <td><strong>Grade {{ item.grade }}</strong></td>
+        <td>{{ item.subject }}</td>
+        <td>
+          <span class="badge {% if item.item_type == 'strand' %}badge-primary{% elif item.item_type == 'sub_strand' %}badge-info{% elif item.item_type == 'outcome' %}badge-success{% else %}badge-warning{% endif %}">
+            {{ item.item_type | replace('_', ' ') }}
+          </span>
+        </td>
+        <td>
+          <div class="{{ 'strong' if item.item_type in ['strand', 'sub_strand'] else '' }}">{{ item.item_text }}</div>
+          {% if item.parent_text %}<div class="list-row-meta">Under: {{ item.parent_text }}</div>{% endif %}
+        </td>
+        <td>{% if item.source_page %}Page {{ item.source_page }}{% else %}&ndash;{% endif %}</td>
+        <td>
+          {{ item.approver_name or 'System' }}
+          {% if item.approved_at %}<div class="list-row-meta">{{ item.approved_at | date('short') }}</div>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,2458 @@
+const express = require('express');
+const router = express.Router();
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const multer = require('multer');
+const { query, queryOne, queryAll, transaction, runWithSecurityContext } = require('../db/connection');
+const { requireAuth, requireRole, logAudit, paginate, hasTeachingAssignment, canAccessClass } = require('../middleware/auth');
+const { createNotification, notifyRoles } = require('../lib/notifications');
+const {
+  extractPagesFromPdf,
+  flattenTree
+} = require('../lib/kicd-extractor');
+const { extractLayoutTree } = require('../lib/layout-extractor');
+const { HEADERS, parseCurriculumCsv, serializeCurriculumCsv } = require('../lib/curriculum-csv');
+const { importCurriculumScheme, approveImportedCurriculumScheme } = require('../lib/curriculum-import');
+const { resolveWeekProgress, isWeekUnlocked } = require('../lib/curriculum-progress');
+const { buildCoverageStats, groupCoverageByGrade } = require('../lib/curriculum-dashboard');
+const { ALL_LEARNING_AREAS } = require('../lib/school-sections');
+const { getCurrentSchoolYear } = require('../lib/school-year');
+const { sameSubject } = require('../lib/subject-aliases');
+
+/** DEC-061: expected counts for the hand-checked golden designs. */
+const EXPECTED_TREES = {
+  '9|agriculture and nutrition': {
+    strands: 4, sub_strands: 10, lessons: 120, outcomes: 33, printed_page_offset: 9
+  },
+  '4|agriculture and nutrition': {
+    strands: 4, sub_strands: 12, outcomes: 36, printed_page_offset: 9
+  }
+};
+function expectedFor(source) {
+  return EXPECTED_TREES[`${source.grade}|${String(source.subject).toLowerCase().trim()}`] || {};
+}
+
+/**
+ * DEC-061/step 3: approvals performed by a named test account are labelled
+ * 'test' so they can never be confused with a human owner's approval.
+ */
+function approvalOriginFor(user) {
+  return /^test[_-]/i.test(String(user && user.username || '')) ? 'test' : 'human';
+}
+
+/** A page-region highlight for one candidate, taken from the extracted lines. */
+function highlightFor(pages, item) {
+  const page = (pages || []).find(p => p.num === item.page_no);
+  if (!page) return null;
+  const text = String(item.source_text || item.proposed_text || '');
+  const line = (page.lines || []).find(l =>
+    text.includes(l.text) || String(item.proposed_text || '').includes(l.text));
+  if (!line) return null;
+  return {
+    page_no: page.num, x: line.x, y: line.y,
+    start: line.start, end: line.end, text: line.text,
+    fontName: line.fontName || '', fontSize: line.fontSize || 0
+  };
+}
+
+const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
+const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
+const CSV_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'director'];
+const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
+const VERIFY_ROLES = ['head_teacher', 'senior_teacher', 'deputy'];
+const APPROVE_ROLES = ['developer', 'head_teacher'];
+const PROGRESS_ROLES = ['developer', 'head_teacher', 'deputy', 'director', 'teacher', 'senior_teacher'];
+const TEACHING_ROLES = ['teacher', 'senior_teacher'];
+
+/**
+ * DEC-044: extra KICD fields are stored as a JSON array of exact source
+ * lines. Legacy semicolon-joined text is converted once on write; it is never
+ * displayed as semicolon-joined text.
+ */
+function serializeLines(value) {
+  if (value == null || value === '') return null;
+  if (Array.isArray(value)) return value.length ? JSON.stringify(value) : null;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.length ? JSON.stringify(parsed) : null;
+    } catch (_) { /* legacy semicolon-joined text */ }
+    const legacy = value.split(';').map(part => part.trim()).filter(Boolean);
+    return legacy.length ? JSON.stringify(legacy) : null;
+  }
+  return null;
+}
+
+function serializePageMap(value) {
+  return value && typeof value === 'object' ? JSON.stringify(value) : null;
+}
+
+/**
+ * Link a candidate to its parent item so the strand → sub-strand → outcome
+ * hierarchy is preserved. Uses the most recently accepted item of the
+ * appropriate parent type in the same source.
+ */
+async function resolveParentId(client, candidate) {
+  if (candidate.proposed_type === 'strand') return null;
+
+  const parentType = candidate.proposed_type === 'sub_strand' ? 'strand' : 'sub_strand';
+  const parent = await client.query(
+    `SELECT id FROM curriculum_items
+     WHERE grade = $1 AND subject = $2 AND item_type = $3 AND superseded_at IS NULL
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [candidate.grade, candidate.subject, parentType]
+  );
+  return parent.rows.length ? parent.rows[0].id : null;
+}
+
+/** Append a step to the durable processing log (never throws into the flow). */
+async function logProcessing(sourceId, step, detail, level = 'info', pageNo = null) {
+  try {
+    await query(
+      `INSERT INTO kicd_processing_log (source_id, page_no, step, detail, level)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [sourceId, pageNo, step, typeof detail === 'string' ? detail : JSON.stringify(detail), level]
+    );
+  } catch (err) {
+    console.error('KICD processing log failed:', err.message);
+  }
+}
+
+function fullPdfPath(source) {
+  return path.join(__dirname, '..', '..', String(source.pdf_path || '').replace(/^\//, ''));
+}
+
+/**
+ * A curriculum design is visible to academic leaders and to its uploader while
+ * pending; classroom staff see it once it has been released to teachers.
+ */
+function canViewSource(req, source) {
+  if (!source) return false;
+  const role = req.session.user.role;
+  if (role === 'teacher' || role === 'senior_teacher') {
+    return source.status === 'approved' || source.uploaded_by === req.session.user.id;
+  }
+  return PROGRESS_ROLES.includes(role);
+}
+
+/** A validated, on-disk curriculum PDF path, or null. */
+function storedPdfPath(source) {
+  const storedPath = String(source?.pdf_path || '').replace(/\\/g, '/');
+  if (!/^\/?uploads\/curriculum\/[^/]+\.pdf$/i.test(storedPath)) return null;
+  const filePath = fullPdfPath(source);
+  const uploadRoot = path.resolve(__dirname, '..', '..', 'uploads', 'curriculum') + path.sep;
+  if (!filePath.startsWith(uploadRoot) || !fs.existsSync(filePath)) return null;
+  return filePath;
+}
+
+/**
+ * Learning experiences are shown as at most three bullets, split at commas.
+ * Only text present in the imported lesson is used; nothing is invented.
+ */
+function experiencePoints(value) {
+  const text = String(value || '');
+  if (!text.trim()) return [];
+  const parts = text.split(',').map(part => part.trim()).filter(Boolean);
+  if (parts.length > 3) {
+    parts.splice(2, parts.length - 2, parts.slice(2).join(',').trim());
+  }
+  return parts.filter(Boolean).slice(0, 3);
+}
+
+/**
+ * Extract, validate and persist a source's curriculum tree. Runs once per
+ * state change; every step is logged. No text is ever invented: all proposed
+ * text is copied from an exact page slice by kicd-extractor.
+ */
+async function processSource(sourceId) {
+  const claimed = await query(
+    `UPDATE curriculum_sources
+     SET processing_status = 'processing', processing_progress = 5, processing_error = NULL, updated_at = NOW()
+     WHERE id = $1 AND processing_status IN ('pending', 'failed') RETURNING id`,
+    [sourceId]
+  );
+  if (!claimed.rows.length) return { skipped: true };
+
+  const source = await queryOne(`SELECT * FROM curriculum_sources WHERE id = $1`, [sourceId]);
+  try {
+    await logProcessing(sourceId, 'started', `Processing Grade ${source.grade} ${source.subject}`);
+    const filePath = fullPdfPath(source);
+    if (!fs.existsSync(filePath)) {
+      throw new Error('Source PDF file not found on disk.');
+    }
+    const pages = await extractPagesFromPdf(fs.readFileSync(filePath));
+    const hasText = pages.some(page => cleanPageText(page.text));
+    if (!hasText) {
+      await query(
+        `UPDATE curriculum_sources SET processing_status = 'failed', processing_progress = 0,
+         processing_error = $2, updated_at = NOW() WHERE id = $1`,
+        [sourceId, NO_TEXT_MESSAGE]
+      );
+      await logProcessing(sourceId, 'no_readable_text', NO_TEXT_MESSAGE, 'error');
+      return { error: NO_TEXT_MESSAGE };
+    }
+    await logProcessing(sourceId, 'text_extracted', `${pages.length} pages`, 'info');
+    await query(
+      `UPDATE curriculum_sources SET processing_progress = 30 WHERE id = $1`, [sourceId]
+    );
+
+    const logs = [];
+    const tree = await extractLayoutTree(pages, {
+      grade: source.grade,
+      subject: source.subject,
+      ...expectedFor(source),
+      log: (step, detail) => logs.push({ step, detail })
+    });
+    await logProcessing(sourceId, 'headers_removed', tree.headers.length);
+    await logProcessing(sourceId, 'toc_read', tree.toc.length);
+    for (const entry of logs) await logProcessing(sourceId, entry.step, entry.detail, 'warning');
+    const subCount = tree.strands.reduce((n, strand) => n + strand.sub_strands.length, 0);
+    const outcomeCount = tree.strands.reduce(
+      (n, strand) => n + strand.sub_strands.reduce((m, sub) => m + sub.outcomes.length, 0), 0);
+    await logProcessing(sourceId, 'tree_built',
+      `${tree.strands.length} strands, ${subCount} sub-strands, ${outcomeCount} outcomes`);
+    for (const check of tree.checks || []) {
+      await logProcessing(sourceId, `structural_check:${check.name}`,
+        check.status === 'pass' ? `pass (${check.actual})` : `REVIEW: ${check.reason}`,
+        check.status === 'pass' ? 'info' : 'warning');
+    }
+    await query(
+      `UPDATE curriculum_sources SET needs_review = $2, structural_checks = $3 WHERE id = $1`,
+      [sourceId, Boolean(tree.needs_review), JSON.stringify(tree.checks || [])]
+    ).catch(() => {});
+
+    const candidates = flattenTree(tree);
+    if (!candidates.length) {
+      await query(
+        `UPDATE curriculum_sources SET processing_status = 'failed', processing_progress = 0,
+         processing_error = $2, updated_at = NOW() WHERE id = $1`,
+        [sourceId, 'No curriculum headings could be extracted from this document.']
+      );
+      await logProcessing(sourceId, 'empty_tree', 'No candidates extracted', 'error');
+      return { error: 'No curriculum headings could be extracted from this document.' };
+    }
+
+    await transaction(async client => {
+      // Only unreviewed rows are replaceable; accepted/rejected decisions stay.
+      await client.query(
+        `DELETE FROM curriculum_candidates WHERE source_id = $1 AND status = 'pending'`, [sourceId]
+      );
+      for (const item of candidates) {
+        await client.query(
+          `INSERT INTO curriculum_candidates (
+             source_id, page_no, source_text, proposed_type, proposed_text, proposed_parent_text,
+             key_inquiry_questions, suggested_assessment, learning_resources, extra_field_pages,
+             extraction_method, validation_status, page_range, parent_text, node_number, unplaced, status,
+             highlight_json, failed_checks
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+          [sourceId, item.page_no, item.source_text, item.proposed_type, item.proposed_text,
+            item.proposed_parent_text, serializeLines(item.key_inquiry_questions),
+            serializeLines(item.suggested_assessment), serializeLines(item.learning_resources),
+            serializePageMap(item.extra_field_pages),
+            item.extraction_method, item.validation_status, item.page_range,
+            item.proposed_parent_text, item.node_number, Boolean(item.unplaced), item.status,
+            serializePageMap(highlightFor(pages, item)),
+            serializeLines(tree.failed_checks || [])]
+        );
+      }
+    });
+    await logProcessing(sourceId, 'candidates_saved', `${candidates.length} candidates`);
+    // Importing a design never creates schemes. A teacher creates a scheme
+    // after human approval and uses the configured term allocation.
+    await query(
+      `UPDATE curriculum_sources SET processing_status = 'completed', processing_progress = 100,
+       processing_error = NULL, updated_at = NOW() WHERE id = $1`, [sourceId]
+    );
+    await logProcessing(sourceId, 'completed', 'Ready for review');
+    return { count: candidates.length };
+  } catch (err) {
+    await query(
+      `UPDATE curriculum_sources SET processing_status = 'failed', processing_error = $2, updated_at = NOW()
+       WHERE id = $1`, [sourceId, err.message]
+    );
+    await logProcessing(sourceId, 'failed', err.message, 'error');
+    throw err;
+  }
+}
+
+function cleanPageText(text) {
+  return String(text || '').replace(/\s/g, '');
+}
+
+/** Grades/subjects a teacher or senior teacher is responsible for. */
+async function teacherScope(userId) {
+  const rows = await queryAll(
+    `SELECT DISTINCT c.grade, s.name AS subject
+     FROM classes c
+     LEFT JOIN class_subjects cs ON cs.class_id = c.id AND cs.teacher_id = $1
+     LEFT JOIN subjects s ON s.id = cs.subject_id
+     WHERE c.class_teacher_id = $1 OR cs.teacher_id = $1`,
+    [userId]
+  );
+  return rows.map(row => ({ grade: row.grade, subject: row.subject }));
+}
+
+// Multer storage for curriculum file uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadDir = path.join(__dirname, '..', '..', 'uploads', 'curriculum');
+    fs.mkdirSync(uploadDir, { recursive: true });
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    cb(null, `${uniqueSuffix}-${safeName}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 30 * 1024 * 1024 }, // 30 MB max
+  fileFilter: (req, file, cb) => {
+    if (file.originalname.toLowerCase().endsWith('.pdf')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only PDF documents are permitted for curriculum uploads.'));
+    }
+  }
+});
+
+const schemeUpload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.originalname.toLowerCase().endsWith('.csv')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only CSV scheme files are permitted.'));
+    }
+  }
+});
+
+/**
+ * GET /curriculum
+ * Curriculum sources. Teachers see approved sources only; academic leaders
+ * else with academic access sees all.
+ */
+router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    const clauses = ['COALESCE(cs.archived, FALSE) = FALSE'];
+    const params = [];
+    const search = String(req.query.q || '').trim();
+    const statusFilter = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : '';
+    const gradeFilter = parseInt(req.query.grade, 10);
+    const role = req.session.user.role;
+
+    if (role === 'teacher') {
+      params.push(req.session.user.id);
+      clauses.push(`(cs.status = 'approved' OR cs.uploaded_by = $${params.length})`);
+    }
+    if (search) {
+      params.push(`%${search}%`);
+      clauses.push(`(LOWER(cs.subject) LIKE LOWER($${params.length}) OR CAST(cs.grade AS TEXT) LIKE $${params.length})`);
+    }
+    if (statusFilter) {
+      params.push(statusFilter);
+      clauses.push(`cs.status = $${params.length}`);
+    }
+    if (gradeFilter) {
+      params.push(gradeFilter);
+      clauses.push(`cs.grade = $${params.length}`);
+    }
+
+    const sources = await queryAll(
+      `SELECT cs.*, p.full_name AS uploader_name,
+        scheme.id AS scheme_id, scheme.title AS scheme_title, scheme.status AS scheme_status,
+        (SELECT COUNT(*)::int FROM curriculum_lessons lesson WHERE lesson.scheme_id = scheme.id) AS lesson_count,
+        (SELECT COUNT(*) FROM curriculum_candidates cc WHERE cc.source_id = cs.id) AS candidate_count,
+        (SELECT COUNT(*) FROM curriculum_candidates cc WHERE cc.source_id = cs.id AND cc.status = 'pending') AS pending_count,
+        (SELECT COUNT(*) FROM curriculum_candidates cc WHERE cc.source_id = cs.id AND cc.status = 'accepted') AS accepted_count,
+        (SELECT COUNT(*) FROM kicd_processing_log pl WHERE pl.source_id = cs.id) AS log_count
+       FROM curriculum_sources cs
+       LEFT JOIN profiles p ON cs.uploaded_by = p.id
+       LEFT JOIN curriculum_schemes scheme ON scheme.source_id = cs.id
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY cs.created_at DESC`,
+      params
+    );
+
+    const subjects = await queryAll(`SELECT id, name FROM subjects ORDER BY name ASC`);
+    const grades = await queryAll(`SELECT DISTINCT grade FROM curriculum_sources ORDER BY grade ASC`);
+
+    res.render('curriculum/list.njk', {
+      title: 'Curriculum Sources',
+      sources,
+      subjects,
+      grades: grades.map(row => row.grade),
+      search,
+      statusFilter,
+      gradeFilter,
+      canUpload: UPLOAD_ROLES.includes(role),
+      canUploadCsv: CSV_UPLOAD_ROLES.includes(role),
+      canReview: APPROVE_ROLES.includes(role) || VERIFY_ROLES.includes(role),
+      canApproveSource: VERIFY_ROLES.includes(role),
+      flash: ['approved', 'rejected'].includes(req.query.flash) ? req.query.flash : '',
+      flash_success: req.query.success,
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/upload
+ * Display upload form for academic leads.
+ */
+router.get('/upload', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res, next) => {
+  try {
+    const subjects = await queryAll(`SELECT id, name FROM subjects ORDER BY name ASC`);
+    res.render('curriculum/upload.njk', {
+      title: 'Upload Curriculum Design',
+      subjects,
+      learningAreas: ALL_LEARNING_AREAS,
+      currentYear: getCurrentSchoolYear(),
+      confirmDuplicate: false,
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/upload
+ * Store the original PDF bytes unchanged, hash them, and begin processing.
+ */
+router.post('/upload', requireAuth, requireRole(...UPLOAD_ROLES), upload.single('curriculum_pdf'), async (req, res, next) => {
+  const renderError = (status, message, extra = {}) => {
+    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return res.status(status).render('curriculum/upload.njk', {
+      title: 'Upload Curriculum Design',
+      subjects: extra.subjects || [],
+      learningAreas: ALL_LEARNING_AREAS,
+      currentYear: getCurrentSchoolYear(),
+      values: req.body,
+      confirmDuplicate: Boolean(extra.confirmDuplicate),
+      flash_error: message
+    });
+  };
+  try {
+    const subjects = await queryAll(`SELECT id, name FROM subjects ORDER BY name ASC`);
+    if (!req.file) return renderError(400, 'Please select a curriculum design PDF to upload.', { subjects });
+
+    const grade = Number(req.body.grade);
+    const subject = (req.body.subject || '').trim();
+    const year = Number(req.body.year);
+    if (String(req.body.grade ?? '').trim() === '' || !Number.isInteger(grade) || grade < 0 || grade > 9
+        || !subject || subject.length > 120) {
+      return renderError(400, 'Choose a valid grade and subject.', { subjects });
+    }
+    // A curriculum design is a whole-year document; no term is chosen by the
+    // uploader. Stored as term 1 for the three generated term schemes.
+    const storedTerm = 1;
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) return renderError(400, 'Enter a valid year.', { subjects });
+
+    const bytes = fs.readFileSync(req.file.path);
+    if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      return renderError(400, 'The selected file is not a valid PDF document.', { subjects });
+    }
+    const fileHash = crypto.createHash('sha256').update(bytes).digest('hex');
+    const duplicate = await queryOne(
+      `SELECT id FROM curriculum_sources
+       WHERE file_hash = $1 AND grade = $2 AND LOWER(subject) = LOWER($3) LIMIT 1`,
+      [fileHash, grade, subject]
+    );
+    if (duplicate && req.body.confirm_duplicate !== '1') {
+      return renderError(409,
+        'This exact PDF has already been uploaded for this grade and subject. Tick "Confirm duplicate" to upload it again.',
+        { subjects, confirmDuplicate: true });
+    }
+
+    const relativePath = `/uploads/curriculum/${req.file.filename}`;
+    const result = await queryOne(
+      `INSERT INTO curriculum_sources
+       (grade, subject, pdf_path, uploaded_by, status, file_hash, term, year,
+        processing_status, processing_progress, source_type, uploaded_by_role)
+       VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, 'pending', 0, $8, $9)
+       RETURNING id, status`,
+      [grade, subject, relativePath, req.session.user.id, fileHash, storedTerm, year,
+        req.session.user.role === 'developer' ? 'official_kicd' : 'school_design',
+        req.session.user.role]
+    );
+
+    await logProcessing(result.id, 'uploaded',
+      `${req.file.originalname} · SHA-256 ${fileHash} · Year ${year}`);
+    await logAudit(req.session.user.id, 'upload', 'curriculum_sources', result.id, null, {
+      grade, subject, term: storedTerm, year, pdf_path: relativePath, file_hash: fileHash
+    });
+    await notifyRoles(['deputy', 'senior_teacher', 'head_teacher'], 'curriculum',
+      `New ${subject} Grade ${grade} curriculum design uploaded by ${req.session.user.full_name}; approval is pending.`,
+      req.session.user.id);
+
+    res.redirect(`/curriculum/${result.id}/progress`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/csv-template', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (req, res) => {
+  res.type('text/csv');
+  res.attachment('curriculum-scheme-template.csv');
+  res.send(serializeCurriculumCsv());
+});
+
+router.get('/grade-csv', requireAuth, requireRole(...CSV_UPLOAD_ROLES), async (req, res, next) => {
+  try {
+    const gradeYear = String(req.query.grade_year || '');
+    const [selectedGrade, selectedYear] = gradeYear ? gradeYear.split(':') : [];
+    const gradeText = String(selectedGrade || req.query.grade || '');
+    const yearText = String(selectedYear || req.query.year || '');
+    const grade = Number(gradeText);
+    const year = Number(yearText);
+    if (!/^\d+$/.test(gradeText) || !Number.isInteger(grade) || grade < 0 || grade > 9
+        || !/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 2000 || year > 2100) {
+      return res.status(400).type('text').send('Choose a valid grade and academic year.');
+    }
+
+    const schemes = await queryAll(
+      `SELECT DISTINCT ON (LOWER(subject)) id, subject, version, updated_at, created_at
+       FROM curriculum_schemes
+       WHERE grade = $1 AND year = $2 AND status IN ('active', 'pending_approval')
+       ORDER BY LOWER(subject), version DESC, updated_at DESC, created_at DESC`,
+      [grade, year]
+    );
+    if (!schemes.length) {
+      return res.status(404).type('text').send(`No curriculum schemes are available for Grade ${grade}, ${year}.`);
+    }
+
+    const lessons = await queryAll(
+      `SELECT scheme.subject, lesson.lesson_id, lesson.term, lesson.year, lesson.week,
+              lesson.lesson_no, lesson.lesson_type, lesson.strand, lesson.sub_strand,
+              lesson.outcomes, lesson.key_questions, lesson.competencies, lesson.values_text,
+              lesson.learning_experiences, lesson.resources, lesson.assessment,
+              lesson.source_text AS source
+       FROM curriculum_lessons lesson
+       JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
+       WHERE lesson.scheme_id = ANY($1::uuid[])
+       ORDER BY LOWER(scheme.subject), lesson.term, lesson.week, lesson.lesson_no, lesson.lesson_id`,
+      [schemes.map(scheme => scheme.id)]
+    );
+    if (!lessons.length) {
+      return res.status(404).type('text').send(`No lessons are available for Grade ${grade}, ${year}.`);
+    }
+
+    const csvRows = lessons.map(lesson => ({
+      ...lesson,
+      type: lesson.lesson_type,
+      values: lesson.values_text
+    }));
+    res.type('text/csv');
+    res.attachment(`grade-${grade}-curriculum-${year}.csv`);
+    return res.send(serializeCurriculumCsv(csvRows));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), async (req, res, next) => {
+  try {
+    const availableGradeYears = await queryAll(
+      `SELECT DISTINCT grade, year FROM curriculum_schemes
+       WHERE status IN ('active', 'pending_approval')
+       ORDER BY grade, year DESC`
+    );
+    res.render('curriculum/upload-scheme.njk', {
+      title: 'Upload Grade Curriculum CSV',
+      availableGradeYears,
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (req, res, next) => {
+  schemeUpload.single('scheme_csv')(req, res, err => {
+    if (!err) return next();
+    const message = err.code === 'LIMIT_FILE_SIZE'
+      ? 'The CSV file is larger than the 10 MB limit.'
+      : err.message;
+    return res.status(400).render('curriculum/upload-scheme.njk', {
+      title: 'Upload Grade Curriculum CSV',
+      flash_error: message
+    });
+  });
+}, async (req, res, next) => {
+  const renderError = (status, message) => {
+    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return res.status(status).render('curriculum/upload-scheme.njk', {
+      title: 'Upload Grade Curriculum CSV',
+      flash_error: message
+    });
+  };
+
+  if (!req.file) return renderError(400, 'Choose a scheme CSV file to upload.');
+
+  const gradeText = String(req.body.grade || '').trim();
+  const grade = gradeText ? Number(gradeText) : null;
+  if (gradeText && (!Number.isInteger(grade) || grade < 0 || grade > 9)) {
+    return renderError(400, 'Choose a valid grade from PG / PP1 / PP2 to Grade 9.');
+  }
+
+  let bytes;
+  try {
+    bytes = await fs.promises.readFile(req.file.path);
+  } catch (err) {
+    if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return next(err);
+  }
+  const fileHash = crypto.createHash('sha256').update(bytes).digest('hex');
+  let parsed;
+  try {
+    parsed = parseCurriculumCsv(bytes.toString('utf8'), grade);
+  } catch (err) {
+    return renderError(400, err.message);
+  }
+  if (parsed.groups.some(group => !group.subject)) {
+    return renderError(400, 'This curriculum CSV needs a subject column so lessons can be organized by learning area.');
+  }
+
+  const filePath = `/uploads/curriculum/${req.file.filename}`;
+  let importCommitted = false;
+  try {
+    await runWithSecurityContext(req.session.user, async () => {
+      const results = await transaction(async client => {
+        const imported = [];
+        const existingSchemes = (await client.query(
+          `SELECT subject, year FROM curriculum_schemes
+           WHERE grade = $1 ORDER BY version DESC`,
+          [parsed.grade]
+        )).rows;
+        for (const group of parsed.groups) {
+          const sameYear = existingSchemes.filter(scheme => Number(scheme.year) === Number(group.year));
+          const matchingScheme = sameYear.find(scheme =>
+            String(scheme.subject).trim().toLowerCase() === group.subject.trim().toLowerCase())
+            || sameYear.find(scheme => sameSubject(scheme.subject, group.subject));
+          let subject = matchingScheme?.subject;
+          if (!subject) {
+            subject = (await client.query(
+              `SELECT name FROM subjects WHERE LOWER(name) = LOWER($1) ORDER BY name LIMIT 1`,
+              [group.subject]
+            )).rows[0]?.name;
+            if (!subject) {
+              subject = (await client.query(
+                `INSERT INTO subjects (name) VALUES ($1)
+                 ON CONFLICT (name) DO NOTHING
+                 RETURNING name`,
+                [group.subject]
+              )).rows[0]?.name;
+            }
+            if (!subject) {
+              subject = (await client.query(
+                `SELECT name FROM subjects WHERE LOWER(name) = LOWER($1) ORDER BY name LIMIT 1`,
+                [group.subject]
+              )).rows[0]?.name;
+            }
+          }
+          if (!subject) throw new Error(`Could not add ${group.subject} to the school subject catalogue.`);
+
+          const groupHash = crypto.createHash('sha256')
+            .update(`${fileHash}:${group.subjectCode}:${subject.toLowerCase()}`)
+            .digest('hex');
+          imported.push(await importCurriculumScheme(client, {
+            grade: parsed.grade,
+            subject,
+            year: group.year,
+            title: `Grade ${parsed.grade} ${subject} - ${group.year} curriculum`,
+            fileName: req.file.originalname,
+            filePath,
+            fileHash: groupHash,
+            uploadedBy: req.session.user.id,
+            uploadedByRole: req.session.user.role,
+            lessons: group.lessons
+          }));
+        }
+        return imported;
+      });
+      importCommitted = true;
+      for (const result of results) {
+        await logAudit(req.session.user.id, 'upload_scheme_csv', 'curriculum_schemes', result.schemeId, null, {
+          grade: parsed.grade,
+          subject: result.subject,
+          year: result.year,
+          lesson_count: result.lessonCount,
+          source_file: req.file.originalname
+        });
+      }
+      await notifyRoles(['deputy', 'senior_teacher', 'head_teacher'], 'curriculum',
+        `Grade ${parsed.grade} curriculum CSV ${req.file.originalname} uploaded by ${req.session.user.full_name}: ${parsed.groups.length} learning areas and ${parsed.lessons.length} lessons are awaiting approval.`,
+        req.session.user.id);
+      res.redirect(`/curriculum?grade=${parsed.grade}&success=${encodeURIComponent(
+        `${parsed.lessons.length} lessons across ${parsed.groups.length} learning areas uploaded for academic approval.`
+      )}`);
+    });
+  } catch (err) {
+    if (err.code === '23505' || err.message === 'This exact CSV has already been imported.') {
+      return renderError(409, 'This exact CSV has already been imported. Upload a revised file with a different set of lessons.');
+    }
+    if (!importCommitted && req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/progress — scoped progress overview.
+ */
+router.get('/progress', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    const role = req.session.user.role;
+    const params = [];
+    let where = '';
+    if (['teacher', 'senior_teacher'].includes(role)) {
+      const scope = await teacherScope(req.session.user.id);
+      if (!scope.length) {
+        return res.render('curriculum/progress.njk', {
+          title: 'Curriculum processing progress', sources: [], summary: null,
+          summaryOnly: false, scoped: true, autoRefresh: false, stats: {}, flash_error: null
+        });
+      }
+      const clauses = scope.map(item => {
+        params.push(item.grade, item.subject);
+        return `(cs.grade = $${params.length - 1} AND LOWER(cs.subject) = LOWER($${params.length}))`;
+      });
+      where = ` AND (${clauses.join(' OR ')})`;
+    }
+    // Content progress: confirmed scheme weeks and lessons taught in the
+    // approved scheme for each design — not extraction/processing progress.
+    const sources = await queryAll(
+      `SELECT cs.*,
+        (SELECT COUNT(*)::int FROM scheme_weeks sw
+          JOIN schemes sc ON sc.id = sw.scheme_id
+          JOIN subjects su ON su.id = sc.subject_id
+          WHERE sc.grade = cs.grade AND LOWER(su.name) = LOWER(cs.subject)
+            AND sc.status = 'approved' AND COALESCE(sc.archived, FALSE) = FALSE
+            AND COALESCE(sw.archived, FALSE) = FALSE) AS total_sub_strands,
+        (SELECT COUNT(*)::int FROM scheme_weeks sw
+          JOIN schemes sc ON sc.id = sw.scheme_id
+          JOIN subjects su ON su.id = sc.subject_id
+          WHERE sc.grade = cs.grade AND LOWER(su.name) = LOWER(cs.subject)
+            AND sc.status = 'approved' AND COALESCE(sc.archived, FALSE) = FALSE
+            AND COALESCE(sw.archived, FALSE) = FALSE
+            AND sw.taught_confirmed_at IS NOT NULL) AS taught_sub_strands,
+        (SELECT COUNT(*)::int FROM curriculum_lessons cl
+          JOIN curriculum_schemes csc ON csc.id = cl.scheme_id
+          WHERE csc.grade = cs.grade AND LOWER(csc.subject) = LOWER(cs.subject)
+            AND csc.status IN ('active', 'approved')) AS total_lessons,
+        (SELECT COUNT(DISTINCT cl.lesson_id)::int FROM curriculum_lessons cl
+          JOIN curriculum_schemes csc ON csc.id = cl.scheme_id
+          JOIN curriculum_lesson_completions cmp
+            ON cmp.scheme_id = cl.scheme_id AND cmp.lesson_id = cl.lesson_id
+          WHERE csc.grade = cs.grade AND LOWER(csc.subject) = LOWER(cs.subject)
+            AND csc.status IN ('active', 'approved')) AS taught_lessons,
+        (SELECT MAX(sw.taught_confirmed_at) FROM scheme_weeks sw
+          JOIN schemes sc ON sc.id = sw.scheme_id
+          JOIN subjects su ON su.id = sc.subject_id
+          WHERE sc.grade = cs.grade AND LOWER(su.name) = LOWER(cs.subject)
+            AND sw.taught_confirmed_at IS NOT NULL) AS last_update
+       FROM curriculum_sources cs WHERE COALESCE(cs.archived, FALSE) = FALSE ${where}
+       ORDER BY cs.created_at DESC`,
+      params
+    );
+    const summary = await queryOne(
+      `SELECT COUNT(*)::int AS sources,
+        COUNT(*) FILTER (WHERE status = 'approved')::int AS approved_sources,
+        COUNT(*) FILTER (WHERE status <> 'approved')::int AS awaiting_approval
+       FROM curriculum_sources WHERE COALESCE(archived, FALSE) = FALSE`
+    );
+    res.render('curriculum/progress.njk', {
+      title: 'Curriculum processing progress',
+      sources,
+      summary,
+      summaryOnly: role === 'director',
+      scoped: ['teacher', 'senior_teacher'].includes(role),
+      canViewSchemeFiles: role === 'developer',
+      stats: {},
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:sourceId/document', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    const source = await queryOne(
+      `SELECT id, grade, subject, term, year, pdf_path, source_type, status, uploaded_by
+       FROM curriculum_sources WHERE id = $1`,
+      [req.params.sourceId]
+    );
+    if (!source || source.source_type === 'school_scheme'
+        || path.extname(String(source.pdf_path || '')).toLowerCase() !== '.pdf'
+        || !canViewSource(req, source) || !storedPdfPath(source)) {
+      return res.status(404).render('error.njk', {
+        title: 'Document not found', code: 404,
+        message: 'This curriculum PDF is not available.'
+      });
+    }
+    res.render('curriculum/document.njk', {
+      title: `${source.subject} — Grade ${source.grade}`,
+      source
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/:sourceId/pdf — the canonical inline PDF viewer source.
+ * The bytes are served with Content-Disposition: inline so the browser renders
+ * them inside the iframe on the document page instead of downloading or
+ * opening a separate tab. Access matches the document page for every role.
+ */
+router.get('/:sourceId/pdf', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    const source = await queryOne(
+      `SELECT id, pdf_path, source_type, status, uploaded_by
+       FROM curriculum_sources WHERE id = $1`,
+      [req.params.sourceId]
+    );
+    if (!source || source.source_type === 'school_scheme' || !canViewSource(req, source)) {
+      return res.sendStatus(404);
+    }
+    const filePath = storedPdfPath(source);
+    if (!filePath) return res.sendStatus(404);
+
+    const fileName = path.basename(filePath).replace(/["\\]/g, '_');
+    res.type('application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
+    res.sendFile(filePath, err => {
+      if (err) next(err);
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:sourceId/file', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    const source = await queryOne(
+      `SELECT source.pdf_path, source.source_type, source.status, source.uploaded_by, scheme.file_name
+       FROM curriculum_sources source
+       LEFT JOIN curriculum_schemes scheme ON scheme.source_id = source.id
+       WHERE source.id = $1`,
+      [req.params.sourceId]
+    );
+    if (source?.source_type === 'school_scheme') {
+      if (!CSV_UPLOAD_ROLES.includes(req.session.user.role) || !source.file_name
+          || !['pending', 'approved'].includes(source.status)) {
+        return res.sendStatus(404);
+      }
+      const filePath = fullPdfPath(source);
+      const uploadRoot = path.resolve(__dirname, '..', '..', 'uploads', 'curriculum') + path.sep;
+      if (!filePath.startsWith(uploadRoot) || !fs.existsSync(filePath)) return res.sendStatus(404);
+      const fileName = path.basename(source.file_name).replace(/["\\\r\n]/g, '_');
+      res.type('text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      return res.sendFile(filePath, err => {
+        if (err) next(err);
+      });
+    }
+    if (!canViewSource(req, source)) return res.sendStatus(404);
+    const filePath = storedPdfPath(source);
+    if (!filePath) return res.sendStatus(404);
+
+    const fileName = path.basename(filePath).replace(/["\\]/g, '_');
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+    res.type('application/pdf');
+    res.setHeader('Content-Disposition', `${disposition}; filename="${fileName}"`);
+    res.sendFile(filePath, err => {
+      if (err) next(err);
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/:sourceId/progress — one source, works without JS via meta refresh.
+ */
+router.get('/:sourceId/progress', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    const role = req.session.user.role;
+    const source = await queryOne(
+      `SELECT cs.*, p.full_name AS uploader_name FROM curriculum_sources cs
+       LEFT JOIN profiles p ON cs.uploaded_by = p.id WHERE cs.id = $1`, [req.params.sourceId]
+    );
+    if (!source) {
+      return res.status(404).render('error.njk', { title: 'Not Found', code: 404, message: 'Curriculum source not found.' });
+    }
+    if (['teacher', 'senior_teacher'].includes(role)) {
+      const scope = await teacherScope(req.session.user.id);
+      if (!scope.some(item => item.grade === source.grade
+        && item.subject && String(item.subject).toLowerCase() === String(source.subject).toLowerCase())) {
+        return res.status(403).render('error.njk', {
+          title: 'Access Denied', code: 403,
+          message: 'You can see progress only for grades and subjects you teach.'
+        });
+      }
+    }
+
+    // Only an uploader or curriculum reviewer may start processing. Views by
+    // classroom staff and the Director remain read-only.
+    const canStart = UPLOAD_ROLES.includes(role) || APPROVE_ROLES.includes(role);
+    if (canStart && source.processing_status === 'pending') {
+      const result = await processSource(source.id);
+      if (result.error) return res.redirect(`/curriculum/${source.id}/progress?error=${encodeURIComponent(result.error)}`);
+      Object.assign(source, await queryOne(`SELECT * FROM curriculum_sources WHERE id = $1`, [source.id]));
+    }
+
+    // Content progress: confirmed scheme weeks and lessons taught. An
+    // unapproved design/scheme shows "Awaiting approval" in the view.
+    const stats = await queryOne(
+      `SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE sw.taught_confirmed_at IS NOT NULL)::int AS taught,
+        MAX(sw.taught_confirmed_at) AS last_update,
+        (SELECT COUNT(*)::int FROM curriculum_lessons cl
+          JOIN curriculum_schemes csc ON csc.id = cl.scheme_id
+          WHERE csc.grade = $1 AND LOWER(csc.subject) = LOWER($2)
+            AND csc.status IN ('active', 'approved')) AS lesson_total,
+        (SELECT COUNT(DISTINCT cl.lesson_id)::int FROM curriculum_lessons cl
+          JOIN curriculum_schemes csc ON csc.id = cl.scheme_id
+          JOIN curriculum_lesson_completions cmp
+            ON cmp.scheme_id = cl.scheme_id AND cmp.lesson_id = cl.lesson_id
+          WHERE csc.grade = $1 AND LOWER(csc.subject) = LOWER($2)
+            AND csc.status IN ('active', 'approved')) AS lesson_taught
+       FROM scheme_weeks sw
+       JOIN schemes sc ON sc.id = sw.scheme_id
+       JOIN subjects su ON su.id = sc.subject_id
+       WHERE sc.grade = $1 AND LOWER(su.name) = LOWER($2)
+         AND sc.status = 'approved' AND COALESCE(sc.archived, FALSE) = FALSE
+         AND COALESCE(sw.archived, FALSE) = FALSE`,
+      [source.grade, source.subject]
+    );
+    const sourceLink = source.source_type === 'school_scheme' ? ''
+      : `/curriculum/${source.id}/pdf`;
+
+    res.render('curriculum/progress.njk', {
+      title: `${source.subject} Grade ${source.grade} — curriculum progress`,
+      source, stats, sourceLink,
+      summary: null,
+      summaryOnly: role === 'director',
+      scoped: ['teacher', 'senior_teacher'].includes(role),
+      canViewSchemeFiles: role === 'developer',
+      flash_error: req.query.error || source.processing_error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/:sourceId/extract
+ * Extract strands/sub-strands/outcomes from PDF text.
+ * Rule: only extract what's in the document, never invent.
+ * If no readable text, return error message.
+ * Store candidates with page_no and source_text.
+ */
+router.post('/:sourceId/extract', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res, next) => {
+  try {
+    const sourceId = req.params.sourceId;
+    const source = await queryOne(`SELECT * FROM curriculum_sources WHERE id = $1`, [sourceId]);
+    if (!source) {
+      return res.status(404).render('error.njk', { title: 'Not Found', message: 'Curriculum source not found.' });
+    }
+    if (source.uploaded_by !== req.session.user.id && !APPROVE_ROLES.includes(req.session.user.role)) {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied', code: 403,
+        message: 'You can extract curriculum only from a design you uploaded or as a curriculum reviewer.'
+      });
+    }
+
+    const result = await processSource(sourceId);
+    if (result.error) {
+      return res.redirect(`/curriculum/${sourceId}/review?error=${encodeURIComponent(result.error)}`);
+    }
+    await logAudit(req.session.user.id, 'extract', 'curriculum_candidates', sourceId, null, {
+      count: result.count || 0
+    });
+    res.redirect(`/curriculum/${sourceId}/review?extracted=${result.count || 0}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function getCurriculumAssistantView(req, query = req.query) {
+  const role = req.session.user.role;
+  const isProgressTracked = TEACHING_ROLES.includes(role);
+  const canReviewPending = REVIEW_ROLES.includes(role);
+  const schemes = await queryAll(
+    `SELECT id, source_id, grade, subject, year, title, file_name, version, status, created_at
+     FROM curriculum_schemes
+     WHERE status = 'active'
+        OR ($1::boolean AND status = 'pending_approval')
+     ORDER BY grade, subject, year DESC, created_at DESC`,
+    [canReviewPending]
+  );
+  const subjectOptions = [];
+  const seenSubjectOptions = new Set();
+  for (const scheme of schemes) {
+    const key = `${scheme.grade}|${String(scheme.subject).trim().toLowerCase()}`;
+    if (seenSubjectOptions.has(key)) continue;
+    seenSubjectOptions.add(key);
+    subjectOptions.push(scheme);
+  }
+  const requestedScheme = String(query.scheme || '');
+  const requestedGrade = String(query.grade || '');
+  const requestedSubject = String(query.subject || '');
+  const selectedById = schemes.find(scheme =>
+    scheme.id === requestedScheme &&
+    (!requestedGrade || String(scheme.grade) === requestedGrade)
+  );
+  const selectedByFilters = schemes.find(scheme =>
+    (!requestedGrade || String(scheme.grade) === requestedGrade) &&
+    (!requestedSubject || scheme.subject === requestedSubject)
+  );
+  const selectedByGrade = requestedGrade
+    ? schemes.find(scheme => String(scheme.grade) === requestedGrade)
+    : null;
+  const selectedScheme = selectedById || selectedByFilters || selectedByGrade ||
+    (requestedGrade ? null : schemes[0]) || null;
+  const search = String(query.q || '').trim().slice(0, 120);
+  const selectedType = ['teaching', 'assessment'].includes(query.type) ? query.type : 'all';
+  const imported = Number.parseInt(query.imported, 10);
+  const canManageApproval = ['developer', 'head_teacher'].includes(role);
+
+  if (!selectedScheme) {
+    return {
+      title: 'Curriculum Assistant',
+      schemes: [],
+      subjectOptions: [],
+      grades: [],
+      selectedScheme: null,
+      selectedGrade: '',
+      selectedSubject: '',
+      termOptions: [],
+      weekOptions: [],
+      selectedTerm: null,
+      selectedWeek: null,
+      stats: {},
+      lessons: [],
+      search,
+      selectedType,
+      answer: 'No active scheme is available yet.',
+      imported: Number.isInteger(imported) ? imported : null,
+      sourceUrl: '',
+      canUpload: role === 'developer',
+      canManageApproval: false,
+      subjectApproval: null,
+      isProgressTracked,
+      weekProgress: null,
+      currentWeekData: null,
+      lockedWeek: null,
+      progressMessage: null
+    };
+  }
+
+  const availableTerms = await queryAll(
+    `SELECT lesson.term, COUNT(*)::int AS lesson_count,
+            COUNT(*) FILTER (WHERE lesson.lesson_type = 'assessment')::int AS assessment_count,
+            COUNT(completion.lesson_id)::int AS completed_count
+     FROM curriculum_lessons lesson
+     LEFT JOIN curriculum_lesson_completions completion
+       ON completion.scheme_id = lesson.scheme_id
+      AND completion.lesson_id = lesson.lesson_id
+      AND completion.user_id = $2
+     WHERE lesson.scheme_id = $1
+     GROUP BY lesson.term
+     ORDER BY lesson.term`,
+    [selectedScheme.id, req.session.user.id]
+  );
+  const firstTerm = availableTerms.find(row => Number(row.term) === 1) || availableTerms[0] || null;
+  const requestedTermNumber = Number(query.term);
+  const requestedTerm = Number.isInteger(requestedTermNumber)
+    ? availableTerms.find(row => Number(row.term) === requestedTermNumber)
+    : null;
+  const selectedTermRow = isProgressTracked ? firstTerm : (requestedTerm || firstTerm);
+  const selectedTerm = selectedTermRow?.term ?? null;
+  const termOptions = isProgressTracked ? (firstTerm ? [firstTerm] : []) : availableTerms;
+  const lockedTerm = isProgressTracked && requestedTerm
+    && Number(requestedTerm.term) !== Number(selectedTerm)
+    ? requestedTerm.term
+    : null;
+  const schemeStats = availableTerms.reduce((total, term) => ({
+    lessons: total.lessons + Number(term.lesson_count),
+    assessments: total.assessments + Number(term.assessment_count)
+  }), { lessons: 0, assessments: 0 });
+  const stats = await queryOne(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE lesson_type = 'teaching')::int AS teaching,
+            COUNT(*) FILTER (WHERE lesson_type = 'assessment')::int AS assessments,
+            COUNT(DISTINCT strand) FILTER (WHERE lesson_type = 'teaching')::int AS strand_count,
+            COUNT(DISTINCT sub_strand) FILTER (WHERE lesson_type = 'teaching')::int AS sub_strand_count
+     FROM curriculum_lessons
+     WHERE scheme_id = $1 AND term = $2`,
+    [selectedScheme.id, selectedTerm]
+  );
+  const allWeekOptions = selectedTerm ? await queryAll(
+    `SELECT lesson.week, COUNT(*)::int AS lesson_count,
+            COUNT(*) FILTER (WHERE lesson.lesson_type = 'assessment')::int AS assessment_count,
+            COUNT(completion.lesson_id)::int AS completed_count
+     FROM curriculum_lessons lesson
+     LEFT JOIN curriculum_lesson_completions completion
+       ON completion.scheme_id = lesson.scheme_id
+      AND completion.lesson_id = lesson.lesson_id
+      AND completion.user_id = $3
+     WHERE lesson.scheme_id = $1 AND lesson.term = $2
+     GROUP BY lesson.week
+     ORDER BY lesson.week`,
+    [selectedScheme.id, selectedTerm, req.session.user.id]
+  ) : [];
+  const weekProgress = resolveWeekProgress(allWeekOptions, isProgressTracked);
+  const weekOptions = weekProgress.weeks;
+  const unlockedWeeks = new Set(weekOptions.map(row => Number(row.week)));
+  const weekOverview = allWeekOptions.map(row => ({
+    ...row,
+    locked: isProgressTracked && !unlockedWeeks.has(Number(row.week)),
+    complete: !isProgressTracked || Number(row.completed_count) >= Number(row.lesson_count)
+  }));
+  const currentWeekData = weekProgress.currentWeek === null
+    ? null
+    : weekOptions.find(row => row.week === weekProgress.currentWeek) || null;
+  const weekParam = String(query.week || '');
+  const requestedWeek = Number.parseInt(weekParam, 10);
+  const requestedWeekExists = allWeekOptions.some(row => row.week === requestedWeek);
+  const requestedWeekAccessible = weekOptions.some(row => row.week === requestedWeek);
+  const selectedWeek = weekParam === 'all' || !weekParam ? null
+    : (requestedWeekAccessible ? requestedWeek : weekProgress.defaultWeek);
+  const lockedWeek = requestedWeekExists && !requestedWeekAccessible ? requestedWeek : null;
+
+  const conditions = ['lesson.scheme_id = $1', 'lesson.term = $2'];
+  const params = [selectedScheme.id, selectedTerm, req.session.user.id];
+  if (selectedWeek !== null) {
+    params.push(selectedWeek);
+    conditions.push(`lesson.week = $${params.length}`);
+  } else if (weekOptions.length) {
+    params.push(weekOptions[weekOptions.length - 1].week);
+    conditions.push(`lesson.week <= $${params.length}`);
+  }
+  if (selectedType !== 'all') {
+    params.push(selectedType);
+    conditions.push(`lesson.lesson_type = $${params.length}`);
+  }
+  if (search.length >= 2) {
+    params.push(search);
+    conditions.push(`lesson.search_vector @@ plainto_tsquery('english', $${params.length})`);
+  }
+  const lessonRows = await queryAll(
+    `SELECT lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
+            lesson.lesson_type, lesson.strand, lesson.sub_strand, lesson.outcomes,
+            lesson.key_questions, lesson.competencies, lesson.values_text,
+            lesson.learning_experiences, lesson.resources, lesson.assessment,
+            lesson.source_text, completion.completed_at
+     FROM curriculum_lessons lesson
+     LEFT JOIN curriculum_lesson_completions completion
+       ON completion.scheme_id = lesson.scheme_id
+      AND completion.lesson_id = lesson.lesson_id
+      AND completion.user_id = $3
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY lesson.week, lesson.lesson_no, lesson.lesson_id`,
+    params
+  );
+  // Three bullets at most, split at commas; only imported text is shown.
+  const lessons = lessonRows.map(lesson => ({
+    ...lesson,
+    experience_points: experiencePoints(lesson.learning_experiences)
+  }));
+  const requestedLesson = String(query.lesson || '');
+  const selectedLessonIndex = Math.max(0, lessons.findIndex(lesson => lesson.lesson_id === requestedLesson));
+  const selectedLesson = lessons[selectedLessonIndex] || null;
+  const lessonHref = (lesson) => {
+    if (!lesson) return null;
+    const searchParams = new URLSearchParams({
+      scheme: selectedScheme.id,
+      term: String(selectedTerm),
+      week: selectedWeek === null ? 'all' : String(selectedWeek),
+      type: selectedType
+    });
+    if (search) searchParams.set('q', search);
+    searchParams.set('lesson', lesson.lesson_id);
+    return `/curriculum/assistant?${searchParams.toString()}`;
+  };
+  const weekGroups = weekOverview
+    .filter(week => selectedWeek === null || Number(week.week) === selectedWeek)
+    .map(week => ({
+      ...week,
+      lessons: lessons.filter(lesson => Number(lesson.week) === Number(week.week))
+    }))
+    .filter(week => week.locked || week.lessons.length > 0);
+  const source = await queryOne(
+    `SELECT source.pdf_path, source.source_type, scheme.file_name
+     FROM curriculum_schemes scheme
+     JOIN curriculum_sources source ON source.id = scheme.source_id
+     WHERE scheme.id = $1`,
+    [selectedScheme.id]
+  );
+  const sourceCsvPath = source ? fullPdfPath(source) : '';
+  const uploadRoot = path.resolve(__dirname, '..', '..', 'uploads', 'curriculum') + path.sep;
+  const sourceCsvAvailable = CSV_UPLOAD_ROLES.includes(role)
+    && source?.source_type === 'school_scheme'
+    && Boolean(source.file_name)
+    && /^\/?uploads\/curriculum\/[^/]+\.csv$/i.test(String(source.pdf_path || '').replace(/\\/g, '/'))
+    && sourceCsvPath.startsWith(uploadRoot)
+    && fs.existsSync(sourceCsvPath);
+  const subjectApproval = canManageApproval
+    ? await queryOne(
+      `SELECT * FROM curriculum_approvals
+       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND withdrawn_at IS NULL
+       ORDER BY approved_at DESC LIMIT 1`,
+      [selectedScheme.grade, selectedScheme.subject]
+    )
+    : null;
+  const normalizedPath = String(source?.pdf_path || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  const sourceUrl = role === 'developer' && normalizedPath.startsWith('uploads/curriculum/')
+    ? `/${normalizedPath}`
+    : '';
+  const unlockedMessageWeek = Number.parseInt(query.unlockedWeek, 10);
+  const answer = search.length >= 2
+    ? (lessons.length
+      ? `Found ${lessons.length} matching lesson${lessons.length === 1 ? '' : 's'}; one is shown at a time.`
+      : 'No lessons matching the current filters use those words. Try a strand, outcome, activity, resource, or assessment term.')
+    : lessons.length
+      ? `${lessons.length} lesson${lessons.length === 1 ? '' : 's'} shown across ${weekGroups.filter(week => !week.locked).length} available week${weekGroups.filter(week => !week.locked).length === 1 ? '' : 's'}.`
+      : `No lessons are available for Term ${selectedTerm}${selectedWeek === null ? '' : `, Week ${selectedWeek}`}.`;
+
+  return {
+    title: 'Curriculum Assistant',
+    schemes,
+    subjectOptions,
+    grades: [...new Set(schemes.map(scheme => String(scheme.grade)))],
+    selectedScheme,
+    selectedGrade: String(selectedScheme.grade),
+    selectedSubject: selectedScheme.subject,
+    termCount: availableTerms.length,
+    schemeStats,
+    termOptions,
+    weekOptions,
+    weekOverview,
+    selectedTerm,
+    lockedTerm,
+    selectedWeek,
+    stats,
+    lessons,
+    selectedLesson,
+    lessonPosition: selectedLesson ? selectedLessonIndex + 1 : 0,
+    previousLessonUrl: selectedLessonIndex > 0 ? lessonHref(lessons[selectedLessonIndex - 1]) : null,
+    nextLessonUrl: selectedLessonIndex + 1 < lessons.length ? lessonHref(lessons[selectedLessonIndex + 1]) : null,
+    nextLessonId: lessons[selectedLessonIndex + 1] ? lessons[selectedLessonIndex + 1].lesson_id : null,
+    lessonUrl: lessonHref,
+    weekGroups,
+    isProgressTracked,
+    weekProgress,
+    currentWeekData,
+    lockedWeek,
+    progressMessage: query.completed === '1'
+      ? (Number.isInteger(unlockedMessageWeek)
+        ? `Week ${unlockedMessageWeek} is now open.`
+        : 'Lesson marked complete.')
+      : null,
+    search,
+    selectedType,
+    answer,
+    imported: Number.isInteger(imported) ? imported : null,
+    sourceUrl,
+    sourceCsvAvailable,
+    canUpload: role === 'developer',
+    canUploadCsv: CSV_UPLOAD_ROLES.includes(role),
+    canManageApproval,
+    canReviewPending,
+    subjectApproval,
+    flash_success: query.approved
+      ? 'Curriculum items approved successfully.'
+      : query.withdrawn
+        ? 'Curriculum approval withdrawn successfully.'
+        : null
+  };
+}
+
+/**
+ * GET /curriculum/assistant — browse approved schemes and reviewable pending schemes.
+ * The imported scheme is available to teaching roles without requiring a
+ * class or subject assignment; upload remains Developer-only.
+ */
+router.get('/assistant', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    res.render('curriculum/assistant.njk', await getCurriculumAssistantView(req));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const schemeId = req.params.schemeId;
+    const lessonId = req.params.lessonId;
+    const userId = req.session.user.id;
+    const lesson = await queryOne(
+      `SELECT lesson.lesson_id, lesson.term, lesson.week, scheme.status AS scheme_status
+       FROM curriculum_lessons lesson
+       JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
+       WHERE lesson.scheme_id = $1 AND lesson.lesson_id = $2`,
+      [schemeId, lessonId]
+    );
+    if (!lesson || lesson.scheme_status !== 'active') {
+      return res.status(404).render('error.njk', {
+        title: 'Lesson not found', code: 404,
+        message: 'This lesson is not available in the active curriculum.'
+      });
+    }
+    if (lesson.term !== 1) {
+      return res.status(403).render('error.njk', {
+        title: 'Term not open', code: 403,
+        message: 'Only Term 1 is open for completion right now.'
+      });
+    }
+
+    const firstIncomplete = await queryOne(
+      `SELECT lesson.week
+       FROM curriculum_lessons lesson
+       WHERE lesson.scheme_id = $1 AND lesson.term = $2
+         AND NOT EXISTS (
+           SELECT 1 FROM curriculum_lesson_completions completion
+           WHERE completion.user_id = $3
+             AND completion.scheme_id = lesson.scheme_id
+             AND completion.lesson_id = lesson.lesson_id
+         )
+       ORDER BY lesson.week, lesson.lesson_no
+       LIMIT 1`,
+      [schemeId, lesson.term, userId]
+    );
+    if (!isWeekUnlocked(lesson.week, firstIncomplete?.week ?? null)) {
+      return res.status(403).render('error.njk', {
+        title: 'Week is locked', code: 403,
+        message: `Complete all lessons in Week ${firstIncomplete.week} before completing lessons in a later week.`
+      });
+    }
+
+    await query(
+      `INSERT INTO curriculum_lesson_completions (user_id, scheme_id, lesson_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, scheme_id, lesson_id) DO NOTHING`,
+      [userId, schemeId, lessonId]
+    );
+
+    const nextIncomplete = await queryOne(
+      `SELECT lesson.lesson_id, lesson.week
+       FROM curriculum_lessons lesson
+       WHERE lesson.scheme_id = $1 AND lesson.term = $2
+         AND NOT EXISTS (
+           SELECT 1 FROM curriculum_lesson_completions completion
+           WHERE completion.user_id = $3
+             AND completion.scheme_id = lesson.scheme_id
+             AND completion.lesson_id = lesson.lesson_id
+         )
+       ORDER BY lesson.week, lesson.lesson_no
+       LIMIT 1`,
+      [schemeId, lesson.term, userId]
+    );
+    const unlockedParam = nextIncomplete && nextIncomplete.week > lesson.week
+      ? `&unlockedWeek=${nextIncomplete.week}`
+      : '';
+    const nextLessonParam = nextIncomplete
+      ? `&lesson=${encodeURIComponent(nextIncomplete.lesson_id)}`
+      : `&lesson=${encodeURIComponent(lessonId)}`;
+    const focusLessonId = nextIncomplete ? nextIncomplete.lesson_id : lessonId;
+    res.redirect(
+      `/curriculum/assistant?scheme=${encodeURIComponent(schemeId)}&term=1` +
+      `&week=all&completed=1${unlockedParam}${nextLessonParam}` +
+      `#lesson-${encodeURIComponent(focusLessonId)}`
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/chunks/search — KICD-only full-text retrieval.
+ * Chunks are visible only after a Head Teacher approves the grade/subject (RLS).
+ */
+router.get('/chunks/search', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    if (TEACHING_ROLES.includes(req.session.user.role)) {
+      return res.status(403).render('error.njk', {
+        title: 'Use the curriculum assistant', code: 403,
+        message: 'Search lessons in the Curriculum Assistant. It only includes weeks you have unlocked.'
+      });
+    }
+    const grade = parseInt(req.query.grade, 10);
+    const subject = String(req.query.subject || '').trim();
+    const q = String(req.query.q || '').trim();
+    if (!Number.isInteger(grade) || !subject || q.length < 3) {
+      return res.status(400).render('error.njk', {
+        title: 'Search terms missing', code: 400,
+        message: 'Provide a grade, subject and at least 3 characters to search KICD documents.'
+      });
+    }
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role)) {
+      const scope = await teacherScope(req.session.user.id);
+      const allowed = scope.some(row => Number(row.grade) === grade
+        && String(row.subject || '').toLowerCase() === subject.toLowerCase());
+      if (!allowed) return res.status(403).render('error.njk', {
+        title: 'Access Denied', code: 403,
+        message: 'You can search only curriculum for your assigned grades and subjects.'
+      });
+    }
+    const chunks = await queryAll(
+      `SELECT cc.grade, cc.subject, cc.page_no, cc.source_text
+       FROM curriculum_chunks cc
+       JOIN curriculum_sources cs ON cs.id = cc.source_id
+       WHERE cc.grade = $1 AND LOWER(cc.subject) = LOWER($2)
+         AND cs.status = 'approved' AND cs.verified_at IS NOT NULL
+         AND COALESCE(cs.archived, FALSE) = FALSE
+         AND cc.search_vector @@ plainto_tsquery('english', $3)
+       ORDER BY page_no ASC
+       LIMIT 10`,
+      [grade, subject, q]
+    );
+    res.render('curriculum/chunk-results.njk', {
+      title: 'KICD source search',
+      query: q, grade, subject, chunks
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/:sourceId/review
+ * Review screen: candidates shown with source text side by side.
+ * Accept/edit/reject each.
+ */
+router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async (req, res, next) => {
+  try {
+    const sourceId = req.params.sourceId;
+    const source = await queryOne(
+      `SELECT cs.*, p.full_name as uploader_name
+       FROM curriculum_sources cs
+       LEFT JOIN profiles p ON cs.uploaded_by = p.id
+       WHERE cs.id = $1`,
+      [sourceId]
+    );
+
+    if (!source) {
+      return res.status(404).render('error.njk', { title: 'Not Found', message: 'Curriculum source not found.' });
+    }
+
+    const scheme = source.source_type === 'school_scheme'
+      ? await queryOne(
+        `SELECT id, title, status, file_name, year
+         FROM curriculum_schemes WHERE source_id = $1`,
+        [sourceId]
+      )
+      : null;
+    if (source.source_type === 'school_scheme' && !scheme) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found', code: 404, message: 'Imported curriculum scheme not found.'
+      });
+    }
+    const schemeLessons = scheme
+      ? await queryAll(
+        `SELECT lesson_id, term, week, lesson_no, lesson_type, strand, sub_strand,
+                outcomes, key_questions, competencies, values_text, learning_experiences,
+                resources, assessment
+         FROM curriculum_lessons
+         WHERE scheme_id = $1
+         ORDER BY term, week, lesson_no, lesson_id`,
+        [scheme.id]
+      )
+      : [];
+    const nextBatchSource = source.source_type === 'school_scheme'
+      && source.status === 'approved'
+      && VERIFY_ROLES.includes(req.session.user.role)
+      ? await queryOne(
+        `SELECT next_source.id, next_source.grade, next_source.subject
+         FROM curriculum_sources next_source
+         JOIN curriculum_schemes next_scheme ON next_scheme.source_id = next_source.id
+         WHERE next_source.grade = $1
+           AND next_source.year = $2
+           AND next_source.pdf_path = $3
+           AND next_source.subject > $4
+           AND next_source.source_type = 'school_scheme'
+           AND next_source.status IN ('pending', 'approved')
+           AND next_scheme.status IN ('pending_approval', 'active')
+         ORDER BY next_source.subject
+         LIMIT 1`,
+        [source.grade, source.year, source.pdf_path, source.subject]
+      )
+      : null;
+
+    // Filters: status and type. Paginated at 25 rows.
+    const statusFilter = ['pending', 'accepted', 'rejected'].includes(req.query.status) ? req.query.status : '';
+    const typeFilter = ['strand', 'sub_strand', 'outcome', 'suggested_assessment'].includes(req.query.type) ? req.query.type : '';
+    const sourceLink = source.source_type === 'school_scheme'
+      ? (REVIEW_ROLES.includes(req.session.user.role) ? `/curriculum/${sourceId}/file` : '')
+      : (REVIEW_ROLES.includes(req.session.user.role)
+        ? `/curriculum/${sourceId}/pdf`
+        : (TEACHING_ROLES.includes(req.session.user.role)
+          ? ''
+          : `/uploads/${String(source.pdf_path || '').replace(/^\//, '')}`));
+
+    const clauses = ['cc.source_id = $1'];
+    const params = [sourceId];
+    if (statusFilter) { params.push(statusFilter); clauses.push(`cc.status = $${params.length}`); }
+    if (typeFilter) { params.push(typeFilter); clauses.push(`cc.proposed_type = $${params.length}`); }
+
+    // Counts for the summary strip (unfiltered, so the reviewer sees totals)
+    const counts = await queryOne(
+      `SELECT COUNT(*) FILTER (WHERE status = 'pending') AS pending,
+              COUNT(*) FILTER (WHERE status = 'accepted') AS accepted,
+              COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
+              COUNT(*) AS total
+       FROM curriculum_candidates WHERE source_id = $1`,
+      [sourceId]
+    );
+
+    const totalRow = await queryOne(
+      `SELECT COUNT(*)::int AS total FROM curriculum_candidates cc WHERE ${clauses.join(' AND ')}`,
+      params
+    );
+
+    // The whole tree is shown on one screen so reviewers can see hierarchy and
+    // source text together; no pagination.
+    const candidates = await queryAll(
+      `SELECT cc.*, p.full_name as reviewer_name
+       FROM curriculum_candidates cc
+       LEFT JOIN profiles p ON cc.reviewed_by = p.id
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY cc.page_no ASC,
+                CASE cc.proposed_type WHEN 'strand' THEN 1 WHEN 'sub_strand' THEN 2 ELSE 3 END,
+                cc.node_number NULLS LAST, cc.created_at ASC, cc.id ASC`,
+      params
+    );
+
+    // Get current approved items for this grade + subject to show as potential parents
+    const existingStrands = await queryAll(
+      `SELECT id, item_text, item_type FROM curriculum_items
+       WHERE grade = $1 AND subject = $2 AND item_type IN ('strand', 'sub_strand') AND superseded_at IS NULL
+       ORDER BY item_type DESC, item_text ASC`,
+      [source.grade, source.subject]
+    );
+
+    res.render('curriculum/review.njk', {
+      title: `Review Curriculum - Grade ${source.grade} ${source.subject}`,
+      source,
+      scheme,
+      schemeLessons,
+      nextBatchSource,
+      candidates,
+      counts,
+      existingStrands,
+      statusFilter,
+      typeFilter,
+      totalCandidates: totalRow?.total || 0,
+      sourceLink,
+      canReview: APPROVE_ROLES.includes(req.session.user.role),
+      canApproveSource: VERIFY_ROLES.includes(req.session.user.role)
+        && source.uploaded_by !== req.session.user.id && source.status !== 'approved',
+      flash_success: req.query.extracted ? `Extracted ${req.query.extracted} candidates.` : req.query.success,
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/:sourceId/approve-source
+ * Only the Head Teacher or Developer releases a design to teachers. The
+ * approver and time are recorded; no script may approve a source.
+ */
+router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLES), async (req, res, next) => {
+  try {
+    const existing = await queryOne(`SELECT id, uploaded_by, grade, subject, source_type FROM curriculum_sources WHERE id = $1`,
+      [req.params.sourceId]);
+    if (!existing) {
+      return res.status(404).render('error.njk', { title: 'Not Found', code: 404,
+        message: 'Pending curriculum source not found.' });
+    }
+    // DEC-049: the verifier can never be the author/uploader.
+    if (existing.uploaded_by === req.session.user.id) {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied', code: 403,
+        message: 'You cannot verify your own upload. Another Head Teacher, Senior Teacher or Deputy must verify it.'
+      });
+    }
+    const source = await transaction(async client => {
+      const updated = await client.query(
+        `UPDATE curriculum_sources
+         SET status = 'approved', approved_by = $2, approved_at = NOW(),
+             verified_by = $2, verified_at = NOW(), updated_at = NOW(), approval_origin = $3
+         WHERE id = $1 AND status = 'pending'
+         RETURNING id, grade, subject, status, source_type, approval_origin`,
+        [req.params.sourceId, req.session.user.id, approvalOriginFor(req.session.user)]
+      );
+      if (!updated.rows.length) return null;
+      const approvedSource = updated.rows[0];
+      if (approvedSource.source_type === 'school_scheme') {
+        const approvedScheme = await approveImportedCurriculumScheme(
+          client, approvedSource.id, req.session.user.id, approvalOriginFor(req.session.user)
+        );
+        if (!approvedScheme) throw new Error('The pending curriculum scheme could not be activated.');
+      }
+      return approvedSource;
+    });
+    if (!source) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found', code: 404,
+        message: 'Pending curriculum source not found. It may already have been approved.'
+      });
+    }
+    await logAudit(req.session.user.id, 'VERIFY_CURRICULUM_SOURCE', 'curriculum_sources', source.id,
+      { status: 'pending' }, { status: 'approved', grade: source.grade, subject: source.subject });
+    const message = source.source_type === 'school_scheme'
+      ? `Grade ${source.grade} ${source.subject} curriculum approved and released to teaching staff.`
+      : `Grade ${source.grade} ${source.subject} curriculum design verified and released to teachers.`;
+    await notifyRoles(PROGRESS_ROLES, 'curriculum', message);
+    if (req.body.from === 'list') {
+      return res.redirect('/curriculum?flash=approved');
+    }
+    res.redirect(`/curriculum/${source.id}/review?success=` + encodeURIComponent(message));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/:sourceId/reject-source
+ * Reject a pending design from the list. Mirrors approve-source governance:
+ * the uploader can never decide on their own design.
+ */
+router.post('/:sourceId/reject-source', requireAuth, requireRole(...VERIFY_ROLES), async (req, res, next) => {
+  try {
+    const existing = await queryOne(
+      `SELECT id, uploaded_by, grade, subject, status FROM curriculum_sources WHERE id = $1`,
+      [req.params.sourceId]
+    );
+    if (!existing) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found', code: 404, message: 'Pending curriculum source not found.'
+      });
+    }
+    if (existing.uploaded_by === req.session.user.id) {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied', code: 403,
+        message: 'You cannot reject your own upload. Another verifier must decide on it.'
+      });
+    }
+    const source = await queryOne(
+      `UPDATE curriculum_sources
+       SET status = 'rejected', verified_by = $2, verified_at = NOW(), updated_at = NOW()
+       WHERE id = $1 AND status = 'pending'
+       RETURNING id, grade, subject`,
+      [req.params.sourceId, req.session.user.id]
+    );
+    if (!source) {
+      return res.status(409).render('error.njk', {
+        title: 'Decision already made', code: 409,
+        message: 'This design is no longer pending approval.'
+      });
+    }
+    await logAudit(req.session.user.id, 'REJECT_CURRICULUM_SOURCE', 'curriculum_sources', source.id,
+      { status: 'pending' }, { status: 'rejected', grade: source.grade, subject: source.subject });
+    await createNotification(existing.uploaded_by, 'curriculum',
+      `Grade ${source.grade} ${source.subject} curriculum design was returned for changes.`);
+    res.redirect('/curriculum?flash=rejected');
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/candidates/bulk
+ * Bulk accept or reject selected pending candidates, in one transaction.
+ */
+router.post('/candidates/bulk', requireAuth, requireRole('developer', 'head_teacher'), async (req, res, next) => {
+  try {
+    const action = req.body.action;
+    const ids = [].concat(req.body.candidate_ids || []).filter(Boolean);
+    const sourceId = req.body.source_id;
+
+    if (!['accept', 'reject'].includes(action) || ids.length === 0) {
+      return res.redirect(`/curriculum/${sourceId}/review?error=` + encodeURIComponent('Select at least one candidate and a bulk action.'));
+    }
+    // Explicit acknowledgement of the exact number being accepted.
+    if (req.body.confirm !== 'yes' || parseInt(req.body.confirm_count, 10) !== ids.length) {
+      return res.redirect(`/curriculum/${sourceId}/review?error=` + encodeURIComponent(
+        `Confirm the exact count (${ids.length}) before applying a bulk action.`));
+    }
+
+    const placeholders = ids.map((_, i) => `$${i + 1}`).join(',');
+    const rows = await queryAll(
+      `SELECT cc.*, cs.grade, cs.subject
+       FROM curriculum_candidates cc
+       JOIN curriculum_sources cs ON cc.source_id = cs.id
+       WHERE cc.id IN (${placeholders}) AND cc.status = 'pending'
+       ORDER BY cc.page_no ASC,
+                CASE cc.proposed_type WHEN 'strand' THEN 1 WHEN 'sub_strand' THEN 2 ELSE 3 END,
+                cc.created_at ASC, cc.id ASC`,
+      ids
+    );
+
+    let changed = 0;
+    await transaction(async (client) => {
+      let activeStrandId = null;
+      let activeSubStrandId = null;
+      for (const candidate of rows) {
+        if (action === 'reject') {
+          await client.query(
+            `UPDATE curriculum_candidates
+             SET status = 'rejected', reviewed_by = $1, reviewed_at = NOW(), updated_at = NOW()
+             WHERE id = $2`,
+            [req.session.user.id, candidate.id]
+          );
+        } else {
+          let parentId = null;
+          if (candidate.proposed_type === 'sub_strand') {
+            parentId = activeStrandId || await resolveParentId(client, candidate);
+          } else if (candidate.proposed_type === 'outcome' || candidate.proposed_type === 'suggested_assessment') {
+            parentId = activeSubStrandId || await resolveParentId(client, candidate);
+          }
+          const inserted = await client.query(
+            `INSERT INTO curriculum_items
+             (source_id, grade, subject, item_type, parent_id, item_text, source_page,
+              source_text, key_inquiry_questions, suggested_assessment, learning_resources,
+              extra_field_pages, page_range, extraction_version)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+            [candidate.source_id, candidate.grade, candidate.subject, candidate.proposed_type, parentId, candidate.proposed_text,
+              candidate.page_no, candidate.source_text, serializeLines(candidate.key_inquiry_questions),
+              serializeLines(candidate.suggested_assessment), serializeLines(candidate.learning_resources),
+              serializePageMap(candidate.extra_field_pages), candidate.page_range, 'dec061']
+          );
+          if (candidate.proposed_type === 'strand') activeStrandId = inserted.rows[0].id;
+          if (candidate.proposed_type === 'sub_strand') activeSubStrandId = inserted.rows[0].id;
+          await client.query(
+            `UPDATE curriculum_candidates
+             SET status = 'accepted', reviewed_by = $1, reviewed_at = NOW(), updated_at = NOW()
+             WHERE id = $2`,
+            [req.session.user.id, candidate.id]
+          );
+        }
+        changed += 1;
+      }
+    });
+
+    await logAudit(req.session.user.id, `bulk_${action}`, 'curriculum_candidates', null, null, {
+      source_id: sourceId, count: changed
+    });
+
+    res.redirect(`/curriculum/${sourceId}/review?success=` + encodeURIComponent(`${changed} candidate(s) ${action === 'accept' ? 'accepted' : 'rejected'}.`));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/candidates/:id/accept
+ * Accept candidate into curriculum_items. Accepts edited proposed_text or parent_id.
+ */
+router.post('/candidates/:id/accept', requireAuth, requireRole('developer', 'head_teacher'), async (req, res, next) => {
+  try {
+    const candidateId = req.params.id;
+    const candidate = await queryOne(
+      `SELECT cc.*, cs.grade, cs.subject
+       FROM curriculum_candidates cc
+       JOIN curriculum_sources cs ON cc.source_id = cs.id
+       WHERE cc.id = $1`,
+      [candidateId]
+    );
+
+    if (!candidate) {
+      return res.status(404).json({ error: 'Candidate not found.' });
+    }
+
+    const itemText = (req.body.item_text || candidate.proposed_text || '').trim();
+    const itemType = (req.body.item_type || candidate.proposed_type).trim();
+    const parentId = req.body.parent_id || null;
+    const expectedParentType = itemType === 'sub_strand' ? 'strand' :
+      (itemType === 'outcome' || itemType === 'suggested_assessment' ? 'sub_strand' : null);
+
+    if (!['strand', 'sub_strand', 'outcome', 'suggested_assessment'].includes(itemType)) {
+      return res.status(400).json({ error: 'Invalid curriculum item type.' });
+    }
+    if (parentId) {
+      const validParent = expectedParentType && await queryOne(
+        `SELECT id FROM curriculum_items
+         WHERE id = $1 AND grade = $2 AND LOWER(subject) = LOWER($3) AND item_type = $4 AND superseded_at IS NULL`,
+        [parentId, candidate.grade, candidate.subject, expectedParentType]);
+      if (!validParent) return res.status(400).json({ error: 'Choose a parent from the same grade and subject hierarchy.' });
+    }
+
+    if (!itemText) {
+      return res.status(400).json({ error: 'Item text cannot be empty.' });
+    }
+
+    await transaction(async (client) => {
+      // Acceptance adds the item to the reviewable curriculum registry.
+      // Subject approval is a separate Head Teacher/Developer action.
+      const linkedParentId = parentId || await resolveParentId(client, candidate);
+      const itemRes = await client.query(
+        `INSERT INTO curriculum_items
+         (source_id, grade, subject, item_type, parent_id, item_text, source_page,
+          source_text, key_inquiry_questions, suggested_assessment, learning_resources,
+          extra_field_pages, page_range, extraction_version)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+         RETURNING id`,
+        [candidate.source_id, candidate.grade, candidate.subject, itemType, linkedParentId, itemText, candidate.page_no,
+          candidate.source_text, serializeLines(candidate.key_inquiry_questions),
+          serializeLines(candidate.suggested_assessment), serializeLines(candidate.learning_resources),
+          serializePageMap(candidate.extra_field_pages), candidate.page_range, 'dec061']
+      );
+
+      // Update candidate status
+      await client.query(
+        `UPDATE curriculum_candidates
+         SET status = 'accepted', proposed_text = $1, reviewed_by = $2, reviewed_at = NOW(), updated_at = NOW()
+         WHERE id = $3`,
+        [itemText, req.session.user.id, candidateId]
+      );
+    });
+
+    await logAudit(req.session.user.id, 'accept', 'curriculum_candidates', candidateId, candidate, {
+      status: 'accepted',
+      item_text: itemText
+    });
+
+    if (req.headers.accept && req.headers.accept.includes('application/json')) {
+      return res.json({ success: true, message: 'Candidate accepted into curriculum.' });
+    }
+    res.redirect(`/curriculum/${candidate.source_id}/review?success=` + encodeURIComponent('Item accepted.'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/candidates/:id/reject
+ * Reject candidate.
+ */
+router.post('/candidates/:id/reject', requireAuth, requireRole('developer', 'head_teacher'), async (req, res, next) => {
+  try {
+    const candidateId = req.params.id;
+    const candidate = await queryOne(`SELECT * FROM curriculum_candidates WHERE id = $1`, [candidateId]);
+    if (!candidate) {
+      return res.status(404).json({ error: 'Candidate not found.' });
+    }
+
+    await query(
+      `UPDATE curriculum_candidates
+       SET status = 'rejected', reviewed_by = $1, reviewed_at = NOW(), updated_at = NOW()
+       WHERE id = $2`,
+      [req.session.user.id, candidateId]
+    );
+
+    await logAudit(req.session.user.id, 'reject', 'curriculum_candidates', candidateId, candidate, {
+      status: 'rejected'
+    });
+
+    if (req.headers.accept && req.headers.accept.includes('application/json')) {
+      return res.json({ success: true, message: 'Candidate rejected.' });
+    }
+    res.redirect(`/curriculum/${candidate.source_id}/review?success=` + encodeURIComponent('Candidate rejected.'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/:grade/:subject/approve
+ * Approve all pending items for grade+subject. Developer, HT. Record who and when.
+ */
+router.post('/:grade/:subject/approve', requireAuth, requireRole('developer', 'head_teacher'), async (req, res, next) => {
+  try {
+    const grade = parseInt(req.params.grade, 10);
+    const subject = req.params.subject;
+
+    const result = await transaction(async client => {
+      const updated = await client.query(
+        `UPDATE curriculum_items
+         SET approved_by = $1, approved_at = NOW(), approval_origin = $4, updated_at = NOW()
+         WHERE grade = $2 AND LOWER(subject) = LOWER($3) AND superseded_at IS NULL
+         RETURNING id`,
+        [req.session.user.id, grade, subject, approvalOriginFor(req.session.user)]);
+      if (!updated.rowCount) return updated;
+      await client.query(
+        `INSERT INTO curriculum_approvals (grade, subject, approved_by, approved_at, withdrawn_at, updated_at)
+         VALUES ($1, $2, $3, NOW(), NULL, NOW())
+         ON CONFLICT (grade, subject) DO UPDATE
+         SET approved_by = EXCLUDED.approved_by, approved_at = EXCLUDED.approved_at,
+             withdrawn_at = NULL, updated_at = NOW()`,
+        [grade, subject, req.session.user.id]);
+      return updated;
+    });
+
+    await logAudit(req.session.user.id, 'approve_curriculum_subject', 'curriculum_items', null, null, {
+      grade,
+      subject,
+      approved_count: result.rowCount
+    });
+
+    res.redirect(`/curriculum/items?grade=${grade}&subject=${encodeURIComponent(subject)}&approved=1`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:grade/:subject/withdraw-approval', requireAuth, requireRole('developer', 'head_teacher'), async (req, res, next) => {
+  try {
+    const grade = parseInt(req.params.grade, 10);
+    const subject = req.params.subject;
+    await transaction(async (client) => {
+      await client.query(
+        `UPDATE curriculum_items
+         SET approved_by = NULL, approved_at = NULL, updated_at = NOW()
+         WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND superseded_at IS NULL`, [grade, subject]);
+      await client.query(
+        `UPDATE curriculum_approvals SET withdrawn_at = NOW(), updated_at = NOW()
+         WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND withdrawn_at IS NULL`, [grade, subject]);
+    });
+    await logAudit(req.session.user.id, 'withdraw_curriculum_approval', 'curriculum_approvals', null, null, { grade, subject });
+    res.redirect(`/curriculum/items?grade=${grade}&subject=${encodeURIComponent(subject)}&withdrawn=1`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/items
+ * Show the active week-by-week lesson view; retain the approved-items list as a fallback.
+ */
+router.get('/items', requireAuth, async (req, res, next) => {
+  try {
+    const role = req.session.user.role;
+    if (['secretary', 'accountant', 'learner', 'parent'].includes(role)) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You do not have Phase 2 academic access.', code: 403 });
+    }
+    const grade = req.query.grade ? parseInt(req.query.grade, 10) : null;
+    const subject = req.query.subject ? req.query.subject.trim() : null;
+    if (PROGRESS_ROLES.includes(role)) {
+      const activeScheme = await queryOne(
+        `SELECT id FROM curriculum_schemes
+         WHERE status = 'active'
+           AND ($1::int IS NULL OR grade = $1)
+           AND ($2::text IS NULL OR LOWER(subject) = LOWER($2))
+         ORDER BY grade, subject, year DESC
+         LIMIT 1`,
+        [Number.isInteger(grade) && grade > 0 ? grade : null, subject || null]
+      );
+      if (activeScheme) {
+        const assistantQuery = {
+          ...req.query,
+          scheme: activeScheme.id,
+          term: req.query.term || '1'
+        };
+        return res.render('curriculum/assistant.njk', await getCurriculumAssistantView(req, assistantQuery));
+      }
+    }
+
+    let sql = `
+      SELECT ci.*, p.full_name as approver_name, parent.item_text as parent_text
+      FROM curriculum_items ci
+      LEFT JOIN profiles p ON ci.approved_by = p.id
+      LEFT JOIN curriculum_items parent ON ci.parent_id = parent.id
+      WHERE ci.archived = FALSE
+    `;
+    const params = [];
+
+    if (grade) {
+      params.push(grade);
+      sql += ` AND ci.grade = $${params.length}`;
+    }
+    if (subject) {
+      params.push(subject);
+      sql += ` AND LOWER(ci.subject) = LOWER($${params.length})`;
+    }
+
+    if (!['developer', 'head_teacher'].includes(req.session.user.role)) {
+      sql += ' AND ci.approved_at IS NOT NULL AND ci.superseded_at IS NULL';
+    }
+
+    sql += ` ORDER BY ci.grade ASC, ci.subject ASC, 
+             CASE ci.item_type WHEN 'strand' THEN 1 WHEN 'sub_strand' THEN 2 WHEN 'outcome' THEN 3 ELSE 4 END, 
+             ci.item_text ASC`;
+
+    const items = await queryAll(sql, params);
+    const subjects = await queryAll(`SELECT DISTINCT subject FROM curriculum_items ORDER BY subject ASC`);
+    const grades = await queryAll(`SELECT DISTINCT grade FROM curriculum_items ORDER BY grade ASC`);
+    const subjectApproval = grade && subject
+      ? await queryOne(`SELECT * FROM curriculum_approvals WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND withdrawn_at IS NULL ORDER BY approved_at DESC LIMIT 1`, [grade, subject])
+      : null;
+
+    res.render('curriculum/items.njk', {
+      title: 'Approved Curriculum Items',
+      items,
+      subjects: subjects.map(s => s.subject),
+      grades: grades.map(g => g.grade),
+      selectedGrade: grade,
+      selectedSubject: subject,
+      subjectApproval,
+      flash_success: req.query.approved ? 'Curriculum items approved successfully.' : req.query.success,
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/ratings/:classId/:subjectId
+ * Rate learners per sub-strand. Teacher, Head Teacher, Developer.
+ */
+router.get('/ratings/:classId/:subjectId', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'developer'), async (req, res, next) => {
+  try {
+    const { classId, subjectId } = req.params;
+    const term = parseInt(req.query.term, 10) || 1;
+    const year = parseInt(req.query.year, 10) || getCurrentSchoolYear();
+
+    const targetClass = await queryOne(`SELECT * FROM classes WHERE id = $1`, [classId]);
+    const targetSubject = await queryOne(`SELECT * FROM subjects WHERE id = $1`, [subjectId]);
+
+    if (!targetClass || !targetSubject) {
+      return res.status(404).render('error.njk', { title: 'Not Found', message: 'Class or Subject not found.' });
+    }
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role) && !await hasTeachingAssignment(req.session.user.id, classId, subjectId)) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can rate only your assigned class and subject.', code: 403 });
+    }
+
+    // Get sub-strands for this grade and subject
+    const subStrands = await queryAll(
+      `SELECT * FROM curriculum_items
+       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND item_type = 'sub_strand' AND approved_at IS NOT NULL AND superseded_at IS NULL
+       ORDER BY item_text ASC`,
+      [targetClass.grade, targetSubject.name]
+    );
+
+    // Get learners in class
+    const learners = await queryAll(
+      `SELECT id, admission_no, full_name
+       FROM learners
+       WHERE class_id = $1 AND status = 'active'
+       ORDER BY admission_no ASC`,
+      [classId]
+    );
+
+    // Get existing ratings for this class, subject, term, year
+    const existingRatings = await queryAll(
+      `SELECT learner_id, sub_strand_id, rating
+       FROM ratings
+       WHERE class_id = $1 AND term = $2 AND year = $3`,
+      [classId, term, year]
+    );
+
+    // Map: learner_id + '_' + sub_strand_id -> rating
+    const ratingMap = {};
+    existingRatings.forEach(r => {
+      ratingMap[`${r.learner_id}_${r.sub_strand_id}`] = r.rating;
+    });
+
+    res.render('curriculum/ratings.njk', {
+      title: `Sub-strand Ratings: ${targetClass.name} - ${targetSubject.name}`,
+      targetClass,
+      targetSubject,
+      term,
+      year,
+      learners,
+      subStrands,
+      ratingMap,
+      flash_success: req.query.success,
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/ratings
+ * Save ratings (whole class at once). Exceeds/Meets/Approaching/Not yet.
+ */
+router.post('/ratings', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'developer'), async (req, res, next) => {
+  try {
+    const { class_id, subject_id } = req.body;
+    const term = parseInt(req.body.term, 10) || 1;
+    const year = parseInt(req.body.year, 10) || getCurrentSchoolYear();
+
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role) && !await hasTeachingAssignment(req.session.user.id, class_id, subject_id)) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can rate only your assigned class and subject.', code: 403 });
+    }
+
+    // Body keys: rating_{learnerId}_{subStrandId}
+    const ratingsToSave = [];
+    for (const [key, val] of Object.entries(req.body)) {
+      if (key.startsWith('rating_') && val && ['exceeds', 'meets', 'approaching', 'not_yet'].includes(val)) {
+        const parts = key.replace('rating_', '').split('_');
+        if (parts.length === 2) {
+          const [learnerId, subStrandId] = parts;
+          ratingsToSave.push({ learnerId, subStrandId, rating: val });
+        }
+      }
+    }
+
+    if (ratingsToSave.length) {
+      const learnerIds = ratingsToSave.map(item => item.learnerId);
+      const subStrandIds = ratingsToSave.map(item => item.subStrandId);
+      const validRows = await queryAll(
+        `SELECT input.learner_id, input.sub_strand_id
+         FROM unnest($1::uuid[], $2::uuid[]) AS input(learner_id, sub_strand_id)
+         JOIN learners l ON l.id = input.learner_id AND l.class_id = $3 AND l.status = 'active'
+         JOIN classes c ON c.id = $3
+         JOIN subjects s ON s.id = $4
+         JOIN curriculum_items ci ON ci.id = input.sub_strand_id AND ci.grade = c.grade
+          AND LOWER(ci.subject) = LOWER(s.name) AND ci.item_type = 'sub_strand' AND ci.approved_at IS NOT NULL AND ci.superseded_at IS NULL`,
+        [learnerIds, subStrandIds, class_id, subject_id]
+      );
+      if (validRows.length !== ratingsToSave.length) {
+        return res.status(400).render('error.njk', { title: 'Invalid Rating', message: 'Ratings must match active learners and approved sub-strands for the selected class and subject.', code: 400 });
+      }
+    }
+
+    if (ratingsToSave.length > 0) {
+      await transaction(async (client) => {
+        for (const item of ratingsToSave) {
+          await client.query(
+            `INSERT INTO ratings (learner_id, sub_strand_id, class_id, term, year, rating, rated_by, rated_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+             ON CONFLICT (learner_id, sub_strand_id, term, year)
+             DO UPDATE SET rating = EXCLUDED.rating, rated_by = EXCLUDED.rated_by, rated_at = NOW(), updated_at = NOW()`,
+            [item.learnerId, item.subStrandId, class_id, term, year, item.rating, req.session.user.id]
+          );
+        }
+      });
+
+      await logAudit(req.session.user.id, 'save_ratings', 'ratings', class_id, null, {
+        count: ratingsToSave.length,
+        class_id,
+        term,
+        year
+      });
+    }
+
+    res.redirect(`/curriculum/ratings/${class_id}/${subject_id}?term=${term}&year=${year}&success=` + encodeURIComponent('Ratings updated successfully.'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/coverage/:classId
+ * Coverage per subject. Teacher marks sub-strands covered.
+ */
+router.get('/coverage/:classId', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'developer', 'deputy', 'director'), async (req, res, next) => {
+  try {
+    const { classId } = req.params;
+    const targetClass = await queryOne(`SELECT * FROM classes WHERE id = $1`, [classId]);
+    if (!targetClass) {
+      return res.status(404).render('error.njk', { title: 'Not Found', message: 'Class not found.' });
+    }
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role)
+        && !await canAccessClass(req.session.user.id, classId)) {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied', code: 403,
+        message: 'You can view coverage only for classes you teach or lead.'
+      });
+    }
+
+    // Get subjects taught in this class
+    const subjects = await queryAll(
+      `SELECT DISTINCT s.id, s.name, s.code
+       FROM subjects s
+       JOIN class_subjects cs ON cs.subject_id = s.id
+       WHERE cs.class_id = $1 AND ($2::uuid IS NULL OR cs.teacher_id = $2)
+       ORDER BY s.name ASC`,
+      [classId, ['teacher', 'senior_teacher'].includes(req.session.user.role) ? req.session.user.id : null]
+    );
+
+    const selectedSubjectId = req.query.subject_id || (subjects[0] ? subjects[0].id : null);
+    let selectedSubject = null;
+    let subStrands = [];
+    let coverageEntries = [];
+
+    if (selectedSubjectId) {
+      selectedSubject = subjects.find(s => s.id === selectedSubjectId) || null;
+      if (selectedSubject) {
+        subStrands = await queryAll(
+          `SELECT ci.*, parent.item_text as strand_text
+           FROM curriculum_items ci
+           LEFT JOIN curriculum_items parent ON ci.parent_id = parent.id
+           WHERE ci.grade = $1 AND LOWER(ci.subject) = LOWER($2) AND ci.item_type = 'sub_strand' AND ci.approved_at IS NOT NULL AND ci.superseded_at IS NULL
+           ORDER BY ci.item_text ASC`,
+          [targetClass.grade, selectedSubject.name]
+        );
+
+        coverageEntries = await queryAll(
+          `SELECT ce.*, p.full_name as teacher_name
+           FROM coverage_entries ce
+           LEFT JOIN profiles p ON ce.teacher_id = p.id
+           WHERE ce.class_id = $1 AND EXISTS (
+             SELECT 1 FROM curriculum_items ci WHERE ci.id = ce.sub_strand_id AND LOWER(ci.subject) = LOWER($2) AND ci.approved_at IS NOT NULL AND ci.superseded_at IS NULL
+           )`,
+          [classId, selectedSubject.name]
+        );
+      }
+    }
+
+    const coverageMap = {};
+    coverageEntries.forEach(c => {
+      coverageMap[c.sub_strand_id] = c;
+    });
+
+    res.render('curriculum/coverage.njk', {
+      title: `Curriculum Coverage: ${targetClass.name}`,
+      targetClass,
+      subjects,
+      selectedSubject,
+      selectedSubjectId,
+      subStrands,
+      coverageMap,
+      flash_success: req.query.success,
+      flash_error: req.query.error
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /curriculum/coverage
+ * Record coverage with date.
+ */
+router.post('/coverage', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'developer'), async (req, res, next) => {
+  try {
+    const { class_id, subject_id, sub_strand_id, covered_on } = req.body;
+    const dateVal = covered_on || new Date().toISOString().split('T')[0];
+
+    if (!class_id || !sub_strand_id) {
+      return res.redirect(`/curriculum/coverage/${class_id}?error=` + encodeURIComponent('Missing required fields.'));
+    }
+
+    const target = await queryOne(
+      `SELECT c.grade, s.id AS subject_id, ci.subject
+       FROM classes c
+       JOIN curriculum_items ci ON ci.id = $2
+       JOIN subjects s ON LOWER(s.name) = LOWER(ci.subject)
+       WHERE c.id = $1 AND c.grade = ci.grade AND ci.item_type = 'sub_strand' AND ci.approved_at IS NOT NULL AND ci.superseded_at IS NULL`,
+      [class_id, sub_strand_id]
+    );
+    if (!target || String(target.subject_id) !== String(subject_id) ||
+        (['teacher', 'senior_teacher'].includes(req.session.user.role) && !await hasTeachingAssignment(req.session.user.id, class_id, subject_id))) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'Coverage can be recorded only for an assigned class and approved subject curriculum.', code: 403 });
+    }
+
+    await query(
+      `INSERT INTO coverage_entries (class_id, sub_strand_id, teacher_id, covered_on)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (class_id, sub_strand_id, teacher_id)
+       DO UPDATE SET covered_on = EXCLUDED.covered_on`,
+      [class_id, sub_strand_id, req.session.user.id, dateVal]
+    );
+
+    await logAudit(req.session.user.id, 'record_coverage', 'coverage_entries', sub_strand_id, null, {
+      class_id,
+      sub_strand_id,
+      covered_on: dateVal
+    });
+
+    res.redirect(`/curriculum/coverage/${class_id}?subject_id=${subject_id}&success=` + encodeURIComponent('Coverage saved.'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /curriculum/dashboard
+ * Head Teacher dashboard. Coverage is derived from actual curriculum progress:
+ * confirmed scheme weeks and completed lessons, per class and subject. Where a
+ * design or scheme has not been released the row shows "Awaiting approval"
+ * instead of a fabricated percentage. Teacher and behind-schedule sections
+ * use the same real sources.
+ */
+router.get('/dashboard', requireAuth, requireRole('head_teacher', 'developer', 'director', 'deputy'), async (req, res, next) => {
+  try {
+    // Approved curriculum catalogue (kept as the reference baseline).
+    const totals = await queryOne(
+      `SELECT
+        COUNT(*) AS total_items,
+        COUNT(CASE WHEN item_type = 'strand' THEN 1 END) AS total_strands,
+        COUNT(CASE WHEN item_type = 'sub_strand' THEN 1 END) AS total_sub_strands,
+        COUNT(CASE WHEN item_type = 'outcome' THEN 1 END) AS total_outcomes
+       FROM curriculum_items WHERE superseded_at IS NULL AND approved_at IS NOT NULL`
+    );
+
+    // Confirmed scheme weeks per grade/subject, from approved schemes of work.
+    const classSubjects = await queryAll(
+      `SELECT
+         c.id AS class_id,
+         c.name AS class_name,
+         c.grade,
+         s.id AS subject_id,
+         s.name AS subject_name,
+         COUNT(DISTINCT sw.id)::int AS total_weeks,
+         COUNT(DISTINCT sw.id) FILTER (WHERE sw.taught_confirmed_at IS NOT NULL)::int AS confirmed_weeks,
+         MAX(sw.taught_confirmed_at) AS last_week_confirmed_at
+       FROM classes c
+       JOIN class_subjects cs ON cs.class_id = c.id
+       JOIN subjects s ON s.id = cs.subject_id
+       LEFT JOIN schemes sch
+         ON sch.grade = c.grade AND sch.subject_id = s.id
+          AND sch.status = 'approved' AND COALESCE(sch.archived, FALSE) = FALSE
+       LEFT JOIN scheme_weeks sw ON sw.scheme_id = sch.id AND COALESCE(sw.archived, FALSE) = FALSE
+       GROUP BY c.id, c.name, c.grade, s.id, s.name
+       ORDER BY c.grade ASC, c.name ASC, s.name ASC`
+    );
+
+    // Lesson completions are user-scoped by RLS. The dashboard needs only
+    // school-wide counts, so read the aggregate with the raw pool — no learner
+    // or teacher identifiers from the completion rows are exposed.
+    const { authQuery } = require('../db/connection');
+    const assistantLessonRows = (await authQuery(
+      `SELECT csc.id AS scheme_id, csc.grade AS scheme_grade,
+              csc.subject AS scheme_subject, csc.year AS scheme_year,
+              csc.status AS scheme_status, cl.lesson_id, cl.lesson_type,
+              cl.strand, cl.sub_strand, cl.outcomes,
+              COUNT(DISTINCT cmp.user_id)::int AS completion_count,
+              MAX(cmp.completed_at) AS completed_at
+       FROM curriculum_schemes csc
+       JOIN curriculum_lessons cl ON cl.scheme_id = csc.id
+       LEFT JOIN curriculum_lesson_completions cmp
+         ON cmp.scheme_id = cl.scheme_id AND cmp.lesson_id = cl.lesson_id
+       WHERE csc.status = 'active'
+       GROUP BY csc.id, csc.grade, csc.subject, csc.year, csc.status,
+                cl.lesson_id, cl.lesson_type, cl.strand, cl.sub_strand, cl.outcomes`
+    )).rows;
+    const coverageStats = buildCoverageStats(classSubjects, assistantLessonRows);
+    const coverageGroups = groupCoverageByGrade(coverageStats);
+
+    const behindSchedule = coverageStats.filter(st => !st.awaiting_approval && st.percentage < 40);
+    const awaitingApprovalCount = coverageStats.filter(st => st.awaiting_approval).length;
+    Object.assign(totals, {
+      weeks_confirmed: coverageStats.reduce((sum, st) => sum + st.confirmed_weeks, 0),
+      weeks_total: coverageStats.reduce((sum, st) => sum + st.total_weeks, 0),
+      lessons_completed: coverageStats.reduce((sum, st) => sum + st.completed_lessons, 0),
+      lessons_total: coverageStats.reduce((sum, st) => sum + st.total_lessons, 0),
+      awaiting_approval: awaitingApprovalCount,
+      class_subjects: coverageStats.length
+    });
+
+    // Teacher progress: real coverage entries, schemes and completed lessons.
+    const teacherRows = await queryAll(
+      `SELECT
+         p.id AS teacher_id,
+         p.full_name AS teacher_name,
+         COUNT(DISTINCT ce.id) AS sub_strands_covered,
+         MAX(ce.covered_on) AS last_covered_date,
+         COUNT(DISTINCT sch.id) AS schemes_created,
+         COUNT(DISTINCT lp.id) AS lesson_plans_created
+       FROM profiles p
+       LEFT JOIN coverage_entries ce ON ce.teacher_id = p.id AND COALESCE(ce.archived, FALSE) = FALSE
+       LEFT JOIN schemes sch ON sch.teacher_id = p.id
+       LEFT JOIN lesson_plans lp ON lp.teacher_id = p.id
+       WHERE p.role = 'teacher' AND p.status = 'active'
+       GROUP BY p.id, p.full_name
+       ORDER BY sub_strands_covered DESC, p.full_name ASC`
+    );
+    const teacherWeeks = await queryAll(
+      `SELECT sch.teacher_id,
+              COUNT(DISTINCT sw.id)::int AS weeks_confirmed,
+              MAX(sw.taught_confirmed_at) AS last_confirmed_at
+       FROM schemes sch
+       JOIN scheme_weeks sw ON sw.scheme_id = sch.id AND COALESCE(sw.archived, FALSE) = FALSE
+       WHERE sw.taught_confirmed_at IS NOT NULL
+       GROUP BY sch.teacher_id`
+    );
+    const teacherLessons = (await authQuery(
+      `SELECT cmp.user_id AS teacher_id,
+              COUNT(DISTINCT (cmp.scheme_id, cmp.lesson_id))::int AS lessons_completed,
+              MAX(cmp.completed_at) AS last_completed_at
+       FROM curriculum_lesson_completions cmp
+       JOIN curriculum_schemes csc ON csc.id = cmp.scheme_id AND csc.status = 'active'
+       JOIN curriculum_lessons cl
+         ON cl.scheme_id = cmp.scheme_id AND cl.lesson_id = cmp.lesson_id
+       WHERE cl.lesson_type = 'teaching' AND COALESCE(BTRIM(cl.outcomes), '') <> ''
+       GROUP BY cmp.user_id`
+    )).rows;
+    const weeksByTeacher = new Map(teacherWeeks.map(row => [String(row.teacher_id), row]));
+    const lessonsByTeacher = new Map(teacherLessons.map(row => [String(row.teacher_id), row]));
+    const teacherProgress = teacherRows.map(row => {
+      const weeks = weeksByTeacher.get(String(row.teacher_id)) || {};
+      const lessons = lessonsByTeacher.get(String(row.teacher_id)) || {};
+      const dates = [row.last_covered_date, weeks.last_confirmed_at, lessons.last_completed_at]
+        .filter(Boolean).sort((a, b) => new Date(b) - new Date(a));
+      return {
+        ...row,
+        weeks_confirmed: Number(weeks.weeks_confirmed) || 0,
+        lessons_completed: Number(lessons.lessons_completed) || 0,
+        last_activity: dates[0] || null
+      };
+    });
+
+    res.render('curriculum/dashboard.njk', {
+      title: 'Academic & Curriculum Coverage Dashboard',
+      totals,
+      coverageStats,
+      coverageGroups,
+      behindSchedule,
+      teacherProgress
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** DEC-058: Director audit view of archived curriculum records. */
+router.get('/archive', requireAuth, requireRole('director'), async (req, res, next) => {
+  try {
+    const tables = ['curriculum_sources', 'curriculum_items', 'schemes', 'scheme_weeks', 'lesson_plans', 'coverage_entries'];
+    const counts = {};
+    for (const table of tables) {
+      const row = await queryOne(
+        `SELECT COUNT(*) FILTER (WHERE archived)::int AS archived, COUNT(*)::int AS total FROM ${table}`
+      );
+      counts[table] = { archived: Number(row.archived), total: Number(row.total) };
+    }
+    const schemeCounts = await queryOne(
+      `SELECT COUNT(*) FILTER (WHERE status = 'archived')::int AS archived,
+              COUNT(*)::int AS total
+       FROM curriculum_schemes`
+    );
+    counts.curriculum_schemes = {
+      archived: Number(schemeCounts.archived),
+      total: Number(schemeCounts.total)
+    };
+    const lessonCounts = await queryOne(
+      `SELECT COUNT(*) FILTER (WHERE cs.status = 'archived')::int AS archived,
+              COUNT(cl.id)::int AS total
+       FROM curriculum_lessons cl
+       JOIN curriculum_schemes cs ON cs.id = cl.scheme_id`
+    );
+    counts.curriculum_lessons = {
+      archived: Number(lessonCounts.archived),
+      total: Number(lessonCounts.total)
+    };
+    const recent = await queryAll(
+      `SELECT 'schemes' AS table_name, id, archived_at, archived_reason FROM schemes WHERE archived=TRUE
+       UNION ALL
+       SELECT 'curriculum_sources', id, archived_at, archived_reason FROM curriculum_sources WHERE archived=TRUE
+       UNION ALL
+       SELECT 'curriculum_schemes', id, archived_at, archived_reason FROM curriculum_schemes WHERE status='archived'
+       ORDER BY archived_at DESC LIMIT 50`
+    );
+    res.render('curriculum/archive.njk', { title: 'Archived Curriculum', counts, recent });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

@@ -1,0 +1,136 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<header class="header-action">
+  <div>
+    <a href="/dev" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Developer center</a>
+    <h1>Private support</h1>
+    <p class="subtitle">Respond to users' support requests and retain resolved tickets as service evidence.</p>
+  </div>
+  <div class="support-counts" aria-label="Support summary">
+    {% if counts %}
+    <span><strong>{{ counts.active }}</strong> active</span>
+    <span><strong>{{ counts.urgent }}</strong> urgent</span>
+    <span><strong>{{ counts.resolved }}</strong> tickets</span>
+    {% endif %}
+  </div>
+</header>
+
+<nav class="support-tabs" aria-label="Support views">
+  <a href="/dev/support" {% if view == 'conversations' %}aria-current="page"{% endif %}>Conversations</a>
+  <a href="/dev/support?view=tickets" {% if view == 'tickets' %}aria-current="page"{% endif %}>Resolved tickets</a>
+</nav>
+
+{% if selectedConversation %}
+<section class="card support-thread">
+  <header class="support-thread-head">
+    <div>
+      <div class="support-conversation-meta">
+        {% if selectedConversation.priority == 'urgent' %}<span class="badge badge-warning">Urgent</span>{% else %}<span class="badge badge-neutral">Not urgent</span>{% endif %}
+        <span class="badge {% if selectedConversation.status == 'resolved' %}badge-primary{% elif selectedConversation.status == 'awaiting_confirmation' or selectedConversation.status == 'awaiting_developer' %}badge-warning{% else %}badge-info{% endif %}">{{ selectedConversation.status | capitalize }}</span>
+      </div>
+      <h2>{{ selectedConversation.subject }}</h2>
+      <p class="muted">From {{ selectedConversation.requester_name }} ({{ selectedConversation.requester_role | replace('_', ' ') | title }}) · {{ selectedConversation.requester_username }}</p>
+    </div>
+    {% if ticket %}
+    <span class="badge badge-primary">{{ ticket.ticket_number }}</span>
+    {% endif %}
+  </header>
+
+  <ol class="support-message-list" aria-label="Conversation messages">
+    {% for message in messages %}
+    <li class="support-message{% if message.author_role == 'developer' %} support-message--developer{% else %} support-message--requester{% endif %}">
+      <div class="support-message-meta">
+        <strong>{{ message.author_name }} · {{ message.author_role | replace('_', ' ') | title }}</strong>
+        <time datetime="{{ message.created_at }}">{{ message.created_at | date('short') }}</time>
+      </div>
+      <p>{{ message.body }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% if ticket %}
+  <div class="support-ticket-summary">
+    <h3>Resolution recorded</h3>
+    <p><strong>{{ ticket.ticket_number }}</strong> · {{ ticket.resolved_at | date('long') }}</p>
+    <p>{{ ticket.resolution_summary }}</p>
+  </div>
+  {% else %}
+  <div class="support-actions-grid">
+    <form method="POST" action="/dev/support/{{ selectedConversation.id }}/reply">
+      <div class="form-group">
+        <label for="developer-reply">Reply to the user</label>
+        <textarea id="developer-reply" name="body" class="form-control" rows="4" maxlength="4000" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Send reply</button>
+    </form>
+    <form method="POST" action="/dev/support/{{ selectedConversation.id }}/ask-resolution">
+      <p class="muted">Ask the user whether the fix resolved their issue. They can confirm or continue the conversation.</p>
+      <button type="submit" class="btn btn-secondary">Ask if resolved</button>
+    </form>
+    <form method="POST" action="/dev/support/{{ selectedConversation.id }}/resolve">
+      <div class="form-group">
+        <label for="support-resolution">Resolution summary for the evidence ticket</label>
+        <textarea id="support-resolution" name="resolution_summary" class="form-control" rows="4" maxlength="4000" required aria-describedby="support-resolution-help"></textarea>
+        <small id="support-resolution-help" class="muted">This creates a read-only ticket with the conversation and resolution summary.</small>
+      </div>
+      <button type="submit" class="btn btn-primary">Mark solved &amp; create ticket</button>
+    </form>
+  </div>
+  {% endif %}
+  <p><a href="/dev/support" class="btn btn-outline">Back to conversations</a></p>
+</section>
+{% elif view == 'tickets' %}
+<section class="card">
+  <h2>Resolved support tickets</h2>
+  {% if tickets.length %}
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Ticket</th><th>Issue</th><th>Requester</th><th>Priority</th><th>Resolved</th><th>Resolution summary</th></tr></thead>
+      <tbody>
+      {% for item in tickets %}
+        <tr>
+          <td><a href="/dev/support/{{ item.conversation_id }}">{{ item.ticket_number }}</a></td>
+          <td>{{ item.subject }}</td>
+          <td>{{ item.requester_name }} · {{ item.requester_role | replace('_', ' ') | title }}</td>
+          <td>{{ item.priority | capitalize }}</td>
+          <td>{{ item.resolved_at | date('short') }}</td>
+          <td>{{ item.resolution_summary | truncate(180) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><p>No resolved support tickets have been created yet.</p></div>
+  {% endif %}
+</section>
+{% else %}
+<section class="card">
+  <h2>Support conversations</h2>
+  {% if conversations.length %}
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Priority</th><th>Issue</th><th>From</th><th>Status</th><th>Last updated</th><th>Latest message</th></tr></thead>
+      <tbody>
+      {% for item in conversations %}
+        <tr>
+          <td>{% if item.priority == 'urgent' %}<span class="badge badge-warning">Urgent</span>{% else %}Not urgent{% endif %}</td>
+          <td><a href="/dev/support/{{ item.id }}">{{ item.subject }}</a></td>
+          <td>{{ item.requester_name }} · {{ item.requester_role | replace('_', ' ') | title }}</td>
+          <td><span class="badge {% if item.status == 'resolved' %}badge-primary{% elif item.status == 'awaiting_confirmation' or item.status == 'awaiting_developer' %}badge-warning{% else %}badge-info{% endif %}">{{ item.status | capitalize }}</span></td>
+          <td>{{ item.updated_at | date('short') }}</td>
+          <td>{{ item.last_message | truncate(100) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><p>No support conversations have been submitted yet.</p></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

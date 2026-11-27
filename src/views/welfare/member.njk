@@ -1,0 +1,253 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Welfare Scheme — My Account | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="text-headline">Staff Welfare Scheme</h1>
+  <p class="text-body" style="color:#555;">My Account — contributions, applications, loans and repayments</p>
+</div>
+
+{% if not member %}
+<div style="background:#E8EEFB;border-left:4px solid #002EA8;padding:1rem 1.5rem;border-radius:6px;margin-bottom:1.5rem;">
+  <strong>You are not yet enrolled</strong> in the welfare savings scheme.
+  Please contact the Director to be enrolled.
+</div>
+{% else %}
+
+<!-- ===== SUMMARY CARDS (BoardUI tokens) ===== -->
+<div class="grid grid-3" style="margin-bottom:1.5rem;">
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Total Contributions</span></div>
+    <div class="stat-value" style="color:var(--accent-600);">{{ totalContributions | currency }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Outstanding Loan</span></div>
+    <div class="stat-value" style="color:{% if outstandingLoan > 0 %}var(--red-600){% else %}var(--accent-600){% endif %};">{{ outstandingLoan | currency }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Member Since</span></div>
+    <div class="stat-value" style="font-size:1.1rem;color:var(--accent-600);">{{ member.enrolled_at | date('short') }}</div>
+  </div>
+</div>
+
+<!-- ===== HOW MUCH CAN I APPLY FOR? (BoardUI) ===== -->
+<section class="card" style="margin-bottom:1.5rem;border-color:var(--accent-100);">
+  <div class="card-header">
+    <h2 class="text-title-2" style="margin:0;color:var(--accent-700);">Maximum You Can Apply For</h2>
+  </div>
+  <div class="grid grid-2" style="padding:1rem 1.25rem;">
+    <div class="stat" style="background:var(--accent-50);">
+      <div class="stat-head"><span class="stat-label">Maximum advance</span><span class="badge badge-info">Advance</span></div>
+      <div class="stat-value" style="color:var(--accent-600);">{{ maxAdvance | currency }}</div>
+      <div class="stat-meta" style="color:var(--text-tertiary);">{{ applyReasons.advance or 'One advance at a time.' }}</div>
+    </div>
+    <div class="stat" style="background:var(--accent-50);">
+      <div class="stat-head"><span class="stat-label">Maximum loan</span><span class="badge badge-info">Loan</span></div>
+      <div class="stat-value" style="color:var(--accent-600);">{{ maxLoan | currency }}</div>
+      <div class="stat-meta" style="color:var(--text-tertiary);">{{ applyReasons.loan or 'Based on your contributions.' }}</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== APPLY FORM ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Apply for Advance or Loan</h2>
+  </div>
+  <div style="padding:1.25rem;">
+    <form method="POST" action="/welfare/apply" style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:520px;">
+      <div>
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Type</label>
+        <select name="type" required style="width:100%;padding:.5rem .75rem;border:1px solid #cdd4e0;border-radius:6px;">
+          <option value="advance">Advance (up to KES 3,000)</option>
+          <option value="loan">Loan</option>
+        </select>
+      </div>
+      <div>
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Amount (KES)</label>
+        <input type="number" name="amount" min="1" step="0.01" required
+          style="width:100%;padding:.5rem .75rem;border:1px solid #cdd4e0;border-radius:6px;">
+      </div>
+      <div style="grid-column:1/-1;">
+        <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Purpose (optional)</label>
+        <textarea name="purpose" rows="2"
+          style="width:100%;padding:.5rem .75rem;border:1px solid #cdd4e0;border-radius:6px;resize:vertical;"></textarea>
+      </div>
+      <div style="grid-column:1/-1;">
+        <button type="submit" class="btn btn-primary">Submit Application</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- ===== MY APPLICATIONS ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">My Applications</h2>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Type</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Amount</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Purpose</th>
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Status</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Applied</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Approvers / Decision</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in applications %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;">{{ a.type | capitalize }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ a.amount | currency }}</td>
+          <td style="padding:.75rem 1rem;">{{ a.purpose or '—' }}</td>
+          <td style="padding:.75rem 1rem;text-align:center;">
+            <span class="badge {% if a.status == 'approved' or a.status == 'paid_out' %}badge-success{% elif a.status == 'declined' %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ a.status | replace('_',' ') | capitalize }}
+            </span>
+          </td>
+          <td style="padding:.75rem 1rem;">{{ a.applied_at | date('short') }}</td>
+          <td style="padding:.75rem 1rem;">
+            {% if a.approvals %}
+              {% for apr in a.approvals %}
+                <div style="font-size:.8rem;">
+                  <strong>{{ apr.capacity | capitalize }}</strong>:
+                  <span style="color:{% if apr.decision == 'approve' %}#1a7a1a{% else %}#c00{% endif %};">{{ apr.decision }}</span>
+                  by {{ apr.approved_by }}
+                  {% if apr.reason %}<em>({{ apr.reason }})</em>{% endif %}
+                </div>
+              {% endfor %}
+            {% else %}
+              <span style="color:#aaa;font-size:.85rem;">Pending review</span>
+            {% endif %}
+            {% if a.status == 'declined' and a.decline_reason %}
+              <div style="font-size:.8rem;color:#c00;margin-top:.25rem;">Decline reason: {{ a.decline_reason }}</div>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="padding:1.5rem;text-align:center;color:#888;">No applications yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== ACTIVE LOANS & ADVANCES ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Active Loans &amp; Advances</h2>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Type</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Principal</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Balance</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Next Instalment</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Next Due Date</th>
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in advances %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;">Advance</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ a.amount | currency }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;color:#c00;">{{ a.balance | currency }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ a.next_instalment_amount | currency }}</td>
+          <td style="padding:.75rem 1rem;">{{ a.next_instalment_date | date('short') }}</td>
+          <td style="padding:.75rem 1rem;text-align:center;"><span class="badge badge-info">Outstanding</span></td>
+        </tr>
+        {% endfor %}
+        {% for l in loans %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;">Loan</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ l.principal | currency }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;color:{% if l.balance > 0 %}#c00{% else %}#1a7a1a{% endif %};">{{ l.balance | currency }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">
+            {{ l.next_instalment_amount | currency }}<br>
+            <span style="font-size:.75rem;color:#666;">Instalment {{ l.next_instalment }} of {{ l.term_months }} &bull; {{ (l.interest_rate * 100) | round(2) }}% p.a.</span>
+          </td>
+          <td style="padding:.75rem 1rem;">{{ l.next_instalment_date | date('short') }}<br><span style="font-size:.75rem;color:#666;">Final: {{ l.final_due_date | date('short') }}</span></td>
+          <td style="padding:.75rem 1rem;text-align:center;">
+            <span class="badge {% if l.status == 'settled' %}badge-success{% elif l.status == 'defaulted' %}badge-danger{% else %}badge-info{% endif %}">{{ l.status | capitalize }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+        {% if not advances | length and not loans | length %}
+        <tr><td colspan="6" style="padding:1.5rem;text-align:center;color:#888;">No active loans or advances.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== REPAYMENT HISTORY ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Repayment History &amp; Receipts</h2>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Receipt No.</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Paid On</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Amount</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Recorded By</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in repayments %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;font-family:monospace;">{{ r.receipt_no }}</td>
+          <td style="padding:.75rem 1rem;">{{ r.paid_at | date('short') }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ r.amount | currency }}</td>
+          <td style="padding:.75rem 1rem;">{{ r.recorded_by_name or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" style="padding:1.5rem;text-align:center;color:#888;">No repayments recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== CONTRIBUTION HISTORY ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Contribution History</h2>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Month</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Amount</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Receipt No.</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Recorded</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in contributions %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;">{{ c.month | date('short') }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ c.amount | currency }}</td>
+          <td style="padding:.75rem 1rem;font-family:monospace;">{{ c.receipt_no }}</td>
+          <td style="padding:.75rem 1rem;">{{ c.recorded_at | date('short') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" style="padding:1.5rem;text-align:center;color:#888;">No contributions recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endif %}
+{% endblock %}

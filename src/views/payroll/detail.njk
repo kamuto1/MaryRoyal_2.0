@@ -1,0 +1,273 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Payroll Settings - {{ staff.full_name }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div style="max-width: 840px; margin: 0 auto;">
+  <div class="flex-between flex-wrap gap-2" style="margin-bottom: 20px;">
+    <div>
+      <h1>Staff Payroll &amp; Statutory Details</h1>
+      <p style="color: var(--text-muted); margin-bottom: 0;">Profile for <strong>{{ staff.full_name }}</strong> ({{ staff.role | capitalize }})</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/payroll" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Staff List</a>
+      <a href="/payroll/{{ staff.id }}/slip" class="btn btn-primary">{{ icon('printer', 'b-icon', 15) }} View Payslip</a>
+    </div>
+  </div>
+
+  <form method="POST" action="/payroll/{{ staff.id }}">
+    <!-- Statutory & Banking Information -->
+    <div class="card" style="padding: 24px; margin-bottom: 20px;">
+      <div class="card-title">1. Statutory Identifiers &amp; Bank Details</div>
+      
+      <div class="grid grid-3">
+        <div class="form-group">
+          <label class="form-label" for="kra_pin">KRA PIN</label>
+          <input 
+            type="text" 
+            name="kra_pin" 
+            id="kra_pin" 
+            class="form-control" 
+            placeholder="e.g. A012345678Z" 
+            value="{{ staff.kra_pin or '' }}"
+            pattern="[A-Za-z0-9]{11}"
+            title="11 alphanumeric characters"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="nssf_no">NSSF Number</label>
+          <input 
+            type="text" 
+            name="nssf_no" 
+            id="nssf_no" 
+            class="form-control" 
+            placeholder="e.g. 10293847" 
+            value="{{ staff.nssf_no or '' }}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="sha_no">SHA Number (formerly NHIF)</label>
+          <input 
+            type="text" 
+            name="sha_no" 
+            id="sha_no" 
+            class="form-control" 
+            placeholder="e.g. SHA-98765432" 
+            value="{{ staff.sha_no or '' }}"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label" for="bank_name">Bank Name</label>
+          <input 
+            type="text" 
+            name="bank_name" 
+            id="bank_name" 
+            class="form-control" 
+            placeholder="e.g. Equity Bank, KCB Bank, Co-op Bank" 
+            value="{{ staff.bank_name or '' }}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="bank_account">Bank Account Number</label>
+          <input 
+            type="text" 
+            name="bank_account" 
+            id="bank_account" 
+            class="form-control" 
+            placeholder="e.g. 0123456789012" 
+            value="{{ staff.bank_account or '' }}"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Salary & Allowances -->
+    <div class="card" style="padding: 24px; margin-bottom: 20px;">
+      <div class="card-title">2. Monthly Basic Salary &amp; Allowances (KES)</div>
+
+      <div class="form-group">
+        <label class="form-label" for="basic_salary">Basic Salary (KES) <span style="color: var(--danger);">*</span></label>
+        <input 
+          type="number" 
+          step="0.01" 
+          name="basic_salary" 
+          id="basic_salary" 
+          class="form-control" 
+          placeholder="e.g. 45000" 
+          value="{{ staff.basic_salary }}" 
+          required 
+          min="0"
+        />
+      </div>
+
+      <div class="grid grid-4">
+        <div class="form-group">
+          <label class="form-label" for="allowance_house">House Allowance</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="allowance_house" 
+            id="allowance_house" 
+            class="form-control" 
+            placeholder="0" 
+            value="{{ staff.allowances.house or 0 }}" 
+            min="0"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="allowance_commuter">Commuter Allowance</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="allowance_commuter" 
+            id="allowance_commuter" 
+            class="form-control" 
+            placeholder="0" 
+            value="{{ staff.allowances.commuter or 0 }}" 
+            min="0"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="allowance_responsibility">Responsibility</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="allowance_responsibility" 
+            id="allowance_responsibility" 
+            class="form-control" 
+            placeholder="0" 
+            value="{{ staff.allowances.responsibility or 0 }}" 
+            min="0"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="allowance_other">Other Allowances</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="allowance_other" 
+            id="allowance_other" 
+            class="form-control" 
+            placeholder="0" 
+            value="{{ staff.allowances.other or 0 }}" 
+            min="0"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Statutory Deductions -->
+    <div class="card" style="padding: 24px; margin-bottom: 20px;">
+      <div class="card-title">3. Statutory &amp; Voluntary Deductions (KES)</div>
+
+      <div class="grid grid-4">
+        <div class="form-group">
+          <label class="form-label" for="deduction_paye">PAYE Tax</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="deduction_paye" 
+            id="deduction_paye" 
+            class="form-control" 
+            placeholder="0" 
+            value="{{ staff.deductions.paye or 0 }}" 
+            min="0"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="deduction_nssf">NSSF Contribution</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="deduction_nssf" 
+            id="deduction_nssf" 
+            class="form-control" 
+            placeholder="e.g. 1080" 
+            value="{{ staff.deductions.nssf or 0 }}" 
+            min="0"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="deduction_sha">SHA Contribution</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="deduction_sha" 
+            id="deduction_sha" 
+            class="form-control" 
+            placeholder="e.g. 1500" 
+            value="{{ staff.deductions.sha or 0 }}" 
+            min="0"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="deduction_housing_levy">Housing Levy (1.5%)</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="deduction_housing_levy" 
+            id="deduction_housing_levy" 
+            class="form-control" 
+            placeholder="e.g. 450" 
+            value="{{ staff.deductions.housing_levy or 0 }}" 
+            min="0"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="deduction_other">Other Deductions</label>
+          <input 
+            type="number" 
+            step="0.01" 
+            name="deduction_other" 
+            id="deduction_other" 
+            class="form-control" 
+            placeholder="0" 
+            value="{{ staff.deductions.other or 0 }}" 
+            min="0"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Preview Summary Card -->
+    <div class="card" style="background: #F8FAFD; border: 2px solid var(--royal-blue); padding: 20px; margin-bottom: 24px;">
+      <div class="card-title" style="margin-bottom: 8px;">Estimated Monthly Compensation Summary</div>
+      <div class="grid grid-3">
+        <div>
+          <div style="font-size: 13px; color: var(--text-muted);">Current Basic Salary:</div>
+          <div style="font-size: 18px; font-weight: 700;">{{ staff.basic_salary | currency }}</div>
+        </div>
+        <div>
+          <div style="font-size: 13px; color: var(--text-muted);">Total Allowances:</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--success);">+{{ staff.total_allowances | currency }}</div>
+        </div>
+        <div>
+          <div style="font-size: 13px; color: var(--text-muted);">Total Deductions:</div>
+          <div style="font-size: 18px; font-weight: 700; color: var(--danger);">-{{ staff.total_deductions | currency }}</div>
+        </div>
+      </div>
+      <div style="margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 16px; font-weight: 700;">Net Disbursable Salary:</span>
+        <span style="font-size: 24px; font-weight: 800; color: var(--royal-blue);">{{ staff.net_salary | currency }}</span>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block" style="font-size: 16px;">
+      {{ icon('save', 'b-icon', 16) }} Save Payroll &amp; Statutory Information
+    </button>
+  </form>
+</div>
+{% endblock %}

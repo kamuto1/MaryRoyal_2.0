@@ -1,0 +1,234 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Review curriculum candidates - {{ source.subject }} Grade {{ source.grade }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/curriculum-workspace.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum sources</a>
+    <h1>Review &middot; Grade {{ source.grade }} {{ source.subject }}</h1>
+    <p class="subtitle">
+      Uploaded {{ source.created_at | date('short') }} by {{ source.uploader_name or 'System' }} &middot;
+      {% if source.status == 'approved' %}<span class="badge badge-success">Approved — visible to teachers</span>
+      {% else %}<span class="badge badge-warning">Pending approval — hidden from teachers</span>{% endif %}
+      &middot; <a href="/curriculum/{{ source.id }}/progress">Processing log</a>
+      {% if source.term %}&middot; Term {{ source.term }} {{ source.year }}{% endif %}
+    </p>
+  </div>
+  <div class="page-actions">
+    {% if sourceLink %}<a href="{{ sourceLink }}" class="btn btn-outline">{{ icon('file-text', 'b-icon', 15) }} {% if source.source_type == 'school_scheme' %}Download original curriculum CSV{% else %}View PDF inline{% endif %}</a>{% endif %}
+    {% if nextBatchSource %}
+    <a href="/curriculum/{{ nextBatchSource.id }}/review" class="btn btn-primary">
+      Next subject: Grade {{ nextBatchSource.grade }} {{ nextBatchSource.subject }}
+    </a>
+    {% endif %}
+    {% if canApproveSource %}
+    <form action="/curriculum/{{ source.id }}/approve-source" method="POST" class="inline-form"
+          data-confirm="{% if source.source_type == 'school_scheme' %}Approve this curriculum and release it to teaching staff?{% else %}Approve this design and release it to teachers?{% endif %}">
+      <button type="submit" class="btn btn-primary">{{ icon('success', 'b-icon', 15) }} {% if source.source_type == 'school_scheme' %}Approve curriculum{% else %}Approve design{% endif %}</button>
+    </form>
+    {% endif %}
+    {% if source.source_type != 'school_scheme' %}
+    <form action="/curriculum/{{ source.id }}/extract" method="POST" class="inline-form"
+          data-confirm="Re-extract from the PDF? Pending candidates will be replaced; accepted ones are kept.">
+      <button type="submit" class="btn btn-secondary">{{ icon('refresh', 'b-icon', 15) }} Re-extract</button>
+    </form>
+    {% if canReview %}
+    <form action="/curriculum/{{ source.grade }}/{{ source.subject | urlencode }}/approve" method="POST"
+          class="inline-form" data-confirm="Approve all accepted items for Grade {{ source.grade }} {{ source.subject }}?">
+      <button type="submit" class="btn btn-primary">{{ icon('success', 'b-icon', 15) }} Approve items</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+</header>
+
+{% if source.source_type == 'school_scheme' %}
+<section class="card" aria-labelledby="scheme-review-title">
+  <div class="card-header">
+    <div>
+      <h2 id="scheme-review-title">{{ scheme.title }}</h2>
+      <p class="subtitle">{{ scheme.year }} · {{ schemeLessons.length }} lesson entries · Version status: {{ scheme.status | replace('_', ' ') }}</p>
+    </div>
+    {% if scheme.status == 'pending_approval' %}<span class="badge badge-warning">Awaiting academic approval</span>
+    {% else %}<span class="badge badge-success">Approved</span>{% endif %}
+  </div>
+  {% if flash_success %}<p class="alert alert-success" role="status">{{ flash_success }}</p>{% endif %}
+  {% if flash_error %}<p class="alert alert-error" role="alert">{{ flash_error }}</p>{% endif %}
+  <div class="table-container">
+    <table class="data-table">
+      <thead><tr><th>Term / Week</th><th>Lesson</th><th>Type</th><th>Strand / Sub-strand</th><th>Learning outcome</th><th>Full details</th></tr></thead>
+      <tbody>
+        {% for lesson in schemeLessons %}
+        <tr>
+          <td>Term {{ lesson.term }} · Week {{ lesson.week }}</td>
+          <td>{{ lesson.lesson_no }}<div class="list-row-meta">{{ lesson.lesson_id }}</div></td>
+          <td>{{ lesson.lesson_type | capitalize }}</td>
+          <td><strong>{{ lesson.strand }}</strong><div>{{ lesson.sub_strand }}</div></td>
+          <td>{{ lesson.outcomes }}</td>
+          <td>
+            <details>
+              <summary>View lesson details</summary>
+              <dl class="scheme-lesson-review-details">
+                <dt>Key questions</dt><dd>{{ lesson.key_questions or '—' }}</dd>
+                <dt>Competencies</dt><dd>{{ lesson.competencies or '—' }}</dd>
+                <dt>Values</dt><dd>{{ lesson.values_text or '—' }}</dd>
+                <dt>Learning experiences</dt><dd>{{ lesson.learning_experiences }}</dd>
+                <dt>Resources</dt><dd>{{ lesson.resources or '—' }}</dd>
+                <dt>Assessment</dt><dd>{{ lesson.assessment }}</dd>
+              </dl>
+            </details>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No lesson entries were imported.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% elif totalCandidates == 0 %}
+<div class="empty-state card">
+  {{ icon('file-text', 'b-icon', 40) }}
+  <h3>No candidates yet</h3>
+  <p>Extraction is running or produced no headings. Open the processing log for details.</p>
+</div>
+{% else %}
+
+<section class="stat-grid">
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Pending</span><span class="stat-icon amber">{{ icon('clock', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ counts.pending }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Accepted</span><span class="stat-icon green">{{ icon('success', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ counts.accepted }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Rejected / flagged</span><span class="stat-icon red">{{ icon('close', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ counts.rejected }}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Total</span><span class="stat-icon">{{ icon('list', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ counts.total }}</div>
+  </div>
+</section>
+
+<form method="GET" action="/curriculum/{{ source.id }}/review" class="filter-form">
+  <div class="form-group">
+    <label class="form-label" for="status">Status</label>
+    <select id="status" name="status" class="form-control">
+      <option value="">All statuses</option>
+      <option value="pending" {% if statusFilter == 'pending' %}selected{% endif %}>Pending</option>
+      <option value="accepted" {% if statusFilter == 'accepted' %}selected{% endif %}>Accepted</option>
+      <option value="rejected" {% if statusFilter == 'rejected' %}selected{% endif %}>Rejected</option>
+    </select>
+  </div>
+  <div class="form-group">
+    <label class="form-label" for="type">Type</label>
+    <select id="type" name="type" class="form-control">
+      <option value="">All types</option>
+      <option value="strand" {% if typeFilter == 'strand' %}selected{% endif %}>Strand</option>
+      <option value="sub_strand" {% if typeFilter == 'sub_strand' %}selected{% endif %}>Sub-strand</option>
+      <option value="outcome" {% if typeFilter == 'outcome' %}selected{% endif %}>Outcome</option>
+      <option value="suggested_assessment" {% if typeFilter == 'suggested_assessment' %}selected{% endif %}>Assessment</option>
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/curriculum/{{ source.id }}/review" class="btn btn-outline">Reset</a>
+  </div>
+</form>
+
+<form id="bulk-form" method="POST" action="/curriculum/candidates/bulk" class="toolbar" data-confirm="Apply this bulk action?">
+  <input type="hidden" name="source_id" value="{{ source.id }}">
+  <label class="checkbox-row" style="margin: 0;">
+    <input type="checkbox" data-select-all>
+    <span>Select all</span>
+  </label>
+  <span class="spacer"></span>
+  <select name="action" class="form-control" style="width: auto;" required aria-label="Bulk action">
+    <option value="">Bulk action&hellip;</option>
+    <option value="accept">Accept selected</option>
+    <option value="reject">Reject selected</option>
+  </select>
+  <label class="checkbox-row" style="margin: 0;">
+    <input type="checkbox" name="confirm" value="yes" required>
+    <span>Confirm</span>
+  </label>
+  <label class="checkbox-row" style="margin: 0;">
+    <span>Count</span>
+    <input type="number" name="confirm_count" min="1" class="form-control" style="width: 72px;" required aria-label="Confirm number of selected candidates">
+  </label>
+  <button type="submit" class="btn btn-secondary">Apply</button>
+</form>
+
+{% for candidate in candidates %}
+<article class="candidate-card {{ candidate.status }} cw-review-row">
+  {% if candidate.status == 'pending' and canReview %}
+  <input type="checkbox" name="candidate_ids" value="{{ candidate.id }}" form="bulk-form" data-selectable aria-label="Select candidate">
+  {% endif %}
+  <span class="type-badge type-{{ candidate.proposed_type }}">{{ candidate.proposed_type | replace('_', ' ') }}</span>
+  {% if candidate.page_no %}<span class="list-row-meta cw-review-page">Page {{ candidate.page_no }}</span>{% endif %}
+  <div class="source-text cw-review-source" aria-label="Source text">{{ candidate.source_text }}</div>
+
+  {% if candidate.status == 'pending' and canReview %}
+  <div class="cw-review-actions">
+    <form action="/curriculum/candidates/{{ candidate.id }}/accept" method="POST" class="inline-form">
+      <input type="hidden" name="item_text" value="{{ candidate.proposed_text }}">
+      <input type="hidden" name="item_type" value="{{ candidate.proposed_type }}">
+      <button type="submit" class="btn btn-sm btn-primary">{{ icon('check', 'b-icon', 13) }} Approve</button>
+    </form>
+    <form action="/curriculum/candidates/{{ candidate.id }}/reject" method="POST" class="inline-form"
+          data-confirm="Reject this candidate?">
+      <button type="submit" class="btn btn-sm btn-outline">{{ icon('close', 'b-icon', 13) }} Reject</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <details class="cw-review-details">
+    <summary>Details</summary>
+    {% if candidate.node_number %}<span class="list-row-meta">{{ candidate.node_number }}</span>{% endif %}
+    {% if candidate.proposed_parent_text %}<span class="list-row-meta">Parent: {{ candidate.proposed_parent_text }}</span>{% endif %}
+    {% if candidate.extraction_method == 'ai' %}<span class="badge badge-info">AI-labelled</span>{% endif %}
+    {% if candidate.validation_status == 'needs_review' %}<span class="badge badge-warning">Needs review</span>{% endif %}
+    {% if candidate.unplaced %}<span class="badge badge-danger">Unplaced</span>{% endif %}
+    {% if candidate.status == 'rejected' %}<span class="badge badge-danger">Rejected candidate</span>{% endif %}
+    {% if candidate.status == 'accepted' %}<span class="badge badge-success">Accepted</span>{% endif %}
+    {# Page image, highlighted region and failed checks stay behind Details. #}
+    {% if candidate.page_no %}
+    <details class="page-image-detail">
+      <summary>Page image {{ candidate.page_no }}</summary>
+      <iframe class="page-image" title="PDF page {{ candidate.page_no }}"
+              src="{{ sourceLink }}#page={{ candidate.page_no }}" loading="lazy"></iframe>
+    </details>
+    {% endif %}
+    {% if candidate.highlight_json %}
+    <div class="highlight-region" data-page="{{ candidate.highlight_json.page_no }}">
+      <span class="badge badge-info">Highlighted region</span>
+      <span class="highlight-text">{{ candidate.highlight_json.text }}</span>
+      <span class="list-row-meta">x {{ candidate.highlight_json.x | round(1) }} · y {{ candidate.highlight_json.y | round(1) }} · {{ candidate.highlight_json.fontName }} {{ candidate.highlight_json.fontSize | round(1) }}pt</span>
+    </div>
+    {% endif %}
+    {% for failure in candidate.failed_checks or [] %}
+    <div class="failed-check" data-check>{{ failure }}</div>
+    {% endfor %}
+    {% set inquiryLines = candidate.key_inquiry_questions | lines %}
+    {% set assessmentLines = candidate.suggested_assessment | lines %}
+    {% set resourceLines = candidate.learning_resources | lines %}
+    {% if inquiryLines.length or assessmentLines.length or resourceLines.length %}
+    <div class="form-hint candidate-extras">
+      {% if inquiryLines.length %}<div><strong>Key inquiry question:</strong> {% for line in inquiryLines %}<div class="source-line">{{ line }}</div>{% endfor %}</div>{% endif %}
+      {% if assessmentLines.length %}<div><strong>Suggested assessment:</strong> {% for line in assessmentLines %}<div class="source-line">{{ line }}</div>{% endfor %}</div>{% endif %}
+      {% if resourceLines.length %}<div><strong>Learning resources:</strong> {% for line in resourceLines %}<div class="source-line">{{ line }}</div>{% endfor %}</div>{% endif %}
+    </div>
+    {% endif %}
+  </details>
+</article>
+{% endfor %}
+{% endif %}
+{% endblock %}

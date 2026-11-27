@@ -1,0 +1,129 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<header class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Private developer support</h1>
+    <p class="subtitle">Share a challenge or feedback with the Developer. Only you and the Developer can read this conversation.</p>
+  </div>
+  <a href="/support?new=1" class="btn btn-primary">{{ icon('add', 'b-icon', 15) }} New request</a>
+</header>
+
+<div class="support-layout">
+  <aside class="card support-list" aria-label="Your support conversations">
+    <h2 class="support-section-title">Your requests</h2>
+    {% if conversations.length %}
+      <ul class="support-conversation-list">
+        {% for conversation in conversations %}
+        <li>
+          <a class="support-conversation-link{% if selectedConversation and selectedConversation.id == conversation.id %} is-active{% endif %}"
+             href="/support?id={{ conversation.id }}"
+             {% if selectedConversation and selectedConversation.id == conversation.id %}aria-current="page"{% endif %}>
+            <span class="support-conversation-heading">
+              <strong>{{ conversation.subject }}</strong>
+              {% if conversation.priority == 'urgent' %}<span class="badge badge-warning">Urgent</span>{% endif %}
+            </span>
+            <span class="support-conversation-meta">
+              <span class="badge {% if conversation.status == 'resolved' %}badge-primary{% elif conversation.status == 'awaiting_confirmation' or conversation.status == 'awaiting_developer' %}badge-warning{% else %}badge-info{% endif %}">{{ conversation.status | capitalize }}</span>
+              <span>{{ conversation.updated_at | date('short') }}</span>
+            </span>
+            <span class="support-conversation-preview">{{ conversation.last_message | truncate(90) }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">Your support conversations will appear here.</p>
+    {% endif %}
+  </aside>
+
+  <section class="support-main">
+    {% if showNewRequest %}
+    <div class="card">
+      <h2>Start a private conversation</h2>
+      <p class="subtitle">Describe what is happening and what you need. The Developer can reply here and follow up until it is resolved.</p>
+      <form method="POST" action="/support">
+        <div class="form-group">
+          <label for="support-subject">Subject</label>
+          <input id="support-subject" name="subject" class="form-control" type="text"
+                 minlength="3" maxlength="160" required value="{{ formData.subject or '' }}"
+                 aria-describedby="support-subject-help">
+          <small id="support-subject-help" class="muted">Use a short description of the challenge.</small>
+        </div>
+        <div class="form-group">
+          <label for="support-priority">Urgency</label>
+          <select id="support-priority" name="priority" class="form-control">
+            <option value="normal" {% if formData.priority != 'urgent' %}selected{% endif %}>Not urgent</option>
+            <option value="urgent" {% if formData.priority == 'urgent' %}selected{% endif %}>Urgent</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="support-body">What do you need help with?</label>
+          <textarea id="support-body" name="body" class="form-control" rows="7"
+                    maxlength="4000" required aria-describedby="support-body-help">{{ formData.body or '' }}</textarea>
+          <small id="support-body-help" class="muted">Up to 4,000 characters. Do not include passwords or verification codes.</small>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button type="submit" class="btn btn-primary">Send privately</button>
+          <a href="/support" class="btn btn-outline">Cancel</a>
+        </div>
+      </form>
+    </div>
+    {% elif selectedConversation %}
+    <article class="card support-thread">
+      <header class="support-thread-head">
+        <div>
+          <div class="support-conversation-meta">
+            {% if selectedConversation.priority == 'urgent' %}<span class="badge badge-warning">Urgent</span>{% else %}<span class="badge badge-neutral">Not urgent</span>{% endif %}
+            <span class="badge {% if selectedConversation.status == 'resolved' %}badge-primary{% elif selectedConversation.status == 'awaiting_confirmation' or selectedConversation.status == 'awaiting_developer' %}badge-warning{% else %}badge-info{% endif %}">{{ selectedConversation.status | capitalize }}</span>
+          </div>
+          <h2>{{ selectedConversation.subject }}</h2>
+          <p class="muted">Started {{ selectedConversation.created_at | date('long') }}</p>
+        </div>
+      </header>
+
+      <ol class="support-message-list" aria-label="Conversation messages">
+        {% for message in messages %}
+        <li class="support-message{% if message.author_role == 'developer' %} support-message--developer{% else %} support-message--requester{% endif %}">
+          <div class="support-message-meta">
+            <strong>{{ 'Developer' if message.author_role == 'developer' else 'You' }}</strong>
+            <time datetime="{{ message.created_at }}">{{ message.created_at | date('short') }}</time>
+          </div>
+          <p>{{ message.body }}</p>
+        </li>
+        {% endfor %}
+      </ol>
+
+      {% if selectedConversation.status == 'awaiting_confirmation' %}
+      <div class="support-confirmation" role="group" aria-labelledby="support-confirmation-title">
+        <h3 id="support-confirmation-title">Has the Developer's fix solved this?</h3>
+        <form method="POST" action="/support/{{ selectedConversation.id }}/confirmation" class="flex gap-2 flex-wrap">
+          <button type="submit" name="answer" value="solved" class="btn btn-primary">Yes, it is resolved</button>
+          <button type="submit" name="answer" value="not_yet" class="btn btn-secondary">No, I still need help</button>
+        </form>
+      </div>
+      {% elif selectedConversation.status != 'resolved' %}
+      <form method="POST" action="/support/{{ selectedConversation.id }}/reply" class="support-reply-form">
+        <div class="form-group">
+          <label for="support-reply">Reply</label>
+          <textarea id="support-reply" name="body" class="form-control" rows="4" maxlength="4000" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Send reply</button>
+      </form>
+      {% else %}
+      <p class="support-resolved-note" role="status">This conversation is resolved. A support evidence ticket has been saved in the Developer account.</p>
+      {% endif %}
+    </article>
+    {% else %}
+    <div class="card support-empty">
+      <h2>How can we help?</h2>
+      <p class="subtitle">Start a private conversation with the Developer about a challenge, a problem, or feedback.</p>
+      <a href="/support?new=1" class="btn btn-primary">Create a support request</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

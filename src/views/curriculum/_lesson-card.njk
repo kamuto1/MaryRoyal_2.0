@@ -1,0 +1,78 @@
+<article id="lesson-{{ lesson.lesson_id }}" class="cw-lesson{% if lesson.lesson_type == 'assessment' %} is-assessment{% endif %}">
+  <div class="cw-lesson-top">
+    <div class="cw-lesson-id">
+      <code>{{ lesson.lesson_id }}</code>
+    </div>
+    <span class="cw-kind">{{ 'Assessment' if lesson.lesson_type == 'assessment' else 'Teaching' }}</span>
+  </div>
+  <div class="cw-lesson-body">
+    <h3 class="cw-lesson-heading">{{ lesson.sub_strand }}</h3>
+    <p class="cw-subject-name">Lesson {{ lesson.lesson_no }} of {{ selectedScheme.subject }}</p>
+    <p class="cw-lesson-topic" aria-label="Strand">
+      <span>Strand:</span>
+      <span>{{ lesson.strand }}</span>
+    </p>
+    <section class="cw-outcome">
+      <h4>{{ 'Assessment focus' if lesson.lesson_type == 'assessment' else 'Learning outcomes' }}</h4>
+      <p>{{ lesson.outcomes }}</p>
+    </section>
+    {% if lesson.key_questions %}
+    <section class="cw-questions">
+      <h4>Key inquiry questions</h4>
+      <p>{{ lesson.key_questions }}</p>
+    </section>
+    {% endif %}
+    {% if lesson.experience_points.length %}
+    <section class="cw-experiences">
+      <h4>Learning experiences</h4>
+      <ul class="cw-experience-list">
+        {% for point in lesson.experience_points %}
+        {% set cleanPoint = point | trim %}
+        {% if cleanPoint and (cleanPoint | first) == '•' %}
+          {% set cleanPoint = cleanPoint.slice(1) | trim %}
+        {% endif %}
+        <li>{{ cleanPoint }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <div class="cw-detail-grid">
+      {% if lesson.competencies %}
+      <section><h4>Core competencies</h4><p>{{ lesson.competencies }}</p></section>
+      {% endif %}
+      {% if lesson.values_text %}
+      <section><h4>Values</h4><p>{{ lesson.values_text }}</p></section>
+      {% endif %}
+      {% if lesson.resources %}
+      <section><h4>Learning resources</h4><p>{{ lesson.resources }}</p></section>
+      {% endif %}
+      {% if lesson.assessment %}
+      <section><h4>Assessment</h4><p>{{ lesson.assessment }}</p></section>
+      {% endif %}
+    </div>
+    <details class="cw-source">
+      <summary>Source record</summary>
+      <p>{{ lesson.source_text | replace('(2024 revision)', '') | trim }}</p>
+      {% if sourceUrl %}<a href="{{ sourceUrl }}" target="_blank" rel="noopener">Open uploaded CSV</a>{% endif %}
+    </details>
+    {% if isProgressTracked %}
+    <div class="cw-completion">
+      {% if lesson.completed_at %}
+      <span class="cw-completed" role="status">Lesson completed</span>
+      <a class="btn btn-sm btn-outline" href="/lesson-plans/curriculum/{{ selectedScheme.id }}/{{ lesson.lesson_id }}/download.docx">
+        Download lesson plan
+      </a>
+      {% if nextLessonUrl %}
+      <a class="btn btn-sm btn-primary" href="{{ nextLessonUrl }}{% if nextLessonId %}#lesson-{{ nextLessonId }}{% endif %}">Next lesson</a>
+      {% endif %}
+      <a class="cw-plans-link" href="/lesson-plans">Open Lesson Plans</a>
+      {% else %}
+      <form method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/complete">
+        <button class="btn btn-primary" type="submit">Mark lesson complete</button>
+      </form>
+      <p>After teaching this lesson, mark it complete. The lesson plan will then be available to download.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</article>

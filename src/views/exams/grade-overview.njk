@@ -1,0 +1,100 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Examinations</a>
+    <h1>{{ gradeName }} examination performance</h1>
+    <p class="subtitle">View class results and subject averages for exams in this grade.</p>
+  </div>
+</header>
+
+<section class="stat-grid" aria-label="{{ gradeName }} exam totals">
+  <article class="stat">
+    <span class="stat-label">Classes</span>
+    <strong class="stat-value">{{ classes.length }}</strong>
+  </article>
+  <article class="stat">
+    <span class="stat-label">Examinations</span>
+    <strong class="stat-value">{{ exams.length }}</strong>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Grade exam results</h2>
+    <span class="muted">Subject averages include the class assignments visible to you.</span>
+  </div>
+  {% if exams.length %}
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Examination</th>
+          <th>Term / Year</th>
+          <th>Status</th>
+          <th>Marks recorded</th>
+          <th>Grade average</th>
+          <th>Subject performance</th>
+          <th>Class results</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for exam in exams %}
+        <tr>
+          <td><strong>{{ exam.name }}</strong></td>
+          <td>Term {{ exam.term }}, {{ exam.year }}</td>
+          <td>
+            <span class="badge {% if exam.status == 'active' %}badge-success{% elif exam.status == 'closed' %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ exam.status | capitalize }}
+            </span>
+          </td>
+          <td>{{ exam.mark_count }}</td>
+          <td>{% if exam.average_score == null %}&mdash;{% else %}{{ exam.average_score }}{% endif %}</td>
+          <td>
+            {% if exam.subjects.length %}
+            <details class="grade-subject-details">
+              <summary>View {{ exam.subjects.length }} subjects</summary>
+              <div class="table-responsive">
+                <table>
+                  <thead>
+                    <tr><th>Subject</th><th>Marks recorded</th><th>Average</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for subject in exam.subjects %}
+                    <tr>
+                      <th scope="row">{{ subject.subject_name }}</th>
+                      <td>{{ subject.marked_count }} / {{ subject.learner_count }}</td>
+                      <td>{% if subject.average_score == null %}&mdash;{% else %}{{ subject.average_score }}{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+            {% else %}
+            <span class="muted">No assigned subjects</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="table-actions">
+              {% for classItem in classes %}
+              <a href="/exams/{{ exam.id }}/results/{{ classItem.id }}" class="btn btn-sm btn-outline">View {{ classItem.name }}</a>
+              {% endfor %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No examinations found for {{ gradeName }}</h3>
+    <p>Examinations for {{ currentYear }} or exams with marks in this grade will appear here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

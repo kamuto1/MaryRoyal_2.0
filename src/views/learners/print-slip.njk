@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <style>
+    :root {
+      --royal-blue: #002EA8;
+      --text: #1A1A1A;
+      --muted: #46506A;
+      --line: #C7D1E4;
+      --soft-blue: #EEF3FF;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      color: var(--text);
+      background: #EEF1F7;
+      font: 14px/1.45 Arial, sans-serif;
+    }
+    .actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto 18px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid var(--royal-blue);
+      border-radius: 6px;
+      background: var(--royal-blue);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-secondary { background: #fff; color: var(--royal-blue); }
+    .print-container {
+      width: min(100%, 900px);
+      margin: 0 auto;
+      padding: 30px 34px;
+      border: 1px solid var(--line);
+      border-top: 5px solid var(--royal-blue);
+      background: #fff;
+      box-shadow: 0 4px 18px rgba(20, 35, 70, .08);
+    }
+    .school-header {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr) 150px;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--royal-blue);
+      text-align: center;
+    }
+    .school-logo { width: 72px; height: 72px; object-fit: contain; }
+    .school-title { margin: 0; color: var(--royal-blue); font-size: 23px; line-height: 1.15; }
+    .school-address { margin: 5px 0 0; color: var(--muted); }
+    .document-label {
+      padding: 9px;
+      border: 1px solid var(--line);
+      background: var(--soft-blue);
+      color: var(--royal-blue);
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .record-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 14px 0 18px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .record-section { margin: 18px 0 0; break-inside: avoid; }
+    .record-section h2 {
+      margin: 0 0 8px;
+      padding: 7px 10px;
+      border-left: 4px solid var(--royal-blue);
+      background: var(--soft-blue);
+      color: var(--royal-blue);
+      font-size: 14px;
+    }
+    .details-table { width: 100%; border-collapse: collapse; }
+    .details-table td { width: 50%; padding: 8px 10px; border: 1px solid var(--line); vertical-align: top; }
+    .field-label { display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; font-weight: 700; }
+    .field-value { overflow-wrap: anywhere; }
+    .status-line { display: inline-block; min-width: 22px; color: var(--royal-blue); font-weight: 700; }
+    .photo-box {
+      float: right;
+      width: 94px;
+      height: 112px;
+      margin: 0 0 10px 14px;
+      border: 1px solid var(--line);
+      object-fit: cover;
+    }
+    .signatures {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 34px;
+      margin-top: 42px;
+      break-inside: avoid;
+    }
+    .sig-line {
+      min-height: 46px;
+      padding-top: 24px;
+      border-top: 1px solid #333;
+      text-align: center;
+      font-size: 12px;
+    }
+    .confidential-note {
+      margin-top: 22px;
+      padding-top: 9px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 10px;
+      text-align: center;
+    }
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      .print-container { padding: 20px 14px; }
+      .school-header { grid-template-columns: 52px minmax(0, 1fr); gap: 8px; }
+      .school-logo { width: 48px; height: 48px; }
+      .school-title { font-size: 17px; }
+      .document-label { grid-column: 1 / -1; }
+      .record-meta { flex-direction: column; }
+      .details-table td { padding: 7px; }
+      .signatures { gap: 18px; }
+    }
+    @page { size: A4 portrait; margin: 14mm; }
+    @media print {
+      body { padding: 0; background: #fff; font-size: 10pt; }
+      .no-print { display: none !important; }
+      .print-container { width: 100%; padding: 0; border: 0; box-shadow: none; }
+      .school-header { grid-template-columns: 64px minmax(0, 1fr) 140px; }
+      .school-logo { width: 60px; height: 60px; }
+      .record-section, .details-table, .signatures { break-inside: avoid; }
+      .record-section h2, .document-label { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions no-print">
+    <button class="btn" type="button" data-print>{{ icon('printer', 'b-icon', 15) }} Print Document</button>
+    <button class="btn btn-secondary" type="button" id="close-window">{{ icon('close', 'b-icon', 15) }} Close Window</button>
+  </div>
+
+  <main class="print-container">
+    <header class="school-header">
+      <img class="school-logo" src="/img/logo.png" alt="Mary Royal School crest">
+      <div>
+        <h1 class="school-title">MARY ROYAL SCHOOL</h1>
+        <p class="school-address">P.O. Box {{ poBox or '2445' }}, Obunga, Kisumu</p>
+      </div>
+      <div class="document-label">{% if isFullForm %}OFFICIAL LEARNER ADMISSION FORM{% else %}OFFICIAL ADMISSION SLIP{% endif %}</div>
+    </header>
+
+    <div class="record-meta">
+      <span>Admission number: <strong>{{ learner.admission_no or 'Pending' }}</strong></span>
+      <span>Prepared: {{ learner.enrolled_at | date('long') if learner.enrolled_at else '________________' }}</span>
+    </div>
+
+    {% if learner.photo_path %}
+    <img class="photo-box" src="{{ learner.photo_path }}" alt="Learner photograph">
+    {% endif %}
+
+    <section class="record-section">
+      <h2>Learner identity and placement</h2>
+      <table class="details-table">
+        <tr>
+          <td><span class="field-label">Full legal name</span><strong class="field-value">{{ learner.full_name }}</strong></td>
+          <td><span class="field-label">Class / grade</span><span class="field-value">{{ learner.class_name or '________________' }}{% if learner.grade %} (Grade {{ learner.grade }}){% endif %}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">Date of birth</span><span class="field-value">{{ learner.dob | date('long') if learner.dob else '________________' }}</span></td>
+          <td><span class="field-label">Gender</span><span class="field-value">{{ learner.gender | capitalize if learner.gender else '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">Nationality</span><span class="field-value">{{ learner.nationality or '________________' }}</span></td>
+          <td><span class="field-label">Birth certificate number</span><span class="field-value">{{ learner.birth_cert_no or '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">NEMIS / UPI number</span><span class="field-value">{{ learner.nemis_upi or '________________' }}</span></td>
+          <td><span class="field-label">Previous school</span><span class="field-value">{{ learner.previous_school or '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">County / Sub-county</span><span class="field-value">{{ learner.county or '________________' }} / {{ learner.sub_county or '________________' }}</span></td>
+          <td><span class="field-label">Admission status</span><span class="field-value">{{ learner.status | capitalize }}</span></td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="record-section">
+      <h2>Home and transport information</h2>
+      <table class="details-table">
+        <tr>
+          <td><span class="field-label">Residence / area</span><span class="field-value">{{ learner.residence or '________________' }}</span></td>
+          <td><span class="field-label">Nearest landmark</span><span class="field-value">{{ learner.nearest_landmark or '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">Transport arrangement</span><span class="field-value">{{ learner.transport_mode | replace('_', ' ') | capitalize if learner.transport_mode else '________________' }}</span></td>
+          <td><span class="field-label">Address for correspondence</span><span class="field-value">{{ learner.parent1_residence or learner.residence or '________________' }}</span></td>
+        </tr>
+        {% if isFullForm and learner.parent2_residence %}
+        <tr>
+          <td colspan="2"><span class="field-label">Additional parent / guardian residence</span><span class="field-value">{{ learner.parent2_residence }}</span></td>
+        </tr>
+        {% endif %}
+      </table>
+    </section>
+
+    {% if isFullForm %}
+    {% for guardian in guardians %}
+    <section class="record-section">
+      <h2>{% if guardian.is_primary %}Primary parent / guardian{% else %}Additional parent / guardian{% endif %}</h2>
+      <table class="details-table">
+        <tr>
+          <td><span class="field-label">Full name</span><span class="field-value">{{ guardian.full_name or '________________' }}</span></td>
+          <td><span class="field-label">Relationship</span><span class="field-value">{{ guardian.relationship or '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">Telephone</span><span class="field-value">{{ guardian.phone or '________________' }}</span></td>
+          <td><span class="field-label">Email</span><span class="field-value">{{ guardian.email or '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">National ID number</span><span class="field-value">{{ guardian.id_number or '________________' }}</span></td>
+          <td><span class="field-label">Occupation</span><span class="field-value">{{ guardian.occupation or '________________' }}</span></td>
+        </tr>
+      </table>
+    </section>
+    {% endfor %}
+
+    <section class="record-section">
+      <h2>Emergency contact</h2>
+      <table class="details-table">
+        <tr>
+          <td><span class="field-label">Contact name</span><span class="field-value">{{ learner.emergency_name or '________________' }}</span></td>
+          <td><span class="field-label">Relationship</span><span class="field-value">{{ learner.emergency_relationship or '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td colspan="2"><span class="field-label">Telephone</span><span class="field-value">{{ learner.emergency_phone or '________________' }}</span></td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="record-section">
+      <h2>Health, care and learning support</h2>
+      <table class="details-table">
+        <tr>
+          <td><span class="field-label">Blood group</span><span class="field-value">{{ learner.blood_group or 'Not recorded' }}</span></td>
+          <td><span class="field-label">Immunisation status</span><span class="field-value">{{ learner.immunisation_status or 'Not recorded' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">Allergies</span><span class="field-value">{{ learner.allergies or 'None recorded' }}</span></td>
+          <td><span class="field-label">Chronic conditions</span><span class="field-value">{{ learner.chronic_conditions or learner.medical_notes or 'None recorded' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">Special educational needs</span><span class="field-value">{{ learner.special_needs or 'None recorded' }}</span></td>
+          <td><span class="field-label">Dietary requirements</span><span class="field-value">{{ learner.dietary_needs or 'None recorded' }}</span></td>
+        </tr>
+      </table>
+    </section>
+
+    <section class="record-section">
+      <h2>Document checklist</h2>
+      <table class="details-table">
+        <tr>
+          <td><span class="status-line">{% if learner.doc_photo_submitted %}✓{% else %}□{% endif %}</span> Passport photo received and verified</td>
+          <td><span class="status-line">{% if learner.doc_birth_cert_submitted %}✓{% else %}□{% endif %}</span> Birth certificate received and verified</td>
+        </tr>
+        <tr>
+          <td colspan="2"><span class="status-line">{% if learner.doc_parent_id_submitted %}✓{% else %}□{% endif %}</span> Parent / guardian ID copy received</td>
+        </tr>
+      </table>
+    </section>
+    {% else %}
+    <section class="record-section">
+      <h2>Primary parent / guardian</h2>
+      <table class="details-table">
+        <tr>
+          <td><span class="field-label">Full name</span><strong class="field-value">{{ primaryGuardian.full_name or '________________' }}</strong></td>
+          <td><span class="field-label">Relationship</span><span class="field-value">{{ primaryGuardian.relationship or '________________' }}</span></td>
+        </tr>
+        <tr>
+          <td><span class="field-label">Telephone</span><strong class="field-value">{{ primaryGuardian.phone or '________________' }}</strong></td>
+          <td><span class="field-label">Email</span><span class="field-value">{{ primaryGuardian.email or '________________' }}</span></td>
+        </tr>
+      </table>
+    </section>
+    {% endif %}
+
+    <div class="signatures">
+      <div class="sig-line">Head Teacher's signature and official stamp</div>
+      <div class="sig-line">Parent / Guardian signature and date</div>
+    </div>
+    <footer class="confidential-note">Mary Royal School · Obunga, Kisumu · Confidential learner admission record</footer>
+  </main>
+  <script src="/js/app.js"></script>
+  <script>
+    document.getElementById('close-window').addEventListener('click', function () {
+      window.close();
+      window.setTimeout(function () {
+        if (!window.closed) window.location.replace('/learners/{{ learner.id }}');
+      }, 120);
+    });
+  </script>
+</body>
+</html>

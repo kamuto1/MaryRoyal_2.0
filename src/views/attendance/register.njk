@@ -1,0 +1,302 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Daily Attendance - {{ cls.name }}{% endblock %}
+
+{% block head %}
+<style>
+  .att-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    align-items: center;
+    padding: 12px 16px;
+    margin-top: 16px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--surface, #fff);
+  }
+  .att-summary-item { display: inline-flex; align-items: baseline; gap: 6px; }
+  .att-summary-item strong { font-size: 1.25rem; line-height: 1; }
+  .att-summary-item.present strong { color: var(--success); }
+  .att-summary-item.absent strong { color: var(--danger); }
+  .att-summary-item.sick strong { color: var(--warning); }
+  .att-register-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .att-learner-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+  }
+  .att-learner-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .att-learner-name { font-weight: 600; overflow-wrap: anywhere; }
+  .att-learner-adm { font-size: 0.8rem; color: var(--text-muted); }
+  .att-btn-group {
+    display: flex;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+  }
+  .att-btn {
+    flex: 1;
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    background: #FFF;
+    color: #555;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .att-btn + .att-btn { border-left: 1px solid var(--border-color); }
+  .att-btn.active-present { background: var(--success); color: white; }
+  .att-btn.active-absent { background: var(--danger); color: white; }
+  .att-btn.active-sick { background: var(--warning); color: white; }
+  .sticky-save-bar {
+    position: sticky;
+    bottom: 20px;
+    background: white;
+    padding: 12px 20px;
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    border: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+    z-index: 50;
+  }
+  @media (max-width: 560px) {
+    .att-register-grid { grid-template-columns: 1fr; }
+    .att-summary { gap: 8px 16px; }
+    .hide-mobile-col { display: none; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>{{ cls.name }} - Attendance Register</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">
+      Class Teacher: <strong>{{ cls.class_teacher_name or 'Unassigned' }}</strong> &bull; Total Enrolled: <strong>{{ dailySummary.total }}</strong>
+    </p>
+  </div>
+  <div class="flex gap-2">
+    <a href="/attendance" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Change Class</a>
+    {% if directorViewOnly or secretaryViewOnly %}
+    <span class="badge badge-info" style="align-self: center; font-size: 13px;">View only</span>
+    {% elif isConfirmed %}
+    <span class="badge badge-success" style="align-self: center; font-size: 13px;">{{ icon('check-circle', 'b-icon', 14) }} Confirmed — view only</span>
+    {% elif isSubmitted %}
+    <span class="badge badge-info" style="align-self: center; font-size: 13px;">{{ icon('check-circle', 'b-icon', 14) }} Submitted</span>
+    {% endif %}
+  </div>
+</div>
+
+{% if directorViewOnly or secretaryViewOnly %}
+<div style="background:#E8EEFB;border-left:4px solid #002EA8;padding:12px 16px;border-radius:6px;margin-bottom:16px;">
+  <strong>View only.</strong> {% if secretaryViewOnly %}The Secretary views and downloads registers; the class teacher marks attendance.{% else %}The Director observes attendance registers; a Deputy or Head Teacher marks, confirms and amends them.{% endif %}
+</div>
+{% elif isConfirmed %}
+<div style="background:#E8F6EE;border-left:4px solid #0D7A3E;padding:12px 16px;border-radius:6px;margin-bottom:16px;">
+  <strong>Confirmed{% if confirmedByName %} by {{ confirmedByName }}{% endif %}.</strong>
+  Class teachers cannot edit this register. Only a Deputy or Head Teacher can amend it, and a reason is required.
+</div>
+{% elif isSubmitted %}
+<div style="background:#E8EEFB;border-left:4px solid #002EA8;padding:12px 16px;border-radius:6px;margin-bottom:16px;">
+  <strong>Submitted at {{ submittedAt }}.</strong> You can still edit until it is confirmed.
+</div>
+{% endif %}
+
+<!-- Date Picker & Quick Actions Bar -->
+<div class="card flex-between" style="align-items: center; flex-wrap: wrap; gap: 16px;">
+  <form method="GET" action="/attendance/{{ cls.id }}" class="flex gap-2" style="align-items: center;">
+    <label for="date" style="font-weight: 600;">Register Date:</label>
+    <input type="date" id="date" name="date" class="form-control" style="width: auto; min-height: 38px;" value="{{ selectedDate }}" data-attendance-date>
+  </form>
+
+  {% if canEdit or canAmend %}
+  <div class="flex gap-2">
+    <button type="button" class="btn btn-secondary btn-sm" data-attendance-all="present">{{ icon('check', 'b-icon', 14) }} Mark All Present</button>
+    <button type="button" class="btn btn-secondary btn-sm" data-attendance-all="absent">{{ icon('x', 'b-icon', 14) }} Mark All Absent</button>
+  </div>
+  {% endif %}
+
+  {% if canConfirm %}
+  <form method="POST" action="/attendance/{{ cls.id }}/confirm" class="inline-form" data-confirm="Confirm this register? The class teacher will no longer be able to edit it.">
+    <input type="hidden" name="date" value="{{ selectedDate }}">
+    <button type="submit" class="btn btn-primary btn-sm">{{ icon('success', 'b-icon', 14) }} Confirm register</button>
+  </form>
+  {% endif %}
+</div>
+
+<!-- Daily summary: rendered on the server, kept live by the script below -->
+<div class="att-summary" role="status" aria-live="polite">
+  <span class="att-summary-item"><span class="muted">Enrolled</span><strong>{{ dailySummary.total }}</strong></span>
+  <span class="att-summary-item present"><strong id="presentCount">{{ dailySummary.present }}</strong><span>Present</span></span>
+  <span class="att-summary-item absent"><strong id="absentCount">{{ dailySummary.absent }}</strong><span>Absent</span></span>
+  <span class="att-summary-item sick"><strong id="sickCount">{{ dailySummary.sick }}</strong><span>Sick</span></span>
+  <span class="att-summary-item unmarked"><strong id="unmarkedCount">{{ dailySummary.unmarked }}</strong><span>Not marked</span></span>
+</div>
+
+<!-- Attendance Form -->
+<form method="POST" action="{% if canAmend %}/attendance/{{ cls.id }}/amend{% else %}/attendance/{{ cls.id }}{% endif %}">
+  <input type="hidden" name="date" value="{{ selectedDate }}">
+
+  {% if canAmend %}
+  <div class="card" style="margin-top:16px;" data-amendment-reason-card hidden>
+    <div class="form-group">
+      <label class="form-label" for="amend_reason">Reason for amendment (required)</label>
+      <textarea class="form-control" id="amend_reason" name="reason" rows="2" required disabled data-amendment-reason
+        placeholder="Explain why this confirmed register is being amended..."></textarea>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if learners.length %}
+  <div class="att-register-grid">
+    {% for l in learners %}
+    <div class="att-learner-card" data-attendance-row>
+      <div class="att-learner-meta">
+        <a href="/learners/{{ l.id }}" class="att-learner-name">{{ l.full_name }}</a>
+        <span class="att-learner-adm hide-mobile-col">Adm No {{ l.admission_no }}</span>
+      </div>
+      {% if not canEdit and not canAmend %}
+        {% if l.status %}
+      <span class="badge {% if l.status == 'present' %}badge-success{% elif l.status == 'sick' %}badge-warning{% else %}badge-danger{% endif %}">{{ l.status | capitalize }}</span>
+        {% else %}
+      <span class="badge badge-info">Not marked</span>
+        {% endif %}
+      {% else %}
+      <input type="hidden" name="attendance[{{ l.id }}]" id="att_input_{{ l.id }}" value="{{ l.status }}">
+      <div class="att-btn-group" role="group" aria-label="Attendance for {{ l.full_name }}">
+        <button type="button" class="att-btn att-btn-present {% if l.status == 'present' %}active-present{% endif %}" data-attendance-value="present" data-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'present' %}true{% else %}false{% endif %}">Present</button>
+        <button type="button" class="att-btn att-btn-absent {% if l.status == 'absent' %}active-absent{% endif %}" data-attendance-value="absent" data-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'absent' %}true{% else %}false{% endif %}">Absent</button>
+        <button type="button" class="att-btn att-btn-sick {% if l.status == 'sick' %}active-sick{% endif %}" data-attendance-value="sick" data-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'sick' %}true{% else %}false{% endif %}">Sick</button>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    {{ icon('learners', 'b-icon', 28) }}
+    <h3>No learners enrolled</h3>
+    <p>There are no active learners in this class for {{ selectedDate }}. Admit learners first, or choose another class.</p>
+  </div>
+  {% endif %}
+
+  {% if learners.length > 0 and (canEdit or canAmend) %}
+  <div class="sticky-save-bar">
+    <div><span class="muted">Present, absent and sick marks are saved together for the whole class.</span></div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn btn-primary" style="padding: 0 32px;">{{ icon('save', 'b-icon', 16) }} {% if canAmend %}Save amendment{% elif isSubmitted %}Save changes{% else %}Save Register{% endif %}</button>
+    </div>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Inline event attributes are blocked by the CSP (script-src-attr 'none').
+  // Bind the same behaviour with listeners instead.
+  function showAmendmentReason() {
+    const card = document.querySelector('[data-amendment-reason-card]');
+    const reason = document.querySelector('[data-amendment-reason]');
+    if (!card || !reason) return;
+    card.hidden = false;
+    reason.disabled = false;
+  }
+
+  function setAttendance(learnerId, status) {
+    const hidden = document.getElementById('att_input_' + learnerId);
+    if (!hidden) return;
+    showAmendmentReason();
+    hidden.value = status;
+
+    const card = hidden.closest('[data-attendance-row]');
+    if (card) {
+      const pBtn = card.querySelector('.att-btn-present');
+      const aBtn = card.querySelector('.att-btn-absent');
+      const sBtn = card.querySelector('.att-btn-sick');
+      if (pBtn) {
+        pBtn.classList.toggle('active-present', status === 'present');
+        pBtn.setAttribute('aria-pressed', status === 'present' ? 'true' : 'false');
+      }
+      if (aBtn) {
+        aBtn.classList.toggle('active-absent', status === 'absent');
+        aBtn.setAttribute('aria-pressed', status === 'absent' ? 'true' : 'false');
+      }
+      if (sBtn) {
+        sBtn.classList.toggle('active-sick', status === 'sick');
+        sBtn.setAttribute('aria-pressed', status === 'sick' ? 'true' : 'false');
+      }
+    }
+    updateCounts();
+  }
+
+  function markAll(status) {
+    document.querySelectorAll('input[id^="att_input_"]').forEach(inp => {
+      setAttendance(inp.id.replace('att_input_', ''), status);
+    });
+  }
+
+  function updateCounts() {
+    const inputs = document.querySelectorAll('input[id^="att_input_"]');
+    if (!inputs.length) return; // read-only view keeps the server-rendered summary
+    let present = 0;
+    let absent = 0;
+    let sick = 0;
+    let unmarked = 0;
+    inputs.forEach(inp => {
+      if (inp.value === 'present') present++;
+      else if (inp.value === 'absent') absent++;
+      else if (inp.value === 'sick') sick++;
+      else unmarked++;
+    });
+    const pSpan = document.getElementById('presentCount');
+    const aSpan = document.getElementById('absentCount');
+    const sSpan = document.getElementById('sickCount');
+    const uSpan = document.getElementById('unmarkedCount');
+    if (pSpan) pSpan.innerText = present;
+    if (aSpan) aSpan.innerText = absent;
+    if (sSpan) sSpan.innerText = sick;
+    if (uSpan) uSpan.innerText = unmarked;
+  }
+
+  document.addEventListener('click', function (event) {
+    const valueButton = event.target.closest('[data-attendance-value]');
+    if (valueButton) {
+      setAttendance(valueButton.getAttribute('data-attendance-id'), valueButton.getAttribute('data-attendance-value'));
+      return;
+    }
+    const allButton = event.target.closest('[data-attendance-all]');
+    if (allButton) markAll(allButton.getAttribute('data-attendance-all'));
+  });
+
+  document.addEventListener('change', function (event) {
+    if (event.target.matches('[data-attendance-date]')) event.target.form.submit();
+  });
+
+  document.addEventListener('submit', function (event) {
+    if (event.target.matches('form[action$="/amend"]') && document.querySelector('[data-amendment-reason-card]')?.hidden) {
+      event.preventDefault();
+      showAmendmentReason();
+      document.querySelector('[data-amendment-reason]')?.focus();
+    }
+  });
+
+  updateCounts();
+</script>
+{% endblock %}

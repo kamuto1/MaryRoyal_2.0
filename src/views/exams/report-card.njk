@@ -1,0 +1,107 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="no-print" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+  {% if learner.class_id %}<a href="/exams/{{ exam.id }}/results/{{ learner.class_id }}" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Results Sheet</a>{% else %}<a href="/exams/my-results" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to My Results</a>{% endif %}
+  <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print Report Card</button>
+</div>
+
+<div class="report-card printable-card" style="background: white; border: 2px solid var(--color-primary); padding: 2rem; max-width: 800px; margin: 0 auto; box-shadow: none;">
+  <!-- Header with School Crest & Info -->
+  <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--color-primary); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+    <div style="display: flex; align-items: flex-start; gap: 1rem;">
+      <img src="/img/logo.png" alt="Mary Royal School crest" width="68" height="68" style="width: 68px; height: 68px; object-fit: contain;">
+      <div>
+        <h1 style="margin: 0; color: var(--color-primary); font-size: 1.6rem; letter-spacing: 0.5px;">MARY ROYAL SCHOOL</h1>
+        <div style="font-size: 0.85rem; color: #555;">P.O. Box 2445, Obunga, Kisumu, Kenya</div>
+        <div style="font-size: 0.85rem; font-style: italic; color: var(--color-primary); font-weight: 600;">Motto: Hard Works Pays</div>
+        <h3 style="margin: 0.35rem 0 0 0; color: #333; font-size: 1.1rem;">LEARNER'S REPORT CARD</h3>
+      </div>
+    </div>
+    <div style="text-align: right; white-space: nowrap;">
+      <div style="font-weight: bold; color: var(--color-primary);">{{ exam.name }}</div>
+      <div style="font-size: 0.85rem; color: #666;">Term {{ exam.term }}, {{ exam.year }}</div>
+    </div>
+  </div>
+
+  <!-- Learner Bio Information Grid -->
+  <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; background: #f7f9fd; border: 1px solid #d0dcf8; padding: 1rem; border-radius: 4px; margin-bottom: 1.5rem; font-size: 0.9rem;">
+    <div><strong>Learner Name:</strong> {{ learner.full_name }}</div>
+    <div><strong>Admission No:</strong> {{ learner.admission_no }}</div>
+    <div><strong>Class:</strong> {{ learner.class_name }} (Grade {{ learner.class_grade }})</div>
+    <div><strong>Class Teacher:</strong> {{ learner.class_teacher_name or 'Staff' }}</div>
+    <div><strong>Class Rank / Position:</strong> {{ position }} out of {{ totalLearnersInClass }}</div>
+    <div><strong>Term Attendance:</strong> {{ attendanceStats.present_days or 0 }} days present / {{ (attendanceStats.present_days or 0) + (attendanceStats.absent_days or 0) }} total</div>
+  </div>
+
+  <!-- Performance Table -->
+  <table class="data-table" style="margin-bottom: 1.5rem; width: 100%; border-collapse: collapse;">
+    <thead>
+      <tr style="background-color: var(--color-primary); color: white;">
+        <th style="padding: 0.5rem; text-align: left;">Learning Area (Subject)</th>
+        <th style="padding: 0.5rem; text-align: center; width: 80px;">Score</th>
+        <th style="padding: 0.5rem; text-align: center; width: 70px;">%</th>
+        <th style="padding: 0.5rem; text-align: center; width: 90px;">CBE Level</th>
+        <th style="padding: 0.5rem; text-align: left;">Teacher Remarks</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in marks %}
+        <tr style="border-bottom: 1px solid #ddd;">
+          <td style="padding: 0.5rem;"><strong>{{ m.subject_name }}</strong></td>
+          <td style="padding: 0.5rem; text-align: center; font-weight: bold;">{{ m.score }}</td>
+          <td style="padding: 0.5rem; text-align: center;">{{ m.percentage }}%</td>
+          <td style="padding: 0.5rem; text-align: center;">
+            <span class="badge {% if m.cbeGrade == 'EE1' or m.cbeGrade == 'EE2' %}badge-success{% elif m.cbeGrade == 'ME1' or m.cbeGrade == 'ME2' %}badge-primary{% elif m.cbeGrade == 'AE1' or m.cbeGrade == 'AE2' %}badge-info{% else %}badge-warning{% endif %}">
+              {{ m.cbeGrade }}
+            </span>
+          </td>
+          <td style="padding: 0.5rem; font-size: 0.85rem;">{{ m.remarks or m.cbeLabel }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr style="background-color: #f0f4fc; font-weight: bold; border-top: 2px solid var(--color-primary);">
+        <td style="padding: 0.6rem;">Total & Average</td>
+        <td style="padding: 0.6rem; text-align: center; color: var(--color-primary);">{{ totalScore }}</td>
+        <td style="padding: 0.6rem; text-align: center;">{{ averageScore }}%</td>
+        <td style="padding: 0.6rem; text-align: center;">
+          <span class="badge badge-primary">{{ overallGrading.grade }}</span>
+        </td>
+        <td style="padding: 0.6rem; font-size: 0.85rem;">{{ overallGrading.label }}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <!-- CBE Grading Key — exact eight-tier summative scale -->
+  <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; font-size: 0.72rem; background: #fafafa; border: 1px solid #eee; padding: 0.5rem; margin-bottom: 1.5rem; text-align: center;">
+    <div><strong>EE1 (90-100%)</strong><br>Exceeding Expectations</div>
+    <div><strong>EE2 (75-89.9%)</strong><br>Exceeding Expectations</div>
+    <div><strong>ME1 (58-74.9%)</strong><br>Meeting Expectations</div>
+    <div><strong>ME2 (41-57.9%)</strong><br>Meeting Expectations</div>
+    <div><strong>AE1 (31-40.9%)</strong><br>Approaching Expectations</div>
+    <div><strong>AE2 (21-30.9%)</strong><br>Approaching Expectations</div>
+    <div><strong>BE1 (10-20.9%)</strong><br>Below Expectations</div>
+    <div><strong>BE2 (0-9.9%)</strong><br>Below Expectations</div>
+  </div>
+
+  <!-- Sign-off Block -->
+  <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #ccc; font-size: 0.9rem;">
+    <div>
+      <p style="margin-bottom: 2.5rem;"><strong>Class Teacher Signature:</strong> _______________________</p>
+      <p>Date: {{ "" | date('short') }}</p>
+    </div>
+    <div style="text-align: right;">
+      <p style="margin-bottom: 2.5rem;"><strong>Head Teacher Signature / Stamp:</strong> _______________________</p>
+      <p>Official School Seal</p>
+    </div>
+  </div>
+</div>
+<script>
+  if (new URLSearchParams(window.location.search).get('print') === '1') {
+    window.addEventListener('load', function () { window.print(); });
+  }
+</script>
+{% endblock %}

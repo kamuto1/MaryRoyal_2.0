@@ -1,0 +1,131 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Add New Staff Member - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px;">
+  <div>
+    <h1>Add New Staff Member</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Create an account with essential fields only. The rest of the profile is completed later.</p>
+  </div>
+  <div>
+    <a href="/staff" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Directory</a>
+  </div>
+</div>
+
+{% if errors and errors.length > 0 %}
+<div class="flash flash-error">
+  <ul style="margin-left: 20px;">
+    {% for err in errors %}
+    <li>{{ err }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<form method="POST" action="/staff/create">
+  <!-- Profile & Account Details -->
+  <div class="card">
+    <h3 class="card-title">1. Account &amp; Personal Info</h3>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="full_name">Full Name <span style="color: var(--danger);">*</span></label>
+        <input type="text" id="full_name" name="full_name" class="form-control" value="{{ data.full_name }}" required placeholder="e.g. David Kiprop">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="role">Role <span style="color: var(--danger);">*</span></label>
+        <select id="role" name="role" class="form-control" required>
+          <option value="">-- Select Role --</option>
+          {% for option in roleOptions or [] %}
+          <option value="{{ option.role }}" {% if data.role == option.role %}selected{% endif %}>{{ option.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group" id="teacherSectionGroup">
+        <label class="form-label" for="section">School Section <span style="color: var(--danger);">*</span></label>
+        <select id="section" name="section" class="form-control">
+          <option value="">-- Select Section --</option>
+          {% for s in sections or [] %}
+          <option value="{{ s.key }}" {% if data.section == s.key %}selected{% endif %}>{{ s.label }} — {{ s.classes | join(', ') }}</option>
+          {% endfor %}
+        </select>
+        <small style="color: var(--text-muted);">Required for teachers. The section decides which classes and timetable the teacher sees.</small>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="username">Username (school email recommended) <span style="color: var(--danger);">*</span></label>
+        <input type="text" id="username" name="username" class="form-control" value="{{ data.username }}" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint" placeholder="ken@mrs.ac.ke">
+        <small id="username-hint" class="form-hint">Use a unique school email such as ken@mrs.ac.ke, or another username you can remember.</small>
+      </div>
+
+      <div class="form-group" id="subject_ids">
+        <label class="form-label">Subjects to teach (optional)</label>
+        <div class="grid grid-2">
+          {% for s in subjects %}
+          <label class="choice-option" style="display:flex;align-items:center;gap:8px;padding:6px 8px;">
+            <input type="checkbox" name="subject_ids" value="{{ s.id }}"> {{ s.name }}
+          </label>
+          {% endfor %}
+        </div>
+        <small style="color: var(--text-muted);">Allocations apply immediately to the teacher account.</small>
+      </div>
+
+      {% if classes and classes.length %}
+      <div class="form-group">
+        <label class="form-label" for="class_id">Assign as Class Teacher</label>
+        <select id="class_id" name="class_id" class="form-control">
+          <option value="">No class assignment yet</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}" data-section="{{ c.section }}" {% if data.class_id == c.id %}selected{% endif %}>{{ c.name }} (Grade {{ c.grade }})</option>
+          {% endfor %}
+        </select>
+        <small style="color: var(--text-muted);">Assigning a class opens the register, class learner records, timetable and exam actions immediately.</small>
+      </div>
+      {% endif %}
+
+      <div class="form-group">
+        <label class="form-label" for="phone">Phone Number</label>
+        <input type="tel" id="phone" name="phone" class="form-control" value="{{ data.phone }}" placeholder="e.g. 0712345678">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="email">Email Address</label>
+        <input type="email" id="email" name="email" class="form-control" value="{{ data.email }}" placeholder="e.g. david@mrs.ac.ke">
+      </div>
+    </div>
+  </div>
+
+  <div class="flex gap-4" style="justify-content: flex-end; margin-top: 24px;">
+    <a href="/staff" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary">Create Staff Account</button>
+  </div>
+</form>
+<script>
+  (function () {
+    var role = document.getElementById('role');
+    var section = document.getElementById('section');
+    var sectionGroup = document.getElementById('teacherSectionGroup');
+    var classSelect = document.getElementById('class_id');
+    function isTeacher() { return role && ['teacher', 'senior_teacher'].includes(role.value); }
+    function refresh() {
+      if (!sectionGroup) return;
+      sectionGroup.style.display = isTeacher() ? '' : 'none';
+      if (section) section.required = isTeacher();
+      if (!classSelect || !section) return;
+      Array.prototype.forEach.call(classSelect.options, function (option) {
+        if (!option.value) return;
+        option.hidden = Boolean(section.value) && option.getAttribute('data-section') !== section.value;
+      });
+      if (classSelect.value) {
+        var chosen = classSelect.options[classSelect.selectedIndex];
+        if (chosen && chosen.hidden) classSelect.value = '';
+      }
+    }
+    if (role) role.addEventListener('change', refresh);
+    if (section) section.addEventListener('change', refresh);
+    refresh();
+  })();
+</script>
+{% endblock %}

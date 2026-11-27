@@ -1,0 +1,116 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Diary: {{ message.subject }} | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div style="margin-bottom:.5rem;">
+    <a href="/diary" style="color:#002EA8;text-decoration:none;font-size:.85rem;">&larr; Back to Diary Inbox</a>
+  </div>
+  <h1 class="text-headline">{{ message.subject }}</h1>
+  <p class="text-body" style="color:#555;">
+    Sent by <strong>{{ message.sender_name }}</strong> ({{ message.sender_role }}) on {{ message.sent_at | date('short') }}
+    {% if message.class_name %}· <span class="badge badge-info">{{ message.class_name }}</span>{% endif %}
+  </p>
+</div>
+
+<!-- Original Message Card -->
+<section class="card" style="margin-bottom:2rem;max-width:760px;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;background:#E8EEFB;display:flex;justify-content:space-between;align-items:center;">
+    <div style="font-size:.85rem;color:#002EA8;font-weight:600;">
+      From: {{ message.sender_name }}
+      {% if recipientRecord %}
+      · Regarding: <strong>{{ recipientRecord.learner_names }}</strong>
+      {% endif %}
+    </div>
+    <div>
+      {% if message.allow_replies %}
+      <span class="badge badge-success">Replies Allowed</span>
+      {% else %}
+      <span class="badge badge-secondary">Replies Disabled</span>
+      {% endif %}
+    </div>
+  </div>
+  <div style="padding:1.5rem;font-size:.95rem;line-height:1.6;white-space:pre-wrap;color:#1A1A1A;">
+{{ message.body }}
+  </div>
+</section>
+
+<!-- Recipients & Skipped Accordion (Visible to staff) -->
+{% if recipients and recipients.length > 0 %}
+<section class="card" style="margin-bottom:2rem;max-width:760px;">
+  <div class="card-header" style="padding:.75rem 1rem;border-bottom:1px solid #dde3f0;">
+    <h3 class="text-title" style="margin:0;font-size:.95rem;">Recipients ({{ recipients.length }} Guardians)</h3>
+  </div>
+  <div class="table-responsive" style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;font-size:.85rem;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#f8f9fa;">
+          <th style="padding:.5rem 1rem;text-align:left;">Guardian</th>
+          <th style="padding:.5rem 1rem;text-align:left;">Phone</th>
+          <th style="padding:.5rem 1rem;text-align:left;">Learner(s)</th>
+          <th style="padding:.5rem 1rem;text-align:center;">Read Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in recipients %}
+        <tr style="border-bottom:1px solid #f0f0f0;">
+          <td style="padding:.5rem 1rem;">{{ r.guardian_name }}</td>
+          <td style="padding:.5rem 1rem;color:#666;">{{ r.guardian_phone or '—' }}</td>
+          <td style="padding:.5rem 1rem;font-weight:600;">{{ r.learner_names }}</td>
+          <td style="padding:.5rem 1rem;text-align:center;">
+            {% if r.read_at %}
+            <span style="color:#1a7a1a;font-size:.8rem;">Read ({{ r.read_at | date('short') }})</span>
+            {% else %}
+            <span style="color:#888;font-size:.8rem;">Unread</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Replies Thread -->
+<section class="card" style="margin-bottom:2rem;max-width:760px;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Thread Replies ({{ replies.length }})</h2>
+  </div>
+
+  <div style="padding:1.25rem;">
+    {% if replies and replies.length > 0 %}
+    <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:1.5rem;">
+      {% for rep in replies %}
+      <div style="padding:1rem;border-radius:8px;border:1px solid #e2e8f0;background:#fafbfc;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;font-size:.8rem;">
+          <strong style="color:#002EA8;">{{ rep.replier_name }} ({{ rep.replier_role }})</strong>
+          <span style="color:#888;">{{ rep.sent_at | date('short') }}</span>
+        </div>
+        <div style="font-size:.9rem;white-space:pre-wrap;color:#333;">{{ rep.body }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p style="color:#888;font-size:.85rem;margin:0 0 1rem 0;">No replies on this thread yet.</p>
+    {% endif %}
+
+    <!-- Reply Form -->
+    {% if canReply %}
+    <div style="border-top:1px solid #eef0f5;padding-top:1.25rem;">
+      <h3 style="font-size:.95rem;margin:0 0 .75rem 0;">Leave a Reply</h3>
+      <form method="POST" action="/diary/{{ message.id }}/reply">
+        <textarea name="body" rows="3" required placeholder="Type your reply here..."
+          style="width:100%;padding:.6rem .75rem;border:1px solid #cdd4e0;border-radius:6px;resize:vertical;margin-bottom:.75rem;"></textarea>
+        <button type="submit" class="btn btn-primary">Send Reply</button>
+      </form>
+    </div>
+    {% elif not message.allow_replies %}
+    <div style="padding:.75rem;background:#f8f9fa;border-radius:6px;font-size:.85rem;color:#888;">
+      Replies have been turned off for this message by the sender.
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

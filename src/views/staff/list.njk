@@ -1,0 +1,87 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Staff Directory - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>Staff Directory</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Academic and administrative staff members of Mary Royal School.</p>
+  </div>
+  {% if canCreate %}
+  <div>
+    <a href="/staff/create" class="btn btn-primary">+ Add New Staff</a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Search & Filter Card -->
+<div class="card" style="margin-bottom: 24px;">
+  <form method="GET" action="/staff" class="grid grid-3" style="align-items: end;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="search">Search Staff</label>
+      <input type="text" id="search" name="search" class="form-control" placeholder="Search by name..." value="{{ search }}">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="role">Filter by Role</label>
+      <select id="role" name="role" class="form-control">
+        <option value="">All Roles</option>
+        <option value="teacher" {% if roleFilter == 'teacher' %}selected{% endif %}>Teacher</option>
+        <option value="head_teacher" {% if roleFilter == 'head_teacher' %}selected{% endif %}>Head Teacher</option>
+        <option value="deputy" {% if roleFilter == 'deputy' %}selected{% endif %}>Deputy Head Teacher</option>
+        <option value="secretary" {% if roleFilter == 'secretary' %}selected{% endif %}>Secretary</option>
+        <option value="accountant" {% if roleFilter == 'accountant' %}selected{% endif %}>Accountant</option>
+        <option value="director" {% if roleFilter == 'director' %}selected{% endif %}>Director</option>
+      </select>
+    </div>
+    <div class="flex gap-2">
+      <button type="submit" class="btn btn-primary" style="flex: 1;">Filter</button>
+      {% if search or roleFilter %}
+      <a href="/staff" class="btn btn-secondary">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Staff Table -->
+<div class="table-responsive">
+  <table>
+    <thead>
+      <tr>
+        <th>Full Name</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th style="text-align: right;">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in staff %}
+      <tr>
+        <td style="font-weight: 600;">
+          <a href="/staff/{{ s.id }}">{{ s.full_name }}</a>
+        </td>
+        <td>
+          <span class="badge badge-info">{{ s.role | capitalize }}</span>
+        </td>
+        <td>
+          {% if s.status == 'active' %}
+          <span class="badge badge-success">Active</span>
+          {% else %}
+          <span class="badge badge-danger">{{ s.status }}</span>
+          {% endif %}
+        </td>
+        <td style="text-align: right;">
+          <a href="/staff/{{ s.id }}" class="btn btn-secondary btn-sm">View Profile</a>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="4" style="text-align: center; padding: 32px; color: var(--text-muted);">
+          No staff members found matching criteria.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

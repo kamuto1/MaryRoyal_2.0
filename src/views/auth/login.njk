@@ -1,0 +1,54 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Sign in - Mary Royal School{% endblock %}
+{% block bodyClass %}auth{% endblock %}
+
+{% block content %}
+<div class="auth-wrap auth-login">
+  <section class="auth-panel" aria-labelledby="welcome-title">
+    <div class="auth-school-mark">
+      <img src="/static/img/logo.webp" alt="" width="64" height="64">
+      <span>Mary Royal School</span>
+    </div>
+    <div class="auth-message">
+      <p class="auth-eyebrow">Obunga · Kisumu</p>
+      <h1 id="welcome-title">Learning with purpose.<br>Growing with confidence.</h1>
+      <p>Nurturing Excellence Through CBE</p>
+    </div>
+    <div class="auth-panel-foot">A connected school community, from Playgroup to Grade 9.</div>
+  </section>
+  <section class="auth-form-panel" aria-labelledby="sign-in-title">
+    <div class="auth-card">
+      <div class="auth-form-brand" aria-hidden="true">
+        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        <span>Mary Royal School <small>Obunga · Kisumu</small></span>
+      </div>
+      <div class="auth-form-heading">
+        <p class="auth-form-kicker">School portal</p>
+        <h2 id="sign-in-title">Welcome back</h2>
+        <p>Sign in with your school account.</p>
+      </div>
+      {% if error %}
+      <div class="alert alert-danger" role="alert">{{ icon('warning', 'b-icon', 16) }}<div>{{ error }}</div></div>
+      {% endif %}
+      <form method="POST" action="/login" autocomplete="off">
+        {% if redirect %}<input type="hidden" name="redirect" value="{{ redirect }}">{% endif %}
+        <div class="form-group">
+          <label class="form-label" for="username">Username, email or phone</label>
+          <input class="form-control" type="text" id="username" name="username" value="{{ username or '' }}" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="For example, name@mrs.ac.ke">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <div class="password-field">
+            <input class="form-control" type="password" id="password" name="password" required autocomplete="off" placeholder="Enter your password">
+            <button type="button" class="password-toggle" data-password-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+        </div>
+        <button type="submit" name="login_intent" value="manual" class="btn btn-primary btn-lg btn-block">Sign in securely</button>
+      </form>
+      <div class="auth-foot">Need help signing in? Contact the school office.</div>
+    </div>
+    <p class="auth-privacy">Your account keeps school information private and secure.</p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,339 @@
+require('dotenv').config({ path: '.env.local' });
+
+const express = require('express');
+const nunjucks = require('nunjucks');
+const session = require('express-session');
+const PgSession = require('connect-pg-simple')(session);
+const helmet = require('helmet');
+const compression = require('compression');
+const cookieParser = require('cookie-parser');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { pool, runWithSecurityContext } = require('./db/connection');
+const { getUnreadSections, getUnreadCounts, markSectionRead } = require('./lib/notifications');
+const { queryAll } = require('./db/connection');
+const { verifyRequestOrigin } = require('./middleware/csrf');
+const { getCurrentSchoolYear } = require('./lib/school-year');
+const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
+
+if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32)) {
+  throw new Error('SESSION_SECRET must be configured with at least 32 characters in production.');
+}
+if (process.env.NODE_ENV === 'production' && !/^[a-f\d]{64}$/i.test(process.env.TOTP_ENCRYPTION_KEY || '')) {
+  throw new Error('TOTP_ENCRYPTION_KEY must be a 64-character hex key in production.');
+}
+const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString('hex');
+const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
+app.locals.sessionIdleTimeoutMs = SESSION_IDLE_TIMEOUT_MS;
+
+app.get('/healthz', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok' });
+  } catch (_error) {
+    res.status(503).json({ status: 'unavailable' });
+  }
+});
+
+// Immutable static caching is only safe when the URL changes with the file.
+// Bump the asset version from the CSS/JS modification times on each start.
+app.locals.assetVersion = ['css/style.css', 'css/curriculum-workspace.css', 'css/scheme-review.css', 'js/app.js']
+  .map((file) => {
+    try { return fs.statSync(path.join(__dirname, 'public', file)).mtimeMs; }
+    catch { return 0; }
+  })
+  .map(String)
+  .join('-');
+
+// Security
+app.use(helmet({
+  referrerPolicy: { policy: 'same-origin' },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:"],
+      // Inline PDF viewers need both frame-src and object-src; object-src
+      // defaults to 'none' in Helmet and Chrome then blocks the PDF plugin.
+      frameSrc: ["'self'"],
+      objectSrc: ["'self'"],
+      upgradeInsecureRequests: null,
+    }
+  },
+  hsts: false,
+}));
+app.use(compression());
+app.use(cookieParser());
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '10mb' }));
+
+// Static files (mounted at both /static and root for complete compatibility)
+app.use('/static', express.static(path.join(__dirname, 'public'), {
+  maxAge: '1y',
+  immutable: true
+}));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Sessions
+app.use(session({
+  store: new PgSession({
+    pool: pool,
+    tableName: 'session',
+    createTableIfMissing: false
+  }),
+  secret: sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  rolling: true,
+  cookie: {
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+    maxAge: SESSION_IDLE_TIMEOUT_MS,
+    sameSite: 'lax'
+  }
+}));
+
+// Browser form submissions must come from this site's origin. SameSite cookies
+// remain enabled as defense in depth; the explicit source check covers every
+// state-changing route, including login and administrative actions.
+app.use(verifyRequestOrigin);
+
+// Apply the authenticated principal to every route query for PostgreSQL RLS.
+app.use((req, res, next) => {
+  runWithSecurityContext(req.session?.user || null, next);
+});
+
+// Never let a browser restore an authenticated page from its back-forward
+// cache after sign out. Static assets remain cacheable (mounted above).
+app.use((req, res, next) => {
+  if (req.path.startsWith('/static/') || req.path.startsWith('/uploads/')) return next();
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
+
+// A temporary password locks the whole site except the change form, logout
+// and public login/static assets. This also covers routes without requireAuth.
+app.use((req, res, next) => {
+  const path = req.originalUrl.split('?')[0];
+  const allowed = ['/login', '/logout', '/accounts/change-password'];
+  if (req.session?.user?.must_change_password
+      && !allowed.includes(path)
+      && !path.startsWith('/static/')
+      && !path.startsWith('/uploads/')) {
+    return res.redirect('/accounts/change-password');
+  }
+  next();
+});
+
+// Curriculum source files contain the full scheme; teaching staff must use
+// the week-gated lesson workspace instead of downloading future lessons.
+app.use('/uploads/curriculum', (req, res, next) => {
+  const role = req.session?.user?.role;
+  if (['teacher', 'senior_teacher'].includes(role)) return res.sendStatus(404);
+  if (path.extname(req.path).toLowerCase() === '.csv' && role !== 'developer') return res.sendStatus(404);
+  next();
+});
+
+app.use('/uploads/scheme-work', (req, res) => res.sendStatus(404));
+
+// Uploaded learner and curriculum files are private school records. Require an
+// authenticated, fully onboarded session before serving legacy upload paths.
+app.use('/uploads', (req, res, next) => {
+  if (!req.session?.user || req.session.user.must_change_password) return res.sendStatus(404);
+  next();
+}, express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '1d', index: false }));
+
+// Template engine
+const env = nunjucks.configure(path.join(__dirname, 'views'), {
+  autoescape: true,
+  express: app,
+  noCache: process.env.NODE_ENV !== 'production'
+});
+
+// Template filters
+const { renderIcon } = require('./lib/icons');
+env.addGlobal('icon', renderIcon);
+
+// DEC-044: KICD extra fields are JSON arrays of exact source lines. Render
+// each line separately; never join them with semicolons.
+env.addFilter('lines', (value) => {
+  if (Array.isArray(value)) return value.map(line => String(line));
+  if (value == null || value === '') return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.map(line => String(line));
+  } catch (_) { /* legacy text */ }
+  return String(value).split(';').map(part => part.trim()).filter(Boolean);
+});
+
+env.addFilter('date', (str, format) => {
+  if (!str) return '';
+  const d = new Date(str);
+  if (format === 'short') return d.toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
+  if (format === 'long') return d.toLocaleDateString('en-KE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('en-KE');
+});
+
+env.addFilter('currency', (num) => {
+  if (num == null) return 'KES 0.00';
+  return 'KES ' + Number(num).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+});
+
+env.addFilter('capitalize', (str) => {
+  if (!str) return '';
+  return str.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+});
+
+env.addFilter('truncate', (str, len) => {
+  if (!str) return '';
+  len = len || 50;
+  return str.length > len ? str.substring(0, len) + '...' : str;
+});
+
+env.addFilter('max', (arr) => {
+  if (Array.isArray(arr)) return Math.max(...arr);
+  return arr;
+});
+
+env.addFilter('min', (arr) => {
+  if (Array.isArray(arr)) return Math.min(...arr);
+  return arr;
+});
+
+// Global template variables
+app.use(async (req, res, next) => {
+  res.locals.user = req.session?.user || null;
+  res.locals.currentPath = req.path;
+  res.locals.schoolName = 'Mary Royal School';
+  res.locals.schoolMotto = 'Nurturing Excellence Through CBE';
+  res.locals.year = getCurrentSchoolYear();
+  res.locals.currentYear = getCurrentSchoolYear();
+  // Mobile back control: parent path of the current page, falling back home.
+  const segments = req.path.split('/').filter(Boolean);
+  segments.pop();
+  let back = segments.length ? '/' + segments.join('/') : '/dashboard';
+  // Some parent paths are not real index pages — send them to a valid screen.
+  if (/^\/exams\/[^/]+\/report-card/.test(req.path)) back = '/exams/my-results';
+  else if (/^\/exams\/[^/]+\/results/.test(req.path)) back = '/exams';
+  res.locals.backHref = back;
+
+  if (req.session?.user) {
+    try {
+      const sectionMatch = req.path.split('/')[1];
+      const notificationSection = req.path.startsWith('/dev/support') ? 'support' : sectionMatch;
+      if (req.method === 'GET' && notificationSection) {
+        await markSectionRead(req.session.user.id, notificationSection);
+      }
+      res.locals.unreadSections = await getUnreadSections(req.session.user.id);
+      res.locals.notificationCounts = await getUnreadCounts(req.session.user.id);
+      const privileges = await queryAll(
+        `SELECT privilege FROM user_privileges WHERE user_id = $1 AND revoked_at IS NULL`,
+        [req.session.user.id]
+      );
+      res.locals.userPrivileges = privileges.map(p => p.privilege);
+    } catch (e) {
+      res.locals.unreadSections = [];
+      res.locals.notificationCounts = {};
+      res.locals.userPrivileges = [];
+    }
+  } else {
+    res.locals.unreadSections = [];
+    res.locals.notificationCounts = {};
+    res.locals.userPrivileges = [];
+  }
+  next();
+});
+
+// Routes
+const authRoutes = require('./routes/auth');
+const dashboardRoutes = require('./routes/dashboard');
+const learnerRoutes = require('./routes/learners');
+const staffRoutes = require('./routes/staff');
+const classRoutes = require('./routes/classes');
+const attendanceRoutes = require('./routes/attendance');
+const curriculumRoutes = require('./routes/curriculum');
+const examRoutes = require('./routes/exams');
+const financeRoutes = require('./routes/finance');
+const leaveRoutes = require('./routes/leave');
+const feedbackRoutes = require('./routes/feedback');
+const complaintsRoutes = require('./routes/complaints');
+const timetableRoutes = require('./routes/timetable');
+const schemesRoutes = require('./routes/schemes');
+const lessonPlansRoutes = require('./routes/lesson-plans');
+const payrollRoutes = require('./routes/payroll');
+const auditRoutes = require('./routes/audit');
+const pilotRoutes = require('./routes/pilot');
+const devRoutes = require('./routes/dev');
+const welfareRoutes = require('./routes/welfare');
+const diaryRoutes = require('./routes/diary');
+const accountResetRoutes = require('./routes/account-reset');
+const messagesRoutes = require('./routes/messages');
+const supportRoutes = require('./routes/support');
+const academicCalendarRoutes = require('./routes/academic-calendar');
+
+app.use('/', authRoutes);
+app.use('/dashboard', dashboardRoutes);
+app.use('/learners', learnerRoutes);
+app.use('/staff', staffRoutes);
+app.use('/classes', classRoutes);
+app.use('/attendance', attendanceRoutes);
+app.use('/curriculum', curriculumRoutes);
+app.use('/exams', examRoutes);
+app.use('/finance', financeRoutes);
+app.use('/leave', leaveRoutes);
+app.use('/feedback', feedbackRoutes);
+app.use('/complaints', complaintsRoutes);
+app.use('/timetable', timetableRoutes);
+app.use('/schemes', schemesRoutes);
+app.use('/lesson-plans', lessonPlansRoutes);
+app.use('/payroll', payrollRoutes);
+app.use('/audit', auditRoutes);
+app.use('/pilot', pilotRoutes);
+app.use('/dev', devRoutes);
+app.use('/welfare', welfareRoutes);
+app.use('/diary', diaryRoutes);
+app.use('/accounts', accountResetRoutes);
+app.use('/messages', messagesRoutes);
+app.use('/support', supportRoutes);
+app.use('/academic-calendar', academicCalendarRoutes);
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).render('error.njk', {
+    title: 'Page Not Found',
+    message: 'The page you are looking for does not exist.',
+    code: 404
+  });
+});
+
+// Error handler
+app.use((err, req, res, next) => {
+  const reference = 'MRS-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+  console.error(reference, err.stack);
+  res.status(500).render('error.njk', {
+    title: 'Server Error',
+    message: process.env.NODE_ENV === 'production'
+      ? `An unexpected error occurred. Quote reference ${reference} when contacting the school office.`
+      : `${err.message} (reference ${reference})`,
+    code: 500,
+    reference
+  });
+});
+
+// Start server (unless running tests)
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`MRS School System running on http://localhost:${PORT}`);
+    startAcademicCalendarScheduler();
+  });
+}
+
+module.exports = app;

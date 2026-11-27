@@ -1,0 +1,74 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Create Scheme of Work{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/schemes" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Schemes</a>
+    <h1>Create Scheme of Work</h1>
+    <p class="subtitle">Auto-populate weekly curriculum structure directly from approved KICD CBE learning outcomes.</p>
+  </div>
+</div>
+
+
+
+<div class="card" style="max-width: 650px;">
+  <form method="POST" action="/schemes/create">
+    <div class="form-group" style="margin-bottom: 1.25rem;">
+      <label for="class_id">Select Class <span style="color: var(--color-danger);">*</span></label>
+      <select id="class_id" name="class_id" class="form-control" required>
+        <option value="">-- Choose Class --</option>
+        {% for c in classes %}
+          <option value="{{ c.id }}">{{ c.name }} (Grade {{ c.grade }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 1.25rem;">
+      <label for="subject_id">Select Learning Area (Subject) <span style="color: var(--color-danger);">*</span></label>
+      <select id="subject_id" name="subject_id" class="form-control" required>
+        <option value="">-- Choose Subject --</option>
+        {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-row" style="margin-bottom: 1.5rem;">
+      <div class="form-group">
+        <label for="term">Term <span style="color: var(--color-danger);">*</span></label>
+        <select id="term" name="term" class="form-control" required>
+          <option value="">-- Choose Term --</option>
+          <option value="1">Term 1</option>
+          <option value="2">Term 2</option>
+          <option value="3">Term 3</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="year">Year <span style="color: var(--color-danger);">*</span></label>
+        <input type="number" id="year" name="year" class="form-control" value="{{ year or '' }}" min="2000" max="2200" required>
+      </div>
+    </div>
+
+    <div class="form-row" style="margin-bottom: 1.5rem;">
+      <div class="form-group">
+        <label for="num_weeks">Actual teaching weeks in this term <span style="color: var(--color-danger);">*</span></label>
+        <input type="number" id="num_weeks" name="num_weeks" class="form-control" min="1" required>
+      </div>
+      <div class="form-group">
+        <label for="lessons_per_week">Lessons per week <span style="color: var(--color-danger);">*</span></label>
+        <input type="number" id="lessons_per_week" name="lessons_per_week" class="form-control" min="1" required>
+      </div>
+    </div>
+
+    <p class="form-hint">Use the dates and timetable allocations confirmed by the school. The draft uses approved curriculum records and school templates; review each lesson before submitting it.</p>
+
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <button type="submit" class="btn btn-primary">Generate Scheme of Work</button>
+      <a href="/schemes" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

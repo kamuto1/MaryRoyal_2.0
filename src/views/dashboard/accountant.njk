@@ -1,0 +1,59 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Accountant Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--accountant">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Accountant &middot; finance office</p>
+      <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
+      <p class="dash-sub">Collections, payroll and financial reporting in one place.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/finance/payments/record" class="btn btn-primary">{{ icon('plus', 'b-icon', 16) }} Record payment</a>
+    </div>
+  </header>
+
+  <section class="dash-stats dash-stats--two" aria-label="Fee collections">
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Collected today</span>
+        <span class="dash-stat-icon">{{ icon('money', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Collected Today'] }}</div>
+      <div class="dash-stat-meta">Payments recorded today</div>
+      <a href="/finance/payments" class="dash-stat-link">Payment history {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Total collections</span>
+        <span class="dash-stat-icon">{{ icon('finance', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Total Collections'] }}</div>
+      <div class="dash-stat-meta">All payments on record</div>
+      <a href="/finance/reports" class="dash-stat-link">Financial reports {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="Quick actions">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Finance workspace</h2>
+        <p class="dash-section-note">Fees, payroll, reports and personal leave</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      {% for link in quickLinks %}
+      <a href="{{ link.url }}" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">{{ link.title }}</span>
+          <span class="dash-tile-meta">{{ link.desc }}</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

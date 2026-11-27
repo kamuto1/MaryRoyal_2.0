@@ -1,0 +1,457 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between flex-wrap gap-2" style="margin-bottom: 20px;">
+  <div>
+    <h1>Fee Management & Finance</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Academic Year {{ currentYear }} Financial Summary & Tracking</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    <a href="/finance/payments/record" class="btn btn-primary">{{ icon('plus', 'b-icon', 15) }} Record Payment</a>
+    <a href="/finance/balances" class="btn btn-secondary">{{ icon('users', 'b-icon', 15) }} Learner Balances</a>
+  </div>
+</div>
+
+<!-- Navigation Tabs (Board UI) -->
+<div class="flex gap-2" style="border-bottom: 1px solid var(--border-color); margin-bottom: 24px; overflow-x: auto; padding-bottom: 8px; max-width: 100%; min-width: 0;">
+  <a href="/finance" class="btn btn-sm {% if not viewTab or viewTab == 'overview' %}btn-primary{% else %}btn-secondary{% endif %}">
+    {{ icon('dashboard', 'b-icon', 14) }} Overview
+  </a>
+  <a href="/finance/payments" class="btn btn-sm {% if viewTab == 'payments' %}btn-primary{% else %}btn-secondary{% endif %}">
+    {{ icon('receipt', 'b-icon', 14) }} Payments List
+  </a>
+  {% if user.role in ['director', 'head_teacher', 'accountant', 'secretary', 'developer'] %}
+  <a href="/finance/structure" class="btn btn-sm {% if viewTab == 'structure' %}btn-primary{% else %}btn-secondary{% endif %}">
+    {{ icon('fees', 'b-icon', 14) }} Fee Structures
+  </a>
+  {% endif %}
+  <a href="/finance/reports" class="btn btn-sm {% if viewTab == 'reports' %}btn-primary{% else %}btn-secondary{% endif %}">
+    {{ icon('reports', 'b-icon', 14) }} Reports
+  </a>
+</div>
+
+{% if not viewTab or viewTab == 'overview' %}
+<!-- Financial KPI Cards (Board UI) -->
+<div class="grid grid-3" style="margin-bottom: 24px;">
+  <div class="card" style="display: flex; justify-content: space-between; align-items: flex-start;">
+    <div>
+      <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Total Expected</div>
+      <div style="font-size: 24px; font-weight: 700; color: #0F172A; margin-top: 4px;">{{ totalExpected | currency }}</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Active grades &amp; terms</div>
+    </div>
+  </div>
+
+  <div class="card" style="display: flex; justify-content: space-between; align-items: flex-start;">
+    <div>
+      <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Total Collected</div>
+      <div style="font-size: 24px; font-weight: 700; color: #065F46; margin-top: 4px;">{{ totalCollected | currency }}</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Verified payments for {{ currentYear }}</div>
+    </div>
+  </div>
+
+  {% if user.role != 'secretary' %}
+  <div class="card" style="display: flex; justify-content: space-between; align-items: flex-start;">
+    <div>
+      <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Outstanding Balance</div>
+      <div style="font-size: 24px; font-weight: 700; color: #991B1B; margin-top: 4px;">{{ totalOutstanding | currency }}</div>
+      <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Total pending collection</div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Class Breakdown -->
+<div class="card" style="margin-bottom: 24px;">
+  <div class="card-title">Fee Summary by Class</div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Class</th>
+          <th>Active Learners</th>
+          <th>Annual Fee / Learner</th>
+          <th>Expected Revenue</th>
+          <th>Total Collected</th>
+          <th>Outstanding</th>
+          <th>Collection Rate</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in classBreakdown %}
+        {% set classExpected = c.total_expected %}
+        {% set classPaid = c.total_paid %}
+        {% set classBalance = classExpected - classPaid %}
+        {% set rate = (classPaid / classExpected * 100) if classExpected > 0 else 0 %}
+        <tr>
+          <td><a href="/finance/class/{{ c.class_id }}" style="font-weight:700;">{{ c.class_name }}</a></td>
+          <td>{{ c.learner_count }}</td>
+          <td>{{ c.fee_per_learner | currency }}</td>
+          <td>{{ classExpected | currency }}</td>
+          <td style="color: var(--success); font-weight: 600;">{{ classPaid | currency }}</td>
+          <td style="color: {% if classBalance > 0 %}var(--danger){% else %}var(--success){% endif %}; font-weight: 600;">
+            {{ (classBalance if classBalance > 0 else 0) | currency }}
+          </td>
+          <td>
+            <span class="badge {% if rate >= 80 %}badge-success{% elif rate >= 50 %}badge-warning{% else %}badge-danger{% endif %}">
+              {{ rate | round(1) }}%
+            </span>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align: center; color: var(--text-muted);">No class fee records available.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Recent Payments -->
+<div class="card">
+  <div class="flex-between" style="margin-bottom: 12px;">
+    <div class="card-title" style="margin-bottom: 0;">Recent Payments</div>
+    <a href="/finance/payments" style="font-size: 14px; font-weight: 600;">View All Payments {{ icon('arrow-right', 'b-icon', 13) }}</a>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Receipt No</th>
+          <th>Date</th>
+          <th>Learner</th>
+          <th>Class</th>
+          <th>Method</th>
+          <th>Amount</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in recentPayments %}
+        <tr>
+          <td><strong>{{ p.receipt_no or 'Pending' }}</strong></td>
+          <td>{{ p.payment_date | date('short') }}</td>
+          <td>{{ p.learner_name }} <span style="font-size: 12px; color: var(--text-muted);">({{ p.admission_no }})</span></td>
+          <td>{{ p.class_name }}</td>
+          <td><span class="badge badge-info">{{ p.method | capitalize }}</span></td>
+          <td style="font-weight: 700; color: var(--royal-blue);">{{ p.amount | currency }}</td>
+          <td>
+            {% if p.receipt_no %}
+            <a href="/finance/receipts/{{ p.receipt_no }}" class="btn btn-secondary btn-sm" title="Print Receipt">{{ icon('printer', 'b-icon', 13) }} Receipt</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align: center; color: var(--text-muted);">No payments recorded yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif viewTab == 'payments' %}
+<!-- Payments Search and Filter -->
+<div class="card" style="margin-bottom: 20px;">
+  <form method="GET" action="/finance/payments" class="grid grid-4" style="align-items: flex-end;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label">Search Learner / Receipt / Ref</label>
+      <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Name, adm no, REC-..." />
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label">Payment Method</label>
+      <select name="method" class="form-control">
+        <option value="">All Methods</option>
+        <option value="cash" {% if selectedMethod == 'cash' %}selected{% endif %}>Cash</option>
+        <option value="mpesa" {% if selectedMethod == 'mpesa' %}selected{% endif %}>M-Pesa</option>
+        <option value="bank" {% if selectedMethod == 'bank' %}selected{% endif %}>Bank</option>
+        <option value="cheque" {% if selectedMethod == 'cheque' %}selected{% endif %}>Cheque</option>
+        <option value="other" {% if selectedMethod == 'other' %}selected{% endif %}>Other</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label">Class</label>
+      <select name="class_id" class="form-control">
+        <option value="">All Classes</option>
+        {% for c in classes %}
+        <option value="{{ c.id }}" {% if selectedClass == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <button type="submit" class="btn btn-primary btn-block">Filter Payments</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="flex-between" style="margin-bottom: 12px;">
+    <div class="card-title" style="margin-bottom: 0;">All Recorded Payments ({{ totalItems }})</div>
+    <a href="/finance/payments/record" class="btn btn-primary btn-sm">{{ icon('plus', 'b-icon', 14) }} Record Payment</a>
+  </div>
+
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Receipt No</th>
+          <th>Payment Date</th>
+          <th>Learner</th>
+          <th>Adm No</th>
+          <th>Class</th>
+          <th>Method</th>
+          <th>Amount</th>
+          <th>Received By</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+        <tr>
+          <td><strong>{{ p.receipt_no or 'N/A' }}</strong></td>
+          <td>{{ p.payment_date | date('short') }}</td>
+          <td>{{ p.learner_name }}</td>
+          <td>{{ p.admission_no }}</td>
+          <td>{{ p.class_name }}</td>
+          <td><span class="badge badge-info">{{ p.method | capitalize }}</span></td>
+          <td style="font-weight: 700; color: var(--royal-blue);">{{ p.amount | currency }}</td>
+          <td><small>{{ p.received_by_name or 'System' }}</small></td>
+          <td>
+            {% if p.receipt_no %}
+            <a href="/finance/receipts/{{ p.receipt_no }}" class="btn btn-secondary btn-sm">{{ icon('printer', 'b-icon', 13) }} Receipt</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 24px;">No payments match your search criteria.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "partials/pagination.njk" %}
+</div>
+
+{% elif viewTab == 'structure' %}
+<!-- Set Fee Structure Form -->
+<div {% if canManageFeeSchedules %}class="grid grid-2"{% endif %} style="margin-bottom: 24px;">
+  {% if canManageFeeSchedules %}
+  <div class="card">
+    <div class="card-title">Set Fee Structure</div>
+    <form method="POST" action="/finance/structure">
+      <div class="form-group">
+        <label class="form-label">Target Class</label>
+        <select name="class_id" class="form-control" required>
+          <option value="">-- Select Class --</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label">Term</label>
+          <select name="term" class="form-control" required>
+            <option value="1">Term 1</option>
+            <option value="2">Term 2</option>
+            <option value="3">Term 3</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Year</label>
+          <input type="number" name="year" value="{{ currentYear }}" class="form-control" required min="2020" max="2050" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Fee Amount (KES)</label>
+        <input type="number" step="0.01" name="amount" class="form-control" placeholder="15000" required min="0" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Description / Notes</label>
+        <input type="text" name="description" class="form-control" placeholder="e.g. Tuition fee Term 1 2027" />
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block">Save Fee Structure</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <div class="card-title">Active Fee Structures ({{ currentYear }})</div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Class</th>
+            <th>Term</th>
+            <th>Amount</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in structures %}
+          <tr>
+            <td><strong>{{ s.class_name or 'All Classes' }}</strong></td>
+            <td>Term {{ s.term }}</td>
+            <td style="font-weight: 600; color: var(--royal-blue);">{{ s.amount | currency }}</td>
+            <td><small>{{ s.description or '-' }}</small></td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="4" style="text-align: center; color: var(--text-muted);">No fee structures defined yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex-between flex-wrap gap-2" style="margin-bottom: 12px;">
+      <div>
+        <div class="card-title" style="margin-bottom: 4px;">Grade Fee Schedules &amp; Requirements</div>
+        <p style="color: var(--text-muted); margin: 0;">View or download published grade fee and requirements sheets.</p>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Grade</th>
+            <th>Year</th>
+            <th>Version</th>
+            <th>Last updated</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for schedule in gradeSchedules %}
+          <tr>
+            <td><strong>Grade {{ schedule.grade }}</strong></td>
+            <td>{{ schedule.year }}</td>
+            <td>{{ schedule.version }}</td>
+            <td>{{ schedule.updated_at | date('short') }}</td>
+            <td>
+              <div class="flex gap-2 flex-wrap">
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="btn btn-secondary btn-sm">View</a>
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="btn btn-primary btn-sm">Download PDF</a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No grade fee schedules are available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% elif viewTab == 'reports' %}
+<!-- Finance Reports Section -->
+<div class="grid grid-2" style="margin-bottom: 24px;">
+  <!-- Summary by Payment Method -->
+  <div class="card">
+    <div class="card-title">Collections by Payment Method</div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Payment Method</th>
+            <th>Transactions</th>
+            <th>Total Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in methodsSummary %}
+          <tr>
+            <td><span class="badge badge-info">{{ m.method | capitalize }}</span></td>
+            <td>{{ m.count }}</td>
+            <td style="font-weight: 700; color: var(--royal-blue);">{{ m.total_amount | currency }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="3" style="text-align: center; color: var(--text-muted);">No collection records.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Monthly Collection Trend -->
+  <div class="card">
+    <div class="card-title">Monthly Collection Trend ({{ currentYear }})</div>
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Transactions</th>
+            <th>Collected Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for month in monthlyTrend %}
+          <tr>
+            <td><strong>{{ month.month_label }}</strong></td>
+            <td>{{ month.payment_count }}</td>
+            <td style="font-weight: 700; color: var(--success);">{{ month.monthly_total | currency }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="3" style="text-align: center; color: var(--text-muted);">No monthly data available.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Term Projected Revenue by Class</div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Class</th>
+          <th>Fee / Learner</th>
+          <th>Enrolled Learners</th>
+          <th>Projected Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in termClassSummary %}
+        <tr>
+          <td>Term {{ t.term }}</td>
+          <td><strong>{{ t.class_name }}</strong></td>
+          <td>{{ t.term_fee | currency }}</td>
+          <td>{{ t.student_count }}</td>
+          <td style="font-weight: 700; color: var(--royal-blue);">{{ t.projected_revenue | currency }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align: center; color: var(--text-muted);">No projected revenue figures available.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}

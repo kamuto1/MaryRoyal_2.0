@@ -1,0 +1,142 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Director Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--director">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Director &middot; executive overview</p>
+      <h1 class="dash-title">Executive overview</h1>
+      <p class="dash-sub">Welcome back, {{ user.full_name }}. School-wide metrics and what needs a decision.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/exams" class="btn btn-primary">{{ icon('results', 'b-icon', 16) }} Academic reports</a>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Dashboard sections">
+    <a href="/dashboard" class="active">Overview</a>
+    <a href="/finance/reports">Financial statements</a>
+    <a href="/audit">Audit logs</a>
+  </nav>
+
+  <section class="dash-stats" aria-label="School metrics">
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Active learners</span>
+        <span class="dash-stat-icon">{{ icon('learners', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ counts.learners }}</div>
+      <div class="dash-stat-meta">Currently enrolled</div>
+      <a href="/learners" class="dash-stat-link">View directory {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">School staff</span>
+        <span class="dash-stat-icon">{{ icon('staff', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ counts.staff }}</div>
+      <div class="dash-stat-meta">Teaching and administration</div>
+      <a href="/staff" class="dash-stat-link">Manage staff {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Total classes</span>
+        <span class="dash-stat-icon">{{ icon('classes', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ counts.classes }}</div>
+      <div class="dash-stat-meta">Streams across all grades</div>
+      <a href="/classes" class="dash-stat-link">View streams {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Pending feedback</span>
+        <span class="dash-stat-icon {{ 'is-warn' if pendingFeedbackCount > 0 else 'is-ok' }}">{{ icon('feedback', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ pendingFeedbackCount }}</div>
+      <div class="dash-stat-meta">Anonymous messages to review</div>
+      <a href="/feedback/manage" class="dash-stat-link">Anonymous inbox {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="Curriculum coverage">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Curriculum coverage</h2>
+        <p class="dash-section-note">Progress by subject across the school</p>
+      </div>
+    </div>
+    {% include "dashboard/subject-progress.njk" %}
+  </section>
+
+  <section class="dash-section" aria-label="Decision queue">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Decision queue</h2>
+        <p class="dash-section-note">Items waiting on leadership</p>
+      </div>
+    </div>
+    <div class="dash-grid">
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('leave', 'b-icon', 17) }} Pending staff leave</h2>
+            <p class="dash-card-sub">Applications submitted by staff</p>
+          </div>
+          <a href="/leave" class="dash-card-link">All requests {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if pendingLeave and pendingLeave.length > 0 %}
+        <ul class="dash-list">
+          {% for req in pendingLeave %}
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ req.staff_name }} <span class="muted">({{ req.staff_role | replace('_', ' ') }})</span></div>
+              <div class="dash-row-meta">{{ req.leave_type | capitalize }} &middot; {{ req.start_date | date('short') }} &ndash; {{ req.end_date | date('short') }}</div>
+              {% if req.reason %}<div class="dash-row-meta"><em>{{ req.reason | truncate(60) }}</em></div>{% endif %}
+            </div>
+            <div class="dash-row-side"><a href="/leave" class="btn btn-sm btn-primary">Review</a></div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('success', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">Nothing pending</p>
+          <p class="dash-empty-copy">No staff leave applications await review.</p>
+          <a href="/leave" class="btn btn-secondary">Open leave register</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('bookmark', 'b-icon', 17) }} Pilot status</h2>
+            <p class="dash-card-sub">Latest implementation report</p>
+          </div>
+          <a href="/pilot" class="dash-card-link">Pilot details {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if pilotReport %}
+        <div class="flex-between mb-2">
+          <span class="strong">Latest pilot report</span>
+          <span class="badge {{ 'badge-success' if pilotReport.status == 'approved' else 'badge-warning' }}">{{ pilotReport.status }}</span>
+        </div>
+        <p class="dash-row-meta mb-2">Generated {{ pilotReport.created_at | date('long') }}</p>
+        <a href="/pilot" class="btn btn-primary">Open pilot report</a>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('bookmark', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">No formal report yet</p>
+          <p class="dash-empty-copy">Active pilot testing is in progress. Track issues and requirements in the meantime.</p>
+          <a href="/pilot" class="btn btn-primary">Track pilot feedback</a>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+  </section>
+</div>
+{% endblock %}

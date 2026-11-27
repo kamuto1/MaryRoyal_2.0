@@ -1,0 +1,289 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ learner.full_name }} ({{ learner.admission_no }}) - Profile{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 16px;">
+  <a href="{% if user.role in ['learner', 'parent'] %}/dashboard{% else %}/learners{% endif %}" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} {% if user.role in ['learner', 'parent'] %}Back to Dashboard{% else %}Back to Learners{% endif %}</a>
+</div>
+
+<!-- Header Bar -->
+<div class="flex-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+  <div class="flex gap-4" style="align-items: center;">
+    {% if learner.photo_path %}
+    <img src="{{ learner.photo_path }}" alt="{{ learner.full_name }}" style="width: 80px; height: 80px; border-radius: 8px; object-fit: cover; border: 2px solid var(--royal-blue);">
+    {% else %}
+    <div style="width: 80px; height: 80px; border-radius: 8px; background: #DCE5F8; color: var(--royal-blue); display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: bold;">
+      {{ learner.full_name.charAt(0) }}
+    </div>
+    {% endif %}
+    <div>
+      <div class="flex gap-2" style="align-items: center;">
+        <h1 style="margin-bottom: 4px;">{{ learner.full_name }}</h1>
+        {% if learner.status == 'active' %}
+        <span class="badge badge-success">Active</span>
+        {% else %}
+        <span class="badge badge-danger">{{ learner.status }}</span>
+        {% endif %}
+      </div>
+      <p style="color: var(--text-muted); margin-bottom: 0;">
+        Admission No: <strong>{{ learner.admission_no }}</strong> &bull; Class: <strong>{{ learner.class_name or 'Unassigned' }}</strong>
+      </p>
+    </div>
+  </div>
+
+  <div class="flex gap-2 flex-wrap">
+    <a href="/learners/{{ learner.id }}/print-slip" target="_blank" class="btn btn-secondary">{{ icon('printer', 'b-icon', 15) }} Print Slip</a>
+    <a href="/learners/{{ learner.id }}/print-form" target="_blank" class="btn btn-secondary">{{ icon('file-text', 'b-icon', 15) }} Full Admission Form</a>
+    {% if user.role in ['developer', 'director', 'head_teacher'] and learner.user_id %}
+    <form method="POST" action="/accounts/{{ learner.user_id }}/reset-password" class="inline-form"
+          data-confirm="Reset the password for {{ learner.full_name }}? Their current session will end.">
+      <button type="submit" class="btn btn-secondary">{{ icon('key', 'b-icon', 15) }} Reset Password</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Bio & Overview Grid -->
+<div class="grid grid-3" style="margin-bottom: 24px;">
+  <!-- Card 1: Bio Details -->
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Bio & Personal Info</h3>
+    <table style="font-size: 14px;">
+      <tr>
+        <td style="color: var(--text-muted); width: 40%; padding: 6px 0;">Gender:</td>
+        <td style="font-weight: 600; text-transform: capitalize; padding: 6px 0;">{{ learner.gender or 'N/A' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 6px 0;">Date of Birth:</td>
+        <td style="font-weight: 600; padding: 6px 0;">{{ learner.dob | date('short') }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 6px 0;">Residence:</td>
+        <td style="font-weight: 600; padding: 6px 0;">{{ learner.residence or 'Not recorded' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 6px 0;">Class Teacher:</td>
+        <td style="font-weight: 600; padding: 6px 0;">{{ learner.class_teacher_name or 'None' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 6px 0;">Login Username:</td>
+        <td style="font-weight: 600; padding: 6px 0;"><code>{{ learner.username }}</code></td>
+      </tr>
+      {% if canViewHealth and (learner.medical_notes or learner.blood_group or learner.allergies or learner.chronic_conditions or learner.dietary_needs) %}
+      {% if learner.blood_group %}
+      <tr>
+        <td style="color: var(--danger); padding: 6px 0;">Blood Group:</td>
+        <td style="font-weight: 600; padding: 6px 0;">{{ learner.blood_group }}</td>
+      </tr>
+      {% endif %}
+      {% if learner.allergies %}
+      <tr>
+        <td style="color: var(--danger); padding: 6px 0;">Allergies:</td>
+        <td style="color: var(--danger); font-weight: 600; padding: 6px 0;">{{ learner.allergies }}</td>
+      </tr>
+      {% endif %}
+      {% if learner.chronic_conditions %}
+      <tr>
+        <td style="color: var(--danger); padding: 6px 0;">Chronic Conditions:</td>
+        <td style="color: var(--danger); font-weight: 600; padding: 6px 0;">{{ learner.chronic_conditions }}</td>
+      </tr>
+      {% endif %}
+      {% if learner.dietary_needs %}
+      <tr>
+        <td style="color: var(--text-muted); padding: 6px 0;">Dietary Needs:</td>
+        <td style="font-weight: 600; padding: 6px 0;">{{ learner.dietary_needs }}</td>
+      </tr>
+      {% endif %}
+      {% if learner.medical_notes %}
+      <tr>
+        <td style="color: var(--danger); padding: 6px 0;">Medical Notes:</td>
+        <td style="color: var(--danger); font-weight: 600; padding: 6px 0;">{{ learner.medical_notes }}</td>
+      </tr>
+      {% endif %}
+      {% endif %}
+    </table>
+  </div>
+
+  <!-- Card 2: Attendance Summary -->
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Attendance Overview</h3>
+    <div style="text-align: center; margin: 12px 0;">
+      <div style="font-size: 38px; font-weight: 800; color: {% if attSummary.attendanceRate >= 80 %}var(--success){% elif attSummary.attendanceRate >= 60 %}var(--warning){% else %}var(--danger){% endif %};">
+        {{ attSummary.attendanceRate }}%
+      </div>
+      <div style="color: var(--text-muted); font-size: 13px;">Overall Attendance Rate</div>
+    </div>
+    <div class="flex-between" style="border-top: 1px solid var(--border-color); padding-top: 10px; font-size: 13px;">
+      <div>Recorded: <strong>{{ attSummary.totalDays }}</strong> days</div>
+      <div>Present: <strong style="color: var(--success);">{{ attSummary.presentDays }}</strong></div>
+      <div>Absent: <strong style="color: var(--danger);">{{ attSummary.absentDays }}</strong></div>
+    </div>
+    <div style="margin-top: 12px; text-align: center;">
+      <a href="/attendance/learner/{{ learner.id }}" style="font-size: 13px; font-weight: 600;">View Full Attendance History {{ icon('arrow-right', 'b-icon', 13) }}</a>
+    </div>
+  </div>
+
+  <!-- Card 3: Finance / Fee Summary -->
+  {% if canViewFinance %}
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Fee Summary</h3>
+    <table style="font-size: 14px;">
+      <tr>
+        <td style="color: var(--text-muted); padding: 6px 0;">Expected Fees:</td>
+        <td style="text-align: right; font-weight: 600; padding: 6px 0;">{{ feeSummary.totalFeesExpected | currency }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 6px 0;">Total Paid:</td>
+        <td style="text-align: right; color: var(--success); font-weight: 600; padding: 6px 0;">{{ feeSummary.totalPaid | currency }}</td>
+      </tr>
+      <tr style="border-top: 2px solid var(--border-color);">
+        <td style="font-weight: 700; padding: 8px 0;">Balance Due:</td>
+        <td style="text-align: right; font-weight: 800; font-size: 16px; padding: 8px 0; color: {% if feeSummary.feeBalance <= 0 %}var(--success){% else %}var(--danger){% endif %};">
+          {{ feeSummary.feeBalance | currency }}
+        </td>
+      </tr>
+    </table>
+    <div style="margin-top: 10px; text-align: center;">
+      {% if user.role == 'parent' %}
+      <a href="/finance/my-statement" style="font-size: 13px; font-weight: 600;">View fee statement {{ icon('arrow-right', 'b-icon', 13) }}</a>
+      {% else %}
+      <a href="/finance" style="font-size: 13px; font-weight: 600;">Manage Payments & Fee Receipts {{ icon('arrow-right', 'b-icon', 13) }}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Quick Timetable</h3>
+    <p style="color: var(--text-muted); font-size: 13px;">View class schedule, time slots, and assigned teachers.</p>
+    {% if learner.class_id %}
+    <a href="/timetable/{{ learner.class_id }}" class="btn btn-secondary btn-block">View Class Timetable</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if canViewFinance %}
+<section class="card" aria-labelledby="fee-receipts-title">
+  <div class="flex-between flex-wrap gap-2" style="align-items: flex-start;">
+    <div>
+      <h3 class="card-title" id="fee-receipts-title">Fee receipts and payment history</h3>
+      <p class="subtitle">View or download an official receipt for each recorded payment.</p>
+    </div>
+    <span class="badge badge-info">{{ payments.length }} payment{{ 's' if payments.length != 1 else '' }}</span>
+  </div>
+  {% if payments.length %}
+  <div class="table-responsive" style="margin-bottom: 0;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Payment date</th>
+          <th>Receipt number</th>
+          <th>Fee category</th>
+          <th>Method / reference</th>
+          <th>Amount</th>
+          <th>Receipt actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for payment in payments %}
+        <tr>
+          <td>{{ payment.payment_date | date('short') }}</td>
+          <td><strong>{{ payment.receipt_no or 'Receipt not issued' }}</strong></td>
+          <td>{{ payment.fee_section | replace('_', ' ') | capitalize if payment.fee_section else 'Tuition' }}</td>
+          <td>{{ payment.method | capitalize }}{% if payment.reference %}<br><span class="muted">{{ payment.reference }}</span>{% endif %}</td>
+          <td><strong>{{ payment.amount | currency }}</strong></td>
+          <td>
+            {% if payment.receipt_no %}
+            <div class="table-actions">
+              <a class="btn btn-secondary btn-sm" href="/finance/receipts/{{ payment.receipt_no }}">View receipt</a>
+              <a class="btn btn-primary btn-sm" href="/finance/receipts/{{ payment.receipt_no }}/pdf">Download PDF</a>
+            </div>
+            {% else %}
+            <span class="muted">Receipt unavailable</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted" style="margin-bottom: 0;">No fee payments have been recorded for this learner.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Guardians / Parents Section -->
+<div class="card">
+  <h3 class="card-title">Parent / Guardian Contacts</h3>
+  {% if guardians.length > 0 %}
+  <div class="grid grid-2">
+    {% for g in guardians %}
+    <div style="background: var(--white); padding: 14px; border-radius: var(--radius); border: 1px solid var(--border-color);">
+      <div class="flex-between">
+        <strong>{{ g.full_name }}</strong>
+        {% if g.is_primary %}<span class="badge badge-success">Primary Guardian</span>{% endif %}
+      </div>
+      <p style="color: var(--text-muted); font-size: 13px; margin: 4px 0 8px;">Relationship: {{ g.relationship or 'Guardian' }}</p>
+      <div style="font-size: 14px; display: flex; flex-direction: column; gap: 4px;">
+        <div style="display: flex; align-items: center; gap: 6px;">{{ icon('phone', 'b-icon', 14) }} Phone: <strong>{{ g.phone or 'Not provided' }}</strong></div>
+        {% if g.email %}<div style="display: flex; align-items: center; gap: 6px;">{{ icon('mail', 'b-icon', 14) }} Email: {{ g.email }}</div>{% endif %}
+        {% if g.id_number %}<div style="display: flex; align-items: center; gap: 6px;">{{ icon('shield', 'b-icon', 14) }} National ID: {{ g.id_number }}</div>{% endif %}
+        {% if g.occupation %}<div style="display: flex; align-items: center; gap: 6px;">{{ icon('user', 'b-icon', 14) }} Occupation: {{ g.occupation }}</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted);">No guardian contact details recorded for this learner.</p>
+  {% endif %}
+</div>
+
+{% if canViewReportCards %}
+<section class="card" aria-labelledby="learner-report-cards-title">
+  <div class="flex-between flex-wrap gap-2" style="align-items: flex-start;">
+    <div>
+      <h3 class="card-title" id="learner-report-cards-title">Examination report cards</h3>
+      <p class="subtitle">Each report card brings together the learner's recorded subjects, grades and teacher remarks for that exam.</p>
+    </div>
+    <span class="badge badge-info">{{ reportCards.length }} report card{{ 's' if reportCards.length != 1 else '' }}</span>
+  </div>
+  {% if reportCards.length %}
+  <div class="table-responsive" style="margin-bottom: 0;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Exam / assessment</th>
+          <th>Term</th>
+          <th>Learning areas reported</th>
+          <th>Overall average</th>
+          <th>Report card</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for report in reportCards %}
+        <tr>
+          <td><strong>{{ report.exam_name }}</strong></td>
+          <td>Term {{ report.term }}, {{ report.year }}</td>
+          <td>{{ report.learning_area_count }}</td>
+          <td>{% if report.average_percentage == null %}—{% else %}{{ report.average_percentage }}%{% endif %}</td>
+          <td>
+            <div class="table-actions">
+              <a class="btn btn-secondary btn-sm" href="/exams/{{ report.exam_id }}/report-card/{{ learner.id }}" target="_blank" rel="noopener">View report card</a>
+              <a class="btn btn-primary btn-sm" href="/exams/{{ report.exam_id }}/report-card/{{ learner.id }}?print=1" target="_blank" rel="noopener">Print / Save PDF</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted" style="margin-bottom: 0;">No report cards are available yet. A report card appears after marks are recorded for an exam.</p>
+  {% endif %}
+  <p class="form-hint">Open a report card to review the full exam. Use Print / Save PDF to keep a downloadable copy.</p>
+</section>
+{% endif %}
+
+{% endblock %}

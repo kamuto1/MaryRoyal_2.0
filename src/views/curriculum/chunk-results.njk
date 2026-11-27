@@ -1,0 +1,40 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum</a>
+    <h1>{{ icon('search', 'b-icon', 20) }} KICD source search</h1>
+    <p class="subtitle">Grade {{ grade }} &middot; {{ subject }} &middot; “{{ query }}”</p>
+  </div>
+  <div class="page-actions">
+    <a href="/curriculum/assistant?term=1&week=1" class="btn btn-outline">Browse lessons by week</a>
+  </div>
+</div>
+
+{% if chunks.length %}
+<section class="card card-flush">
+  <div class="card-header">
+    <h2>{{ icon('file-text', 'b-icon', 17) }} Exact text from KICD</h2>
+    <span class="list-row-meta">{{ chunks.length }} result{{ '' if chunks.length == 1 else 's' }}</span>
+  </div>
+  {% for chunk in chunks %}
+  <article class="candidate-card">
+    <div class="candidate-head">
+      <span class="type-badge type-outcome">KICD page {{ chunk.page_no }}</span>
+      <span class="list-row-meta">Grade {{ chunk.grade }} · {{ chunk.subject }}</span>
+    </div>
+    <div class="source-text" aria-label="Source text">{{ chunk.source_text }}</div>
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<div class="empty-state card">
+  {{ icon('search', 'b-icon', 30) }}
+  <h3>Not found in KICD documents</h3>
+  <p>No approved KICD text for Grade {{ grade }} {{ subject }} matches this query. This assistant does not answer from general knowledge.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,171 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}<link rel="stylesheet" href="/static/css/leave-mobile.css">{% endblock %}
+
+{# Short DD/MM/YY display (e.g. 22/11/26) built from the default en-KE date output. #}
+{% macro ddmmyy(value) -%}
+  {%- set full = value | date -%}
+  {%- if full -%}{{ full.slice(0, 6) }}{{ full.slice(-2) }}{%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>{{ title }}</h1>
+    <p class="subtitle">Official leave tracking and approvals for Mary Royal School staff.</p>
+  </div>
+  <div>
+    {% if not isManager and not isLogView %}
+      <a href="/leave/apply" class="btn btn-primary">+ Apply for Leave</a>
+    {% endif %}
+    {% if isManager and not isLogView %}
+      <a href="/leave/log" class="btn btn-outline" style="margin-left: 0.5rem;">View Full Log</a>
+    {% elif isLogView %}
+      <a href="/leave" class="btn btn-outline">Back to Active Requests</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if not isManager and not isLogView %}
+  <div class="card" style="margin-bottom: 1.5rem; background-color: #f0f4fc; border-left: 4px solid var(--color-primary);">
+    <div style="display: flex; gap: 2rem; flex-wrap: wrap;">
+      <div>
+        <strong>Annual Leave Balance:</strong>
+        <span style="font-size: 1.25rem; font-weight: bold; color: var(--color-primary); margin-left: 0.5rem;">{{ annualBalance }} days</span>
+      </div>
+      <div>
+        <strong>Days Taken This Year:</strong>
+        <span style="font-size: 1.25rem; font-weight: bold; margin-left: 0.5rem;">{{ annualDaysTaken }} days</span>
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+{# ===== MOBILE CARDS (≤ 640px) ===== #}
+<div class="leave-cards">
+  {% if requests.length == 0 %}
+    <div class="empty-state" style="text-align:center;padding:2rem;">
+      <strong>No leave requests found.</strong>
+      <p>Submitted applications and their decisions will appear here.</p>
+    </div>
+  {% endif %}
+  {% for req in requests %}
+  <div class="card leave-card" style="margin-bottom:1rem;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap;">
+      <div>
+        {% if isManager %}
+        <div style="font-weight:700;">{{ req.staff_name }}</div>
+        {% endif %}
+        <span class="badge badge-primary">{{ req.leave_type | capitalize }}</span>
+        <span class="badge {% if req.status == 'approved' %}badge-success{% elif req.status == 'declined' %}badge-danger{% else %}badge-warning{% endif %}" style="margin-left:.25rem;">{{ req.status | capitalize }}</span>
+      </div>
+      <div style="font-size:.78rem;color:#888;white-space:nowrap;">Applied {{ ddmmyy(req.created_at) }}</div>
+    </div>
+    {% if isManager and not isLogView and req.status == 'pending' %}
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem;">
+      <form method="POST" action="/leave/{{ req.id }}/decide" style="display:inline;">
+        <input type="hidden" name="decision" value="approved">
+        <button type="submit" class="btn btn-sm btn-success">Approve</button>
+      </form>
+      <form method="POST" action="/leave/{{ req.id }}/decide" style="display:inline-flex;gap:.25rem;flex-wrap:wrap;">
+        <input type="hidden" name="decision" value="declined">
+        <input type="text" name="reason" placeholder="Reason…" required style="height:34px;font-size:.82rem;padding:.25rem .5rem;border:1px solid #ccc;border-radius:4px;min-width:0;flex:1 1 120px;">
+        <button type="submit" class="btn btn-sm btn-danger">Decline</button>
+      </form>
+    </div>
+    {% elif isManager and not isLogView %}
+      <div style="margin-top:.5rem;font-size:.82rem;color:#888;">Decided</div>
+    {% endif %}
+    {% if isLogView and req.decided_by_name %}
+    <div style="margin-top:.5rem;font-size:.82rem;">
+      <strong>{{ req.decision | capitalize }}</strong> by {{ req.decided_by_name }}
+      {% if req.decision_reason %}<span style="color:var(--color-danger);"> — {{ req.decision_reason }}</span>{% endif %}
+      <span style="color:#888;font-size:.75rem;"> ({{ ddmmyy(req.decided_at) }})</span>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{# ===== DESKTOP TABLE (≥ 641px) ===== #}
+<div class="leave-table-wrap">
+<div class="table-container">
+  <table class="data-table leave-table stack-cards">
+    <thead>
+      <tr>
+        <th>Date Applied</th>
+        {% if isManager %}
+          <th>Staff Member</th>
+        {% endif %}
+        <th>Leave Type</th>
+        <th>Status</th>
+        {% if isManager and not isLogView %}
+          <th>Actions</th>
+        {% elif isLogView %}
+          <th style="width: 40%;">Decision / Notes</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% if requests.length == 0 %}
+        <tr>
+          <td colspan="{% if isManager %}5{% else %}3{% endif %}" style="text-align: center; padding: 2.5rem;">
+            No leave requests found. Submitted applications and their decisions will appear here.
+          </td>
+        </tr>
+      {% endif %}
+
+      {% for req in requests %}
+        <tr>
+          <td style="white-space: nowrap;" data-label="Date Applied">{{ ddmmyy(req.created_at) }}</td>
+          {% if isManager %}
+            <td data-label="Staff Member"><strong>{{ req.staff_name }}</strong></td>
+          {% endif %}
+          <td data-label="Leave Type"><span class="badge badge-primary">{{ req.leave_type | capitalize }}</span></td>
+          <td data-label="Status">
+            <span class="badge {% if req.status == 'approved' %}badge-success{% elif req.status == 'declined' %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ req.status | capitalize }}
+            </span>
+          </td>
+
+          {% if isManager and not isLogView %}
+            <td data-label="Actions">
+              {% if req.status == 'pending' %}
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                  <form method="POST" action="/leave/{{ req.id }}/decide" style="display: inline;">
+                    <input type="hidden" name="decision" value="approved">
+                    <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                  </form>
+                  <form method="POST" action="/leave/{{ req.id }}/decide" style="display: inline-flex; gap: 0.25rem; flex-wrap: wrap;">
+                    <input type="hidden" name="decision" value="declined">
+                    <input type="text" name="reason" placeholder="Decline reason..." required style="height: 36px; font-size: 0.85rem; padding: 0.25rem 0.5rem; width: 130px; border:1px solid #ccc; border-radius:4px;">
+                    <button type="submit" class="btn btn-sm btn-danger">Decline</button>
+                  </form>
+                </div>
+              {% else %}
+                <span style="color: #666; font-size: 0.85rem;">Decided</span>
+              {% endif %}
+            </td>
+          {% elif isLogView %}
+            <td data-label="Decision / Notes" style="white-space: normal; word-break: break-word;">
+              {% if req.decided_by_name %}
+                <div><strong>{{ req.decision | capitalize }}</strong> by {{ req.decided_by_name }}</div>
+                {% if req.decision_reason %}
+                  <div style="font-size: 0.85rem; color: var(--color-danger);">Reason: {{ req.decision_reason }}</div>
+                {% endif %}
+                <div style="font-size: 0.75rem; color: #666;">{{ ddmmyy(req.decided_at) }}</div>
+              {% else %}
+                <span style="color: #666;">No decision recorded yet.</span>
+              {% endif %}
+            </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+</div>
+{% endblock %}

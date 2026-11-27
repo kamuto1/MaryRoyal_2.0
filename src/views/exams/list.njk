@@ -1,0 +1,129 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Examinations & Assessments{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <h1>Examinations & Assessments</h1>
+    <p class="subtitle">Official term exams, marks entry, and academic report cards.</p>
+  </div>
+  {% if user.role in ['deputy', 'head_teacher', 'senior_teacher', 'director'] %}
+    <div>
+      <a href="/exams/new" class="btn btn-primary" id="createExamBtn">{{ icon('add', 'b-icon', 16) }} Create New Exam</a>
+    </div>
+  {% endif %}
+</div>
+
+{% if flash_success %}<div class="alert alert-success" role="status">{{ flash_success }}</div>{% endif %}
+{% if flash_error %}<div class="alert alert-error" role="alert">{{ flash_error }}</div>{% endif %}
+
+<section class="card" aria-labelledby="open-class-marks-title">
+  <div class="card-header">
+    <h2 id="open-class-marks-title">Open a class subject</h2>
+    <span class="muted">Choose an assigned class and subject. Options are grouped by grade.</span>
+  </div>
+  <div class="form-row">
+    {% for exam in exams %}
+    <form method="get" action="/exams/marks" class="form-group">
+      <label for="exam-target-{{ exam.id }}">{{ exam.name }} · Term {{ exam.term }}, {{ exam.year }}</label>
+      <input type="hidden" name="exam_id" value="{{ exam.id }}">
+      <select id="exam-target-{{ exam.id }}" name="target" class="form-control" required>
+        <option value="">Choose class and subject</option>
+        {% for group in markTargetGroups %}
+        <optgroup label="{{ group.label }}">
+          {% for target in group.targets %}
+          <option value="{{ target.class_id }}|{{ target.subject_id }}">{{ target.class_name }} · {{ target.subject_name }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary" style="margin-top: 8px;">Open marks sheet</button>
+    </form>
+    {% else %}
+    <p class="muted">Create an exam and assign subjects to classes to start entering marks.</p>
+    {% endfor %}
+  </div>
+  {% if exams.length and not markTargetGroups.length %}
+  <p class="form-hint" role="status">No class subjects are assigned yet. Assign subjects to classes before entering marks.</p>
+  {% endif %}
+</section>
+
+{% if user.role in ['deputy', 'head_teacher', 'senior_teacher'] %}
+<!-- Create Exam Card -->
+<div id="createExamModal" class="card" style="display: none; margin-bottom: 2rem; border-top: 4px solid var(--color-primary);">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <h3 style="margin: 0; color: var(--color-primary);">Create New Examination</h3>
+    <button type="button" onclick="document.getElementById('createExamModal').style.display='none'" class="btn btn-sm btn-outline">{{ icon('close', 'b-icon', 13) }} Close</button>
+  </div>
+  <form method="POST" action="/exams">
+    <div class="form-row">
+      <div class="form-group" style="flex: 2;">
+        <label for="name">Exam Title <span style="color: var(--color-danger);">*</span></label>
+        <input type="text" id="name" name="name" class="form-control" placeholder="e.g. End Term 1 Assessment 2027" required>
+      </div>
+      <div class="form-group">
+        <label for="term">Term <span style="color: var(--color-danger);">*</span></label>
+        <select id="term" name="term" class="form-control" required>
+          <option value="1">Term 1</option>
+          <option value="2">Term 2</option>
+          <option value="3">Term 3</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="year">Year <span style="color: var(--color-danger);">*</span></label>
+        <input type="number" id="year" name="year" class="form-control" value="{{ year }}" required>
+      </div>
+      <div class="form-group">
+        <label for="max_marks">Max Score <span style="color: var(--color-danger);">*</span></label>
+        <input type="number" id="max_marks" name="max_marks" class="form-control" value="100" required>
+      </div>
+    </div>
+    <div style="margin-top: 1rem;">
+      <button type="submit" class="btn btn-primary">Create Exam</button>
+      <button type="button" onclick="document.getElementById('createExamModal').style.display='none'" class="btn btn-outline" style="margin-left: 0.5rem;">Cancel</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<div class="table-container">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Exam Title</th>
+        <th>Term / Year</th>
+        <th>Status</th>
+        <th>Action Quick Links</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if exams.length == 0 %}
+        <tr>
+          <td colspan="4" style="text-align: center; padding: 2.5rem;">No exams created yet.</td>
+        </tr>
+      {% endif %}
+
+      {% for exam in exams %}
+        <tr>
+          <td><strong>{{ exam.name }}</strong></td>
+          <td>Term {{ exam.term }}, {{ exam.year }}</td>
+          <td>
+            <span class="badge {% if exam.status == 'active' %}badge-success{% elif exam.status == 'closed' %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ exam.status | capitalize }}
+            </span>
+          </td>
+          <td>
+            <div class="table-actions">
+              {% if user.role in ['head_teacher', 'deputy', 'senior_teacher', 'director'] %}
+                <a href="/exams/{{ exam.id }}/overview" class="btn btn-sm btn-secondary">Whole-school view</a>
+                <a href="/exams/{{ exam.id }}/edit" class="btn btn-sm btn-outline">Edit exam</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

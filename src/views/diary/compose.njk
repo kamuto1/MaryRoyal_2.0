@@ -1,0 +1,151 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Compose Diary Message | Mary Royal School{% endblock %}
+
+{% macro draftFields() %}
+  <input type="hidden" name="grade_id" value="{{ draft.grade_id }}">
+  <input type="hidden" name="subject" value="{{ draft.subject }}">
+  <input type="hidden" name="body" value="{{ draft.body }}">
+  <input type="hidden" name="allow_replies" value="{{ 'true' if draft.allow_replies else 'false' }}">
+{% endmacro %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/diary" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Diary</a>
+    <h1>Compose Diary Message</h1>
+    <p class="subtitle">Search for learners by name or admission number. Guardians receive one consolidated message.</p>
+  </div>
+</div>
+
+{% if limits %}
+<div class="alert alert-info">
+  {{ icon('info', 'b-icon', 16) }}
+  <div>
+    <strong>{{ limits.totalRemaining }} / 10</strong> sends left today &middot;
+    <strong>{{ limits.gradewideRemaining }} / 3</strong> grade-wide sends left
+  </div>
+</div>
+{% endif %}
+
+<section class="card">
+  <div class="card-header"><h2>{{ icon('search', 'b-icon', 17) }} Find learners</h2></div>
+
+  <form method="GET" action="/diary/compose" class="filter-bar" id="learnerSearchForm" data-live-search>
+    {{ draftFields() }}
+    {% for id in selected %}<input type="hidden" name="learner_ids" value="{{ id }}">{% endfor %}
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="q">Name or admission number</label>
+      <input type="search" id="q" name="q" class="form-control" value="{{ q }}" placeholder="At least 2 characters" minlength="2" autocomplete="off">
+      <div class="form-hint">Results update as you type; the Search button also works without JavaScript.</div>
+    </div>
+    <div class="filter-bar-actions">
+      <button type="submit" class="btn btn-primary">{{ icon('search', 'b-icon', 14) }} Search</button>
+    </div>
+  </form>
+
+  {% if searchError %}<div class="alert alert-warning">{{ searchError }}</div>{% endif %}
+
+  {% if q.length >= 2 %}
+    <div class="table-responsive" style="margin-top:8px;">
+      <table class="table-compact">
+        <thead><tr><th>Learner</th><th>Admission</th><th>Class</th><th class="num">Action</th></tr></thead>
+        <tbody>
+          {% for l in results %}
+          <tr>
+            <td><strong>{{ l.full_name }}</strong></td>
+            <td>{{ l.admission_no }}</td>
+            <td><span class="badge badge-info">{{ l.class_name }}</span></td>
+            <td>
+              <form method="POST" action="/diary/compose" class="inline-form">
+                {{ draftFields() }}
+                {% for id in selected %}<input type="hidden" name="learner_ids" value="{{ id }}">{% endfor %}
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="add_learner" value="{{ l.id }}">
+                <button type="submit" class="btn btn-sm btn-secondary">{{ icon('plus', 'b-icon', 12) }} Add</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center">No learners match “{{ q }}” in your classes.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-header"><h2>{{ icon('edit', 'b-icon', 17) }} Message</h2></div>
+  <form method="POST" action="/diary/preview">
+    <div class="form-group">
+      <label class="form-label">Grade-wide target (optional)</label>
+      <select name="grade_id" class="form-control">
+        <option value="">-- No grade-wide send --</option>
+        {% for c in classes %}
+        <option value="{{ c.id }}" {% if draft.grade_id == c.id %}selected{% endif %}>{{ c.name }} (Grade {{ c.grade }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Selected learners ({{ chips.length }})</label>
+      <div class="flex gap-2 flex-wrap">
+        {% for l in chips %}
+        <span class="chip">{{ l.full_name }} &middot; {{ l.admission_no }}
+          <button type="submit" form="remove-{{ l.id }}" class="btn btn-secondary btn-sm" title="Remove {{ l.full_name }}">Remove</button>
+        </span>
+        {% else %}
+        <span class="text-caption">No learners selected yet. Search above and add them.</span>
+        {% endfor %}
+      </div>
+      {% for l in chips %}<input type="hidden" name="learner_ids" value="{{ l.id }}">{% endfor %}
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="subject">Subject</label>
+      <input type="text" id="subject" name="subject" class="form-control" required value="{{ draft.subject }}" placeholder="Term 1 progress and class project">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="body">Message body</label>
+      <textarea id="body" name="body" rows="5" class="form-control" required placeholder="Write your message to parents/guardians...">{{ draft.body }}</textarea>
+    </div>
+    <div class="checkbox-row">
+      <input type="checkbox" id="allow_replies" name="allow_replies" value="true" {% if draft.allow_replies %}checked{% endif %}>
+      <label for="allow_replies">Allow parent replies to this message</label>
+    </div>
+    <div class="btn-group mt-2">
+      <button type="submit" class="btn btn-primary">{{ icon('arrow-right', 'b-icon', 14) }} Preview &amp; confirm targeting</button>
+      <a href="/diary" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</section>
+
+{% for l in chips %}
+<form id="remove-{{ l.id }}" method="POST" action="/diary/compose" class="inline-form">
+  {{ draftFields() }}
+  <input type="hidden" name="q" value="{{ q }}">
+  <input type="hidden" name="remove_learner" value="{{ l.id }}">
+  {% for id in selected %}{% if id != l.id %}<input type="hidden" name="learner_ids" value="{{ id }}">{% endif %}{% endfor %}
+</form>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var form = document.getElementById('learnerSearchForm');
+    var input = document.getElementById('q');
+    if (!form || !input) return;
+    var timer = null;
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      if (input.value.trim().length < 2) return;
+      timer = setTimeout(function () { form.submit(); }, 450);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); form.submit(); }
+    });
+  })();
+</script>
+{% endblock %}

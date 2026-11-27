@@ -1,0 +1,206 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--{{ role | replace('_', '-') }}">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">{{ role | replace('_', ' ') | title }} portal</p>
+      <h1 class="dash-title">Welcome, {{ user.full_name }}</h1>
+      <p class="dash-sub">{{ schoolName }} &middot; your personal workspace</p>
+    </div>
+  </header>
+
+  {% if role == 'secretary' and extraData.dailyRegister and extraData.dailyRegister.isSchoolDay %}
+    {% set dr = extraData.dailyRegister %}
+    {% if dr.status == 'due' %}
+    <div class="dash-callout dash-callout--warn">
+      <div>
+        <div class="dash-callout-title">{{ icon('warning', 'b-icon', 16) }} Download due &mdash; Daily Attendance Register (10:00 AM)</div>
+        <div class="dash-callout-copy">Register compiled for {{ dr.date }}. Download attendance records for administrative filing.</div>
+      </div>
+      <a href="/attendance/daily-register" class="btn btn-primary">Download Register</a>
+    </div>
+    {% elif dr.status == 'downloaded' %}
+    <div class="dash-callout dash-callout--ok">
+      <div>
+        <div class="dash-callout-title">{{ icon('success', 'b-icon', 16) }} Downloaded at {{ dr.downloadedAt }} by {{ dr.downloadedBy }}</div>
+        <div class="dash-callout-copy">Today's register has been filed. You can review it again at any time.</div>
+      </div>
+      <a href="/attendance/daily-register" class="btn btn-secondary">View Register</a>
+    </div>
+    {% endif %}
+  {% endif %}
+
+  {% if stats and (stats | length > 0) %}
+  <section class="dash-stats dash-stats--two" aria-label="Summary">
+    {% for label, val in stats %}
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">{{ label }}</span>
+        <span class="dash-stat-icon">{{ icon('chart-line', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ val }}</div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if role == 'deputy' and extraData.academicApprovals %}
+    {% set approvals = extraData.academicApprovals %}
+    {% set approvalTotal = approvals.curriculumDesigns + approvals.schemePdfs + approvals.schemes + approvals.recordsOfWork %}
+  <section class="dash-section" aria-labelledby="academic-approvals-title">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title" id="academic-approvals-title">Academic approvals</h2>
+        <p class="dash-section-note">Submissions waiting on your review</p>
+      </div>
+      <span class="badge {{ 'badge-warning' if approvalTotal > 0 else 'badge-success' }}">{{ approvalTotal }} waiting</span>
+    </div>
+    <div class="dash-card">
+      {% if approvalTotal > 0 %}
+      <ul class="dash-list">
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Curriculum designs</div>
+            <div class="dash-row-meta">{{ approvals.curriculumDesigns }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/curriculum" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Schemes of work</div>
+            <div class="dash-row-meta">{{ approvals.schemePdfs + approvals.schemes }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/schemes" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Records of work</div>
+            <div class="dash-row-meta">{{ approvals.recordsOfWork }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/lesson-plans" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+      </ul>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('success', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">All caught up</p>
+        <p class="dash-empty-copy">No academic submissions are awaiting your approval.</p>
+        <a href="/curriculum" class="btn btn-secondary">Open curriculum</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if role == 'deputy' %}
+  <section class="dash-section" aria-label="Curriculum coverage">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Curriculum coverage</h2>
+        <p class="dash-section-note">Progress by subject across the school</p>
+      </div>
+    </div>
+    {% include "dashboard/subject-progress.njk" %}
+  </section>
+  {% endif %}
+
+  {% if quickLinks and (quickLinks | length > 0) %}
+  <section class="dash-section" aria-label="Quick actions">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Quick actions</h2>
+        <p class="dash-section-note">Where you need to go next</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      {% for link in quickLinks %}
+      <a href="{{ link.url }}" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">{{ link.title }}</span>
+          <span class="dash-tile-meta">{{ link.desc }}</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if role == 'learner' %}
+  <section class="dash-section" aria-label="Recent exam results">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Recent exam results</h2>
+        <p class="dash-section-note">Your latest published scores</p>
+      </div>
+      <a href="/exams/my-results" class="dash-section-link">View all {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+    <div class="dash-card">
+      {% if extraData.recentResults and extraData.recentResults.length > 0 %}
+      <ul class="dash-list">
+        {% for res in extraData.recentResults %}
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">{{ res.subject_name }}</div>
+            <div class="dash-row-meta">{{ res.exam_name }}</div>
+          </div>
+          <div class="dash-row-side">
+            <span class="dash-score">{{ res.score }}</span>
+            {% if res.grade %}<span class="badge badge-info">{{ res.grade }}</span>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('results', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">No results yet</p>
+        <p class="dash-empty-copy">Published exam results will appear here.</p>
+        <a href="/exams/my-results" class="btn btn-secondary">View my results</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if role == 'parent' %}
+  <section class="dash-section" aria-labelledby="my-children-title">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title" id="my-children-title">My children</h2>
+        <p class="dash-section-note">Reports, statements and attendance for each learner</p>
+      </div>
+    </div>
+    <div class="dash-card">
+      {% if extraData.learners and extraData.learners.length > 0 %}
+      <div class="dash-child-grid">
+        {% for ch in extraData.learners %}
+        <div class="dash-child">
+          <div class="dash-child-name">{{ ch.full_name }}</div>
+          <div class="dash-child-meta">Admission {{ ch.admission_no }} &middot; Class {{ ch.class_name or 'Not assigned' }}</div>
+          <div class="dash-child-balance {{ 'is-due' if ch.balance > 0 else 'is-clear' }}">Fee balance: {{ ch.balance | currency }}</div>
+          <div class="dash-child-actions">
+            <a href="/exams/my-results?learner_id={{ ch.id }}" class="btn btn-sm btn-primary">Results &amp; Report Card</a>
+            <a href="/finance/my-statement?learner_id={{ ch.id }}" class="btn btn-sm btn-secondary">Fee Statement</a>
+            <a href="/attendance/learner/me?learner_id={{ ch.id }}" class="btn btn-sm btn-secondary">Attendance</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('learners', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">No linked learners</p>
+        <p class="dash-empty-copy">No learner records are linked to your guardian account. Please contact the school office.</p>
+        <a href="/complaints/new" class="btn btn-primary">Contact the school</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}

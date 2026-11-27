@@ -1,0 +1,60 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/scheme-review.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+{% if flash == 'approved' %}<p class="mrs-toast mrs-toast--show" role="status">Scheme PDF approved and released to teachers.</p>{% endif %}
+<main class="scheme-workspace">
+  <header class="scheme-header">
+    <div>
+      <a href="/schemes" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Schemes of work</a>
+      <h1>{{ document.title }}</h1>
+      <p class="scheme-subtitle">{{ document.file_name }} &middot; Uploaded by {{ document.uploader_name }}</p>
+    </div>
+    <nav class="scheme-pdf-toolbar" aria-label="PDF viewer actions">
+      <a class="btn btn-outline" href="/schemes/documents/{{ document.id }}/file?download=1">{{ icon('download', 'b-icon', 15) }} Download PDF</a>
+    </nav>
+  </header>
+  <section class="card">
+    <p>
+      <strong>Status:</strong>
+      <span class="badge {% if document.status == 'approved' %}badge-success{% elif document.status == 'returned' %}badge-danger{% else %}badge-warning{% endif %}">
+        {{ document.status | replace('_', ' ') | title }}
+      </span>
+      {% if document.approver_name %}&middot; Reviewed by {{ document.approver_name }}{% endif %}
+    </p>
+    {% if document.approval_comment %}
+    <p><strong>Feedback:</strong> {{ document.approval_comment }}</p>
+    {% endif %}
+    {% if flash_success %}<p class="scheme-publish-note">{{ flash_success }}</p>{% endif %}
+    {% if canReviewDocument %}
+    <div class="scheme-header-actions">
+      <form method="POST" action="/schemes/documents/{{ document.id }}/approve" data-confirm="Approve this scheme PDF and release it to teachers?">
+        <button type="submit" class="btn btn-primary">{{ icon('success', 'b-icon', 15) }} Approve PDF</button>
+      </form>
+      <form method="POST" action="/schemes/documents/{{ document.id }}/return">
+        <label class="sr-only" for="return-comment">Reason for returning this PDF</label>
+        <input id="return-comment" name="comment" class="form-control" maxlength="1000" required placeholder="Reason for changes">
+        <button type="submit" class="btn btn-outline">Return for changes</button>
+      </form>
+    </div>
+    {% endif %}
+  </section>
+  <section class="scheme-pdf-viewer" aria-label="Scheme of work PDF">
+    {% if pageCount and pageCount > 0 %}
+    <p class="scheme-pdf-count">{{ pageCount }} page{{ 's' if pageCount != 1 }}</p>
+    <div class="scheme-pdf-pages">
+      {% for p in pages %}
+      <img class="scheme-pdf-page" src="/schemes/documents/{{ document.id }}/page/{{ p }}" alt="{{ document.title }} page {{ p }}" loading="{{ 'eager' if p == 1 else 'lazy' }}">
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="form-hint">This PDF could not be previewed. Use Download PDF to open it.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

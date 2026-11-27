@@ -1,0 +1,242 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ staff.full_name }} - Staff Profile{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+  <div class="flex gap-4" style="align-items: center;">
+    <div style="width: 70px; height: 70px; border-radius: 50%; background: var(--royal-blue); color: white; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold;">
+      {{ staff.full_name.charAt(0) }}
+    </div>
+    <div>
+      <div class="flex gap-2" style="align-items: center;">
+        <h1 style="margin-bottom: 4px;">{{ staff.full_name }}</h1>
+        <span class="badge badge-info">{{ staff.role | capitalize }}</span>
+        {% if staff.profile_completed === false %}
+        <span class="badge badge-warning" data-profile-incomplete>Profile incomplete</span>
+        {% endif %}
+        {% if staff.status == 'active' %}
+        <span class="badge badge-success">Active</span>
+        {% else %}
+        <span class="badge badge-danger">{{ staff.status }}</span>
+        {% endif %}
+      </div>
+      <p style="color: var(--text-muted); margin-bottom: 0;">
+        Username: <code>{{ staff.username }}</code> &bull; Member since: {{ staff.created_at | date('short') }}
+      </p>
+    </div>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    <a href="/staff" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Directory</a>
+    {% set canResetStaff =
+      (user.role == 'developer' and staff.role != 'director') or
+      (user.role == 'director' and staff.role != 'developer') or
+      (user.role == 'head_teacher' and staff.role in ['teacher','senior_teacher','deputy','non_teaching_staff','secretary','accountant']) %}
+    {% if canResetStaff %}
+    <form method="POST" action="/accounts/{{ staff.id }}/reset-password" class="inline-form"
+          data-confirm="Reset the password for {{ staff.full_name }}? Their current session will end.">
+      <button type="submit" class="btn btn-secondary">{{ icon('key', 'b-icon', 15) }} Reset password</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-bottom: 24px;">
+  <!-- Basic Contact Details -->
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Contact &amp; Account Information</h3>
+    <table style="font-size: 14px;">
+      {% if canViewStatutory %}
+        {% if staff.tsc_number %}<tr><td style="color: var(--text-muted); padding: 8px 0;">TSC number:</td><td style="font-weight: 600; padding: 8px 0;">{{ staff.tsc_number }}</td></tr>{% endif %}
+        {% if staff.qualifications %}<tr><td style="color: var(--text-muted); padding: 8px 0;">Qualifications:</td><td style="font-weight: 600; padding: 8px 0;">{{ staff.qualifications }}</td></tr>{% endif %}
+      {% endif %}
+      <tr>
+        <td style="color: var(--text-muted); width: 35%; padding: 8px 0;">Phone:</td>
+        <td style="font-weight: 600; padding: 8px 0;">{{ staff.phone or 'Not provided' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 8px 0;">Email:</td>
+        <td style="font-weight: 600; padding: 8px 0;">{{ staff.email or 'Not provided' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 8px 0;">Role Assignment:</td>
+        <td style="font-weight: 600; padding: 8px 0;">{{ staff.role | capitalize }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 8px 0;">Account Status:</td>
+        <td style="font-weight: 600; padding: 8px 0; text-transform: capitalize;">{{ staff.status }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Statutory & Payroll (HT, Director, Accountant, Developer only) -->
+  {% if canViewStatutory %}
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Statutory &amp; Payroll Details</h3>
+    <table style="font-size: 14px;">
+      <tr>
+        <td style="color: var(--text-muted); width: 40%; padding: 8px 0;">Basic Salary:</td>
+        <td style="font-weight: 700; color: var(--royal-blue); padding: 8px 0;">{{ staff.basic_salary | currency }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 8px 0;">KRA PIN:</td>
+        <td style="font-weight: 600; padding: 8px 0;">{{ staff.kra_pin or 'Not set' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 8px 0;">NSSF Number:</td>
+        <td style="font-weight: 600; padding: 8px 0;">{{ staff.nssf_no or 'Not set' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 8px 0;">SHA / NHIF No:</td>
+        <td style="font-weight: 600; padding: 8px 0;">{{ staff.sha_no or 'Not set' }}</td>
+      </tr>
+      <tr>
+        <td style="color: var(--text-muted); padding: 8px 0;">Bank Account:</td>
+        <td style="font-weight: 600; padding: 8px 0;">
+          {% if staff.bank_name %}
+          {{ staff.bank_name }} - {{ staff.bank_account }}
+          {% else %}
+          Not set
+          {% endif %}
+        </td>
+      </tr>
+    </table>
+  </div>
+  {% else %}
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Teaching Responsibilities</h3>
+    <p style="color: var(--text-muted); font-size: 14px;">
+      Class teacher and subject allocations assigned to this teacher.
+    </p>
+    {% if classTeacherClasses.length > 0 %}
+    <p>Class Teacher for: 
+      {% for c in classTeacherClasses %}
+      <a href="/classes/{{ c.id }}" class="badge badge-info">{{ c.name }}</a>
+      {% endfor %}
+    </p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if staff.profile_completed === false %}
+<div class="card" style="margin-bottom: 24px;">
+  <h3 class="card-title">Complete staff profile</h3>
+  <p class="form-hint">The account was created with essential fields only. Add the remaining details below.</p>
+  <form method="POST" action="/staff/{{ staff.id }}/complete">
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="qualifications">Qualifications</label>
+        <input class="form-control" id="qualifications" name="qualifications" value="{{ staff.qualifications or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tsc_number">TSC number</label>
+        <input class="form-control" id="tsc_number" name="tsc_number" value="{{ staff.tsc_number or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="address">Address</label>
+        <input class="form-control" id="address" name="address" value="{{ staff.address or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="kra_pin">KRA PIN</label>
+        <input class="form-control" id="kra_pin" name="kra_pin" value="{{ staff.kra_pin or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="nssf_no">NSSF number</label>
+        <input class="form-control" id="nssf_no" name="nssf_no" value="{{ staff.nssf_no or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="sha_no">SHA / NHIF number</label>
+        <input class="form-control" id="sha_no" name="sha_no" value="{{ staff.sha_no or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bank_name">Bank name</label>
+        <input class="form-control" id="bank_name" name="bank_name" value="{{ staff.bank_name or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bank_account">Bank account</label>
+        <input class="form-control" id="bank_account" name="bank_account" value="{{ staff.bank_account or '' }}">
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary">Save profile details</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- Class Teacher and Subject Assignments -->
+{% if staff.role == 'teacher' %}
+<div class="card">
+  <h3 class="card-title">Teaching Assignments</h3>
+  <div class="grid grid-2">
+    <div>
+      <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--royal-blue);">Class Teacher Assignment</h4>
+      {% if classTeacherClasses.length > 0 %}
+      <ul style="list-style: none;">
+        {% for c in classTeacherClasses %}
+        <li style="padding: 6px 0; display: flex; align-items: center; gap: 6px;">
+          {{ icon('home', 'b-icon', 15) }} <a href="/classes/{{ c.id }}" style="font-weight: 600;">{{ c.name }} (Grade {{ c.grade }})</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p style="color: var(--text-muted); font-size: 14px;">Not assigned as a class teacher.</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--royal-blue);">Subject Teaching Assignments</h4>
+      {% if teachingSubjects.length > 0 %}
+      <ul style="list-style: none;">
+        {% for s in teachingSubjects %}
+        <li style="padding: 6px 0; display: flex; align-items: center; gap: 6px;">
+          {{ icon('book', 'b-icon', 15) }} <a href="/classes/{{ s.class_id }}" style="font-weight: 600;">{{ s.class_name }}</a> &ndash; {{ s.subject_name }} ({{ s.subject_code }})
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p style="color: var(--text-muted); font-size: 14px;">No subject classes assigned yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Leave Requests History -->
+{% if leaveRequests.length > 0 %}
+<div class="card">
+  <h3 class="card-title">Recent Leave Requests</h3>
+  <div class="table-responsive" style="margin-bottom: 0;">
+    <table>
+      <thead>
+        <tr>
+          <th>Leave Type</th>
+          <th>Start Date</th>
+          <th>End Date</th>
+          <th>Reason</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in leaveRequests %}
+        <tr>
+          <td style="text-transform: capitalize; font-weight: 600;">{{ l.leave_type }}</td>
+          <td>{{ l.start_date | date('short') }}</td>
+          <td>{{ l.end_date | date('short') }}</td>
+          <td style="color: var(--text-muted);">{{ l.reason or '-' }}</td>
+          <td>
+            {% if l.status == 'approved' %}
+            <span class="badge badge-success">Approved</span>
+            {% elif l.status == 'declined' %}
+            <span class="badge badge-danger">Declined</span>
+            {% else %}
+            <span class="badge badge-warning">Pending</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

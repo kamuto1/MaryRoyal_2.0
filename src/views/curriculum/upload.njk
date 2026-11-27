@@ -1,0 +1,65 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Upload Curriculum Design - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum sources</a>
+    <h1>Upload curriculum design</h1>
+    <p class="subtitle">Academic leaders review the design before it is released to teachers.</p>
+  </div>
+</header>
+
+<div class="card" style="max-width: 720px;">
+  <form action="/curriculum/upload" method="POST" enctype="multipart/form-data">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="grade">Target grade <span class="req">*</span></label>
+        <select class="form-control" id="grade" name="grade" required>
+          <option value="">Select grade</option>
+          {% for g in [0,1,2,3,4,5,6,7,8,9] %}
+          <option value="{{ g }}" {% if values.grade == g %}selected{% endif %}>{{ 'PG / PP1 / PP2 (Eye Section)' if g == 0 else 'Grade ' + g }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="subject">Subject / learning area <span class="req">*</span></label>
+        <input class="form-control" id="subject" name="subject" list="learning-areas" value="{{ values.subject or '' }}" maxlength="120" required>
+        <datalist id="learning-areas">
+          {% for area in learningAreas %}<option value="{{ area }}">{% endfor %}
+        </datalist>
+        <p class="form-hint">Choose a learning area or enter its official name.</p>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="year">Year <span class="req">*</span></label>
+        <input type="number" class="form-control" id="year" name="year" min="2000" max="2100"
+               value="{{ values.year or currentYear }}" required>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="curriculum_pdf">Curriculum design PDF <span class="req">*</span></label>
+      <input type="file" class="form-control" id="curriculum_pdf" name="curriculum_pdf" accept=".pdf,application/pdf" required>
+      <p class="form-hint">Maximum 30 MB. The original file is stored unchanged; a SHA-256 hash prevents accidental duplicates. Text-based PDFs work best — scanned images need OCR first.</p>
+    </div>
+
+    {% if confirmDuplicate %}
+    <div class="form-group">
+      <label class="checkbox-row">
+        <input type="checkbox" name="confirm_duplicate" value="1" required>
+        <span>Confirm duplicate — this exact PDF has already been uploaded for this grade and subject.</span>
+      </label>
+    </div>
+    {% endif %}
+
+    <div class="btn-group mt-2">
+      <button type="submit" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Upload and process</button>
+      <a href="/curriculum" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

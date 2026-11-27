@@ -1,0 +1,74 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Upload Scheme CSV - Mary Royal School{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/curriculum-workspace.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/curriculum/assistant" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum assistant</a>
+    <h1>Upload a grade curriculum CSV</h1>
+    <p class="subtitle">Upload one complete grade file. Subjects, terms, weeks and learning content are read from its rows and sent for academic approval.</p>
+  </div>
+</header>
+
+<section class="card curriculum-csv-tools" style="max-width: 720px;">
+  <h2>Download and update a curriculum CSV</h2>
+  <p class="subtitle">Start with the blank column template, or download the latest schemes for a grade and academic year. Edit the downloaded CSV, then upload it below for review.</p>
+  <div class="cw-actions">
+    <a href="/curriculum/csv-template" class="btn btn-outline">{{ icon('download', 'b-icon', 15) }} Download blank CSV template</a>
+  </div>
+  {% if availableGradeYears.length %}
+  <form action="/curriculum/grade-csv" method="GET" class="curriculum-grade-export">
+    <div class="form-group">
+      <label class="form-label" for="grade_year">Grade and academic year</label>
+      <select class="form-control" id="grade_year" name="grade_year" required>
+        <option value="">Choose a grade and year</option>
+        {% for item in availableGradeYears %}
+        <option value="{{ item.grade }}:{{ item.year }}">{{ 'Early Years' if item.grade == 0 else 'Grade ' + item.grade }} · {{ item.year }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">{{ icon('download', 'b-icon', 15) }} Download full grade CSV</button>
+  </form>
+  {% else %}
+  <p class="form-hint">No uploaded grade schemes are available to export yet. You can still download the blank template.</p>
+  {% endif %}
+</section>
+
+<section class="card" style="max-width: 720px;">
+  <form action="/curriculum/upload-scheme" method="POST" enctype="multipart/form-data">
+    <div class="form-group">
+      <label class="form-label" for="grade">Confirm grade (optional)</label>
+      <select class="form-control" id="grade" name="grade">
+        <option value="">Detect from lesson IDs</option>
+        {% for grade in [0,1,2,3,4,5,6,7,8,9] %}
+        <option value="{{ grade }}">{{ 'PG / PP1 / PP2' if grade == 0 else 'Grade ' + grade }}</option>
+        {% endfor %}
+      </select>
+      <p class="form-hint">The grade is detected from lesson IDs. Select a grade only if you want the file checked against it.</p>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="scheme_csv">Complete curriculum CSV <span class="req">*</span></label>
+      <input type="file" class="form-control" id="scheme_csv" name="scheme_csv" accept=".csv,text/csv" required>
+      <p class="form-hint">Maximum 10 MB. Put every subject for one grade in this single CSV, with a subject column and complete lesson fields. All rows are validated before any records are saved.</p>
+    </div>
+
+    <div class="cw-upload-notice">
+      <strong>What happens after upload</strong>
+      <p>All subjects and lesson fields are preserved. Each learning area is organized into its own curriculum and stays hidden from teachers until approved. To revise an existing scheme, download its CSV from the Curriculum Assistant, update it, then upload the revised grade file here.</p>
+    </div>
+
+    {% if flash_error %}<p class="text-danger" role="alert">{{ flash_error }}</p>{% endif %}
+
+    <div class="btn-group mt-2">
+      <button type="submit" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Validate full grade and upload</button>
+      <a href="/curriculum/assistant" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

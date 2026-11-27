@@ -1,0 +1,112 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum sources</a>
+    <h1>{{ icon('list', 'b-icon', 20) }} Curriculum processing progress</h1>
+    <p class="subtitle">
+      {% if summaryOnly %}Whole-school summary of confirmed scheme weeks and lessons taught.
+      {% elif scoped %}Only the grades and subjects you teach are shown.
+      {% else %}Content progress: confirmed scheme weeks and lessons taught from the approved scheme.{% endif %}
+    </p>
+  </div>
+</header>
+
+{% if source %}
+<section class="card">
+  <div class="card-header">
+    <h2>Grade {{ source.grade }} · {{ source.subject }}</h2>
+    <span class="badge badge-{{ 'success' if source.status == 'approved' else 'warning' }}">
+      {{ 'Released to teachers' if source.status == 'approved' else 'Awaiting approval' }}
+    </span>
+  </div>
+  <div class="card-body">
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Weeks confirmed</span></div>
+        <div class="stat-value">{{ stats.taught or 0 }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Weeks in approved scheme</span></div>
+        <div class="stat-value">{{ stats.total or 0 }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Lessons taught</span></div>
+        <div class="stat-value">{{ stats.lesson_taught or 0 }} / {{ stats.lesson_total or 0 }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-head"><span class="stat-label">Coverage</span></div>
+        <div class="stat-value">
+          {% if source.status != 'approved' or not stats.total %}Awaiting approval{% else %}{{ ((stats.taught or 0) * 100 / stats.total) | round(1) }}%{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <p class="mt-2">
+      {% if source.source_type != 'school_scheme' %}
+      <a href="/curriculum/{{ source.id }}/pdf" class="btn btn-outline">{{ icon('file-text', 'b-icon', 15) }} View curriculum PDF</a>
+      {% endif %}
+      {% if sourceLink %}<a href="{{ sourceLink }}" class="btn btn-outline">{{ icon('file-text', 'b-icon', 15) }} {{ 'Open source file' if source.source_type == 'school_scheme' else 'View PDF inline' }}</a>{% endif %}
+      {% if not scoped %}<a href="/curriculum/{{ source.id }}/review" class="btn btn-secondary">Review extraction</a>{% endif %}
+    </p>
+    {% if flash_error %}<p class="text-danger">{{ flash_error }}</p>{% endif %}
+  </div>
+</section>
+{% else %}
+
+{% if summary %}
+<section class="stat-grid">
+  <div class="stat"><div class="stat-head"><span class="stat-label">Designs</span></div><div class="stat-value">{{ summary.sources }}</div></div>
+  <div class="stat"><div class="stat-head"><span class="stat-label">Approved designs</span></div><div class="stat-value">{{ summary.approved_sources }}</div></div>
+  <div class="stat"><div class="stat-head"><span class="stat-label">Awaiting approval</span></div><div class="stat-value">{{ summary.awaiting_approval }}</div></div>
+</section>
+{% endif %}
+
+<section class="card card-flush">
+  <div class="card-header"><h2>{{ icon('list', 'b-icon', 17) }} Design documents</h2></div>
+  {% if sources.length %}
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Grade</th><th>Subject</th><th>Scheme weeks</th><th>Lessons taught</th><th>Last update</th><th class="num">Actions</th></tr></thead>
+      <tbody>
+        {% for s in sources %}
+        <tr>
+          <td><strong>Grade {{ s.grade }}</strong></td>
+          <td>{{ s.subject }}</td>
+          <td>
+            {% if s.status != 'approved' or not s.total_sub_strands %}
+              <span class="badge badge-warning">Awaiting approval</span>
+            {% else %}
+              {{ s.taught_sub_strands or 0 }} / {{ s.total_sub_strands }} · {{ ((s.taught_sub_strands or 0) * 100 / s.total_sub_strands) | round(1) }}%
+            {% endif %}
+          </td>
+          <td>
+            {% if s.status != 'approved' or not s.total_lessons %}
+              <span class="badge badge-warning">Awaiting approval</span>
+            {% else %}
+              {{ s.taught_lessons or 0 }} / {{ s.total_lessons }}
+            {% endif %}
+          </td>
+          <td>{{ s.last_update | date('short') if s.last_update else '—' }}</td>
+          <td>
+            <div class="table-actions">
+              <a href="/curriculum/{{ s.id }}/progress" class="btn btn-sm btn-secondary">Details</a>
+              {% if not scoped and (s.source_type != 'school_scheme' or canViewSchemeFiles) %}
+              <a href="/curriculum/{{ s.id }}/pdf" class="btn btn-sm btn-outline">View PDF</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><h3>No sources in scope</h3><p>No curriculum designs are visible for your classes yet.</p></div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

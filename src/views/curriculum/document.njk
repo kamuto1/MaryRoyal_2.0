@@ -1,0 +1,24 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/curriculum-workspace.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+<main class="curriculum-workspace">
+  <header class="cw-page-head">
+    <div>
+      <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Curriculum sources</a>
+      <h1>{{ source.subject }}</h1>
+      <p class="cw-intro">{{ 'PP1 / PP2' if source.grade == 0 else 'Grade ' + source.grade }}{% if source.term %} · Term {{ source.term }}{% endif %}{% if source.year %} · {{ source.year }}{% endif %} · Curriculum design PDF</p>
+    </div>
+    <nav class="cw-pdf-toolbar" aria-label="PDF viewer actions">
+      <a class="btn btn-outline" href="/curriculum/{{ source.id }}/pdf">{{ icon('file-text', 'b-icon', 15) }} Open PDF inline</a>
+      <a class="btn btn-outline" href="/curriculum/{{ source.id }}/file?download=1">{{ icon('download', 'b-icon', 15) }} Download PDF</a>
+    </nav>
+  </header>
+  {% include "curriculum/_pdf-viewer.njk" %}
+</main>
+{% endblock %}

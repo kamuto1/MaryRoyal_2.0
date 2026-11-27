@@ -1,0 +1,83 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Admissions List - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>Admissions Management</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Manage new learner admissions and application drafts.</p>
+  </div>
+  <div>
+    <a href="/learners/admit" class="btn btn-primary">+ New Admission</a>
+  </div>
+</div>
+
+<div class="table-responsive">
+  <table>
+    <thead>
+      <tr>
+        <th>Applicant Name</th>
+        <th>Guardian</th>
+        <th>Date Recorded</th>
+        <th>Submitted By</th>
+        <th>Status</th>
+        <th style="text-align: right;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for adm in admissions %}
+      <tr>
+        <td style="font-weight: 600;">
+          {% if adm.learner_id %}
+          <a href="/learners/{{ adm.learner_id }}">{{ adm.learner_data.full_name }}</a>
+          <span style="color: var(--text-muted); font-size: 13px;">({{ adm.admission_no }})</span>
+          {% else %}
+          {{ adm.learner_data.full_name or 'Unnamed Draft' }}
+          {% endif %}
+        </td>
+        <td>
+          {{ adm.learner_data.guardian.full_name or 'N/A' }}
+          {% if adm.learner_data.guardian.phone %}
+          <div style="font-size: 12px; color: var(--text-muted);">{{ adm.learner_data.guardian.phone }}</div>
+          {% endif %}
+        </td>
+        <td>{{ adm.created_at | date('short') }}</td>
+        <td>{{ adm.submitted_by_name or 'System' }}</td>
+        <td>
+          {% if adm.status == 'approved' %}
+          <span class="badge badge-success">Approved</span>
+          {% elif adm.status == 'draft' %}
+          <span class="badge badge-warning">Draft</span>
+          {% else %}
+          <span class="badge badge-danger">{{ adm.status }}</span>
+          {% endif %}
+        </td>
+        <td style="text-align: right;">
+          <div class="flex gap-2" style="justify-content: flex-end;">
+            {% if adm.status == 'draft' %}
+            <a href="/learners/admissions/{{ adm.id }}/edit" class="btn btn-secondary btn-sm">Edit</a>
+            <form method="POST" action="/learners/admissions/{{ adm.id }}/submit" style="display: inline;">
+              <button type="submit" class="btn btn-primary btn-sm">Approve &amp; Enroll</button>
+            </form>
+            <form method="POST" action="/learners/admissions/{{ adm.id }}/delete" onsubmit="return confirm('Delete this draft admission?');" style="display: inline;">
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+            {% elif adm.learner_id %}
+            <a href="/learners/{{ adm.learner_id }}" class="btn btn-secondary btn-sm">View Learner</a>
+            <a href="/learners/{{ adm.learner_id }}/print-slip" target="_blank" class="btn btn-secondary btn-sm">Print Slip</a>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="6" style="text-align: center; padding: 32px; color: var(--text-muted);">
+          No admissions records found. Click "+ New Admission" to start.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

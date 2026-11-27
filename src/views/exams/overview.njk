@@ -1,0 +1,87 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Examinations</a>
+    <h1>{{ exam.name }}</h1>
+    <p class="subtitle">Whole-school results overview · Term {{ exam.term }}, {{ exam.year }} · Maximum {{ exam.max_marks }} marks</p>
+  </div>
+  <div class="page-actions">
+    <a href="/exams/{{ exam.id }}/edit" class="btn btn-outline">Edit examination</a>
+  </div>
+</header>
+
+<section class="stat-grid" aria-label="School-wide exam totals">
+  <article class="stat">
+    <span class="stat-label">Classes</span>
+    <strong class="stat-value">{{ classes.length }}</strong>
+  </article>
+  <article class="stat">
+    <span class="stat-label">Active learners</span>
+    <strong class="stat-value">{{ summary.learners }}</strong>
+  </article>
+  <article class="stat">
+    <span class="stat-label">Marks recorded</span>
+    <strong class="stat-value">{{ summary.markEntries }}</strong>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Class results</h2>
+    <span class="muted">Select a class to open its full results sheet.</span>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr><th>Class</th><th>Grade</th><th>Learners</th><th>Marks recorded</th><th>Average score</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for item in classes %}
+        <tr>
+          <td><strong>{{ item.name }}</strong></td>
+          <td>{{ item.grade }}</td>
+          <td>{{ item.learner_count }}</td>
+          <td>{{ item.mark_count }}</td>
+          <td>{{ item.average_score or '—' }}</td>
+          <td><a href="/exams/{{ exam.id }}/results/{{ item.id }}" class="btn btn-sm btn-outline">View results</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No classes are available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-header">
+    <h2>Subject marks editor</h2>
+    <span class="muted">Open a class and subject to edit scores in the live marks grid.</span>
+  </div>
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr><th>Class</th><th>Subject</th><th>Learners</th><th>Marked</th><th>Average</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for item in subjects %}
+        <tr>
+          <td>{{ item.class_name }}</td>
+          <td><strong>{{ item.subject_name }}</strong></td>
+          <td>{{ item.learner_count }}</td>
+          <td>{{ item.marked_count }} / {{ item.learner_count }}</td>
+          <td>{{ item.average_score or '—' }}</td>
+          <td><a href="/exams/{{ exam.id }}/marks/{{ item.class_id }}/{{ item.subject_id }}" class="btn btn-sm btn-primary">Edit marks</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No class subject assignments are available.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

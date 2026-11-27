@@ -1,0 +1,136 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Attendance Dashboard - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>Attendance Oversight Dashboard</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Live attendance from saved class registers. Daily figures are for {{ targetDate }}.</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="/attendance" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Take Class Register</a>
+    {% if canViewClassRegisters %}
+    <a href="/attendance/class-register" class="btn btn-primary">{{ icon('download', 'b-icon', 15) }} Class Register PDFs</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Overview Stats Grid -->
+<div class="grid grid-3" style="margin-bottom: 24px;">
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Attendance Rate · {{ targetDate }}</h3>
+    <div style="font-size: 36px; font-weight: 800; color: {% if todaySummary.rate >= 80 %}var(--success){% elif todaySummary.rate >= 60 %}var(--warning){% else %}var(--danger){% endif %};">
+      {{ todaySummary.rate }}%
+    </div>
+    <p style="color: var(--text-muted); font-size: 13px; margin-top: 4px; margin-bottom: 0;">
+      {{ todaySummary.presentCount }} present · {{ todaySummary.absentCount }} absent · {{ todaySummary.sickCount }} sick
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Registers Unmarked on {{ targetDate }}</h3>
+    <div style="font-size: 36px; font-weight: 800; color: {% if missingRegisterToday.length == 0 %}var(--success){% else %}var(--danger){% endif %};">
+      {{ missingRegisterToday.length }}
+    </div>
+    <p style="color: var(--text-muted); font-size: 13px; margin-top: 4px; margin-bottom: 0;">
+      {% if missingRegisterToday.length == 0 %}All class registers completed.{% else %}Classes pending a register on this date.{% endif %}
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom: 0;">
+    <h3 class="card-title">Choose a date</h3>
+    <form method="GET" action="/attendance/dashboard" class="flex gap-2" style="margin-top: 8px;">
+      <input type="date" name="date" class="form-control" value="{{ targetDate }}" style="min-height: 38px;">
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+    <small style="color: var(--text-muted); display: block; margin-top: 6px;">Daily totals use this date; class rates use the seven days ending here.</small>
+  </div>
+</div>
+
+<!-- Classes Missing Register Today -->
+{% if missingRegisterToday.length > 0 %}
+<div class="card" style="border-left: 4px solid var(--danger);">
+  <h3 class="card-title" style="color: var(--danger);">{{ icon('alert', 'b-icon', 18) }} Classes With No Register Marked Today</h3>
+  <div class="table-responsive" style="margin-bottom: 0;">
+    <table>
+      <thead>
+        <tr>
+          <th>Class</th>
+          <th>Grade</th>
+          <th>Class Teacher</th>
+          <th>Teacher Phone</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in missingRegisterToday %}
+        <tr>
+          <td style="font-weight: 600;">{{ m.name }}</td>
+          <td>Grade {{ m.grade }}</td>
+          <td>{{ m.class_teacher_name or 'Unassigned' }}</td>
+          <td>{{ m.teacher_phone or '-' }}</td>
+          <td style="text-align: right;">
+            <a href="/attendance/{{ m.id }}" class="btn btn-danger btn-sm">Mark Register</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- 7-Day Attendance Rates per Class -->
+<div class="card">
+  <h3 class="card-title">Class Attendance Rates (Selected 7-Day Window)</h3>
+  <div class="table-responsive" style="margin-bottom: 0;">
+    <table>
+      <thead>
+        <tr>
+          <th>Class Name</th>
+          <th>Grade</th>
+          <th>Days Recorded</th>
+          <th>Total Marks</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Sick</th>
+          <th>Attendance Rate</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cs in classStats %}
+        <tr>
+          <td style="font-weight: 600;">{{ cs.class_name }}</td>
+          <td>Grade {{ cs.grade }}</td>
+          <td>{{ cs.days_recorded }} days</td>
+          <td>{{ cs.total_marks }}</td>
+          <td style="color: var(--success); font-weight: 600;">{{ cs.present_count }}</td>
+          <td style="color: var(--danger); font-weight: 600;">{{ cs.absent_count }}</td>
+          <td>{{ cs.sick_count }}</td>
+          <td>
+            {% if cs.total_marks > 0 %}
+            <span class="badge {% if cs.attendance_rate >= 80 %}badge-success{% elif cs.attendance_rate >= 60 %}badge-warning{% else %}badge-danger{% endif %}">
+              {{ cs.attendance_rate }}%
+            </span>
+            {% else %}
+            <span style="color: var(--text-muted);">No records</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <a href="/attendance/{{ cs.class_id }}" class="btn btn-secondary btn-sm">View Register</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" style="text-align: center; padding: 24px; color: var(--text-muted);">
+            No attendance records found for this period.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Submit a Complaint or Concern{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/complaints" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Complaints</a>
+    <h1>Submit a Complaint or Inquiry</h1>
+    <p class="subtitle">This communication goes directly to the Head Teacher and Director.</p>
+  </div>
+</div>
+
+<div class="card" style="border-left: 4px solid var(--color-primary); background-color: #f0f4fc; margin-bottom: 2rem;">
+  <p style="margin: 0;"><strong>Confidential Administrative Channel:</strong> Your complaint is only visible to the Head Teacher and Director. Teachers or other staff cannot view this submission.</p>
+</div>
+
+
+
+<div class="card">
+  <form method="POST" action="/complaints/new">
+    <div class="form-group" style="margin-bottom: 1.5rem;">
+      <label for="body">Complaint or Issue Description <span style="color: var(--color-danger);">*</span></label>
+      <textarea id="body" name="body" class="form-control" rows="8" placeholder="Please provide specific details including dates, classes, or individuals involved..." required>{{ formData.body }}</textarea>
+    </div>
+
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <button type="submit" class="btn btn-primary">Submit to Leadership</button>
+      <a href="/complaints" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

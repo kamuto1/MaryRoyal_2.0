@@ -1,0 +1,1049 @@
+const express = require('express');
+const router = express.Router();
+const { query, queryOne, queryAll, transaction } = require('../db/connection');
+const { 
+  requireAuth, 
+  requireRole,
+  canViewFinance, 
+  canManageFees, 
+  logAudit, 
+  paginate,
+  validateRequired 
+} = require('../middleware/auth');
+const { getCurrentSchoolYear } = require('../lib/school-year');
+const { generateReceiptPdf } = require('../lib/receipt-pdf');
+const {
+  FeeScheduleValidationError,
+  REQUIREMENT_CATEGORIES,
+  calculateUniformTotal,
+  calculateTotals,
+  parseFeeScheduleInput
+} = require('../lib/grade-fee-schedule');
+const { createPdf: generateGradeFeePdf } = require('../lib/grade-fee-schedule-pdf');
+
+// ---------------------------------------------------------------------------
+// GET /finance/my-statement - Learner's own or parent's linked learner statements.
+// ---------------------------------------------------------------------------
+router.get('/my-statement', requireAuth, requireRole('learner', 'parent'), async (req, res, next) => {
+  try {
+    const user = req.session.user;
+    const currentYear = getCurrentSchoolYear();
+    const params = [user.id];
+    let links;
+    if (user.role === 'learner') {
+      links = `l.user_id=$1`;
+    } else {
+      links = `EXISTS (SELECT 1 FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id
+                        WHERE lg.learner_id=l.id AND g.user_id=$1)`;
+    }
+    if (req.query.learner_id) {
+      params.push(String(req.query.learner_id));
+      links += ` AND l.id::text=$${params.length}`;
+    }
+    const learners = await queryAll(
+      `SELECT l.id,l.full_name,l.admission_no,c.name AS class_name,
+              COALESCE((SELECT SUM(fs.amount) FROM fee_structures fs WHERE fs.class_id=l.class_id AND fs.year=$${params.length + 1}),0) AS total_fee,
+              COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.learner_id=l.id AND EXTRACT(YEAR FROM p.payment_date)=$${params.length + 1}),0) AS total_paid
+       FROM learners l LEFT JOIN classes c ON c.id=l.class_id
+       WHERE l.status='active' AND ${links} ORDER BY l.full_name`,
+      [...params,currentYear]
+    );
+    if (req.query.learner_id && learners.length === 0) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can only view your own fee statement or one linked to your guardian account.', code: 403 });
+    }
+    const ids = learners.map(learner => learner.id);
+    const payments = ids.length ? await queryAll(
+      `SELECT p.learner_id,p.amount,p.method,p.reference,p.payment_date,r.receipt_no
+       FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id
+       WHERE p.learner_id=ANY($1::uuid[]) ORDER BY p.payment_date DESC,p.created_at DESC`, [ids]
+    ) : [];
+    const paymentsByLearner = Object.fromEntries(learners.map(learner => [learner.id, payments.filter(payment => payment.learner_id === learner.id)]));
+    res.render('finance/my-statement.njk', {
+      title: user.role === 'parent' ? 'Children’s Fee Statements' : 'My Fee Statement',
+      learners: learners.map(learner => ({ ...learner, balance: Math.max(0, Number(learner.total_fee) - Number(learner.total_paid)), payments: paymentsByLearner[learner.id] })),
+      currentYear
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Sequential receipt generator: REC-YYYY-0001
+async function generateReceiptNumber(clientOrDb, targetYear) {
+  const year = targetYear || getCurrentSchoolYear();
+  const prefix = `REC-${year}-`;
+  
+  // Use client directly if in transaction, or query function
+  const runner = clientOrDb.query ? clientOrDb : { query };
+  const res = await runner.query(
+    `SELECT receipt_no FROM receipts WHERE receipt_no LIKE $1 ORDER BY receipt_no DESC LIMIT 1`,
+    [`${prefix}%`]
+  );
+
+  let nextSeq = 1;
+  if (res.rows && res.rows.length > 0) {
+    const parts = res.rows[0].receipt_no.split('-');
+    const lastNum = parseInt(parts[parts.length - 1], 10);
+    if (!isNaN(lastNum)) {
+      nextSeq = lastNum + 1;
+    }
+  } else {
+    // If no existing receipts with this year's prefix, check total count to avoid collisions
+    const countRes = await runner.query(`SELECT COUNT(*) as count FROM receipts`);
+    const count = parseInt(countRes.rows[0].count, 10);
+    if (count > 0 && !res.rows.length) {
+      nextSeq = count + 1;
+    }
+  }
+
+  return `${prefix}${String(nextSeq).padStart(4, '0')}`;
+}
+
+// ---------------------------------------------------------------------------
+// GET /finance - Overview (totals by class, term, outstanding balances)
+// Roles: accountant, director, head_teacher, secretary, developer
+// ---------------------------------------------------------------------------
+router.get('/', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const currentYear = getCurrentSchoolYear();
+
+    // 1. Total payments collected this year
+    const totalPaymentsRes = await queryOne(
+      `SELECT COALESCE(SUM(amount), 0) AS total_collected 
+       FROM payments 
+       WHERE EXTRACT(YEAR FROM payment_date) = $1`,
+      [currentYear]
+    );
+    const totalCollected = parseFloat(totalPaymentsRes.total_collected || 0);
+
+    // 2. Total expected fees this year across all active learners
+    // Calculated by multiplying active learners per class by that class's fee structures for the year
+    const expectedRes = await queryAll(
+      `SELECT fs.class_id, fs.term, fs.amount, COUNT(l.id) AS learner_count,
+              (fs.amount * COUNT(l.id)) AS term_expected
+       FROM fee_structures fs
+       LEFT JOIN learners l ON l.class_id = fs.class_id AND l.status = 'active'
+       WHERE fs.year = $1
+       GROUP BY fs.class_id, fs.term, fs.amount`,
+      [currentYear]
+    );
+    const totalExpected = expectedRes.reduce((sum, row) => sum + parseFloat(row.term_expected || 0), 0);
+    const totalOutstanding = Math.max(0, totalExpected - totalCollected);
+
+    // 3. Totals by class breakdown
+    const classBreakdown = await queryAll(
+      `SELECT c.id AS class_id, c.name AS class_name, c.grade,
+              COUNT(DISTINCT l.id) AS learner_count,
+              COALESCE(SUM(fs.amount), 0) AS fee_per_learner,
+              COALESCE(SUM(fs.amount) * COUNT(DISTINCT l.id), 0) AS total_expected,
+              COALESCE(p_agg.total_paid, 0) AS total_paid
+       FROM classes c
+       LEFT JOIN learners l ON l.class_id = c.id AND l.status = 'active'
+       LEFT JOIN fee_structures fs ON fs.class_id = c.id AND fs.year = $1
+       LEFT JOIN (
+         SELECT l2.class_id, SUM(p.amount) AS total_paid
+         FROM payments p
+         JOIN learners l2 ON p.learner_id = l2.id
+         WHERE EXTRACT(YEAR FROM p.payment_date) = $1
+         GROUP BY l2.class_id
+       ) p_agg ON p_agg.class_id = c.id
+       GROUP BY c.id, c.name, c.grade, p_agg.total_paid
+       ORDER BY c.grade ASC, c.name ASC`,
+      [currentYear]
+    );
+
+    // 4. Recent payments (last 10)
+    const recentPayments = await queryAll(
+      `SELECT p.id, p.amount, p.method, p.reference, p.payment_date,
+              l.full_name AS learner_name, l.admission_no, c.name AS class_name,
+              r.receipt_no, u.full_name AS received_by_name
+       FROM payments p
+       JOIN learners l ON p.learner_id = l.id
+       LEFT JOIN classes c ON l.class_id = c.id
+       LEFT JOIN receipts r ON r.payment_id = p.id
+       LEFT JOIN profiles u ON p.received_by = u.id
+       ORDER BY p.payment_date DESC, p.created_at DESC
+       LIMIT 10`
+    );
+
+    // 5. Fee structures for quick reference
+    const structures = await queryAll(
+      `SELECT fs.*, c.name AS class_name 
+       FROM fee_structures fs
+       LEFT JOIN classes c ON fs.class_id = c.id
+       WHERE fs.year = $1
+       ORDER BY fs.term ASC, c.grade ASC, c.name ASC`,
+      [currentYear]
+    );
+
+    // All classes for fee structure modal/form
+    const classes = await queryAll(`SELECT id, name, grade FROM classes ORDER BY grade ASC, name ASC`);
+
+    res.render('finance/overview.njk', {
+      title: 'Finance Overview',
+      currentYear,
+      totalCollected,
+      totalExpected,
+      totalOutstanding,
+      classBreakdown,
+      recentPayments,
+      structures,
+      classes,
+      flash_success: req.query.success || null,
+      flash_error: req.query.error || null
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /finance/structure - Fee structures list
+// Roles: canManageFees
+// ---------------------------------------------------------------------------
+router.get('/structure', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const year = parseInt(req.query.year) || getCurrentSchoolYear();
+    const structures = await queryAll(
+      `SELECT fs.*, c.name AS class_name, p.full_name AS set_by_name
+       FROM fee_structures fs
+       LEFT JOIN classes c ON fs.class_id = c.id
+       LEFT JOIN profiles p ON fs.set_by = p.id
+       WHERE fs.year = $1
+       ORDER BY fs.term ASC, c.grade ASC, c.name ASC`,
+      [year]
+    );
+
+    const classes = await queryAll(`SELECT id, name, grade FROM classes ORDER BY grade ASC, name ASC`);
+    const gradeSchedules = await queryAll(
+      `SELECT grade, year, version, updated_at
+       FROM grade_fee_schedules
+       ORDER BY year DESC, grade ASC`
+    );
+
+    res.render('finance/overview.njk', {
+      title: 'Fee Structure',
+      viewTab: 'structure',
+      currentYear: year,
+      structures,
+      classes,
+      gradeSchedules,
+      canManageFeeSchedules: ['director', 'head_teacher'].includes(req.session.user.role),
+      flash_success: req.query.success || null,
+      flash_error: req.query.error || null
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /finance/structure - Set fee structure for class/term/year
+// Roles: canManageFees
+// ---------------------------------------------------------------------------
+router.post('/structure', requireAuth, canManageFees, async (req, res, next) => {
+  try {
+    const { class_id, term, year, amount, description } = req.body;
+    const errors = validateRequired(['term', 'year', 'amount'], req.body);
+    if (errors.length > 0) {
+      return res.redirect(`/finance?error=${encodeURIComponent(errors[0])}`);
+    }
+
+    const termNum = parseInt(term, 10);
+    const yearNum = parseInt(year, 10);
+    const amountNum = parseFloat(amount);
+    const classIdVal = class_id && class_id.trim() ? class_id.trim() : null;
+
+    if (termNum < 1 || termNum > 3) {
+      return res.redirect('/finance?error=Term+must+be+between+1+and+3');
+    }
+    if (isNaN(amountNum) || amountNum < 0) {
+      return res.redirect('/finance?error=Amount+must+be+a+positive+number');
+    }
+
+    // Upsert fee structure
+    const existing = await queryOne(
+      `SELECT id, amount, description FROM fee_structures 
+       WHERE (class_id = $1 OR (class_id IS NULL AND $1 IS NULL)) AND term = $2 AND year = $3`,
+      [classIdVal, termNum, yearNum]
+    );
+
+    let resultId;
+    if (existing) {
+      await query(
+        `UPDATE fee_structures 
+         SET amount = $1, description = $2, set_by = $3, updated_at = NOW()
+         WHERE id = $4`,
+        [amountNum, description || null, req.session.user.id, existing.id]
+      );
+      resultId = existing.id;
+      await logAudit(
+        req.session.user.id,
+        'UPDATE_FEE_STRUCTURE',
+        'fee_structures',
+        resultId,
+        existing,
+        { amount: amountNum, description, term: termNum, year: yearNum, class_id: classIdVal }
+      );
+    } else {
+      const inserted = await queryOne(
+        `INSERT INTO fee_structures (class_id, term, year, amount, description, set_by)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING id`,
+        [classIdVal, termNum, yearNum, amountNum, description || null, req.session.user.id]
+      );
+      resultId = inserted.id;
+      await logAudit(
+        req.session.user.id,
+        'CREATE_FEE_STRUCTURE',
+        'fee_structures',
+        resultId,
+        null,
+        { amount: amountNum, description, term: termNum, year: yearNum, class_id: classIdVal }
+      );
+    }
+
+    res.redirect('/finance?success=Fee+structure+saved+successfully');
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/grade-schedule/:grade/:year/pdf', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const grade = Number(req.params.grade);
+    const year = Number(req.params.year);
+    if (!Number.isInteger(grade) || grade < 1 || grade > 9 || !Number.isInteger(year) || year < 2000 || year > 2100) {
+      return res.status(404).render('error.njk', {
+        title: 'Fee structure not found',
+        message: 'The requested fee structure could not be found.',
+        code: 404
+      });
+    }
+
+    const schedule = await queryOne(
+      `SELECT s.*, p.full_name AS updated_by_name
+       FROM grade_fee_schedules s
+       LEFT JOIN profiles p ON p.id = s.updated_by
+       WHERE s.grade = $1 AND s.year = $2`,
+      [grade, year]
+    );
+    if (!schedule) {
+      return res.status(404).render('error.njk', {
+        title: 'Fee structure not found',
+        message: 'The requested fee structure could not be found.',
+        code: 404
+      });
+    }
+
+    const pdf = await generateGradeFeePdf(schedule);
+    res.type('application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="Grade_${grade}_Fee_Structure_${year}_v${schedule.version}.pdf"`
+    );
+    res.send(pdf);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/grade-schedule/:grade/:year', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const grade = Number(req.params.grade);
+    const year = Number(req.params.year);
+    if (!Number.isInteger(grade) || grade < 1 || grade > 9 || !Number.isInteger(year) || year < 2000 || year > 2100) {
+      return res.status(404).render('error.njk', {
+        title: 'Fee structure not found',
+        message: 'The requested fee structure could not be found.',
+        code: 404
+      });
+    }
+
+    const schedule = await queryOne(
+      `SELECT s.*, p.full_name AS updated_by_name
+       FROM grade_fee_schedules s
+       LEFT JOIN profiles p ON p.id = s.updated_by
+       WHERE s.grade = $1 AND s.year = $2`,
+      [grade, year]
+    );
+    if (!schedule) {
+      return res.status(404).render('error.njk', {
+        title: 'Fee structure not found',
+        message: 'The requested fee structure could not be found.',
+        code: 404
+      });
+    }
+
+    res.render('finance/grade-schedule.njk', {
+      title: `Grade ${grade} Fee Structure ${year}`,
+      schedule,
+      totals: calculateTotals(schedule.fee_items),
+      uniformTotal: calculateUniformTotal(schedule.uniform_items),
+      requirementCategories: REQUIREMENT_CATEGORIES,
+      canEditSchedule: ['director', 'head_teacher'].includes(req.session.user.role),
+      flash_success: req.query.success || null,
+      flash_error: req.query.error || null
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/grade-schedule/:grade/:year', requireAuth, canManageFees, async (req, res, next) => {
+  try {
+    const grade = Number(req.params.grade);
+    const year = Number(req.params.year);
+    if (!Number.isInteger(grade) || grade < 1 || grade > 9 || !Number.isInteger(year) || year < 2000 || year > 2100) {
+      return res.status(404).render('error.njk', {
+        title: 'Fee structure not found',
+        message: 'The requested fee structure could not be found.',
+        code: 404
+      });
+    }
+
+    let updatedSchedule;
+    try {
+      updatedSchedule = parseFeeScheduleInput(req.body);
+    } catch (error) {
+      if (!(error instanceof FeeScheduleValidationError)) throw error;
+      return res.redirect(
+        `/finance/grade-schedule/${grade}/${year}?error=${encodeURIComponent(error.message)}`
+      );
+    }
+
+    await transaction(async client => {
+      const current = await client.query(
+        `SELECT * FROM grade_fee_schedules WHERE grade = $1 AND year = $2 FOR UPDATE`,
+        [grade, year]
+      );
+      if (!current.rows[0]) {
+        const error = new Error('The requested fee structure could not be found.');
+        error.status = 404;
+        throw error;
+      }
+
+      const before = current.rows[0];
+      const result = await client.query(
+        `UPDATE grade_fee_schedules
+         SET fee_items = $1::jsonb,
+             uniform_items = $2::jsonb,
+             new_learner_fees = $3::jsonb,
+             optional_items = $4::jsonb,
+             payment_methods = $5::jsonb,
+             payment_note = $6,
+             payment_phone = $7,
+             requirements = $8::jsonb,
+             version = version + 1,
+             updated_by = $9,
+             updated_at = NOW()
+         WHERE grade = $10 AND year = $11
+         RETURNING *`,
+        [
+          JSON.stringify(updatedSchedule.feeItems),
+          JSON.stringify(updatedSchedule.uniformItems),
+          JSON.stringify(updatedSchedule.newLearnerFees),
+          JSON.stringify(updatedSchedule.optionalItems),
+          JSON.stringify(updatedSchedule.paymentMethods),
+          updatedSchedule.paymentNote,
+          updatedSchedule.paymentPhone,
+          JSON.stringify(updatedSchedule.requirements),
+          req.session.user.id,
+          grade,
+          year
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO audit_log (actor_id, action, table_name, record_id, before_data, after_data)
+         VALUES ($1, 'UPDATE_GRADE_FEE_SCHEDULE', 'grade_fee_schedules', NULL, $2, $3)`,
+        [
+          req.session.user.id,
+          JSON.stringify(before),
+          JSON.stringify(result.rows[0])
+        ]
+      );
+    });
+
+    res.redirect(`/finance/grade-schedule/${grade}/${year}?success=Fee+structure+and+requirements+saved`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /finance/payments - Payments list (searchable, paginated)
+// ---------------------------------------------------------------------------
+router.get('/payments', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const { page, limit, offset } = paginate(req);
+    const search = (req.query.q || req.query.search || '').trim();
+    const method = (req.query.method || '').trim();
+    const classId = (req.query.class_id || '').trim();
+
+    let whereConditions = [];
+    let params = [];
+
+    if (search) {
+      params.push(`%${search}%`);
+      whereConditions.push(`(l.full_name ILIKE $${params.length} OR l.admission_no ILIKE $${params.length} OR r.receipt_no ILIKE $${params.length} OR p.reference ILIKE $${params.length})`);
+    }
+
+    if (method) {
+      params.push(method);
+      whereConditions.push(`p.method = $${params.length}`);
+    }
+
+    if (classId) {
+      params.push(classId);
+      whereConditions.push(`l.class_id = $${params.length}`);
+    }
+
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+
+    // Count
+    const countRes = await queryOne(
+      `SELECT COUNT(p.id) AS total
+       FROM payments p
+       JOIN learners l ON p.learner_id = l.id
+       LEFT JOIN receipts r ON r.payment_id = p.id
+       ${whereClause}`,
+      params
+    );
+    const totalItems = parseInt(countRes.total, 10);
+    const totalPages = Math.ceil(totalItems / limit);
+
+    // List
+    const dataParams = [...params, limit, offset];
+    const payments = await queryAll(
+      `SELECT p.id, p.amount, p.method, p.reference, p.payment_date, p.created_at,
+              l.id AS learner_id, l.full_name AS learner_name, l.admission_no,
+              c.name AS class_name, r.receipt_no, u.full_name AS received_by_name
+       FROM payments p
+       JOIN learners l ON p.learner_id = l.id
+       LEFT JOIN classes c ON l.class_id = c.id
+       LEFT JOIN receipts r ON r.payment_id = p.id
+       LEFT JOIN profiles u ON p.received_by = u.id
+       ${whereClause}
+       ORDER BY p.payment_date DESC, p.created_at DESC
+       LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
+      dataParams
+    );
+
+    const classes = await queryAll(`SELECT id, name FROM classes ORDER BY grade ASC, name ASC`);
+
+    res.render('finance/overview.njk', {
+      title: 'Payments List',
+      viewTab: 'payments',
+      payments,
+      page,
+      totalPages,
+      totalItems,
+      baseUrl: '/finance/payments',
+      search,
+      selectedMethod: method,
+      selectedClass: classId,
+      classes,
+      flash_success: req.query.success || null,
+      flash_error: req.query.error || null
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /finance/payments/record - Form to record payment
+// Roles: secretary, accountant, developer, head_teacher, director
+// ---------------------------------------------------------------------------
+router.get('/payments/record', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const learnerId = req.query.learner_id || null;
+    let selectedLearner = null;
+
+    if (learnerId) {
+      selectedLearner = await queryOne(
+        `SELECT l.*, c.name AS class_name 
+         FROM learners l 
+         LEFT JOIN classes c ON l.class_id = c.id 
+         WHERE l.id = $1`,
+        [learnerId]
+      );
+    }
+
+    const learners = await queryAll(
+      `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
+       FROM learners l
+       LEFT JOIN classes c ON l.class_id = c.id
+       WHERE l.status = 'active'
+       ORDER BY l.admission_no ASC`
+    );
+
+    res.render('finance/record-payment.njk', {
+      title: 'Record Fee Payment',
+      learners,
+      selectedLearner,
+      feeSections: ['tuition', 'uniform', 'food', 'transport', 'activity', 'other'],
+      today: new Date().toISOString().split('T')[0],
+      flash_error: req.query.error || null
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /finance/payments/record - Record payment
+// Sequential receipt number (e.g. REC-2027-0001)
+// ---------------------------------------------------------------------------
+router.post('/payments/record', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const { learner_id, amount, method, payment_date, reference, fee_section } = req.body;
+    const errors = validateRequired(['learner_id', 'amount', 'method', 'payment_date'], req.body);
+    if (errors.length > 0) {
+      return res.render('finance/record-payment.njk', {
+        title: 'Record Fee Payment',
+        flash_error: errors.join(' '),
+        learners: await queryAll(
+          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
+           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
+        ),
+        formData: req.body,
+        today: new Date().toISOString().split('T')[0]
+      });
+    }
+
+    const parsedAmount = parseFloat(amount);
+    if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      return res.render('finance/record-payment.njk', {
+        title: 'Record Fee Payment',
+        flash_error: 'Payment amount must be greater than zero.',
+        learners: await queryAll(
+          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
+           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
+        ),
+        formData: req.body,
+        today: new Date().toISOString().split('T')[0]
+      });
+    }
+
+    const feeSections = ['tuition', 'uniform', 'food', 'transport', 'activity', 'other'];
+    // Older callers post no section; tuition is the safe default.
+    const section = fee_section || 'tuition';
+    if (!feeSections.includes(section)) {
+      return res.render('finance/record-payment.njk', {
+        title: 'Record Fee Payment',
+        flash_error: `Fee section must be one of: ${feeSections.join(', ')}`,
+        learners: await queryAll(
+          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
+           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
+        ),
+        formData: req.body,
+        feeSections,
+        today: new Date().toISOString().split('T')[0]
+      });
+    }
+
+    const validMethods = ['cash', 'mpesa', 'bank', 'cheque', 'other'];
+    if (!validMethods.includes(method)) {
+      return res.render('finance/record-payment.njk', {
+        title: 'Record Fee Payment',
+        flash_error: `Method must be one of: ${validMethods.join(', ')}`,
+        learners: await queryAll(
+          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
+           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
+        ),
+        formData: req.body,
+        today: new Date().toISOString().split('T')[0]
+      });
+    }
+
+    const payYear = new Date(payment_date).getFullYear() || new Date().getFullYear();
+
+    const receiptResult = await transaction(async (client) => {
+      // 1. Insert payment
+      const pRes = await client.query(
+        `INSERT INTO payments (learner_id, amount, method, reference, payment_date, received_by, fee_section)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id`,
+        [learner_id, parsedAmount, method, reference ? reference.trim() : null, payment_date, req.session.user.id, section]
+      );
+      const paymentId = pRes.rows[0].id;
+
+      // 2. Generate sequential receipt number
+      const receiptNo = await generateReceiptNumber(client, payYear);
+
+      // 3. Insert receipt
+      await client.query(
+        `INSERT INTO receipts (receipt_no, payment_id, issued_by)
+         VALUES ($1, $2, $3)`,
+        [receiptNo, paymentId, req.session.user.id]
+      );
+
+      // 4. Audit
+      await client.query(
+        `INSERT INTO audit_log (actor_id, action, table_name, record_id, before_data, after_data)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          req.session.user.id,
+          'RECORD_PAYMENT',
+          'payments',
+          paymentId,
+          null,
+          JSON.stringify({ learner_id, amount: parsedAmount, method, reference, receiptNo, payment_date })
+        ]
+      );
+
+      return receiptNo;
+    });
+
+    res.redirect(`/finance/receipts/${receiptResult}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+function requireReceiptAccess(req, res, next) {
+  if (req.session.user.role === 'parent') return next();
+  return canViewFinance(req, res, next);
+}
+
+async function loadReceiptDetails(receiptNo, user) {
+  const receipt = await queryOne(
+      `SELECT r.receipt_no, r.created_at AS receipt_date,
+              p.id AS payment_id, p.amount, p.method, p.reference, p.payment_date,
+              p.fee_section,
+              l.id AS learner_id, l.full_name AS learner_name, l.admission_no,
+              c.id AS class_id, c.name AS class_name,
+              u.full_name AS received_by_name
+       FROM receipts r
+       JOIN payments p ON r.payment_id = p.id
+       JOIN learners l ON p.learner_id = l.id
+       LEFT JOIN classes c ON l.class_id = c.id
+       LEFT JOIN profiles u ON p.received_by = u.id
+       WHERE r.receipt_no = $1`,
+      [receiptNo]
+    );
+
+  if (!receipt) return null;
+
+  if (user.role === 'parent') {
+    const linkedLearner = await queryOne(
+      `SELECT 1 FROM learner_guardians lg
+       JOIN guardians g ON g.id = lg.guardian_id
+       WHERE g.user_id = $1 AND lg.learner_id = $2
+       LIMIT 1`,
+      [user.id, receipt.learner_id]
+    );
+    if (!linkedLearner) return null;
+  }
+
+  const payYear = new Date(receipt.payment_date).getFullYear();
+  const expectedRes = await queryOne(
+    `SELECT COALESCE(SUM(amount), 0) AS total_fee
+     FROM fee_structures
+     WHERE (class_id = $1 OR class_id IS NULL) AND year = $2`,
+    [receipt.class_id, payYear]
+  );
+  const paidRes = await queryOne(
+    `SELECT COALESCE(SUM(amount), 0) AS total_paid
+     FROM payments
+     WHERE learner_id = $1 AND EXTRACT(YEAR FROM payment_date) = $2`,
+    [receipt.learner_id, payYear]
+  );
+  const totalFee = Number(expectedRes?.total_fee || 0);
+  const totalPaid = Number(paidRes?.total_paid || 0);
+  return {
+    receipt,
+    payYear,
+    totalFee,
+    totalPaid,
+    balanceRemaining: Math.max(0, totalFee - totalPaid)
+  };
+}
+
+// ---------------------------------------------------------------------------
+// GET /finance/receipts/:receiptNo/pdf - Download a PDF receipt
+// ---------------------------------------------------------------------------
+router.get('/receipts/:receiptNo/pdf', requireAuth, requireReceiptAccess, async (req, res, next) => {
+  try {
+    const details = await loadReceiptDetails(req.params.receiptNo, req.session.user);
+    if (!details) {
+      return res.status(404).render('error.njk', {
+        title: 'Receipt Not Found',
+        message: 'This receipt does not exist or is not available to your account.',
+        code: 404
+      });
+    }
+
+    const pdf = await generateReceiptPdf(details.receipt, details);
+    const filename = String(details.receipt.receipt_no).replace(/[^A-Za-z0-9_-]/g, '_');
+    res.type('application/pdf');
+    res.attachment(`${filename}.pdf`).send(pdf);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /finance/receipts/:receiptNo - View and print a receipt
+// ---------------------------------------------------------------------------
+router.get('/receipts/:receiptNo', requireAuth, requireReceiptAccess, async (req, res, next) => {
+  try {
+    const details = await loadReceiptDetails(req.params.receiptNo, req.session.user);
+    if (!details) {
+      return res.status(404).render('error.njk', {
+        title: 'Receipt Not Found',
+        message: 'This receipt does not exist or is not available to your account.',
+        code: 404
+      });
+    }
+
+    res.render('finance/receipt.njk', {
+      title: `Receipt ${details.receipt.receipt_no}`,
+      ...details
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /finance/balances - Outstanding balances per learner (paginated, sortable)
+// ---------------------------------------------------------------------------
+router.get('/balances', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const { page, limit, offset } = paginate(req);
+    const search = (req.query.q || req.query.search || '').trim();
+    const classId = (req.query.class_id || '').trim();
+    const sort = req.query.sort || 'balance_desc';
+    const currentYear = getCurrentSchoolYear();
+
+    let sortClause = 'ORDER BY balance DESC, l.admission_no ASC';
+    if (sort === 'balance_asc') sortClause = 'ORDER BY balance ASC, l.admission_no ASC';
+    if (sort === 'name_asc') sortClause = 'ORDER BY l.full_name ASC';
+    if (sort === 'adm_asc') sortClause = 'ORDER BY l.admission_no ASC';
+    if (sort === 'class_asc') sortClause = 'ORDER BY c.name ASC, l.admission_no ASC';
+
+    // Count learners matching filter
+    let countWhere = [`l.status = 'active'`];
+    let countParams = [];
+
+    if (search) {
+      countParams.push(`%${search}%`);
+      countWhere.push(`(l.full_name ILIKE $${countParams.length} OR l.admission_no ILIKE $${countParams.length})`);
+    }
+
+    if (classId) {
+      countParams.push(classId);
+      countWhere.push(`l.class_id = $${countParams.length}`);
+    }
+
+    const countRes = await queryOne(
+      `SELECT COUNT(l.id) AS total FROM learners l WHERE ${countWhere.join(' AND ')}`,
+      countParams
+    );
+    const totalItems = parseInt(countRes ? countRes.total : 0, 10);
+    const totalPages = Math.ceil(totalItems / limit);
+
+    // Query balances
+    let dataWhere = [`l.status = 'active'`];
+    let dataParams = [currentYear];
+
+    if (search) {
+      dataParams.push(`%${search}%`);
+      dataWhere.push(`(l.full_name ILIKE $${dataParams.length} OR l.admission_no ILIKE $${dataParams.length})`);
+    }
+
+    if (classId) {
+      dataParams.push(classId);
+      dataWhere.push(`l.class_id = $${dataParams.length}`);
+    }
+
+    const allParams = [...dataParams, limit, offset];
+    const learners = await queryAll(
+      `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name,
+              COALESCE(fs_sum.total_fee, 0) AS total_fee,
+              COALESCE(p_sum.total_paid, 0) AS total_paid,
+              GREATEST(0, COALESCE(fs_sum.total_fee, 0) - COALESCE(p_sum.total_paid, 0)) AS balance
+       FROM learners l
+       LEFT JOIN classes c ON l.class_id = c.id
+       LEFT JOIN (
+         SELECT class_id, SUM(amount) AS total_fee
+         FROM fee_structures
+         WHERE year = $1
+         GROUP BY class_id
+       ) fs_sum ON fs_sum.class_id = l.class_id
+       LEFT JOIN (
+         SELECT learner_id, SUM(amount) AS total_paid
+         FROM payments
+         WHERE EXTRACT(YEAR FROM payment_date) = $1
+         GROUP BY learner_id
+       ) p_sum ON p_sum.learner_id = l.id
+       WHERE ${dataWhere.join(' AND ')}
+       ${sortClause}
+       LIMIT $${allParams.length - 1} OFFSET $${allParams.length}`,
+      allParams
+    );
+
+    const classes = await queryAll(`SELECT id, name FROM classes ORDER BY grade ASC, name ASC`);
+
+    res.render('finance/balances.njk', {
+      title: 'Learner Fee Balances',
+      learners,
+      page,
+      totalPages,
+      totalItems,
+      baseUrl: '/finance/balances',
+      search,
+      selectedClass: classId,
+      currentSort: sort,
+      classes,
+      currentYear
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /finance/reports - Finance reports by class and term
+// ---------------------------------------------------------------------------
+router.get('/reports', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const year = parseInt(req.query.year) || getCurrentSchoolYear();
+
+    // Summary by payment method
+    const methodsSummary = await queryAll(
+      `SELECT method, COUNT(*) AS count, SUM(amount) AS total_amount
+       FROM payments
+       WHERE EXTRACT(YEAR FROM payment_date) = $1
+       GROUP BY method
+       ORDER BY total_amount DESC`,
+      [year]
+    );
+
+    // Summary by term and class
+    const termClassSummary = await queryAll(
+      `SELECT fs.term, c.name AS class_name, fs.amount AS term_fee,
+              COUNT(DISTINCT l.id) AS student_count,
+              (fs.amount * COUNT(DISTINCT l.id)) AS projected_revenue
+       FROM fee_structures fs
+       JOIN classes c ON fs.class_id = c.id
+       LEFT JOIN learners l ON l.class_id = c.id AND l.status = 'active'
+       WHERE fs.year = $1
+       GROUP BY fs.term, c.name, fs.amount
+       ORDER BY fs.term ASC, c.name ASC`,
+      [year]
+    );
+
+    // Monthly collection trend
+    const monthlyTrend = await queryAll(
+      `SELECT TO_CHAR(payment_date, 'Mon YYYY') AS month_label,
+              EXTRACT(MONTH FROM payment_date) AS month_num,
+              SUM(amount) AS monthly_total,
+              COUNT(id) AS payment_count
+       FROM payments
+       WHERE EXTRACT(YEAR FROM payment_date) = $1
+       GROUP BY month_label, month_num
+       ORDER BY month_num ASC`,
+      [year]
+    );
+
+    res.render('finance/overview.njk', {
+      title: 'Finance Reports',
+      viewTab: 'reports',
+      currentYear: year,
+      methodsSummary,
+      termClassSummary,
+      monthlyTrend
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /finance/class/:classId - Per-learner fee drill-down for a class
+// ---------------------------------------------------------------------------
+router.get('/class/:classId', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const { classId } = req.params;
+    const currentYear = getCurrentSchoolYear();
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = 25;
+    const offset = (page - 1) * limit;
+    const statusFilter = req.query.status || '';
+    const search = (req.query.q || '').trim();
+
+    const targetClass = await queryOne(`SELECT id, name, grade FROM classes WHERE id = $1`, [classId]);
+    if (!targetClass) {
+      return res.status(404).render('error.njk', { title: 'Not Found', message: 'Class not found.', code: 404 });
+    }
+
+    let where = [`l.class_id = $1`, `l.status = 'active'`];
+    let params = [classId, currentYear];
+
+    if (search) {
+      params.push(`%${search}%`);
+      where.push(`(l.full_name ILIKE $${params.length} OR l.admission_no ILIKE $${params.length})`);
+    }
+
+    const baseQuery = `
+      FROM learners l
+      LEFT JOIN classes c ON c.id = l.class_id
+      LEFT JOIN (
+        SELECT class_id, SUM(amount) AS total_fee
+        FROM fee_structures WHERE year = $2 GROUP BY class_id
+      ) fs ON fs.class_id = l.class_id
+      LEFT JOIN (
+        SELECT learner_id, SUM(amount) AS total_paid
+        FROM payments WHERE EXTRACT(YEAR FROM payment_date) = $2 GROUP BY learner_id
+      ) p ON p.learner_id = l.id
+      WHERE ${where.join(' AND ')}
+    `;
+
+    // Apply status filter after computing status
+    const learnerRows = await queryAll(
+      `SELECT l.id, l.full_name, l.admission_no,
+              COALESCE(fs.total_fee, 0) AS total_fee,
+              COALESCE(p.total_paid, 0) AS total_paid,
+              GREATEST(0, COALESCE(fs.total_fee, 0) - COALESCE(p.total_paid, 0)) AS balance
+       ${baseQuery}
+       ORDER BY l.full_name ASC`,
+      params
+    );
+
+    // Compute status and filter client-side (simpler than nested SQL)
+    const withStatus = learnerRows.map(r => {
+      const fee = parseFloat(r.total_fee);
+      const paid = parseFloat(r.total_paid);
+      let status = 'Unpaid';
+      if (paid >= fee && fee > 0) status = 'Paid';
+      else if (paid > 0) status = 'Partial';
+      return { ...r, payStatus: status };
+    }).filter(r => !statusFilter || r.payStatus.toLowerCase() === statusFilter.toLowerCase());
+
+    const totalItems = withStatus.length;
+    const totalPages = Math.ceil(totalItems / limit);
+    const learners = withStatus.slice(offset, offset + limit);
+
+    res.render('finance/class-learners.njk', {
+      title: `${targetClass.name} — Fee Summary`,
+      targetClass,
+      learners,
+      currentYear,
+      page,
+      totalPages,
+      totalItems,
+      statusFilter,
+      search,
+      baseUrl: `/finance/class/${classId}`
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;
+module.exports.generateReceiptNumber = generateReceiptNumber;

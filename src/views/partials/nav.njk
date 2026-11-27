@@ -1,0 +1,257 @@
+{#
+  Role-based navigation.
+  Rendered twice: inside the desktop sidebar and inside the mobile menu sheet.
+  Links map to routes that exist; every Phase 1 and Phase 2 link is reachable.
+#}
+{% macro isActive(href) %}{{ 'active' if currentPath == href or (currentPath and href != '/dashboard' and currentPath.startsWith(href + '/')) else '' }}{% endmacro %}
+
+{% macro navLink(item) %}
+{% set itemSec = item.section or (item.href.replace('/', '').split('/')[0] if item.href else '') %}
+<a href="{{ item.href }}" class="{{ isActive(item.href) }}"{% if isActive(item.href) %} aria-current="page"{% endif %}>
+  {{ icon(item.icon, 'b-icon', 18) }}
+  <span>{{ item.label }}</span>
+  {% if item.badge %}<span class="badge badge-info">{{ item.badge }}</span>{% endif %}
+  {% set unreadCount = notificationCounts[itemSec] if notificationCounts else 0 %}
+  {% if unreadCount and unreadCount > 0 %}
+    <span class="nav-badge" title="{{ unreadCount }} item{{ 's' if unreadCount != 1 }} needing attention" aria-label="{{ unreadCount }} unread notifications">{{ unreadCount if unreadCount < 10 else '9+' }}</span>
+  {% endif %}
+</a>
+{% endmacro %}
+
+{% set role = user.role %}
+
+{% if role in ['teacher', 'senior_teacher'] %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'Today' }
+    ]},
+    { label: 'Teaching', items: [
+      { href: '/classes', icon: 'classes', label: 'Classes', when: (user.section != null) },
+      { href: '/attendance', icon: 'attendance', label: 'Attendance' },
+      { href: '/diary', icon: 'chat', label: 'Parent diary' },
+      { href: '/curriculum', icon: 'curriculum', label: 'KICD designs' },
+      { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
+      { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
+      { href: '/lesson-plans', icon: 'lesson-plans', label: 'Lesson plans' },
+      { href: '/lesson-plans/records', icon: 'records', label: 'Records of work' }
+    ]},
+    { label: 'Assessment', items: [
+      { href: '/exams', icon: 'exams', label: 'Examinations' },
+      { href: '/exams', icon: 'marks', label: 'Enter marks' },
+      { href: '/exams', icon: 'results', label: 'Results & reports' }
+    ]},
+    { label: 'Personal', items: [
+      { href: '/leave', icon: 'leave', label: 'Leave' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' },
+      { href: '/welfare/member', icon: 'wallet', label: 'Staff welfare' },
+      { href: '/welfare/record', icon: 'money', label: 'Record welfare', when: ('record_welfare' in userPrivileges) }
+    ]}
+  ] %}
+
+{% elif role == 'non_teaching_staff' %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'Today' }
+    ]},
+    { label: 'Personal', items: [
+      { href: '/leave', icon: 'leave', label: 'Leave requests' },
+      { href: '/welfare/member', icon: 'wallet', label: 'Staff welfare' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]}
+  ] %}
+
+{% elif role == 'head_teacher' %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'School overview' },
+      { href: '/curriculum/dashboard', icon: 'chart-line', label: 'Coverage dashboard' }
+    ]},
+    { label: 'Curriculum', items: [
+      { href: '/curriculum', icon: 'curriculum', label: 'Curriculum designs' },
+      { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
+      { href: '/academic-calendar', icon: 'calendar-check', label: 'Term dates & progression' }
+    ]},
+    { label: 'Teaching & learning', items: [
+      { href: '/diary', icon: 'chat', label: 'Parent diary' },
+      { href: '/diary/records', icon: 'records', label: 'Diary records' },
+      { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
+      { href: '/lesson-plans', icon: 'lesson-plans', label: 'Lesson plans' },
+      { href: '/attendance', icon: 'attendance', label: 'Attendance' },
+      { href: '/timetable', icon: 'timetable', label: 'Timetables' },
+      { href: '/welfare/member', icon: 'wallet', label: 'My welfare' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]},
+    { label: 'Assessment', items: [
+      { href: '/exams', icon: 'exams', label: 'Examinations' },
+      { href: '/exams', icon: 'results', label: 'Results & reports' }
+    ]},
+    { label: 'People', items: [
+      { href: '/learners', icon: 'learners', label: 'Learners' },
+      { href: '/staff', icon: 'staff', label: 'Staff' },
+      { href: '/classes', icon: 'classes', label: 'Classes' },
+      { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' }
+    ]}
+  ] %}
+
+{% elif role == 'deputy' %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'School overview' },
+      { href: '/curriculum/dashboard', icon: 'chart-line', label: 'Coverage dashboard' }
+    ]},
+    { label: 'Assessment', items: [
+      { href: '/exams', icon: 'exams', label: 'Examinations & rubrics' },
+      { href: '/exams', icon: 'marks', label: 'Marks oversight' },
+      { href: '/exams', icon: 'results', label: 'Results & reports' }
+    ]},
+    { label: 'Curriculum', items: [
+      { href: '/curriculum', icon: 'curriculum', label: 'Curriculum designs' },
+      { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
+      { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
+      { href: '/lesson-plans/records', icon: 'records', label: 'Records of work' },
+      { href: '/academic-calendar', icon: 'calendar-check', label: 'Term dates & progression' }
+    ]},
+    { label: 'Operations', items: [
+      { href: '/attendance/dashboard', icon: 'attendance', label: 'Attendance' },
+      { href: '/diary', icon: 'chat', label: 'Parent diary' },
+      { href: '/timetable', icon: 'timetable', label: 'Timetables' },
+      { href: '/welfare/member', icon: 'wallet', label: 'My welfare' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]}
+  ] %}
+
+{% elif role == 'director' %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'School overview' },
+      { href: '/curriculum/dashboard', icon: 'chart-line', label: 'Academic progress' }
+    ]},
+    { label: 'Academics', items: [
+      { href: '/diary', icon: 'chat', label: 'Parent diary' },
+      { href: '/diary/records', icon: 'records', label: 'Diary records' },
+      { href: '/exams', icon: 'exams', label: 'Examinations' },
+      { href: '/exams', icon: 'results', label: 'Results & reports' },
+      { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
+      { href: '/curriculum/archive', icon: 'records', label: 'Archived curriculum' },
+      { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
+      { href: '/attendance', icon: 'attendance', label: 'Attendance' },
+      { href: '/academic-calendar', icon: 'calendar-check', label: 'Term dates & progression' }
+    ]},
+    { label: 'People', items: [
+      { href: '/staff', icon: 'staff', label: 'Staff' },
+      { href: '/learners', icon: 'learners', label: 'Learners' },
+      { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' }
+    ]},
+    { label: 'Institution', items: [
+      { href: '/finance', icon: 'finance', label: 'Finance' },
+      { href: '/welfare', icon: 'wallet', label: 'Welfare scheme' },
+      { href: '/audit', icon: 'audit', label: 'Audit trail' },
+      { href: '/pilot', icon: 'bookmark', label: 'Pilot report' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]}
+  ] %}
+
+{% elif role == 'secretary' %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'Front office' }
+    ]},
+    { label: 'Learners', items: [
+      { href: '/learners', icon: 'learners', label: 'Learner registry' },
+      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions' },
+      { href: '/classes', icon: 'classes', label: 'Classes' },
+      { href: '/attendance', icon: 'attendance', label: 'Attendance' }
+    ]},
+    { label: 'Finance', items: [
+      { href: '/finance', icon: 'fees', label: 'Fees' },
+      { href: '/finance/payments', icon: 'receipt', label: 'Payments' },
+      { href: '/finance/balances', icon: 'wallet', label: 'Balances' }
+    ]},
+    { label: 'Directory', items: [
+      { href: '/staff', icon: 'staff', label: 'Staff' },
+      { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' },
+      { href: '/timetable', icon: 'timetable', label: 'Timetables' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]}
+  ] %}
+
+{% elif role == 'accountant' %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'Finance overview' }
+    ]},
+    { label: 'Finance', items: [
+      { href: '/finance', icon: 'fees', label: 'Fee ledger' },
+      { href: '/finance/payments', icon: 'receipt', label: 'Payments' },
+      { href: '/finance/balances', icon: 'wallet', label: 'Balances' },
+      { href: '/finance/reports', icon: 'reports', label: 'Reports' },
+      { href: '/payroll', icon: 'payroll', label: 'Payroll' }
+    ]},
+    { label: 'People', items: [
+      { href: '/staff', icon: 'staff', label: 'Staff' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]}
+  ] %}
+
+{% elif role == 'developer' %}
+  {% set groups = [
+    { label: 'Overview', items: [
+      { href: '/dashboard', icon: 'home', label: 'System overview' }
+    ]},
+    { label: 'Academics', items: [
+      { href: '/curriculum', icon: 'curriculum', label: 'Curriculum sources' },
+      { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
+      { href: '/curriculum/upload-scheme', icon: 'upload', label: 'Upload scheme CSV' },
+      { href: '/curriculum/upload', icon: 'file-text', label: 'Upload curriculum design' },
+      { href: '/schemes/documents/upload', icon: 'upload', label: 'Upload scheme PDF' },
+      { href: '/curriculum/dashboard', icon: 'chart-line', label: 'Coverage' },
+      { href: '/schemes', icon: 'schemes', label: 'Schemes' },
+      { href: '/lesson-plans', icon: 'lesson-plans', label: 'Lesson plans' }
+    ]},
+    { label: 'People', items: [
+      { href: '/learners', icon: 'learners', label: 'Learners' },
+      { href: '/staff', icon: 'staff', label: 'Staff' }
+    ]},
+    { label: 'System', items: [
+      { href: '/dev', icon: 'dev', label: 'Developer tools' },
+      { href: '/audit', icon: 'audit', label: 'Audit trail' },
+      { href: '/feedback/manage', icon: 'feedback', label: 'Feedback' },
+      { href: '/dev/support', icon: 'help', label: 'Support tickets', section: 'support' }
+    ]}
+  ] %}
+
+{% elif role == 'learner' %}
+  {% set groups = [
+    { label: 'My school', items: [
+      { href: '/dashboard', icon: 'home', label: 'Today' },
+      { href: '/exams/my-results', icon: 'results', label: 'My results' },
+      { href: '/timetable', icon: 'timetable', label: 'My timetable' },
+      { href: '/attendance/learner/me', icon: 'attendance', label: 'My attendance' },
+      { href: '/learners/profile', icon: 'user', label: 'My profile' },
+      { href: '/complaints/new', icon: 'help', label: 'Raise a concern' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]}
+  ] %}
+
+{% elif role == 'parent' %}
+  {% set groups = [
+    { label: 'My child', items: [
+      { href: '/dashboard', icon: 'home', label: 'Today' },
+      { href: '/diary', icon: 'chat', label: 'Teacher diary' },
+      { href: '/exams/my-results', icon: 'results', label: 'Report cards' },
+      { href: '/attendance/learner/me', icon: 'attendance', label: 'Attendance' },
+      { href: '/finance/my-statement', icon: 'fees', label: 'Fees' },
+      { href: '/complaints/new', icon: 'mail', label: 'Contact the school' },
+      { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
+    ]}
+  ] %}
+{% endif %}
+
+{% for group in groups %}
+<div class="sidebar-section">
+  <div class="sidebar-heading">{{ group.label }}</div>
+  <div class="sidebar-nav">
+    {% for item in group.items %}{% if item.when is not defined or item.when %}{{ navLink(item) }}{% endif %}{% endfor %}
+  </div>
+</div>
+{% endfor %}

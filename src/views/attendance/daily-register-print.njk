@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ title }} - Mary Royal School</title>
+  <style>
+    :root {
+      --royal-blue: #002EA8;
+      --text: #1A1A1A;
+      --border: #D0D8E8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 11pt;
+      line-height: 1.4;
+      color: var(--text);
+      background: #FFFFFF;
+      padding: 30px;
+    }
+    .print-container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--royal-blue);
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    .crest {
+      width: 60px;
+      height: 60px;
+      object-fit: contain;
+    }
+    .header-text {
+      text-align: center;
+      flex: 1;
+    }
+    .school-title {
+      font-size: 18pt;
+      font-weight: 800;
+      color: var(--royal-blue);
+      letter-spacing: 0.5px;
+    }
+    .school-sub {
+      font-size: 10pt;
+      color: #555;
+    }
+    .doc-title {
+      margin-top: 6px;
+      font-size: 13pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .meta-box {
+      display: flex;
+      justify-content: space-between;
+      background: #F4F6FB;
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      font-size: 10.5pt;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 24px;
+      font-size: 10pt;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      text-align: left;
+    }
+    th {
+      background: var(--royal-blue);
+      color: white;
+      font-weight: 700;
+    }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .status-recorded { color: #0D7A3E; font-weight: 600; }
+    .status-unrecorded { color: #A45B08; font-weight: 600; }
+    .footer-signatures {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      padding-top: 20px;
+    }
+    .sig-block {
+      width: 40%;
+      border-top: 1px dashed #333;
+      text-align: center;
+      padding-top: 6px;
+      font-size: 10pt;
+    }
+    .actions {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .btn {
+      padding: 8px 20px;
+      background: var(--royal-blue);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="actions no-print">
+    <button class="btn" data-print>Print Register (A4)</button>
+    <button class="btn" style="background: #555; margin-left: 10px;" onclick="window.close()">Close</button>
+  </div>
+
+  <div class="print-container">
+    <div class="header">
+      <img src="/static/img/logo.webp" alt="School Crest" class="crest">
+      <div class="header-text">
+        <div class="school-title">MARY ROYAL SCHOOL</div>
+        <div class="school-sub">P.O. Box 2445, Obunga, Kisumu, Kenya &bull; Tel: 0718216374</div>
+        <div class="doc-title">DAILY SCHOOL ATTENDANCE REGISTER</div>
+      </div>
+      <div style="width: 60px;"></div>
+    </div>
+
+    <div class="meta-box">
+      <div>Register Date: <strong>{{ targetDate }}</strong></div>
+      <div>Total Learners: <strong>{{ registerData.total_learners }}</strong></div>
+      <div>Present: <strong style="color: #0D7A3E;">{{ registerData.total_present }}</strong></div>
+      <div>Absent: <strong style="color: #B42318;">{{ registerData.total_absent }}</strong></div>
+      <div>Generated at: <strong>10:00 AM EAT</strong></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 5%;">#</th>
+          <th style="width: 25%;">Class</th>
+          <th style="width: 25%;">Class Teacher</th>
+          <th class="text-center" style="width: 12%;">Enrolled</th>
+          <th class="text-center" style="width: 12%;">Present</th>
+          <th class="text-center" style="width: 12%;">Absent</th>
+          <th class="text-center" style="width: 12%;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in registerData.classes %}
+        <tr>
+          <td class="text-center">{{ loop.index }}</td>
+          <td><strong>{{ c.class_name }}</strong> (Grade {{ c.grade }})</td>
+          <td>{{ c.class_teacher or 'Not Assigned' }}</td>
+          <td class="text-center">{{ c.enrolled }}</td>
+          <td class="text-center" style="font-weight: 700;">{{ c.present }}</td>
+          <td class="text-center" style="font-weight: 700;">{{ c.absent }}</td>
+          <td class="text-center">
+            {% if c.status == 'Recorded' %}
+            <span class="status-recorded">Recorded</span>
+            {% else %}
+            <span class="status-unrecorded">Not recorded</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="footer-signatures">
+      <div class="sig-block">
+        School Secretary Signature &amp; Stamp
+      </div>
+      <div class="sig-block">
+        Head Teacher Verification &amp; Date
+      </div>
+    </div>
+  </div>
+</body>
+</html>

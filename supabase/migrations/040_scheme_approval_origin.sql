@@ -1,0 +1,1 @@
+ALTER TABLE schemes ADD COLUMN IF NOT EXISTS approval_origin TEXT;

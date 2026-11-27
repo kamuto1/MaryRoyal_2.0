@@ -1,0 +1,84 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Create parent account</h1>
+    <p class="subtitle">The temporary password is shown once and must be changed at first login.</p>
+  </div>
+</div>
+
+{% if errors.length %}
+<div class="alert alert-danger">{{ icon('warning', 'b-icon', 16) }} {{ errors.join(' ') }}</div>
+{% endif %}
+
+<section class="card" style="max-width: 680px;">
+  <form method="POST" action="/accounts/new-parent">
+    <div class="form-group">
+      <label class="form-label" for="full_name">Full name <span class="req">*</span></label>
+      <input class="form-control" id="full_name" name="full_name" value="{{ data.full_name }}" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="phone">Phone number</label>
+      <input class="form-control" id="phone" name="phone" value="{{ data.phone }}" placeholder="0712345678">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="email">Email address</label>
+      <input class="form-control" type="email" id="email" name="email" value="{{ data.email }}" placeholder="parent@example.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="username">Username (optional; school email recommended)</label>
+      <input class="form-control" id="username" name="username" value="{{ data.username }}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint" placeholder="ken@mrs.ac.ke">
+      <div id="username-hint" class="form-hint">Use a unique school email such as ken@mrs.ac.ke, or leave blank to generate a username.</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="relationship">Relationship to learner</label>
+      <input class="form-control" id="relationship" name="relationship" value="{{ data.relationship }}" placeholder="Mother, Father, Guardian...">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="learner_search">Link to learner (search by name or admission number)</label>
+      <input class="form-control" type="search" id="learner_search" list="learner-results" autocomplete="off" placeholder="Type a learner name...">
+      <datalist id="learner-results"></datalist>
+      <input type="hidden" id="admission_no" name="admission_no" value="{{ data.admission_no }}">
+      <div class="form-hint">Start typing a name; the matching learner is selected automatically.</div>
+    </div>
+    <button type="submit" class="btn btn-primary">{{ icon('user-add', 'b-icon', 15) }} Create parent account</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var input = document.getElementById('learner_search');
+    var list = document.getElementById('learner-results');
+    var hidden = document.getElementById('admission_no');
+    if (!input || !list || !hidden) return;
+    var timer;
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      var q = input.value.trim();
+      if (q.length < 2) { list.innerHTML = ''; return; }
+      timer = setTimeout(function () {
+        fetch('/accounts/learners/search?q=' + encodeURIComponent(q))
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (learners) {
+            list.innerHTML = learners.map(function (l) {
+              return '<option value="' + l.full_name.replace(/"/g, '&quot;') + '" data-admission="' + l.admission_no + '">' + l.admission_no + '</option>';
+            }).join('');
+            window.mrsLearnerMatches = learners;
+          })
+          .catch(function () { list.innerHTML = ''; });
+      }, 200);
+    });
+    input.addEventListener('change', function () {
+      var matches = window.mrsLearnerMatches || [];
+      var found = matches.find(function (l) { return l.full_name === input.value || l.admission_no === input.value; });
+      if (found) hidden.value = found.admission_no;
+    });
+  })();
+</script>
+{% endblock %}

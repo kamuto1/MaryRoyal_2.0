@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mrs-staging-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mrs_staging
+      POSTGRES_USER: mrs_admin
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:-staging_secret_change_me}
+    ports:
+      - "5432:5432"
+    volumes:
+      - mrs_staging_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mrs_admin -d mrs_staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mrs-staging-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: staging
+      PORT: 3000
+      DATABASE_URL: postgresql://mrs_admin:${STAGING_DB_PASSWORD:-staging_secret_change_me}@db:5432/mrs_staging
+      SESSION_SECRET: ${STAGING_SESSION_SECRET:-staging_session_secret_change_me_min_32_chars}
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3000/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  mrs_staging_pgdata:

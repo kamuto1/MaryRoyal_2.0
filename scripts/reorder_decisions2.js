@@ -1,0 +1,13 @@
+const fs = require('fs');
+const p = 'DECISIONS.md';
+let lines = fs.readFileSync(p, 'utf8').split('\n');
+const start = lines.findIndex(l => l.startsWith('## DEC-038:'));
+if (start < 0) throw new Error('DEC-038 missing');
+let end = start + 1;
+while (end < lines.length && !lines[end].startsWith('## DEC-')) end++;
+const block = lines.slice(start, end);
+lines = lines.slice(0, start).concat(lines.slice(end));
+while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+lines = lines.concat([''], block);
+fs.writeFileSync(p, lines.join('\n') + '\n');
+console.log('moved DEC-038 to end');

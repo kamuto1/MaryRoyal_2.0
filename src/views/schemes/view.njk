@@ -1,0 +1,171 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/scheme-review.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+{% set reviewing = canReview and scheme.status in ['submitted', 'pending_approval'] and user.id != scheme.teacher_id %}
+{% set canEdit = isOwner and scheme.status in ['draft', 'saved', 'returned'] %}
+<main class="scheme-workspace">
+  <header class="scheme-header">
+    <div>
+      <a href="/schemes" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to schemes</a>
+      <p class="scheme-kicker">{{ 'Reviewing a submitted scheme' if reviewing else 'Scheme of work' }}</p>
+      <h1>{{ scheme.subject_name }} · {{ scheme.class_name }}</h1>
+      <p class="scheme-subtitle">Grade {{ scheme.grade }} · Term {{ scheme.term }} · {{ scheme.year }} · Prepared by {{ scheme.teacher_name }}</p>
+    </div>
+    <div class="scheme-header-actions">
+      <span class="badge {% if scheme.status in ['saved', 'approved'] %}badge-success{% elif scheme.status == 'returned' %}badge-danger{% else %}badge-warning{% endif %}">
+        {{ scheme.status | replace('_', ' ') | title }}
+      </span>
+      {% if canEdit %}
+      <form method="POST" action="/schemes/{{ scheme.id }}/submit">
+        <button type="submit" class="btn btn-primary">Submit for approval</button>
+      </form>
+      {% endif %}
+      {% if scheme.status in ['saved', 'approved'] %}
+      <a href="/schemes/{{ scheme.id }}/print" class="btn btn-outline" target="_blank" rel="noopener">{{ icon('print', 'b-icon', 16) }} Print scheme</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="scheme-overview" aria-label="Scheme summary">
+    <div><span>Subject</span><strong>{{ scheme.subject_name }}</strong></div>
+    <div><span>Class</span><strong>{{ scheme.class_name }} · Grade {{ scheme.grade }}</strong></div>
+    <div><span>Term</span><strong>Term {{ scheme.term }} · {{ scheme.year }}</strong></div>
+    <div><span>Weekly plans</span><strong>{{ weeks.length }}</strong></div>
+  </section>
+
+  {% if reviewing %}
+  <section class="scheme-review-intro">
+    <h2>Review the complete weekly plan</h2>
+    <p>Each week is grouped as one lesson-planning unit. Check the strand, sub-strand, learning outcomes, key inquiry questions, activities, resources and assessment before deciding.</p>
+    <a class="scheme-reference" href="https://kicd.ac.ke/cbc-materials/curriculum-designs/regular-curriculum-designs/" target="_blank" rel="noopener noreferrer">Open official KICD curriculum designs</a>
+  </section>
+  {% endif %}
+
+  {% if scheme.status == 'returned' and scheme.approval_comment %}
+  <div class="alert alert-warning scheme-return-note">
+    <strong>Changes requested:</strong> {{ scheme.approval_comment }}
+  </div>
+  {% endif %}
+
+  {% if reviewing and hasShortfalls %}
+  <div class="alert alert-warning scheme-shortfall" role="alert" data-shortfalls>
+    <strong>Review needed:</strong> Some weekly plans have completeness warnings. Review the content below before approval.
+  </div>
+  {% endif %}
+
+  {% for w in weeks %}
+  {% if isOwner and scheme.status not in ['approved', 'rejected'] and not w.taught_confirmed_at %}
+  <form id="confirm-week-{{ w.id }}" method="POST" action="/schemes/{{ scheme.id }}/weeks/{{ w.id }}/confirm"></form>
+  {% endif %}
+  {% endfor %}
+
+  {% if canEdit %}<form method="POST" action="/schemes/{{ scheme.id }}/save" class="scheme-edit-form">{% endif %}
+  <section class="scheme-weeks" aria-label="Weekly lesson plans">
+    {% for w in weeks %}
+    <article class="scheme-week-card">
+      <header class="scheme-week-header">
+        <div class="scheme-week-heading">
+          <span class="scheme-week-number">Week {{ w.week_number }}</span>
+          <h2>{{ w.sub_strand_name or 'Learning area not linked' }}</h2>
+        </div>
+        <div class="scheme-week-status">
+          {% if w.ai_drafted %}<span class="badge badge-warning">AI-drafted content</span>{% endif %}
+          {% if w.taught_confirmed_at %}
+          <span class="badge badge-success">Taught · {{ w.taught_confirmed_at | date('short') }}</span>
+          {% elif isOwner and scheme.status not in ['approved', 'rejected'] %}
+          <button type="submit" form="confirm-week-{{ w.id }}" class="btn btn-secondary btn-sm">Confirm taught</button>
+          {% endif %}
+        </div>
+      </header>
+
+      <dl class="scheme-taxonomy">
+        <div><dt>Strand</dt><dd>{{ w.strand_name or 'Not assigned' }}</dd></div>
+        <div><dt>Sub-strand</dt><dd>{{ w.sub_strand_name or 'Not assigned' }}</dd></div>
+      </dl>
+
+      <div class="scheme-lesson-fields">
+        <section class="scheme-field">
+          <h3>Specific learning outcomes</h3>
+          {% if canEdit %}
+          <textarea name="outcomes_{{ w.id }}" rows="4" aria-label="Week {{ w.week_number }} specific learning outcomes">{{ w.learning_outcomes or '' }}</textarea>
+          {% else %}
+          <p>{{ w.learning_outcomes or 'Not provided in this scheme.' }}</p>
+          {% endif %}
+        </section>
+        <section class="scheme-field scheme-field-highlight">
+          <h3>Key inquiry questions</h3>
+          {% if canEdit %}
+          <textarea name="questions_{{ w.id }}" rows="3" aria-label="Week {{ w.week_number }} key inquiry questions">{{ w.key_inquiry_questions or '' }}</textarea>
+          {% else %}
+          <p>{{ w.key_inquiry_questions or 'Not provided in this scheme.' }}</p>
+          {% endif %}
+        </section>
+        <section class="scheme-field">
+          <h3>Learning experiences</h3>
+          {% if canEdit %}
+          <textarea name="activities_{{ w.id }}" rows="4" aria-label="Week {{ w.week_number }} learning experiences">{{ w.activities or '' }}</textarea>
+          {% else %}
+          <p>{{ w.activities or 'Not provided in this scheme.' }}</p>
+          {% endif %}
+        </section>
+        <section class="scheme-field">
+          <h3>Assessment</h3>
+          {% if canEdit %}
+          <textarea name="assessment_{{ w.id }}" rows="3" aria-label="Week {{ w.week_number }} assessment">{{ w.assessment or '' }}</textarea>
+          {% else %}
+          <p>{{ w.assessment or 'Not provided in this scheme.' }}</p>
+          {% endif %}
+        </section>
+        <section class="scheme-field">
+          <h3>Suggested learning resources</h3>
+          {% if canEdit %}
+          <textarea name="resources_{{ w.id }}" rows="3" aria-label="Week {{ w.week_number }} learning resources">{{ w.suggested_resources or '' }}</textarea>
+          {% else %}
+          <p>{{ w.suggested_resources or 'Not provided in this scheme.' }}</p>
+          {% endif %}
+        </section>
+      </div>
+    </article>
+    {% else %}
+    <div class="scheme-empty">
+      <h2>No weekly plans found</h2>
+      <p>This scheme does not have any lesson weeks to review.</p>
+    </div>
+    {% endfor %}
+  </section>
+
+  {% if canEdit %}
+  <div class="scheme-edit-actions">
+    <button type="submit" class="btn btn-primary">Save scheme changes</button>
+    <a href="/schemes" class="btn btn-outline">Cancel</a>
+  </div>
+  </form>
+  {% endif %}
+
+  {% if reviewing %}
+  <section class="scheme-decision" aria-labelledby="scheme-decision-title">
+    <div>
+      <h2 id="scheme-decision-title">Finish your review</h2>
+      <p>Approve the scheme if it is ready to use. Otherwise, return it with specific guidance for the teacher.</p>
+    </div>
+    <div class="scheme-decision-actions">
+      <form method="POST" action="/schemes/{{ scheme.id }}/approve">
+        <button type="submit" class="btn btn-primary" {% if hasShortfalls %}disabled aria-describedby="shortfall-help"{% endif %}>Approve scheme</button>
+        {% if hasShortfalls %}<span id="shortfall-help" class="scheme-help">Resolve the completeness warnings before approval.</span>{% endif %}
+      </form>
+      <form method="POST" action="/schemes/{{ scheme.id }}/return" class="scheme-return-form">
+        <label for="return-comment">What should the developer change?</label>
+        <textarea id="return-comment" name="comment" rows="3" required maxlength="2000" placeholder="Give clear, actionable feedback."></textarea>
+        <button type="submit" class="btn btn-outline">Return for changes</button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

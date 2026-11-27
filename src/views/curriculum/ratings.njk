@@ -1,0 +1,126 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Sub-strand ratings - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/curriculum/items" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum</a>
+    <h1>Sub-strand performance rating</h1>
+    <p class="subtitle">{{ targetClass.name }} &middot; {{ targetSubject.name }} &middot; Term {{ term }} {{ year }}</p>
+  </div>
+</header>
+
+<form method="GET" action="/curriculum/ratings/{{ targetClass.id }}/{{ targetSubject.id }}" class="filter-form">
+  <div class="form-group">
+    <label class="form-label" for="sub_strand_id">Sub-strand to rate</label>
+    <select id="sub_strand_id" name="sub_strand_id" class="form-control">
+      {% for ss in subStrands %}
+      <option value="{{ ss.id }}" {% if selectedSubStrandId == ss.id or (not selectedSubStrandId and loop.first) %}selected{% endif %}>{{ ss.item_text }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="form-group">
+    <label class="form-label" for="term">Term</label>
+    <select id="term" name="term" class="form-control">
+      <option value="1" {% if term == 1 %}selected{% endif %}>Term 1</option>
+      <option value="2" {% if term == 2 %}selected{% endif %}>Term 2</option>
+      <option value="3" {% if term == 3 %}selected{% endif %}>Term 3</option>
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Show</button>
+    <a href="/curriculum/items" class="btn btn-outline">Reset</a>
+  </div>
+</form>
+
+{% if subStrands.length == 0 %}
+<div class="empty-state card">
+  {{ icon('curriculum', 'b-icon', 30) }}
+  <h3>No approved sub-strands</h3>
+  <p>There are no approved curriculum sub-strands for Grade {{ targetClass.grade }} {{ targetSubject.name }}. Upload and approve the curriculum design first.</p>
+  <a href="/curriculum" class="btn btn-primary">Go to curriculum management</a>
+</div>
+{% else %}
+
+{% set activeSubStrandId = selectedSubStrandId or subStrands[0].id %}
+
+{% if ratingHistory and ratingHistory.length > 0 %}
+<section class="card card-muted">
+  <div class="card-header">
+    <h2>{{ icon('clock', 'b-icon', 16) }} Recent changes</h2>
+  </div>
+  <ul class="list-reset">
+    {% for h in ratingHistory %}
+    <li class="list-row">
+      <div class="list-row-main">
+        <div class="list-row-title">{{ h.learner_name }}</div>
+        <div class="list-row-meta">{{ h.previous_rating or 'not rated' }} {{ icon('arrow-right', 'b-icon', 11) }} {{ h.rating }} &middot; {{ h.rated_at | date('short') }}</div>
+      </div>
+      <span class="badge">{{ h.rated_by_name or 'Teacher' }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<form method="POST" action="/curriculum/ratings">
+  <input type="hidden" name="class_id" value="{{ targetClass.id }}">
+  <input type="hidden" name="subject_id" value="{{ targetSubject.id }}">
+  <input type="hidden" name="sub_strand_id" value="{{ activeSubStrandId }}">
+  <input type="hidden" name="term" value="{{ term }}">
+  <input type="hidden" name="year" value="{{ year }}">
+
+  <div class="card">
+    <div class="card-header">
+      <h2>{{ icon('learners', 'b-icon', 17) }} Whole-class rating</h2>
+      <label class="form-label" style="margin: 0;">
+        Apply to all
+        <select class="form-control rating-select" data-rate-all>
+          <option value="">Choose&hellip;</option>
+          <option value="exceeds">Exceeds</option>
+          <option value="meets">Meets</option>
+          <option value="approaching">Approaching</option>
+          <option value="not_yet">Not yet</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="table-container" style="margin-bottom: 0;">
+      <table>
+        <thead>
+          <tr>
+            <th>Admission no</th>
+            <th>Learner name</th>
+            <th>Performance level</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for learner in learners %}
+          {% set currentRating = ratingMap[learner.id + '_' + activeSubStrandId] %}
+          <tr>
+            <td class="nowrap"><strong>{{ learner.admission_no }}</strong></td>
+            <td><a href="/learners/{{ learner.id }}">{{ learner.full_name }}</a></td>
+            <td>
+              <select name="rating_{{ learner.id }}" class="form-control rating-select" data-rating>
+                <option value="">Not rated</option>
+                <option value="exceeds" {% if currentRating == 'exceeds' %}selected{% endif %}>4 &ndash; Exceeds expectations</option>
+                <option value="meets" {% if currentRating == 'meets' %}selected{% endif %}>3 &ndash; Meets expectations</option>
+                <option value="approaching" {% if currentRating == 'approaching' %}selected{% endif %}>2 &ndash; Approaching</option>
+                <option value="not_yet" {% if currentRating == 'not_yet' %}selected{% endif %}>1 &ndash; Below expectations</option>
+              </select>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sticky-save-bar">
+    <a href="/curriculum/items" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary">{{ icon('save', 'b-icon', 15) }} Save class ratings</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

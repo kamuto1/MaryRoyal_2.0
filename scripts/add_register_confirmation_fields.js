@@ -1,0 +1,10 @@
+const fs = require('fs');
+const p = 'src/routes/attendance.js';
+let s = fs.readFileSync(p, 'utf8');
+const find = 'ar.date AS register_date,';
+const replace = 'ar.date AS register_date,\n                 ar.confirmed_at,\n                 ar.submitted_at,';
+const count = s.split(find).length - 1;
+if (count < 2) throw new Error('expected 2 occurrences, found ' + count);
+s = s.split(find).join(replace);
+fs.writeFileSync(p, s);
+console.log('updated', count, 'queries');

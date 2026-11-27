@@ -1,0 +1,24 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Not Your Class - Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/attendance" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Attendance</a>
+  </div>
+</div>
+
+<section class="card" style="max-width: 640px; margin: 0 auto; text-align: center;">
+  <div style="font-size: 2rem; color: var(--color-primary); margin-bottom: 0.5rem;">{{ icon('school', 'b-icon', 34) }}</div>
+  <h2>Not your class</h2>
+  <p style="color: var(--text-muted);">
+    {% if cls %}The register for <strong>{{ cls.name }}</strong>{% else %}This register{% endif %} is maintained by its assigned class teacher.
+    Only that teacher can open or mark it.
+  </p>
+  <p style="color: var(--text-muted); font-size: 0.9rem;">
+    If you teach a subject in this class, your classes are available on the attendance selection page.
+  </p>
+  <a href="/attendance" class="btn btn-primary">{{ icon('arrow-left', 'b-icon', 14) }} View my classes</a>
+</section>
+{% endblock %}

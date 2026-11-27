@@ -1,0 +1,98 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Teacher-to-Parent Diary | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+  <div>
+    <h1 class="text-headline">Teacher-to-Parent Diary</h1>
+    <p class="text-body" style="color:#555;">Official School Communication Channel</p>
+  </div>
+  {% if isStaff %}
+  <div>
+    <a href="/diary/compose" class="btn btn-primary">+ Compose Message</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if limits and isStaff %}
+<!-- Daily Limits Banner -->
+<div style="background:#E8EEFB;border-left:4px solid #002EA8;padding:.75rem 1.25rem;border-radius:6px;margin-bottom:1.5rem;display:flex;gap:2rem;flex-wrap:wrap;font-size:.9rem;">
+  <div><strong>Total sends remaining today:</strong> <span style="color:#002EA8;font-weight:700;">{{ limits.totalRemaining }} / 10</span></div>
+  <div><strong>Grade-wide sends remaining today:</strong> <span style="color:#002EA8;font-weight:700;">{{ limits.gradewideRemaining }} / 3</span></div>
+</div>
+{% endif %}
+
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">{% if isParent %}Messages for You{% else %}Sent &amp; Recent Messages{% endif %}</h2>
+  </div>
+
+  {% if messages and messages.length > 0 %}
+  <div class="table-responsive" style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Subject</th>
+          {% if isStaff %}
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Sender</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Target</th>
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Guardians</th>
+          {% else %}
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">From</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Regarding</th>
+          {% endif %}
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Replies</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Date</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for msg in messages %}
+        <tr style="border-bottom:1px solid #eef0f5;{% if isParent and not msg.read_at %}background:#f4f7fd;font-weight:600;{% endif %}">
+          <td style="padding:.75rem 1rem;">
+            <a href="/diary/{{ msg.id }}" style="color:#002EA8;text-decoration:none;">{{ msg.subject }}</a>
+            {% if isParent and not msg.read_at %}
+            <span class="badge badge-info" style="font-size:.7rem;margin-left:.3rem;">New</span>
+            {% endif %}
+          </td>
+          {% if isStaff %}
+          <td style="padding:.75rem 1rem;font-size:.85rem;">{{ msg.sender_name }} ({{ msg.sender_role }})</td>
+          <td style="padding:.75rem 1rem;font-size:.85rem;">
+            {% if msg.class_name %}
+            <span class="badge badge-info">{{ msg.class_name }} (Grade-wide)</span>
+            {% else %}
+            Direct learners
+            {% endif %}
+          </td>
+          <td style="padding:.75rem 1rem;text-align:center;font-size:.85rem;">{{ msg.recipient_count }}</td>
+          {% else %}
+          <td style="padding:.75rem 1rem;font-size:.85rem;">{{ msg.sender_name }}</td>
+          <td style="padding:.75rem 1rem;font-size:.85rem;">{{ msg.learner_names }}</td>
+          {% endif %}
+          <td style="padding:.75rem 1rem;text-align:center;font-size:.85rem;">
+            {% if msg.reply_count > 0 %}
+            <span class="badge badge-success">{{ msg.reply_count }}</span>
+            {% else %}
+            <span style="color:#888;">0</span>
+            {% endif %}
+          </td>
+          <td style="padding:.75rem 1rem;font-size:.85rem;color:#555;">{{ msg.sent_at | date('short') }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">
+            <a href="/diary/{{ msg.id }}" class="btn btn-secondary" style="padding:.25rem .5rem;font-size:.8rem;">View Thread</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div style="padding:2.5rem 1.5rem;text-align:center;color:#666;">
+    <p style="margin:0 0 .5rem 0;font-size:1rem;">No diary messages to display.</p>
+    {% if isStaff %}
+    <p style="margin:0;font-size:.85rem;"><a href="/diary/compose" style="color:#002EA8;">Compose your first diary message</a></p>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

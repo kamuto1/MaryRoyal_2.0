@@ -1,0 +1,54 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Developer Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--developer">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Developer &middot; system operations</p>
+      <h1 class="dash-title">Developer console</h1>
+      <p class="dash-sub">Migrations, seeds, audit trails and pilot feedback.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/dev" class="btn btn-primary">{{ icon('dev', 'b-icon', 16) }} Open developer center</a>
+    </div>
+  </header>
+
+  <section class="dash-section" aria-label="Developer tools">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">System tools</h2>
+        <p class="dash-section-note">Diagnostics and administration</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      <a href="/dev" class="dash-tile dash-tile--feature">
+        <span class="dash-tile-icon">{{ icon('dev', 'b-icon', 20) }}</span>
+        <span>
+          <span class="dash-tile-title">Developer Center</span>
+          <span class="dash-tile-meta">Database migrations, seeds &amp; debug logs</span>
+        </span>
+      </a>
+      {% for link in quickLinks %}
+        {% if link.url != '/dev' %}
+        <a href="{{ link.url }}" class="dash-tile">
+          <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
+          <span>
+            <span class="dash-tile-title">{{ link.title }}</span>
+            <span class="dash-tile-meta">{{ link.desc }}</span>
+          </span>
+        </a>
+        {% endif %}
+      {% endfor %}
+      <a href="/curriculum/upload" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon('upload', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">Curriculum uploads</span>
+          <span class="dash-tile-meta">Import approved designs and schemes</span>
+        </span>
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}

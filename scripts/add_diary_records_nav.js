@@ -1,0 +1,10 @@
+const fs = require('fs');
+const p = 'src/views/partials/nav.njk';
+let s = fs.readFileSync(p, 'utf8');
+const find = "{ href: '/diary', icon: 'chat', label: 'Parent diary' },";
+const replace = find + "\n      { href: '/diary/records', icon: 'records', label: 'Diary records' },";
+const count = s.split(find).length - 1;
+if (count < 3) throw new Error('expected at least 3 occurrences, found ' + count);
+s = s.split(find).join(replace);
+fs.writeFileSync(p, s);
+console.log('added to', count, 'nav groups');

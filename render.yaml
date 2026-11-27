@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: maryroyal-school-system
+    runtime: docker
+    repo: https://github.com/kamuto1/MaryRoyal_2.0.git
+    branch: main
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    preDeployCommand: node src/db/migrate.js
+    healthCheckPath: /healthz
+    disk:
+      name: school-uploads
+      mountPath: /app/uploads
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: TOTP_ENCRYPTION_KEY
+        sync: false
+      - key: APP_ORIGINS
+        sync: false

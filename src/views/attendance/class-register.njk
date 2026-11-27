@@ -1,0 +1,227 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/attendance" class="back-link">&larr; Back to Attendance</a>
+    <h1>Class Attendance Registers</h1>
+    <p class="subtitle">View, print or download individual and bulk class registers.</p>
+  </div>
+  <div class="register-export-actions">
+    {% if canExport %}
+    <a class="btn btn-primary" href="{{ exportLinks.pdfView }}" target="_blank" rel="noopener">
+      {{ icon('print', 'b-icon', 15) }} View / Print PDF
+    </a>
+    <a class="btn btn-outline" href="{{ exportLinks.pdf }}">
+      {{ icon('download', 'b-icon', 15) }} Download PDF
+    </a>
+    <a class="btn btn-outline" href="{{ exportLinks.docx }}">
+      {{ icon('download', 'b-icon', 15) }} Download DOCX
+    </a>
+    <a class="btn btn-outline" href="{{ exportLinks.xlsx }}">
+      {{ icon('download', 'b-icon', 15) }} Download XLSX
+    </a>
+    {% else %}
+    <span class="register-term-reminder">{{ exportNotice }}</span>
+    {% endif %}
+  </div>
+</div>
+
+<section class="card register-filter-card" aria-labelledby="register-filters-title">
+  <h2 class="card-title" id="register-filters-title">Register selection</h2>
+  <form method="get" action="/attendance/class-register" class="register-filters">
+    <div class="form-group">
+      <label class="form-label" for="class_id">Class</label>
+      <select class="form-control" id="class_id" name="class_id">
+        <option value="all" {% if filters.classId == 'all' %}selected{% endif %}>All classes (bulk)</option>
+        {% for cls in classOptions %}
+        <option value="{{ cls.id }}" {% if filters.classId == cls.id %}selected{% endif %}>{{ cls.name }}{% if cls.stream %} — {{ cls.stream }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="stream">Stream</label>
+      <select class="form-control" id="stream" name="stream">
+        <option value="all" {% if filters.stream == 'all' %}selected{% endif %}>All streams</option>
+        {% for item in streams %}
+        <option value="{{ item }}" {% if filters.stream == item %}selected{% endif %}>{{ item }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="term">Term</label>
+      <select class="form-control" id="term" name="term" required>
+        <option value="">Select term</option>
+        <option value="1" {% if filters.term == '1' %}selected{% endif %}>Term 1</option>
+        <option value="2" {% if filters.term == '2' %}selected{% endif %}>Term 2</option>
+        <option value="3" {% if filters.term == '3' %}selected{% endif %}>Term 3</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="year">Year</label>
+      <input class="form-control" id="year" name="year" type="number" min="1900" max="2100" value="{{ filters.year }}" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="weeks">Weeks</label>
+      <input class="form-control" id="weeks" name="weeks" type="number" min="1" max="20" value="{{ filters.weeks or '' }}" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="type">Register type</label>
+      <select class="form-control" id="type" name="type">
+        <option value="class_attendance">Class attendance register</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="term_start">Term start date (for saved marks)</label>
+      <input class="form-control" id="term_start" name="term_start" type="date" value="{{ filters.termStart }}" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="term_end">Term end date (for saved marks)</label>
+      <input class="form-control" id="term_end" name="term_end" type="date" value="{{ filters.termEnd }}" required>
+    </div>
+    <div class="register-filter-submit">
+      <button class="btn btn-secondary" type="submit">Load register</button>
+    </div>
+  </form>
+  <p class="form-hint">Enter the actual term length and dates. The register includes saved present, absent and sick marks from this date range; unmarked days stay blank.</p>
+</section>
+
+{% if missingLearnerCount %}
+<div class="register-alert" role="status">
+  <strong>Roster check:</strong> {{ missingLearnerCount }} learner record{{ 's' if missingLearnerCount != 1 else '' }} is missing a name or admission number. Check the selected register before printing or downloading.
+</div>
+{% endif %}
+
+{% if selectedRegister %}
+<section class="register-quick-check" aria-labelledby="register-check-title">
+  <h2 class="card-title" id="register-check-title">Quick check — {{ selectedRegister.className }}</h2>
+  <div class="register-check-grid">
+    <div><strong>{{ selectedRegister.totalLearners }}</strong><span>Learners listed</span></div>
+    <div class="{% if selectedRegister.missingLearners.length %}register-check-warning{% endif %}"><strong>{{ selectedRegister.missingLearners.length }}</strong><span>Missing name or number</span></div>
+    <div><strong>{{ selectedRegister.daysWithoutMarks.length }}</strong><span>Days with no marks</span></div>
+    <div><strong>{{ selectedRegister.joiners.length + selectedRegister.leavers.length }}</strong><span>Joiners or leavers noted</span></div>
+  </div>
+  <p class="form-hint">Only saved present, absent and sick marks are shown as P, A and S. Blank days are never inferred. Learners added during the selected term and non-active learners are noted in the roster.</p>
+</section>
+
+{% if selectedRegister.totalLearners == 0 %}
+<div class="register-empty-state">
+  <h2>No learners are in this class yet.</h2>
+  <p>Add learners to the class roster first. The printable register will retain its blank rows.</p>
+</div>
+{% endif %}
+
+<section class="card register-preview-card" aria-labelledby="register-preview-title">
+  <div class="register-preview-heading">
+    <div>
+      <h2 class="card-title" id="register-preview-title">Live register preview</h2>
+      <p class="form-hint">{{ selectedRegister.className }}{% if selectedRegister.stream %} · {{ selectedRegister.stream }}{% endif %} · Term {{ selectedRegister.term or 'not selected' }} · {{ selectedRegister.year }} · {{ selectedRegister.weeks }} weeks</p>
+    </div>
+    {% if canExport %}
+    <a class="btn btn-primary btn-sm" href="{{ exportLinks.pdfView }}" target="_blank" rel="noopener">Open print-ready PDF</a>
+    {% endif %}
+  </div>
+  <div class="register-paper">
+    <header class="register-paper-header">
+      <img src="/img/logo.png" alt="Mary Royal School crest" width="56" height="56">
+      <div class="register-paper-school">
+        <h2>MARY ROYAL SCHOOL</h2>
+        <p>P.O. Box {{ poBox or '________________' }}, Obunga, Kisumu</p>
+      </div>
+      <strong>CLASS ATTENDANCE REGISTER</strong>
+    </header>
+    <div class="register-paper-rule"></div>
+    <div class="register-paper-fields">
+      <span>CLASS <strong>{{ selectedRegister.className }}</strong></span>
+      <span>STREAM <strong>{{ selectedRegister.stream or '________' }}</strong></span>
+      <span>TERM <strong>{{ selectedRegister.term or '____' }}</strong></span>
+      <span>YEAR <strong>{{ selectedRegister.year }}</strong></span>
+      <span>CLASS TEACHER <strong>{{ selectedRegister.classTeacherName or '________________' }}</strong></span>
+      <span>TOTAL LEARNERS <strong>{{ selectedRegister.totalLearners }}</strong></span>
+    </div>
+    <div class="register-grid-scroll" role="region" aria-label="Scrollable class register preview" tabindex="0">
+      <table class="class-register-grid">
+        <caption class="sr-only">{{ selectedRegister.className }} attendance register, {{ selectedRegister.weeks }} weeks</caption>
+        <thead>
+          <tr>
+            <th class="register-sticky-number" rowspan="2" scope="col">No.</th>
+            <th class="register-sticky-name" rowspan="2" scope="col">Learner Name</th>
+            {% for day in selectedRegister.days %}
+              {% if day.label == 'M' %}
+            <th colspan="5" scope="colgroup">Week {{ day.week }}</th>
+              {% endif %}
+            {% endfor %}
+          </tr>
+          <tr>
+            {% for day in selectedRegister.days %}
+            <th scope="col">{{ day.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for learner in selectedRegister.learners %}
+          <tr>
+            <td class="register-sticky-number">{{ loop.index }}</td>
+            <td class="register-sticky-name {% if learner.missingDetails %}register-needs-correction{% endif %}">
+              {{ learner.name }}{% if learner.note %}<small>{{ learner.note }}</small>{% endif %}
+            </td>
+            {% for mark in learner.marks %}<td>{{ mark }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+          {% for blank in selectedRegister.blankRows %}
+          <tr class="register-blank-row">
+            <td class="register-sticky-number"></td><td class="register-sticky-name"></td>
+            {% for mark in blank.marks %}<td>{{ mark }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="register-term-summary">
+      <strong>TERM SUMMARY</strong>
+      <span>Total learners: {{ selectedRegister.totalLearners }}</span>
+      <span>Total school days: {{ selectedRegister.schoolDays }}</span>
+      <span>Attendance: {% if selectedRegister.attendancePercentage == null %}________{% else %}{{ selectedRegister.attendancePercentage }}%{% endif %}</span>
+    </div>
+    <div class="register-signatures">
+      <div>Class Teacher <span>Name __________________</span><span>Signature __________________ Date ______</span></div>
+      <div>Deputy Head Teacher <span>Name __________________</span><span>Signature __________________ Date ______</span></div>
+      <div>Head Teacher <span>Name __________________</span><span>Signature __________________ Date ______</span></div>
+    </div>
+  </div>
+</section>
+{% elif registers.length %}
+<section class="card register-class-list" aria-labelledby="register-class-list-title">
+  <div class="register-preview-heading">
+    <div>
+      <h2 class="card-title" id="register-class-list-title">Available class registers</h2>
+      <p class="form-hint">{{ classCount }} class register{{ 's' if classCount != 1 else '' }} match the selected class and stream filters. Choose a class to preview it, or use the export buttons above for a bulk register.</p>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Class</th><th>Stream</th><th>Class teacher</th><th>Learners</th><th>Missing details</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for register in registers %}
+        <tr>
+          <td><strong>{{ register.className }}</strong></td>
+          <td>{{ register.stream or '—' }}</td>
+          <td>{{ register.classTeacherName or '—' }}</td>
+          <td>{{ register.totalLearners }}</td>
+          <td>{% if register.missingLearners.length %}<span class="text-warning">{{ register.missingLearners.length }} needs correction</span>{% else %}None{% endif %}</td>
+          <td><a class="btn btn-secondary btn-sm" href="/attendance/class-register?{{ queryForClass(register.id) }}">View register</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<div class="register-empty-state">
+  <h2>No classes match these filters.</h2>
+  <p>Select another stream or add classes to the school roster before creating registers.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Staff Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--non-teaching-staff">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Non-teaching staff &middot; personal workspace</p>
+      <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
+      <p class="dash-sub">Your leave requests and staff welfare in one place.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/leave" class="btn btn-primary">{{ icon('plus', 'b-icon', 16) }} Apply for leave</a>
+    </div>
+  </header>
+
+  <section class="dash-section" aria-label="Quick actions">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Quick actions</h2>
+        <p class="dash-section-note">The two places you need most</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      <a href="/leave" class="dash-tile dash-tile--feature">
+        <span class="dash-tile-icon">{{ icon('leave', 'b-icon', 20) }}</span>
+        <span>
+          <span class="dash-tile-title">My Leave</span>
+          <span class="dash-tile-meta">Apply for and review your leave requests</span>
+        </span>
+      </a>
+      <a href="/welfare/member" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon('wallet', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">Staff welfare</span>
+          <span class="dash-tile-meta">View your contributions and benefits</span>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="My leave applications">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">My leave applications</h2>
+        <p class="dash-section-note">Your recent requests and outcomes</p>
+      </div>
+      <a href="/leave" class="dash-section-link">All requests {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+    <div class="dash-card">
+      {% if leaveRequests and leaveRequests.length > 0 %}
+      <ul class="dash-list">
+        {% for req in leaveRequests %}
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">{{ req.leave_type | capitalize }}</div>
+            <div class="dash-row-meta">{{ req.start_date | date('short') }} &ndash; {{ req.end_date | date('short') }}</div>
+          </div>
+          <div class="dash-row-side">
+            <span class="badge {{ 'badge-success' if req.status == 'approved' else ('badge-danger' if req.status == 'declined' else 'badge-warning') }}">{{ req.status }}</span>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('leave', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">No applications yet</p>
+        <p class="dash-empty-copy">Your leave history will appear here once you submit a request.</p>
+        <a href="/leave" class="btn btn-primary">Apply for leave</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

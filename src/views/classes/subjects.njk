@@ -1,0 +1,69 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Subjects Catalog - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>Subjects Catalog</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">School curriculum subjects and allocations.</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="/classes" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Classes</a>
+    {% if canManage %}
+    <button type="button" class="btn btn-primary" onclick="document.getElementById('createSubjModal').style.display='flex'">+ Add Subject</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="table-responsive">
+  <table>
+    <thead>
+      <tr>
+        <th>Subject Name</th>
+        <th>Code</th>
+        <th>Taught in Classes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in subjects %}
+      <tr>
+        <td style="font-weight: 600;">{{ s.name }}</td>
+        <td><code>{{ s.code or '-' }}</code></td>
+        <td><span class="badge badge-info">{{ s.class_count }} Classes</span></td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="3" style="text-align: center; padding: 32px; color: var(--text-muted);">
+          No subjects created yet.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if canManage %}
+<div id="createSubjModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; border-radius: var(--radius); padding: 24px; max-width: 400px; width: 90%;">
+    <h3 style="margin-bottom: 16px;">Create New Subject</h3>
+    <form method="POST" action="/classes/subjects">
+      <div class="form-group">
+        <label class="form-label" for="subj_name">Subject Name <span style="color: var(--danger);">*</span></label>
+        <input type="text" id="subj_name" name="name" class="form-control" placeholder="e.g. French" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="subj_code">Subject Code</label>
+        <input type="text" id="subj_code" name="code" class="form-control" placeholder="e.g. FRE">
+      </div>
+
+      <div class="flex gap-2" style="justify-content: flex-end; margin-top: 20px;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('createSubjModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Subject</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

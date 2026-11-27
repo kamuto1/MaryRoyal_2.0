@@ -1,0 +1,41 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Archived Curriculum</h1>
+    <p class="subtitle">Old records are kept with a reason and a date. Nothing is deleted.</p>
+  </div>
+</div>
+<div class="card">
+  <h2 class="text-title-2">Counts by table</h2>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Table</th><th>Archived</th><th>Total</th></tr></thead>
+      <tbody>
+        {% for name, values in counts %}
+        <tr data-archived-count="{{ name }}"><td><code>{{ name }}</code></td><td>{{ values.archived }}</td><td>{{ values.total }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="card" style="margin-top:1rem;">
+  <h2 class="text-title-2">Recently archived</h2>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Table</th><th>Record</th><th>Date</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for row in recent %}
+        <tr><td>{{ row.table_name }}</td><td><code>{{ row.id }}</code></td><td>{{ row.archived_at | date('short') }}</td><td>{{ row.archived_reason }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">No archived records.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

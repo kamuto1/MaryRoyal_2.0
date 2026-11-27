@@ -1,0 +1,60 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Anonymous Feedback Box{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Anonymous Feedback Box</h1>
+    <p class="subtitle">Submit suggestions, concerns, or recommendations directly to school leadership.</p>
+  </div>
+</div>
+
+<!-- Plain privacy statement required by Section 7.15 -->
+<div class="card" style="border-left: 4px solid var(--color-primary); background-color: #f0f4fc; margin-bottom: 2rem;">
+  <h3 style="color: var(--color-primary); margin-top: 0;">Our Strict Privacy Guarantee</h3>
+  <p>To protect your freedom of speech, this submission is <strong>completely anonymous</strong>:</p>
+  <ul style="margin: 0.5rem 0 0.5rem 1.5rem; line-height: 1.6;">
+    <li><strong>WHAT IS RECORDED:</strong> Only the category you select, the message text you write, and the submission timestamp.</li>
+    <li><strong>WHAT IS NEVER RECORDED:</strong> Your name, user ID, account details, IP address, device serial number, browser history, or network location.</li>
+    <li><strong>RATE LIMITING:</strong> Enforced through a one-way mathematical daily hash that cannot be reversed or linked to your identity.</li>
+  </ul>
+</div>
+
+
+
+
+
+{% if not submitted %}
+<div class="card">
+  <form method="POST" action="/feedback">
+    <div class="form-group" style="margin-bottom: 1.5rem;">
+      <label for="category">Category <span style="color: var(--color-danger);">*</span></label>
+      <select id="category" name="category" class="form-control" required>
+        <option value="">-- Select a Category --</option>
+        <option value="suggestion" {% if formData.category == 'suggestion' %}selected{% endif %}>Suggestion (Ideas for improvement)</option>
+        <option value="concern" {% if formData.category == 'concern' %}selected{% endif %}>Concern (Issues or risks affecting school/staff)</option>
+        <option value="recommendation" {% if formData.category == 'recommendation' %}selected{% endif %}>Recommendation (Specific policy or operational change)</option>
+        <option value="other" {% if formData.category == 'other' %}selected{% endif %}>Other</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 1.5rem;">
+      <label for="body">Your Feedback / Message <span style="color: var(--color-danger);">*</span></label>
+      <textarea id="body" name="body" class="form-control" rows="6" placeholder="Write your honest comments here. Do not include names or details you do not wish to disclose..." required>{{ formData.body }}</textarea>
+    </div>
+
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <button type="submit" class="btn btn-primary">Submit Anonymously</button>
+      <a href="/dashboard" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% else %}
+<div style="margin-top: 1rem;">
+  <a href="/feedback" class="btn btn-primary">Submit Another Feedback</a>
+  <a href="/dashboard" class="btn btn-outline" style="margin-left: 1rem;">Return to Dashboard</a>
+</div>
+{% endif %}
+{% endblock %}

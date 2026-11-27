@@ -1,0 +1,94 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/attendance" class="back-link">&larr; Back to Attendance</a>
+    <h1>Daily Attendance Register</h1>
+    <p class="subtitle">Official school-wide compiled daily attendance for {{ targetDate }}.</p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    <a href="/attendance/daily-register/download?format=excel&date={{ targetDate }}" class="btn btn-primary">
+      {{ icon('download', 'b-icon', 15) }} Download Excel
+    </a>
+    <a href="/attendance/daily-register/download?format=print&date={{ targetDate }}" class="btn btn-outline" target="_blank">
+      {{ icon('print', 'b-icon', 15) }} Print Register (A4)
+    </a>
+  </div>
+</div>
+
+{# Status Banner #}
+{% if status %}
+<div class="card" style="margin-bottom: 20px; border-left: 4px solid {% if status.status == 'downloaded' %}var(--success){% elif status.status == 'due' %}var(--warning){% else %}var(--border){% endif %};">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <div>
+      {% if status.status == 'downloaded' %}
+      <span class="badge badge-success">{{ icon('check', 'b-icon', 14) }} Downloaded</span>
+      <span style="font-weight: 600; margin-left: 8px;">Downloaded at {{ status.downloadedAt }} by {{ status.downloadedBy }}</span>
+      {% elif status.status == 'due' %}
+      <span class="badge badge-warning">{{ icon('warning', 'b-icon', 14) }} Download Due</span>
+      <span style="font-weight: 600; margin-left: 8px; color: var(--amber-700);">Compiled and due for download since 10:00 AM (EAT).</span>
+      {% else %}
+      <span class="badge badge-secondary">Before 10:00 AM</span>
+      <span style="margin-left: 8px; color: var(--text-muted);">The daily register compiles automatically at 10:00 AM EAT.</span>
+      {% endif %}
+    </div>
+    <div style="font-size: 0.85rem; color: var(--text-muted);">
+      Total Active Learners: <strong>{{ registerData.total_learners }}</strong> | Present: <strong style="color: var(--success);">{{ registerData.total_present }}</strong> | Absent: <strong style="color: var(--danger);">{{ registerData.total_absent }}</strong>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# Date Picker #}
+<div class="card" style="margin-bottom: 20px;">
+  <form method="GET" action="/attendance/daily-register" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="date">Select Register Date</label>
+      <input type="date" id="date" name="date" class="form-control" value="{{ targetDate }}">
+    </div>
+    <button type="submit" class="btn btn-secondary">Load Date</button>
+  </form>
+</div>
+
+{# Class Summary Table #}
+<div class="card" style="margin-bottom: 24px;">
+  <h3 class="card-title">Class Attendance Summary</h3>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Class Name</th>
+          <th>Grade</th>
+          <th>Class Teacher</th>
+          <th>Enrolled</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in registerData.classes %}
+        <tr>
+          <td><strong>{{ c.class_name }}</strong></td>
+          <td>Grade {{ c.grade }}</td>
+          <td>{{ c.class_teacher or '—' }}</td>
+          <td>{{ c.enrolled }}</td>
+          <td style="color: var(--success); font-weight: 600;">{{ c.present }}</td>
+          <td style="color: var(--danger); font-weight: 600;">{{ c.absent }}</td>
+          <td>
+            {% if c.status == 'Recorded' %}
+            <span class="badge badge-success">Recorded</span>
+            {% else %}
+            <span class="badge badge-warning">Not recorded</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

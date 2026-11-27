@@ -1,0 +1,136 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Welfare Approvals Queue | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="text-headline">Welfare Approvals Queue</h1>
+  <p class="text-body" style="color:#555;">
+    Pending applications requiring Chair and Director sign-off.
+    {% if isHeadTeacher %}<span style="background:#E8EEFB;border-radius:4px;padding:.1rem .5rem;font-size:.8rem;color:#002EA8;">Acting as Director approver for Director-applicant cases.</span>{% endif %}
+  </p>
+</div>
+
+{% if not applications | length %}
+<div style="background:#E8EEFB;border-radius:8px;padding:2rem;text-align:center;color:#002EA8;margin-top:1rem;">
+  <strong>No pending applications.</strong> All caught up!
+</div>
+{% else %}
+
+{% for a in applications %}
+<div class="card" style="margin-bottom:1.5rem;border-left:4px solid #002EA8;">
+  <div style="padding:1rem 1.25rem;border-bottom:1px solid #dde3f0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
+    <div>
+      <span style="font-weight:700;font-size:1rem;">{{ a.member_name }}</span>
+      <span style="margin-left:.5rem;color:#555;font-size:.9rem;">({{ a.member_role | replace('_',' ') | capitalize }})</span>
+    </div>
+    <span class="badge badge-warning" style="font-size:.85rem;">{{ a.status | capitalize }}</span>
+  </div>
+
+  <div style="padding:1rem 1.25rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;">
+    <div>
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Type</div>
+      <div style="font-weight:600;">{{ a.type | capitalize }}</div>
+    </div>
+    <div>
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Requested</div>
+      <div style="font-weight:600;">{{ a.amount | currency }}</div>
+    </div>
+    <div>
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Total Contributions</div>
+      <div style="font-weight:600;">{{ a.total_contributions | currency }}</div>
+    </div>
+    <div>
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Outstanding Loan Balance</div>
+      <div style="font-weight:600;color:{% if a.outstanding_loan_balance > 0 %}#c00{% else %}#1a7a1a{% endif %};">{{ a.outstanding_loan_balance | currency }}</div>
+    </div>
+    {% if a.type == 'loan' %}
+    <div>
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Max Loan ({{ settings.loan_max_pct_contributions or 60 }}% of contributions)</div>
+      <div style="font-weight:600;">
+        {% set maxLoan = (a.total_contributions | float) * ((settings.loan_max_pct_contributions or 60) | float / 100) - (a.outstanding_loan_balance | float) %}
+        {{ maxLoan | currency }}
+      </div>
+    </div>
+    {% endif %}
+    {% if a.type == 'advance' %}
+    <div>
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Max Advance</div>
+      <div style="font-weight:600;">KES {{ settings.max_advance_kes or '3,000' }}</div>
+    </div>
+    {% endif %}
+    <div>
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Applied</div>
+      <div>{{ a.applied_at | date('short') }}</div>
+    </div>
+    {% if a.purpose %}
+    <div style="grid-column:1/-1;">
+      <div style="font-size:.75rem;text-transform:uppercase;color:#666;margin-bottom:.2rem;">Purpose</div>
+      <div>{{ a.purpose }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Existing loans for this member -->
+  <div style="padding:.75rem 1.25rem;background:#f7f9ff;border-top:1px solid #dde3f0;">
+    <div style="font-size:.8rem;font-weight:600;text-transform:uppercase;color:#002EA8;margin-bottom:.5rem;">Existing Loans</div>
+    {% if a.existing_loans %}
+      {% for l in a.existing_loans %}
+      <div style="font-size:.85rem;margin-bottom:.25rem;">
+        Principal {{ l.principal | currency }} &bull; Balance {{ l.balance | currency }} &bull; {{ l.status | capitalize }}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="font-size:.85rem;color:#888;">No loans recorded for this member.</div>
+    {% endif %}
+  </div>
+
+  <!-- Existing approvals -->
+  {% if a.approvals %}
+  <div style="padding:.75rem 1.25rem;background:#f7f9ff;border-top:1px solid #dde3f0;">
+    <div style="font-size:.8rem;font-weight:600;text-transform:uppercase;color:#002EA8;margin-bottom:.5rem;">Approvals Recorded</div>
+    {% for apr in a.approvals %}
+    <div style="font-size:.85rem;margin-bottom:.25rem;">
+      <span style="font-weight:600;">{{ apr.capacity | capitalize }}</span>:
+      <span style="color:{% if apr.decision == 'approve' %}#1a7a1a{% else %}#c00{% endif %};">{{ apr.decision }}</span>
+      by {{ apr.approved_by }}
+      {% if apr.reason %} — <em>{{ apr.reason }}</em>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Action buttons — only if user is not the applicant -->
+  {% if a.member_user_id != currentUserId and a.status == 'pending' %}
+  <div style="padding:1rem 1.25rem;border-top:1px solid #dde3f0;display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-start;">
+    <form method="POST" action="/welfare/approvals/{{ a.id }}/approve">
+      <button type="submit" class="btn btn-primary" style="background:#002EA8;">
+        ✓ Approve
+      </button>
+    </form>
+
+    <details style="display:inline-block;">
+      <summary style="cursor:pointer;">
+        <button type="button" class="btn btn-secondary" style="color:#c00;border-color:#c00;">✕ Decline</button>
+      </summary>
+      <div style="margin-top:.5rem;background:#fff;border:1px solid #dde3f0;border-radius:8px;padding:1rem;min-width:260px;">
+        <form method="POST" action="/welfare/approvals/{{ a.id }}/decline">
+          <label style="display:block;font-size:.85rem;font-weight:600;margin-bottom:.3rem;">Reason (required)</label>
+          <textarea name="reason" rows="3" required
+            style="width:100%;padding:.5rem;border:1px solid #cdd4e0;border-radius:6px;resize:vertical;margin-bottom:.75rem;"
+            placeholder="State your reason for declining..."></textarea>
+          <button type="submit" class="btn btn-primary" style="background:#c00;width:100%;">Confirm Decline</button>
+        </form>
+      </div>
+    </details>
+  </div>
+  {% else %}
+  <div style="padding:1rem 1.25rem;border-top:1px solid #dde3f0;">
+    <span style="color:#888;font-size:.85rem;font-style:italic;">This is your own application — you cannot approve or decline it.</span>
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% endif %}
+{% endblock %}

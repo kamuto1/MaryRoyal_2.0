@@ -1,0 +1,123 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Learners - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>Learners Directory</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Total enrolled active learners: <strong>{{ total }}</strong></p>
+  </div>
+  {% if user.role in ['secretary', 'head_teacher', 'developer'] %}
+  <div>
+    <a href="/learners/admit" class="btn btn-primary">{{ icon('user-add', 'b-icon', 15) }} Admit New Learner</a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Search & Filter Card -->
+<div class="card" style="margin-bottom: 16px; padding: 14px;">
+  <form method="GET" action="/learners" class="filter-bar">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="search">Search</label>
+      <input type="text" id="search" name="search" class="form-control" placeholder="Name or admission number" value="{{ search }}">
+    </div>
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="class_id">Filter by Class</label>
+      <select id="class_id" name="class_id" class="form-control">
+        <option value="">All Classes</option>
+        {% for c in classes %}
+        <option value="{{ c.id }}" {% if classId == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-bar-actions">
+      <button type="submit" class="btn btn-primary">{{ icon('filter', 'b-icon', 14) }} Filter</button>
+      {% if search or classId %}
+      <a href="/learners" class="btn btn-secondary">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Learner Table -->
+<div class="table-responsive">
+  <table class="learners-table">
+    <thead>
+      <tr>
+        <th style="width: 50px;">Photo</th>
+        <th>
+          <a href="/learners?search={{ search }}&class_id={{ classId }}&sort=admission_no&dir={% if sortBy == 'admission_no' and sortDir == 'ASC' %}desc{% else %}asc{% endif %}" style="color: inherit;">
+            Adm No {% if sortBy == 'admission_no' %}{{ icon('sort-asc' if sortDir == 'ASC' else 'sort-desc', 'b-icon', 11) }}{% endif %}
+          </a>
+        </th>
+        <th>
+          <a href="/learners?search={{ search }}&class_id={{ classId }}&sort=name&dir={% if sortBy == 'name' and sortDir == 'ASC' %}desc{% else %}asc{% endif %}" style="color: inherit;">
+            Full Name {% if sortBy == 'name' %}{{ icon('sort-asc' if sortDir == 'ASC' else 'sort-desc', 'b-icon', 11) }}{% endif %}
+          </a>
+        </th>
+        <th>
+          <a href="/learners?search={{ search }}&class_id={{ classId }}&sort=class&dir={% if sortBy == 'class' and sortDir == 'ASC' %}desc{% else %}asc{% endif %}" style="color: inherit;">
+            Class {% if sortBy == 'class' %}{{ icon('sort-asc' if sortDir == 'ASC' else 'sort-desc', 'b-icon', 11) }}{% endif %}
+          </a>
+        </th>
+        <th>Gender</th>
+        <th>Status</th>
+        <th style="text-align: right;">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in learners %}
+      <tr>
+        <td>
+          <a href="/learners/{{ l.id }}">
+            {% if l.photo_path %}
+            <img src="{{ l.photo_path }}" alt="{{ l.full_name }}" style="width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border-color);">
+            {% else %}
+            <div style="width: 36px; height: 36px; border-radius: 50%; background: #DCE5F8; color: var(--royal-blue); display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px;">
+              {{ l.full_name.charAt(0) }}
+            </div>
+            {% endif %}
+          </a>
+        </td>
+        <td>
+          <a href="/learners/{{ l.id }}" style="font-weight: 600;">{{ l.admission_no }}</a>
+        </td>
+        <td>
+          <a href="/learners/{{ l.id }}" style="font-weight: 600;">{{ l.full_name }}</a>
+        </td>
+        <td>
+          {% if l.class_name %}
+          <span class="badge badge-info">{{ l.class_name }}</span>
+          {% else %}
+          <span style="color: var(--text-muted);">Unassigned</span>
+          {% endif %}
+        </td>
+        <td style="text-transform: capitalize;">{{ l.gender }}</td>
+        <td>
+          {% if l.status == 'active' %}
+          <span class="badge badge-success">Active</span>
+          {% elif l.status == 'inactive' %}
+          <span class="badge badge-warning">Inactive</span>
+          {% else %}
+          <span class="badge badge-danger">{{ l.status }}</span>
+          {% endif %}
+        </td>
+        <td style="text-align: right;">
+          <a href="/learners/{{ l.id }}" class="btn btn-secondary btn-sm"><span class="wide-label">View Profile</span><span class="narrow-label">View</span></a>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="7" style="text-align: center; padding: 32px; color: var(--text-muted);">
+          No learners found matching your criteria.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination partial -->
+{% include "partials/pagination.njk" %}
+{% endblock %}

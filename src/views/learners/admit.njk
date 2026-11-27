@@ -1,0 +1,376 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block head %}
+<style>
+  .admission-page { max-width: 1080px; margin: 0 auto; }
+  .admission-masthead {
+    display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center;
+    gap: 16px; margin-bottom: 20px; padding: 18px 22px;
+    border: 1px solid var(--border-strong); border-top: 4px solid var(--accent-600);
+    border-radius: var(--radius); background: var(--bg-primary);
+  }
+  .admission-masthead img { width: 72px; height: 72px; object-fit: contain; }
+  .admission-masthead h1 { margin: 0; color: var(--accent-800); font-size: 1.45rem; }
+  .admission-address { margin: 3px 0 0; color: var(--text-secondary); font-weight: 600; }
+  .admission-document-type {
+    padding: 8px 11px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--bg-secondary); color: var(--accent-800); font-size: .76rem; font-weight: 750;
+    text-align: center;
+  }
+  .admission-intro { margin: 0 0 16px; color: var(--text-secondary); }
+  .admission-section { border-top: 2px solid var(--accent-100); }
+  .admission-section .card-title { color: var(--accent-800); }
+  .admission-privacy-note {
+    margin: 0 0 14px; padding: 10px 12px; border-left: 3px solid var(--accent-600);
+    background: var(--bg-secondary); color: var(--text-secondary); font-size: .82rem;
+  }
+  .admission-actions { justify-content: flex-end; flex-wrap: wrap; }
+  @media (max-width: 640px) {
+    .admission-masthead { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 14px; }
+    .admission-masthead img { width: 48px; height: 48px; }
+    .admission-masthead h1 { font-size: 1.1rem; }
+    .admission-document-type { grid-column: 1 / -1; }
+    .admission-actions .btn { flex: 1 1 100%; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="admission-page">
+  <header class="admission-masthead">
+    <img src="/img/logo.png" alt="Mary Royal School crest" width="72" height="72">
+    <div>
+      <h1>MARY ROYAL SCHOOL</h1>
+      <p class="admission-address">P.O. Box {{ poBox or '2445' }}, Obunga, Kisumu</p>
+    </div>
+    <div class="admission-document-type">OFFICIAL<br>LEARNER ADMISSION FORM</div>
+  </header>
+  <div class="flex-between" style="margin-bottom: 16px;">
+    <div>
+      <h2>{{ title }}</h2>
+      <p class="admission-intro">Complete the learner, family, health and document details. Save a draft if information is not yet available.</p>
+    </div>
+    <div>
+      <a href="/learners/admissions" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Admissions List</a>
+    </div>
+  </div>
+
+  {% if errors and errors.length > 0 %}
+  <div class="flash flash-error" role="alert">
+    <strong>Please review the following:</strong>
+    <ul style="margin: 8px 0 0 20px;">
+      {% for err in errors %}
+      <li>{{ err }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <p class="admission-privacy-note">Provide information as accurately as possible. Health and support details help the school respond to the learner's care and learning needs.</p>
+
+  <form method="POST" action="/learners/admit" enctype="multipart/form-data">
+  <!-- Section 1: Learner Identity -->
+  <div class="card admission-section" style="margin-bottom: 20px;">
+    <h3 class="card-title">1. Learner Identity</h3>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="full_name">Full Name <span style="color: var(--danger);">*</span></label>
+        <input type="text" id="full_name" name="full_name" class="form-control" value="{{ data.full_name }}" required placeholder="e.g. Samuel Mwangi">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="class_id">Class Applied For <span style="color: var(--danger);">*</span></label>
+        <select id="class_id" name="class_id" class="form-control" required>
+          <option value="">-- Select Class --</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}" {% if data.class_id == c.id or data.class_applied_for == c.id %}selected{% endif %}>{{ c.name }} (Grade {{ c.grade }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="dob">Date of Birth <span style="color: var(--danger);">*</span></label>
+        <input type="date" id="dob" name="dob" class="form-control" value="{{ data.dob }}" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="gender">Gender <span style="color: var(--danger);">*</span></label>
+        <select id="gender" name="gender" class="form-control" required>
+          <option value="">-- Select Gender --</option>
+          <option value="male" {% if data.gender == 'male' %}selected{% endif %}>Male</option>
+          <option value="female" {% if data.gender == 'female' %}selected{% endif %}>Female</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="nationality">Nationality</label>
+        <input type="text" id="nationality" name="nationality" class="form-control" value="{{ data.nationality or 'Kenyan' }}" placeholder="e.g. Kenyan">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="county">County</label>
+        <input type="text" id="county" name="county" class="form-control" value="{{ data.county }}" placeholder="e.g. Kisumu">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="sub_county">Sub-County</label>
+        <input type="text" id="sub_county" name="sub_county" class="form-control" value="{{ data.sub_county }}" placeholder="e.g. Kisumu Central">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="birth_cert_no">Birth Certificate Number</label>
+        <input type="text" id="birth_cert_no" name="birth_cert_no" class="form-control" value="{{ data.birth_cert_no }}" placeholder="e.g. BC-12345678">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="nemis_upi">NEMIS / UPI Number</label>
+        <input type="text" id="nemis_upi" name="nemis_upi" class="form-control" value="{{ data.nemis_upi }}" placeholder="e.g. UPI-987654">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="previous_school">Previous School</label>
+        <input type="text" id="previous_school" name="previous_school" class="form-control" value="{{ data.previous_school }}" placeholder="e.g. St. Peter Primary">
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2: Home Information -->
+  <div class="card admission-section" style="margin-bottom: 20px;">
+    <h3 class="card-title">2. Home &amp; Residence</h3>
+    <div class="grid grid-3">
+      <div class="form-group">
+        <label class="form-label" for="residence">Residence / Area</label>
+        <input type="text" id="residence" name="residence" class="form-control" value="{{ data.residence }}" placeholder="e.g. Obunga, Kisumu">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="nearest_landmark">Nearest Landmark</label>
+        <input type="text" id="nearest_landmark" name="nearest_landmark" class="form-control" value="{{ data.nearest_landmark }}" placeholder="e.g. Near Obunga Chief's Camp">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="transport_mode">Transport Mode</label>
+        <select id="transport_mode" name="transport_mode" class="form-control">
+          <option value="walking" {% if data.transport_mode == 'walking' %}selected{% endif %}>Walking</option>
+          <option value="school_bus" {% if data.transport_mode == 'school_bus' %}selected{% endif %}>School Bus</option>
+          <option value="public" {% if data.transport_mode == 'public' %}selected{% endif %}>Public Transport / Matatu</option>
+          <option value="private" {% if data.transport_mode == 'private' %}selected{% endif %}>Private / Parent Drop-off</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 3: Parent / Guardian 1 & 2 -->
+  <div class="card admission-section" style="margin-bottom: 20px;">
+    <h3 class="card-title">3. Parent / Guardian 1 (Primary Contact)</h3>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="guardian_name">Full Name <span style="color: var(--danger);">*</span></label>
+        <input type="text" id="guardian_name" name="guardian_name" class="form-control" value="{{ data.guardian_name or data.parent1_name }}" required placeholder="e.g. Jane Wambui Mwangi">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="guardian_phone">Phone Number (Kenyan Format) <span style="color: var(--danger);">*</span></label>
+        <input type="tel" id="guardian_phone" name="guardian_phone" class="form-control" value="{{ data.guardian_phone or data.parent1_phone }}" required placeholder="e.g. 0712345678 or +254712345678">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="guardian_relationship">Relationship <span style="color: var(--danger);">*</span></label>
+        <select id="guardian_relationship" name="guardian_relationship" class="form-control">
+          <option value="Mother" {% if (data.guardian_relationship or data.parent1_relationship) == 'Mother' %}selected{% endif %}>Mother</option>
+          <option value="Father" {% if (data.guardian_relationship or data.parent1_relationship) == 'Father' %}selected{% endif %}>Father</option>
+          <option value="Guardian" {% if (data.guardian_relationship or data.parent1_relationship) == 'Guardian' %}selected{% endif %}>Guardian</option>
+          <option value="Sibling" {% if (data.guardian_relationship or data.parent1_relationship) == 'Sibling' %}selected{% endif %}>Sibling</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="guardian_email">Email Address</label>
+        <input type="email" id="guardian_email" name="guardian_email" class="form-control" value="{{ data.guardian_email or data.parent1_email }}" placeholder="e.g. parent@example.com">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="guardian_occupation">Occupation</label>
+        <input type="text" id="guardian_occupation" name="guardian_occupation" class="form-control" value="{{ data.guardian_occupation or data.parent1_occupation }}" placeholder="e.g. Business Trader">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="guardian_id_number">National ID Number</label>
+        <input type="text" id="guardian_id_number" name="guardian_id_number" class="form-control" value="{{ data.guardian_id_number or data.parent1_id_no }}" placeholder="e.g. 12345678">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="parent1_residence">Residence</label>
+        <input type="text" id="parent1_residence" name="parent1_residence" class="form-control" value="{{ data.parent1_residence }}" placeholder="e.g. Obunga, Kisumu">
+      </div>
+    </div>
+
+    <hr style="margin: 20px 0; border: 0; border-top: 1px dashed var(--border);">
+    <h4 style="font-size: 1rem; color: var(--accent-600); margin-bottom: 12px;">Parent / Guardian 2 (Optional)</h4>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="parent2_name">Full Name</label>
+        <input type="text" id="parent2_name" name="parent2_name" class="form-control" value="{{ data.parent2_name }}" placeholder="e.g. John Ochieng">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="parent2_phone">Phone Number</label>
+        <input type="tel" id="parent2_phone" name="parent2_phone" class="form-control" value="{{ data.parent2_phone }}" placeholder="e.g. 0722334455">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="parent2_relationship">Relationship</label>
+        <select id="parent2_relationship" name="parent2_relationship" class="form-control">
+          <option value="">-- Select --</option>
+          <option value="Father" {% if data.parent2_relationship == 'Father' %}selected{% endif %}>Father</option>
+          <option value="Mother" {% if data.parent2_relationship == 'Mother' %}selected{% endif %}>Mother</option>
+          <option value="Guardian" {% if data.parent2_relationship == 'Guardian' %}selected{% endif %}>Guardian</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="parent2_email">Email</label>
+        <input type="email" id="parent2_email" name="parent2_email" class="form-control" value="{{ data.parent2_email }}" placeholder="e.g. parent2@example.com">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="parent2_occupation">Occupation</label>
+        <input type="text" id="parent2_occupation" name="parent2_occupation" class="form-control" value="{{ data.parent2_occupation }}" placeholder="e.g. Civil Servant">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="parent2_id_no">National ID Number</label>
+        <input type="text" id="parent2_id_no" name="parent2_id_no" class="form-control" value="{{ data.parent2_id_no }}" placeholder="e.g. 87654321">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="parent2_residence">Residence</label>
+        <input type="text" id="parent2_residence" name="parent2_residence" class="form-control" value="{{ data.parent2_residence }}" placeholder="Parent / guardian home area">
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 4: Emergency Contact -->
+  <div class="card admission-section" style="margin-bottom: 20px;">
+    <h3 class="card-title">4. Emergency Contact</h3>
+    <div class="grid grid-3">
+      <div class="form-group">
+        <label class="form-label" for="emergency_name">Contact Name</label>
+        <input type="text" id="emergency_name" name="emergency_name" class="form-control" value="{{ data.emergency_name }}" placeholder="e.g. Mary Auma">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="emergency_relationship">Relationship</label>
+        <input type="text" id="emergency_relationship" name="emergency_relationship" class="form-control" value="{{ data.emergency_relationship }}" placeholder="e.g. Aunt">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="emergency_phone">Emergency Phone</label>
+        <input type="tel" id="emergency_phone" name="emergency_phone" class="form-control" value="{{ data.emergency_phone }}" placeholder="e.g. 0733445566">
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 5: Health & Special Needs -->
+  <div class="card admission-section" style="margin-bottom: 20px;">
+    <h3 class="card-title">5. Health &amp; Special Needs</h3>
+    <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px;">Stored as stated. Restricted to Secretary, Head Teacher, Director, and Class Teacher.</p>
+    <div class="grid grid-3">
+      <div class="form-group">
+        <label class="form-label" for="blood_group">Blood Group</label>
+        <select id="blood_group" name="blood_group" class="form-control">
+          <option value="">-- Unknown --</option>
+          <option value="A+" {% if data.blood_group == 'A+' %}selected{% endif %}>A+</option>
+          <option value="A-" {% if data.blood_group == 'A-' %}selected{% endif %}>A-</option>
+          <option value="B+" {% if data.blood_group == 'B+' %}selected{% endif %}>B+</option>
+          <option value="B-" {% if data.blood_group == 'B-' %}selected{% endif %}>B-</option>
+          <option value="AB+" {% if data.blood_group == 'AB+' %}selected{% endif %}>AB+</option>
+          <option value="AB-" {% if data.blood_group == 'AB-' %}selected{% endif %}>AB-</option>
+          <option value="O+" {% if data.blood_group == 'O+' %}selected{% endif %}>O+</option>
+          <option value="O-" {% if data.blood_group == 'O-' %}selected{% endif %}>O-</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="immunisation_status">Immunisation Status</label>
+        <select id="immunisation_status" name="immunisation_status" class="form-control">
+          <option value="Complete" {% if data.immunisation_status == 'Complete' or not data.immunisation_status %}selected{% endif %}>Complete</option>
+          <option value="Incomplete" {% if data.immunisation_status == 'Incomplete' %}selected{% endif %}>Incomplete</option>
+          <option value="Unknown" {% if data.immunisation_status == 'Unknown' %}selected{% endif %}>Unknown</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="allergies">Allergies</label>
+        <input type="text" id="allergies" name="allergies" class="form-control" value="{{ data.allergies }}" placeholder="e.g. Peanuts, Penicillin">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="chronic_conditions">Chronic Conditions</label>
+        <input type="text" id="chronic_conditions" name="chronic_conditions" class="form-control" value="{{ data.chronic_conditions }}" placeholder="e.g. Asthma, Diabetes">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="special_needs">Special Educational Needs</label>
+        <input type="text" id="special_needs" name="special_needs" class="form-control" value="{{ data.special_needs }}" placeholder="e.g. Mild visual impairment">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="dietary_needs">Dietary Requirements</label>
+        <input type="text" id="dietary_needs" name="dietary_needs" class="form-control" value="{{ data.dietary_needs }}" placeholder="e.g. Vegetarian, Lactose-free">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label class="form-label" for="medical_notes">Other health or care notes</label>
+        <textarea id="medical_notes" name="medical_notes" class="form-control" rows="3" placeholder="Share any additional information the school should know">{{ data.medical_notes }}</textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 6: Documents & Checklist -->
+  <div class="card admission-section" style="margin-bottom: 20px;">
+    <h3 class="card-title">6. Documents &amp; Verification Checklist</h3>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="photo">
+          Passport Photo <span class="badge badge-primary">Required</span>
+        </label>
+        <input type="file" id="photo" name="photo" class="form-control" accept="image/*">
+        <div style="margin-top: 6px;">
+          <label style="font-size: 0.85rem; cursor: pointer;">
+            <input type="checkbox" name="doc_photo_submitted" value="true" {% if data.doc_photo_submitted or data.photo_path %}checked{% endif %}>
+            Passport Photo document verified &amp; received
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="birth_cert">
+          Birth Certificate <span class="badge badge-primary">Required</span>
+        </label>
+        <input type="file" id="birth_cert" name="birth_cert" class="form-control" accept=".pdf,image/*">
+        <div style="margin-top: 6px;">
+          <label style="font-size: 0.85rem; cursor: pointer;">
+            <input type="checkbox" name="doc_birth_cert_submitted" value="true" {% if data.doc_birth_cert_submitted or data.birth_cert_path %}checked{% endif %}>
+            Birth Certificate copy verified &amp; received
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label style="font-size: 0.85rem; cursor: pointer;">
+          <input type="checkbox" name="doc_parent_id_submitted" value="true" {% if data.doc_parent_id_submitted %}checked{% endif %}>
+          Parent / Guardian National ID copy received <span class="badge badge-secondary">Optional</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Form Actions -->
+  <div class="flex gap-4 admission-actions" style="margin-top: 24px;">
+    <button type="submit" name="action" value="save_draft" class="btn btn-secondary">{{ icon('save', 'b-icon', 15) }} Save as Draft</button>
+    <button type="submit" name="action" value="submit" class="btn btn-primary">{{ icon('check-circle', 'b-icon', 15) }} Submit Admission &amp; Create Learner</button>
+  </div>
+</form>
+</main>
+{% endblock %}

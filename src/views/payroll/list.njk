@@ -1,0 +1,85 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Staff Payroll Directory - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between flex-wrap gap-2" style="margin-bottom: 20px;">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Staff Payroll &amp; Statutory Directory</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Payroll overview and salary details</p>
+  </div>
+</div>
+
+<!-- Payroll KPI Cards -->
+<div class="grid grid-3" style="margin-bottom: 24px;">
+  <div class="card" style="border-left: 5px solid var(--royal-blue);">
+    <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Active Staff On Payroll</div>
+    <div style="font-size: 26px; font-weight: 700; color: var(--royal-blue); margin-top: 4px;">{{ totalCount }}</div>
+    <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Teaching and administrative personnel</div>
+  </div>
+
+  <div class="card" style="border-left: 5px solid var(--warning);">
+    <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Total Basic Salary</div>
+    <div style="font-size: 26px; font-weight: 700; color: var(--warning); margin-top: 4px;">{{ totalPayrollBasic | currency }}</div>
+    <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Monthly standard base commitment</div>
+  </div>
+
+  <div class="card" style="border-left: 5px solid var(--success);">
+    <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Total Net Disbursable</div>
+    <div style="font-size: 26px; font-weight: 700; color: var(--success); margin-top: 4px;">{{ totalPayrollNet | currency }}</div>
+    <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Net payout post statutory deductions</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Staff Members</div>
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Staff Member</th>
+          <th>Role</th>
+          <th>Bank Details</th>
+          <th>Basic Salary</th>
+          <th>Deductions</th>
+          <th>Net Pay</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in staff %}
+        <tr>
+          <td>
+            <strong>{{ s.full_name }}</strong>
+            <div style="font-size: 12px; color: var(--text-muted);">{{ s.email or s.phone or s.username }}</div>
+          </td>
+          <td><span class="badge badge-info">{{ s.role | capitalize }}</span></td>
+          <td>
+            {% if s.bank_name %}
+              <div style="font-weight: 600;">{{ s.bank_name }}</div>
+              <div style="font-size: 12px; color: var(--text-muted);">Acc: {{ s.bank_account or '-' }}</div>
+            {% else %}
+              <span style="color: var(--text-muted);">Not set</span>
+            {% endif %}
+          </td>
+          <td style="font-weight: 600;">{{ s.basic_salary | currency }}</td>
+          <td style="color: var(--danger);">-{{ s.total_deductions | currency }}</td>
+          <td style="font-weight: 800; color: var(--royal-blue);">{{ s.net_salary | currency }}</td>
+          <td>
+            <div class="flex gap-2">
+              <a href="/payroll/{{ s.id }}" class="btn btn-secondary btn-sm" title="Edit payroll">{{ icon('edit', 'b-icon', 13) }} Edit</a>
+              <a href="/payroll/{{ s.id }}/slip" class="btn btn-secondary btn-sm" title="Print payslip">{{ icon('printer', 'b-icon', 13) }} Slip</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">No staff records found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

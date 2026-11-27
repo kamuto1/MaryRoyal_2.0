@@ -1,0 +1,266 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Welfare Scheme — Director Dashboard | Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1 class="text-headline">Staff Welfare Savings Scheme</h1>
+  <p class="text-body" style="color:#555;">Director Dashboard — Members, Contributions &amp; Applications</p>
+</div>
+
+{# Flash messages are handled by base.njk via flash_success / flash_error #}
+
+<!-- ===== PENDING APPLICATIONS ALERT BOX (top, prominent per Section 5.1) ===== -->
+{% if applications | length %}
+<div class="card" style="margin-bottom:1.5rem;border-left:4px solid #A45B08;background:#FFF6E3;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
+    <div>
+      <div style="font-weight:700;color:#A45B08;font-size:1rem;margin-bottom:.5rem;">
+        {{ icon('warning', 'b-icon', 16) }}
+        {{ applications | length }} Pending Application{{ 's' if applications | length != 1 else '' }} Awaiting Approval
+      </div>
+      <ul style="margin:0;padding-left:1.25rem;font-size:.88rem;color:#555;">
+        {% for a in applications | slice(0, 5) %}
+        <li>{{ a.member_name }} — {{ a.type | capitalize }} of {{ a.amount | currency }}</li>
+        {% endfor %}
+        {% if applications | length > 5 %}<li style="color:#888;">…and {{ applications | length - 5 }} more</li>{% endif %}
+      </ul>
+    </div>
+    <a href="/welfare/approvals" class="btn btn-primary btn-sm" style="white-space:nowrap;align-self:flex-start;">Go to Approvals Queue &rarr;</a>
+  </div>
+</div>
+{% else %}
+<div class="card" style="margin-bottom:1.5rem;border-left:4px solid #0D7A3E;background:#E8F6EE;">
+  <p style="margin:0;color:#0D7A3E;font-weight:600;font-size:.9rem;">{{ icon('success', 'b-icon', 16) }} No pending applications.</p>
+</div>
+{% endif %}
+
+<!-- ===== QUICK STATS ===== -->
+<div class="stat-row" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1.5rem;">
+  <div class="stat-card" style="background:#E8EEFB;border-radius:8px;padding:1rem 1.5rem;min-width:140px;">
+    <div class="stat-label" style="font-size:.75rem;color:#002EA8;text-transform:uppercase;letter-spacing:.05em;">Members</div>
+    <div class="stat-value" style="font-size:1.75rem;font-weight:700;color:#002EA8;">{{ members | length }}</div>
+  </div>
+  <div class="stat-card" style="background:#E8EEFB;border-radius:8px;padding:1rem 1.5rem;min-width:140px;">
+    <div class="stat-label" style="font-size:.75rem;color:#002EA8;text-transform:uppercase;letter-spacing:.05em;">Pending Apps</div>
+    <div class="stat-value" style="font-size:1.75rem;font-weight:700;color:#002EA8;">{{ applications | length }}</div>
+  </div>
+  <div class="stat-card" style="background:#E8EEFB;border-radius:8px;padding:1rem 1.5rem;min-width:160px;">
+    <div class="stat-label" style="font-size:.75rem;color:#002EA8;text-transform:uppercase;letter-spacing:.05em;">Total Contributions</div>
+    <div class="stat-value" style="font-size:1.5rem;font-weight:700;color:#002EA8;">{{ totalContributions | currency }}</div>
+  </div>
+  <div class="stat-card" style="background:#E8EEFB;border-radius:8px;padding:1rem 1.5rem;min-width:160px;">
+    <div class="stat-label" style="font-size:.75rem;color:#002EA8;text-transform:uppercase;letter-spacing:.05em;">Outstanding Loans</div>
+    <div class="stat-value" style="font-size:1.5rem;font-weight:700;color:{% if totalOutstanding > 0 %}#c00{% else %}#002EA8{% endif %};">{{ totalOutstanding | currency }}</div>
+  </div>
+</div>
+
+<!-- ===== MEMBERS TABLE ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Members</h2>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Name</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Role</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Total Contributions</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Outstanding Loan</th>
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Status</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Enrolled</th>
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;">{{ m.full_name }}</td>
+          <td style="padding:.75rem 1rem;">{{ m.staff_role | replace('_',' ') | capitalize }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ m.total_contributions | currency }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ m.outstanding_loan | currency }}</td>
+          <td style="padding:.75rem 1rem;text-align:center;">
+            <span class="badge {% if m.active %}badge-success{% else %}badge-secondary{% endif %}">
+              {{ 'Active' if m.active else 'Inactive' }}
+            </span>
+          </td>
+          <td style="padding:.75rem 1rem;">{{ m.enrolled_at | date('short') }}</td>
+          <td style="padding:.75rem 1rem;text-align:center;">
+            <!-- Record contribution -->
+            <details style="display:inline-block;position:relative;">
+              <summary style="cursor:pointer;color:#002EA8;font-size:.85rem;">Record Contribution</summary>
+              <div style="position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);background:#fff;border:1px solid #dde3f0;border-radius:8px;padding:1rem;z-index:10;width:260px;max-width:90vw;box-shadow:0 4px 16px rgba(0,46,168,.12);">
+                <form method="POST" action="/welfare/contribute">
+                  <input type="hidden" name="member_id" value="{{ m.id }}">
+                  <label style="display:block;font-size:.8rem;margin-bottom:.25rem;">Amount (KES)</label>
+                  <input type="number" name="amount" min="1" step="0.01" required style="width:100%;margin-bottom:.5rem;padding:.4rem;">
+                  <label style="display:block;font-size:.8rem;margin-bottom:.25rem;">Month</label>
+                  <input type="month" name="month" required style="width:100%;margin-bottom:.75rem;padding:.4rem;">
+                  <button type="submit" class="btn btn-primary" style="width:100%;">Record</button>
+                </form>
+              </div>
+            </details>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="padding:1.5rem;text-align:center;color:#888;">No members enrolled yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== ENROL NEW MEMBER ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Enrol Staff Member</h2>
+  </div>
+  <div style="padding:1rem;">
+    {% if eligible | length %}
+    <form id="enrolForm" method="POST" action="/welfare/enrol" style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;">
+      <div>
+        <label style="display:block;font-size:.8rem;margin-bottom:.25rem;">Select staff member</label>
+        <select name="userId" id="enrolUserId" required style="padding:.5rem .75rem;min-width:220px;border:1px solid #cdd4e0;border-radius:6px;">
+          <option value="">— choose —</option>
+          {% for s in eligible %}
+          <option value="{{ s.id }}">{{ s.full_name }} ({{ s.role | replace('_',' ') | capitalize }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Enrol</button>
+    </form>
+    <script>
+      document.getElementById('enrolForm').addEventListener('submit', function(e) {
+        var uid = document.getElementById('enrolUserId').value;
+        if (!uid) { e.preventDefault(); alert('Please select a staff member.'); return; }
+        this.action = '/welfare/members/' + uid + '/enrol';
+      });
+    </script>
+    {% else %}
+    <p style="color:#888;">All eligible staff are already enrolled.</p>
+    {% endif %}
+  </div>
+</section>
+
+<!-- ===== PRIVILEGE MANAGEMENT ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Privilege Management</h2>
+    <p style="margin:.25rem 0 0;font-size:.85rem;color:#555;">Grant or revoke <code>welfare_chair</code> and <code>record_welfare</code> privileges.</p>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Name</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Role</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Current Privileges</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in staffWithPrivileges %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;">{{ s.full_name }}</td>
+          <td style="padding:.75rem 1rem;">{{ s.role | replace('_',' ') | capitalize }}</td>
+          <td style="padding:.75rem 1rem;">
+            {% if s.privileges %}
+              {% for p in s.privileges %}
+                <span class="badge badge-info" style="margin-right:.25rem;">{{ p.privilege }}</span>
+              {% endfor %}
+            {% else %}
+              <span style="color:#aaa;">None</span>
+            {% endif %}
+          </td>
+          <td style="padding:.75rem 1rem;">
+            {% set hasChair = false %}
+            {% set hasRecord = false %}
+            {% if s.privileges %}
+              {% for p in s.privileges %}
+                {% if p.privilege == 'welfare_chair' %}{% set hasChair = true %}{% endif %}
+                {% if p.privilege == 'record_welfare' %}{% set hasRecord = true %}{% endif %}
+              {% endfor %}
+            {% endif %}
+            <form method="POST" action="/welfare/members/{{ s.id }}/privilege" style="display:inline;">
+              <input type="hidden" name="privilege" value="welfare_chair">
+              <input type="hidden" name="action" value="{{ 'revoke' if hasChair else 'grant' }}">
+              <button type="submit" class="btn btn-sm {{ 'btn-secondary' if hasChair else 'btn-outline' }}" style="font-size:.8rem;">
+                {{ 'Revoke Chair' if hasChair else 'Grant Chair' }}
+              </button>
+            </form>
+            <form method="POST" action="/welfare/members/{{ s.id }}/privilege" style="display:inline;margin-left:.5rem;">
+              <input type="hidden" name="privilege" value="record_welfare">
+              <input type="hidden" name="action" value="{{ 'revoke' if hasRecord else 'grant' }}">
+              <button type="submit" class="btn btn-sm {{ 'btn-secondary' if hasRecord else 'btn-outline' }}" style="font-size:.8rem;">
+                {{ 'Revoke Recorder' if hasRecord else 'Grant Recorder' }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== PENDING APPLICATIONS ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Pending Applications</h2>
+    <a href="/welfare/approvals" class="btn btn-primary btn-sm">Go to Approvals Queue</a>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="data-table" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="background:#E8EEFB;">
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Member</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Type</th>
+          <th style="padding:.75rem 1rem;text-align:right;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Amount</th>
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Status</th>
+          <th style="padding:.75rem 1rem;text-align:center;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Approvals</th>
+          <th style="padding:.75rem 1rem;text-align:left;font-size:.8rem;text-transform:uppercase;color:#002EA8;">Applied</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in applications %}
+        <tr style="border-bottom:1px solid #eef0f5;">
+          <td style="padding:.75rem 1rem;">{{ a.member_name }}</td>
+          <td style="padding:.75rem 1rem;">{{ a.type | capitalize }}</td>
+          <td style="padding:.75rem 1rem;text-align:right;">{{ a.amount | currency }}</td>
+          <td style="padding:.75rem 1rem;text-align:center;">
+            <span class="badge badge-warning">{{ a.status | capitalize }}</span>
+          </td>
+          <td style="padding:.75rem 1rem;text-align:center;">{{ a.approval_count }}/2</td>
+          <td style="padding:.75rem 1rem;">{{ a.applied_at | date('short') }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="padding:1.5rem;text-align:center;color:#888;">No pending applications.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== SETTINGS QUICK-VIEW ===== -->
+<section class="card" style="margin-bottom:2rem;">
+  <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;padding:1rem;border-bottom:1px solid #dde3f0;">
+    <h2 class="text-title" style="margin:0;">Scheme Settings</h2>
+    <a href="/welfare/settings" class="btn btn-outline btn-sm">Edit Settings</a>
+  </div>
+  <div style="padding:1rem;">
+    <dl style="display:grid;grid-template-columns:auto 1fr;gap:.5rem 1.5rem;">
+      <dt style="font-weight:600;color:#333;">Max Advance (KES)</dt>
+      <dd style="margin:0;">{{ settings.max_advance_kes or '3,000' }}</dd>
+      <dt style="font-weight:600;color:#333;">Max Outstanding Advances</dt>
+      <dd style="margin:0;">{{ settings.max_advance_outstanding or '1' }}</dd>
+      <dt style="font-weight:600;color:#333;">Loan Interest Rate</dt>
+      <dd style="margin:0;">{{ (settings.loan_interest_rate | float * 100) ~ '%' if settings.loan_interest_rate else '<span style="color:#c00;">Not set — loans blocked</span>' | safe }}</dd>
+      <dt style="font-weight:600;color:#333;">Loan Term (months)</dt>
+      <dd style="margin:0;">{{ settings.loan_term_months or '12' }}</dd>
+      <dt style="font-weight:600;color:#333;">Max Loan % of Contributions</dt>
+      <dd style="margin:0;">{{ settings.loan_max_pct_contributions or '60' }}%</dd>
+    </dl>
+  </div>
+</section>
+{% endblock %}

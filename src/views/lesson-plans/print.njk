@@ -1,0 +1,119 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<style>
+  /* Scoped to the lesson-plan print document only. */
+  .lesson-plan-print { border: 2px solid var(--color-primary); padding: 14mm 12mm; }
+  .lesson-plan-print .print-header { text-align: center; border-bottom: 2px solid var(--color-primary); padding-bottom: 0.8rem; margin-bottom: 1rem; }
+  .lesson-plan-print .print-header img { display: block; margin: 0 auto 0.35rem; width: 64px; height: 64px; object-fit: contain; }
+  .lesson-plan-print .print-school { color: var(--color-primary); font-size: 1.5rem; font-weight: 800; letter-spacing: 0.03em; margin: 0; }
+  .lesson-plan-print .print-address { font-size: 0.85rem; color: #444; }
+  .lesson-plan-print .lp-motto { font-size: 0.85rem; font-style: italic; font-weight: 600; color: var(--color-primary); }
+  .lesson-plan-print .print-doc-title { color: var(--color-primary); font-size: 1.15rem; font-weight: 800; margin-top: 0.45rem; }
+  .lesson-plan-print .lp-subtitle { font-size: 0.9rem; font-weight: 600; }
+  .lesson-plan-print .lp-source { font-size: 0.8rem; margin-top: 0.2rem; }
+  .lesson-plan-print .lp-label { font-size: 0.7rem; text-transform: uppercase; color: #666; font-weight: 700; letter-spacing: 0.05em; }
+  .lesson-plan-print .lp-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 1rem; border: 1px solid #9AA3B2; }
+  .lesson-plan-print .lp-meta > div { padding: 0.45rem 0.55rem; border-right: 1px solid #9AA3B2; border-bottom: 1px solid #9AA3B2; }
+  .lesson-plan-print .lp-meta > div:nth-child(4n) { border-right: 0; }
+  .lesson-plan-print .lp-meta > div:nth-last-child(-n+4) { border-bottom: 0; }
+  @media screen and (max-width: 600px) {
+    .lesson-plan-print .lp-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lesson-plan-print .lp-meta > div:nth-child(4n) { border-right: 1px solid #9AA3B2; }
+    .lesson-plan-print .lp-meta > div:nth-child(2n) { border-right: 0; }
+    .lesson-plan-print .lp-meta > div:nth-last-child(-n+4) { border-bottom: 1px solid #9AA3B2; }
+    .lesson-plan-print .lp-meta > div:nth-last-child(-n+2) { border-bottom: 0; }
+    .lesson-plan-print .lp-meta strong { overflow-wrap: anywhere; }
+  }
+  @media screen and (max-width: 420px) {
+    .lesson-plan-print .lp-meta { grid-template-columns: 1fr; }
+    .lesson-plan-print .lp-meta > div:nth-child(n) { border-right: 0; border-bottom: 1px solid #9AA3B2; }
+    .lesson-plan-print .lp-meta > div:last-child { border-bottom: 0; }
+  }
+  .lesson-plan-print .lp-table th,
+  .lesson-plan-print .lp-table td { border: 1px solid #9AA3B2; padding: 0.45rem 0.55rem; font-size: 0.85rem; vertical-align: top; }
+  .lesson-plan-print .lp-table thead th { background: var(--color-primary); color: #fff; }
+  .lesson-plan-print .lp-table tbody th { background: #eaf0f7; color: var(--color-primary); }
+  .lesson-plan-print .lp-line { white-space: pre-wrap; line-height: 1.5; margin-bottom: 0.15rem; }
+  .lesson-plan-print .lp-muted { color: #777; }
+  .lesson-plan-print .signature-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; border-top: 2px solid var(--color-primary); padding-top: 0.9rem; }
+  .lesson-plan-print .signature-row p { margin: 0 0 0.35rem; }
+  @media print {
+    .lesson-plan-print { border: 0; padding: 0; }
+    .lesson-plan-print .lp-table thead { display: table-header-group; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="no-print" style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+  <a href="/lesson-plans/{{ plan.id }}" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Lesson Plan</a>
+  <div style="display: flex; gap: 0.5rem;">
+    <button type="button" data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print Lesson Plan</button>
+    <a href="/lesson-plans/{{ plan.id }}/download.docx" class="btn btn-outline" download>{{ icon('download', 'b-icon', 16) }} Download .docx</a>
+  </div>
+</div>
+
+{% set cl = content.curriculumLesson %}
+<div class="print-doc lesson-plan-print">
+  <!-- Official school document header -->
+  <div class="print-header">
+    <img src="{{ schoolCrest or '/static/img/logo.webp' }}" alt="Mary Royal School crest" width="64" height="64">
+    <div class="print-school">{{ (schoolName or 'Mary Royal School') | upper }}</div>
+    <div class="print-address">{{ schoolAddress or 'P.O. Box 2445, Obunga, Kisumu, Kenya' }} &bull; Tel: {{ schoolPhone or '0718216374' }}</div>
+    <div class="lp-motto">Motto: {{ schoolMotto or 'Hard Works Pays' }}</div>
+    <div class="print-doc-title">LESSON PLAN</div>
+    <div class="lp-subtitle">DAILY CBE LESSON PLAN</div>
+    <div class="lp-source">Source: {{ content.sourceDisplay or 'Approved curriculum template' }}</div>
+  </div>
+
+  <!-- Document control fields (same grid as the .docx download) -->
+  <div class="lp-meta">
+    <div><span class="lp-label">Class</span><br><strong>{{ plan.class_name or (content.header.className if content.header else '-') }} (Grade {{ plan.class_grade if plan.class_grade is defined else (content.header.grade if content.header else '-') }})</strong></div>
+    <div><span class="lp-label">Subject</span><br><strong>{{ plan.subject_name or (content.header.subject if content.header else '-') }}</strong></div>
+    <div><span class="lp-label">Teacher</span><br><strong>{{ plan.teacher_name or (content.header.teacher if content.header else '-') }}</strong></div>
+    <div><span class="lp-label">Date</span><br><strong>{{ plan.plan_date | date or (content.header.date if content.header else '-') }}</strong></div>
+    <div><span class="lp-label">Term / Year</span><br><strong>Term {{ term }} &middot; {{ year }}</strong></div>
+    <div><span class="lp-label">Duration</span><br><strong>{{ (content.header.durationMinutes if content.header else 40) or 40 }} minutes</strong></div>
+    <div><span class="lp-label">Strand</span><br><strong>{{ (cl.strand if cl else (content.header.strand if content.header else '-')) or '-' }}</strong></div>
+    <div><span class="lp-label">Sub-strand</span><br><strong>{{ (cl.sub_strand if cl else (plan.sub_strand_title or (content.header.subStrand if content.header else '-'))) or '-' }}</strong></div>
+  </div>
+
+  <!-- Plan contents: approved sections rendered as a clean official table -->
+  <table class="data-table stack-cards lp-table" style="width: 100%; border-collapse: collapse;">
+    <thead>
+      <tr>
+        <th style="width: 32%;">Section</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for section in sections.slice(2) %}
+      <tr style="page-break-inside: avoid;">
+        <th scope="row" style="text-align: left; vertical-align: top;">{{ section.heading }}</th>
+        <td style="vertical-align: top;">
+          {% if section.lines.length %}
+            {% for line in section.lines %}<div class="lp-line">{{ line }}</div>{% endfor %}
+          {% else %}
+            <div class="lp-muted">Not provided in the approved text.</div>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="signature-row">
+    <div>
+      <p><strong>Subject Teacher:</strong> _______________________</p>
+      <p>Date: _______________</p>
+    </div>
+    <div style="text-align: right;">
+      <p><strong>Academic Supervisor:</strong> _______________________</p>
+      <p>Stamp &amp; Date: _______________</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

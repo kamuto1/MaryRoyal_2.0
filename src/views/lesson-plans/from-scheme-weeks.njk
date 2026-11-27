@@ -1,0 +1,36 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/lesson-plans/from-scheme" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to approved schemes</a>
+    <h1>{{ scheme.subject_name }} — Grade {{ scheme.grade }}, Term {{ scheme.term }} {{ scheme.year }}</h1>
+    <p class="subtitle">Choose an approved week to start a lesson plan. The plan records its scheme source.</p>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Week</th><th>Learning outcomes</th><th>Taught</th><th class="num">Action</th></tr></thead>
+      <tbody>
+        {% for w in weeks %}
+        <tr>
+          <td><strong>Week {{ w.week_number }}</strong></td>
+          <td>{{ w.learning_outcomes or '—' }}</td>
+          <td>{% if w.taught_confirmed_at %}<span class="badge badge-success">Confirmed</span>{% else %}<span class="badge badge-warning">Not confirmed</span>{% endif %}</td>
+          <td>
+            <form method="POST" action="/lesson-plans/from-scheme/{{ w.id }}/new" class="inline-form">
+              <button type="submit" class="btn btn-primary btn-sm">Create lesson plan</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">This approved scheme has no weeks yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

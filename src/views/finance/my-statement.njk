@@ -1,0 +1,55 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>{{ title }}</h1>
+    <p class="subtitle">Fee balances and payments for {{ currentYear }}</p>
+  </div>
+</header>
+
+{% if learners and learners.length %}
+  {% for learner in learners %}
+  <section class="card mb-3" aria-labelledby="learner-{{ learner.id }}">
+    <div class="card-header">
+      <div>
+        <h2 id="learner-{{ learner.id }}">{{ learner.full_name }}</h2>
+        <p class="subtitle">Admission {{ learner.admission_no }} · {{ learner.class_name or 'Class not assigned' }}</p>
+      </div>
+      <div class="text-right">
+        <div class="stat-label">Outstanding balance</div>
+        <div class="stat-value">{{ learner.balance | currency }}</div>
+      </div>
+    </div>
+    <div class="table-container">
+      <table class="data-table">
+        <thead><tr><th>Payment date</th><th>Method</th><th>Reference</th><th>Receipt</th><th>Amount</th></tr></thead>
+        <tbody>
+          {% if learner.payments.length %}
+            {% for payment in learner.payments %}
+            <tr>
+              <td>{{ payment.payment_date | date('short') }}</td>
+              <td>{{ payment.method | capitalize }}</td>
+              <td>{{ payment.reference or '—' }}</td>
+              <td>{% if payment.receipt_no %}{{ payment.receipt_no }}{% else %}—{% endif %}</td>
+              <td>{{ payment.amount | currency }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="5">No payments recorded for this learner.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endfor %}
+{% else %}
+  <section class="card empty-state">
+    {{ icon('fees', 'b-icon', 28) }}
+    <h2>No linked learner account</h2>
+    <p>Ask the school office to link this account to the correct learner.</p>
+  </section>
+{% endif %}
+{% endblock %}

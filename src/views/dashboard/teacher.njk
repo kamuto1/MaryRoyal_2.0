@@ -1,0 +1,282 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Teacher Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--{{ user.role | replace('_', '-') }}">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">{{ 'Senior teacher workspace' if user.role == 'senior_teacher' else 'Teacher workspace' }} &middot; {{ year }}</p>
+      <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
+      <p class="dash-sub">
+        {% if user.role == 'senior_teacher' %}
+        Your teaching day, review queue and whole-school curriculum picture.
+        {% else %}
+        Your classes, registers and learning resources in one place.
+        {% endif %}
+      </p>
+    </div>
+    <div class="dash-actions">
+      <a href="/attendance" class="btn btn-primary">{{ icon('attendance', 'b-icon', 16) }} Take attendance</a>
+      {% if user.role == 'senior_teacher' %}<a href="/classes" class="btn btn-secondary">{{ icon('classes', 'b-icon', 16) }} Classes</a>{% endif %}
+    </div>
+  </header>
+
+  <section class="dash-section" aria-labelledby="teacher-tools-title">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title" id="teacher-tools-title">Workspace shortcuts</h2>
+        <p class="dash-section-note">The tools you use most, ready when you are.</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      <a href="/curriculum/assistant" class="dash-tile dash-tile--feature">
+        <span class="dash-tile-icon">{{ icon('sparkle', 'b-icon', 20) }}</span>
+        <span>
+          <span class="dash-tile-title">Curriculum assistant</span>
+          <span class="dash-tile-meta">Find approved guidance, outcomes and schemes</span>
+        </span>
+      </a>
+      <a href="/attendance" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon('attendance', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">Attendance</span>
+          <span class="dash-tile-meta">Take a class register</span>
+        </span>
+      </a>
+      <a href="/exams" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon('marks', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">Marks</span>
+          <span class="dash-tile-meta">Record exam scores</span>
+        </span>
+      </a>
+      <a href="/lesson-plans/create" class="dash-tile quick-action">
+        <span class="dash-tile-icon">{{ icon('lesson-plans', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">Lesson plan</span>
+          <span class="dash-tile-meta">Prepare today's lesson</span>
+        </span>
+      </a>
+      <a href="/schemes" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon('schemes', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">Schemes</span>
+          <span class="dash-tile-meta">Schemes of work</span>
+        </span>
+      </a>
+    </div>
+  </section>
+
+  {% if user.role == 'senior_teacher' and academicApprovals %}
+    {% set approvalTotal = academicApprovals.curriculumDesigns + academicApprovals.schemePdfs + academicApprovals.schemes + academicApprovals.recordsOfWork %}
+  <section class="dash-section" aria-labelledby="academic-approvals-title">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title" id="academic-approvals-title">Academic approvals</h2>
+        <p class="dash-section-note">Submissions waiting on your review</p>
+      </div>
+      <span class="badge {{ 'badge-warning' if approvalTotal > 0 else 'badge-success' }}">{{ approvalTotal }} waiting</span>
+    </div>
+    <div class="dash-card">
+      {% if approvalTotal > 0 %}
+      <ul class="dash-list">
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Curriculum designs</div>
+            <div class="dash-row-meta">{{ academicApprovals.curriculumDesigns }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/curriculum" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Schemes of work</div>
+            <div class="dash-row-meta">{{ academicApprovals.schemePdfs + academicApprovals.schemes }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/schemes" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Records of work</div>
+            <div class="dash-row-meta">{{ academicApprovals.recordsOfWork }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/lesson-plans" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+      </ul>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('success', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">All caught up</p>
+        <p class="dash-empty-copy">No academic submissions are awaiting your approval.</p>
+        <a href="/curriculum" class="btn btn-secondary">Open curriculum</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if user.role == 'senior_teacher' %}
+  <section class="dash-section" aria-label="Curriculum coverage">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Curriculum coverage</h2>
+        <p class="dash-section-note">How each subject is tracking against approved sub-strands</p>
+      </div>
+    </div>
+    {% include "dashboard/subject-progress.njk" %}
+  </section>
+  {% endif %}
+
+  <section class="dash-section" aria-label="Teaching day">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Today and this week</h2>
+        <p class="dash-section-note">Prepare, register and record in one pass</p>
+      </div>
+    </div>
+    <div class="dash-grid">
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('timetable', 'b-icon', 17) }} Today's classes</h2>
+            <p class="dash-card-sub">Your teaching slots for today</p>
+          </div>
+          <a href="/timetable" class="dash-card-link">Timetable {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if timetable and timetable.length > 0 %}
+        <ul class="dash-list">
+          {% for slot in timetable %}
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ slot.subject_name }}</div>
+              <div class="dash-row-meta">{{ slot.class_name }} &middot; {{ slot.start_time }}&ndash;{{ slot.end_time }}</div>
+            </div>
+            <div class="dash-row-side">
+              <a href="/lesson-plans/new?class_id={{ slot.class_id }}&subject_id={{ slot.subject_id }}" class="btn btn-sm btn-secondary">Plan</a>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('calendar', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">No classes scheduled</p>
+          <p class="dash-empty-copy">Your timetable has no slots for today.</p>
+          <a href="/timetable" class="btn btn-secondary">View timetable</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('attendance', 'b-icon', 17) }} Daily attendance</h2>
+            <p class="dash-card-sub">Registers for the classes you lead</p>
+          </div>
+          <a href="/attendance" class="dash-card-link">Registers {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if attendanceToTake and attendanceToTake.length > 0 %}
+        <ul class="dash-list">
+          {% for cls in attendanceToTake %}
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ cls.name }}</div>
+              <div class="dash-row-meta">
+                {% if cls.taken_today %}
+                <span class="text-success">{{ icon('success', 'b-icon', 12) }} Register taken today</span>
+                {% else %}
+                <span class="text-danger">{{ icon('clock', 'b-icon', 12) }} Awaiting register</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="dash-row-side">
+              <a href="/attendance/register?class_id={{ cls.id }}" class="btn btn-sm {{ 'btn-secondary' if cls.taken_today else 'btn-primary' }}">
+                {{ 'Review' if cls.taken_today else 'Take register' }}
+              </a>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('classes', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">No assigned classes</p>
+          <p class="dash-empty-copy">Ask an administrator to assign you to a class.</p>
+          <a href="/classes" class="btn btn-secondary">View classes</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('marks', 'b-icon', 17) }} Marks to enter</h2>
+            <p class="dash-card-sub">Active exams waiting for scores</p>
+          </div>
+          <a href="/exams" class="dash-card-link">All exams {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if marksToEnter and marksToEnter.length > 0 %}
+        <ul class="dash-list">
+          {% for m in marksToEnter %}
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ m.subject_name }} &middot; {{ m.class_name }}</div>
+              <div class="dash-row-meta">{{ m.exam_name }} &middot; {{ m.marks_entered }}/{{ m.total_learners }} recorded</div>
+              <div class="dash-progress mt-1">
+                {% set pct = (m.marks_entered / m.total_learners * 100) if m.total_learners else 0 %}
+                <div class="dash-progress-fill" style="width: {{ pct }}%"></div>
+              </div>
+            </div>
+            <div class="dash-row-side">
+              <a href="/exams/{{ m.exam_id }}/marks/{{ m.class_id }}/{{ m.subject_id }}" class="btn btn-sm btn-primary">Enter</a>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('success', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">Nothing to enter</p>
+          <p class="dash-empty-copy">No active exams are waiting for marks.</p>
+          <a href="/exams" class="btn btn-secondary">Open examinations</a>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-card-head">
+          <div>
+            <h2 class="dash-card-title">{{ icon('leave', 'b-icon', 17) }} My leave applications</h2>
+            <p class="dash-card-sub">Your recent requests and outcomes</p>
+          </div>
+          <a href="/leave" class="dash-card-link">Apply {{ icon('arrow-right', 'b-icon', 12) }}</a>
+        </div>
+        {% if leaveRequests and leaveRequests.length > 0 %}
+        <ul class="dash-list">
+          {% for req in leaveRequests %}
+          <li class="dash-row">
+            <div class="dash-row-main">
+              <div class="dash-row-title">{{ req.leave_type | capitalize }}</div>
+              <div class="dash-row-meta">{{ req.start_date | date('short') }} &ndash; {{ req.end_date | date('short') }}</div>
+            </div>
+            <div class="dash-row-side">
+              <span class="badge {{ 'badge-success' if req.status == 'approved' else ('badge-danger' if req.status == 'declined' else 'badge-warning') }}">{{ req.status }}</span>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('leave', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">No applications</p>
+          <p class="dash-empty-copy">Your leave history will appear here.</p>
+          <a href="/leave" class="btn btn-primary">Apply for leave</a>
+        </div>
+        {% endif %}
+      </section>
+
+    </div>
+  </section>
+</div>
+{% endblock %}

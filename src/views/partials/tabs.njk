@@ -1,0 +1,57 @@
+{# Four primary destinations for the mobile tab bar, per role. #}
+{% macro tab(href, iconName, label) %}
+{% set sec = href.replace('/', '').split('/')[0] if href else '' %}
+{% set unreadCount = notificationCounts[sec] if notificationCounts else 0 %}
+<a href="{{ href }}" class="{{ 'active' if currentPath == href or (currentPath and href != '/dashboard' and currentPath.startsWith(href + '/')) else '' }}">
+  {{ icon(iconName, 'b-icon', 20) }}
+  <span>{{ label }}</span>
+  {% if unreadCount and unreadCount > 0 %}<span class="tab-badge" aria-label="{{ unreadCount }} unread notifications">{{ unreadCount if unreadCount < 10 else '9+' }}</span>{% endif %}
+</a>
+{% endmacro %}
+
+{% if user.role == 'teacher' or user.role == 'senior_teacher' %}
+  {{ tab('/dashboard', 'home', 'Today') }}
+  {{ tab('/curriculum/assistant', 'search', 'Curriculum assistant') }}
+  {{ tab('/attendance', 'attendance', 'Attendance') }}
+  {{ tab('/exams/marks', 'marks', 'Marks') }}
+  {{ tab('/lesson-plans', 'lesson-plans', 'Plans') }}
+{% elif user.role == 'head_teacher' %}
+  {{ tab('/dashboard', 'home', 'Home') }}
+  {{ tab('/curriculum/dashboard', 'chart-line', 'Coverage') }}
+  {{ tab('/exams', 'exams', 'Exams') }}
+  {{ tab('/staff', 'staff', 'Staff') }}
+{% elif user.role == 'deputy' %}
+  {{ tab('/dashboard', 'home', 'Home') }}
+  {{ tab('/exams', 'exams', 'Exams') }}
+  {{ tab('/attendance/dashboard', 'attendance', 'Attendance') }}
+  {{ tab('/exams/results', 'results', 'Results') }}
+{% elif user.role == 'director' %}
+  {{ tab('/dashboard', 'home', 'Home') }}
+  {{ tab('/exams/results', 'results', 'Reports') }}
+  {{ tab('/staff', 'staff', 'Staff') }}
+  {{ tab('/finance', 'finance', 'Finance') }}
+{% elif user.role == 'secretary' %}
+  {{ tab('/dashboard', 'home', 'Home') }}
+  {{ tab('/learners', 'learners', 'Learners') }}
+  {{ tab('/finance', 'fees', 'Fees') }}
+  {{ tab('/learners/admissions', 'admissions', 'Admissions') }}
+{% elif user.role == 'accountant' %}
+  {{ tab('/dashboard', 'home', 'Home') }}
+  {{ tab('/finance', 'fees', 'Fees') }}
+  {{ tab('/payroll', 'payroll', 'Payroll') }}
+  {{ tab('/staff', 'staff', 'Staff') }}
+{% elif user.role == 'developer' %}
+  {{ tab('/dashboard', 'home', 'Home') }}
+  {{ tab('/curriculum', 'curriculum', 'Curriculum') }}
+  {{ tab('/dev', 'dev', 'Dev') }}
+{% elif user.role == 'learner' %}
+  {{ tab('/dashboard', 'home', 'Today') }}
+  {{ tab('/exams/my-results', 'results', 'Results') }}
+  {{ tab('/timetable', 'timetable', 'Timetable') }}
+  {{ tab('/learners/profile', 'user', 'Profile') }}
+{% elif user.role == 'parent' %}
+  {{ tab('/dashboard', 'home', 'Today') }}
+  {{ tab('/exams/my-results', 'results', 'Results') }}
+  {{ tab('/finance/my-statement', 'fees', 'Fees') }}
+  {{ tab('/complaints/new', 'mail', 'Contact') }}
+{% endif %}

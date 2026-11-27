@@ -1,0 +1,198 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Coverage dashboard - Mary Royal School{% endblock %}
+
+{% block content %}
+<main class="coverage-dashboard">
+<header class="page-header">
+  <div>
+    <h1>Curriculum coverage</h1>
+    <p class="subtitle">Live progress from active Curriculum Assistant lessons, alongside confirmed scheme-of-work weeks.</p>
+  </div>
+  <div class="page-actions">
+    <a href="/curriculum/assistant?term=1&week=1" class="btn btn-secondary">{{ icon('curriculum', 'b-icon', 15) }} Curriculum assistant</a>
+  </div>
+</header>
+
+<section class="stat-grid" aria-label="Curriculum totals">
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Assistant lessons taught</span><span class="stat-icon">{{ icon('book-read', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ totals.lessons_completed }} / {{ totals.lessons_total }}</div>
+    <div class="stat-meta">From active curriculum lessons</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Scheme weeks confirmed</span><span class="stat-icon">{{ icon('calendar-check', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ totals.weeks_confirmed }} / {{ totals.weeks_total }}</div>
+    <div class="stat-meta">Approved schemes of work</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Class subjects</span><span class="stat-icon">{{ icon('curriculum', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ totals.class_subjects }}</div>
+    <div class="stat-meta">Subjects assigned to classes</div>
+  </div>
+  <div class="stat">
+    <div class="stat-head"><span class="stat-label">Needs attention</span><span class="stat-icon {{ 'amber' if behindSchedule.length or totals.awaiting_approval else 'green' }}">{{ icon('warning', 'b-icon', 15) }}</span></div>
+    <div class="stat-value">{{ behindSchedule.length + totals.awaiting_approval }}</div>
+    <div class="stat-meta">Below 40% or awaiting approved lessons</div>
+  </div>
+</section>
+
+<p class="coverage-reference">Approved reference catalogue: <strong>{{ totals.total_items }}</strong> items, including {{ totals.total_strands }} strands and {{ totals.total_sub_strands }} sub-strands.</p>
+
+<section class="card card-flush">
+  <div class="card-header">
+    <div>
+      <h2>{{ icon('chart-line', 'b-icon', 17) }} Class and subject progress</h2>
+      <p class="coverage-section-note">Lesson counts follow the active lessons teachers see in Curriculum Assistant.</p>
+    </div>
+  </div>
+  {% if coverageGroups.length %}
+  <div class="coverage-grade-list">
+    {% for group in coverageGroups %}
+    <details class="coverage-grade">
+      <summary class="coverage-grade-summary">
+        <strong>{{ group.label }}</strong>
+        <span>{{ group.class_subjects }} class subjects</span>
+        <span>{{ group.confirmed_weeks }} / {{ group.total_weeks }} weeks · {{ group.completed_lessons }} / {{ group.total_lessons }} lessons</span>
+        <span class="badge {{ 'badge-success' if group.percentage >= 70 else ('badge-warning' if group.percentage < 40 else 'badge-info') }}">{{ group.percentage }}% overall</span>
+      </summary>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Subject</th>
+              <th class="num">Confirmed weeks</th>
+              <th class="num">Lessons taught</th>
+              <th>Progress</th>
+              <th>Last activity</th>
+              <th class="num">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for st in group.rows %}
+            <tr>
+              <td><strong>{{ st.class_name }}</strong></td>
+              <td>{{ st.subject_name }}</td>
+              <td class="num">{% if st.total_weeks %}{{ st.confirmed_weeks }} / {{ st.total_weeks }}{% else %}&mdash;{% endif %}</td>
+              <td class="num">{% if st.total_lessons %}{{ st.completed_lessons }} / {{ st.total_lessons }}{% else %}&mdash;{% endif %}</td>
+              <td>
+                {% if st.awaiting_approval %}
+                <span class="badge badge-warning">Awaiting approved lessons</span>
+                {% else %}
+                <div class="progress-row coverage-progress">
+                  <div class="progress">
+                    <div class="progress-bar {{ 'green' if st.percentage >= 70 else ('amber' if st.percentage < 40 else '') }}" style="width: {{ st.percentage }}%"></div>
+                  </div>
+                  <span class="progress-value">{{ st.percentage }}%</span>
+                </div>
+                <span class="coverage-progress-caption">{{ st.completed_lessons }} of {{ st.total_lessons }} lessons taught</span>
+                {% endif %}
+              </td>
+              <td class="nowrap">{% if st.last_update %}{{ st.last_update | date('short') }}{% else %}<span class="muted">No activity</span>{% endif %}</td>
+              <td>
+                <div class="table-actions">
+                  <a href="/curriculum/coverage/{{ st.class_id }}?subject_id={{ st.subject_id }}" class="btn btn-sm btn-secondary">Inspect</a>
+                  {% if group.grade != null %}
+                  <a href="/exams/grade/{{ group.grade }}" class="btn btn-sm btn-outline">View grade exams</a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">{{ icon('curriculum', 'b-icon', 28) }}<h3>No class-subjects recorded</h3><p>Add subjects to a class to see real curriculum coverage here.</p></div>
+  {% endif %}
+</section>
+
+<section class="card card-flush">
+  <div class="card-header">
+    <h2>{{ icon('clock', 'b-icon', 17) }} Behind schedule</h2>
+    <span class="badge {{ 'badge-warning' if behindSchedule.length else 'badge-success' }}">{{ behindSchedule.length }} class-subjects</span>
+  </div>
+  {% if behindSchedule.length > 0 %}
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Class</th>
+          <th>Subject</th>
+          <th class="num">Weeks</th>
+          <th class="num">Lessons</th>
+          <th>Progress</th>
+          <th class="num">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for st in behindSchedule %}
+        <tr>
+          <td><strong>{{ st.class_name }}</strong></td>
+          <td>{{ st.subject_name }}</td>
+          <td class="num">{{ st.confirmed_weeks }} / {{ st.total_weeks }}</td>
+          <td class="num">{{ st.completed_lessons }} / {{ st.total_lessons }}</td>
+          <td><span class="badge badge-warning">{{ st.percentage }}%</span></td>
+          <td>
+            <div class="table-actions">
+              <a href="/curriculum/coverage/{{ st.class_id }}?subject_id={{ st.subject_id }}" class="btn btn-sm btn-primary">Open</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    {{ icon('success', 'b-icon', 28) }}
+    <h3>All on track</h3>
+    <p>No released class-subject is below the 40% coverage threshold.</p>
+  </div>
+  {% endif %}
+</section>
+
+<section class="card card-flush">
+  <div class="card-header">
+    <h2>{{ icon('staff', 'b-icon', 17) }} Teacher progress</h2>
+  </div>
+  {% if teacherProgress.length %}
+  <div class="table-responsive">
+    <table>
+      <thead>
+        <tr>
+          <th>Teacher</th>
+          <th class="num">Weeks confirmed</th>
+          <th class="num">Lessons taught</th>
+          <th class="num">Sub-strands covered</th>
+          <th class="num">Schemes</th>
+          <th class="num">Lesson plans</th>
+          <th>Last activity</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tp in teacherProgress %}
+        <tr>
+          <td><strong>{{ tp.teacher_name }}</strong></td>
+          <td class="num">{{ tp.weeks_confirmed }}</td>
+          <td class="num">{{ tp.lessons_completed }}</td>
+          <td class="num">{{ tp.sub_strands_covered }}</td>
+          <td class="num">{{ tp.schemes_created }}</td>
+          <td class="num">{{ tp.lesson_plans_created }}</td>
+          <td class="nowrap">{% if tp.last_activity %}{{ tp.last_activity | date('short') }}{% else %}<span class="muted">No activity</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">{{ icon('staff', 'b-icon', 28) }}<p>No active teachers recorded.</p></div>
+  {% endif %}
+</section>
+<div class="coverage-footer-note">Progress updates when a teacher marks an active lesson complete in Curriculum Assistant.</div>
+</main>
+{% endblock %}

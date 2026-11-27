@@ -1,0 +1,110 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Learner Fee Balances - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between flex-wrap gap-2" style="margin-bottom: 20px;">
+  <div>
+    <h1>Learner Fee Balances</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Academic Year {{ currentYear }} outstanding fee status per learner</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="/finance" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Overview</a>
+    <a href="/finance/payments/record" class="btn btn-primary">{{ icon('plus', 'b-icon', 15) }} Record Payment</a>
+  </div>
+</div>
+
+<!-- Filters and Search -->
+<div class="card" style="margin-bottom: 20px;">
+  <form method="GET" action="/finance/balances" class="grid grid-4" style="align-items: flex-end;">
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="search-input">Search Learner</label>
+      <input type="text" name="q" id="search-input" value="{{ search }}" class="form-control" placeholder="Name or Adm No..." />
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="class-filter">Filter by Class</label>
+      <select name="class_id" id="class-filter" class="form-control">
+        <option value="">All Classes</option>
+        {% for c in classes %}
+        <option value="{{ c.id }}" {% if selectedClass == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="sort-select">Sort By</label>
+      <select name="sort" id="sort-select" class="form-control">
+        <option value="balance_desc" {% if currentSort == 'balance_desc' %}selected{% endif %}>Highest Balance First</option>
+        <option value="balance_asc" {% if currentSort == 'balance_asc' %}selected{% endif %}>Lowest Balance First</option>
+        <option value="name_asc" {% if currentSort == 'name_asc' %}selected{% endif %}>Learner Name (A-Z)</option>
+        <option value="adm_asc" {% if currentSort == 'adm_asc' %}selected{% endif %}>Admission No (Asc)</option>
+        <option value="class_asc" {% if currentSort == 'class_asc' %}selected{% endif %}>Class &amp; Name</option>
+      </select>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <button type="submit" class="btn btn-primary btn-block">Apply Filters</button>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="flex-between" style="margin-bottom: 12px;">
+    <div class="card-title" style="margin-bottom: 0;">Learner Records ({{ totalItems }})</div>
+  </div>
+
+  <div class="table-responsive">
+    <table id="balancesTable">
+      <thead>
+        <tr>
+          <th>Admission No</th>
+          <th>Learner Full Name</th>
+          <th>Class</th>
+          <th>Amount Paid</th>
+          <th>Outstanding Balance</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in learners %}
+        <tr>
+          <td><strong>{{ l.admission_no }}</strong></td>
+          <td><strong>{{ l.full_name }}</strong></td>
+          <td>{{ l.class_name or 'Unassigned' }}</td>
+          <td style="color: var(--success); font-weight: 600;">{{ l.total_paid | currency }}</td>
+          <td style="font-weight: 700; color: {% if l.balance > 0 %}var(--danger){% else %}var(--success){% endif %};">
+            {{ l.balance | currency }}
+          </td>
+          <td>
+            {% if l.balance == 0 and l.total_fee > 0 %}
+              <span class="badge badge-success">Cleared</span>
+            {% elif l.balance > 0 and l.total_paid > 0 %}
+              <span class="badge badge-warning">Partial</span>
+            {% elif l.balance > 0 and l.total_paid == 0 %}
+              <span class="badge badge-danger">Unpaid</span>
+            {% else %}
+              <span class="badge badge-info">No Fees</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="/finance/payments/record?learner_id={{ l.id }}" class="btn btn-primary btn-sm" title="Record Payment for {{ l.full_name }}">
+              {{ icon('fees', 'b-icon', 13) }} Pay
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">
+            No learners found matching the search criteria.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "partials/pagination.njk" %}
+</div>
+{% endblock %}

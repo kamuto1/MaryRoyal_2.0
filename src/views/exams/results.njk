@@ -1,0 +1,73 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    {% if user.role in ['director', 'head_teacher', 'deputy', 'senior_teacher'] %}
+    <a href="/exams/{{ exam.id }}/overview" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Whole-school exam overview</a>
+    {% else %}
+    <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Exams</a>
+    {% endif %}
+    <h1>Results Sheet: {{ exam.name }}</h1>
+    <p class="subtitle">{{ targetClass.name }} &bull; Class Mean Score: <strong>{{ classMean }}</strong> &bull; Total Learners: {{ totalLearners }}</p>
+  </div>
+  <div class="btn-group">
+    <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print Results Sheet</button>
+    <button type="button" data-print class="btn btn-secondary">{{ icon('file-copy', 'b-icon', 15) }} Print bulk report cards</button>
+  </div>
+</div>
+
+<div class="table-container">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Adm No</th>
+        <th>Learner Name</th>
+        {% for s in subjects %}
+          <th style="text-align: center;">{{ s.code or s.name | truncate(10) }}</th>
+        {% endfor %}
+        <th style="text-align: center;">Total</th>
+        <th style="text-align: center;">Average</th>
+        <th style="text-align: center;">Grade</th>
+        <th style="text-align: center;">Report Card</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for lr in learnerResults %}
+        <tr>
+          <td><strong>{{ lr.admission_no }}</strong></td>
+          <td><a href="/learners/{{ lr.id }}">{{ lr.full_name }}</a></td>
+          {% for s in subjects %}
+            {% set score = lr.scores[s.id] %}
+            <td style="text-align: center;">
+              {% if score is defined and score is not none %}
+                <strong>{{ score }}</strong>
+                {% if lr.subjectGrades and lr.subjectGrades[s.id] %}<div class="text-caption">{{ lr.subjectGrades[s.id] }}</div>{% endif %}
+              {% else %}
+                <span style="color: #ccc;">-</span>
+              {% endif %}
+            </td>
+          {% endfor %}
+          <td style="text-align: center; font-weight: bold; color: var(--color-primary);">{{ lr.total }}</td>
+          <td style="text-align: center; font-weight: bold;">{{ lr.average }}</td>
+          <td style="text-align: center;"><span class="badge badge-info">{{ lr.grade }}</span></td>
+          <td style="text-align: center;">
+            <a href="/exams/{{ exam.id }}/report-card/{{ lr.id }}" class="btn btn-sm btn-outline" style="min-height: 28px; padding: 0.15rem 0.5rem;" target="_blank">Card</a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr style="background-color: #f0f4fc; font-weight: bold;">
+        <td colspan="2">Subject Averages</td>
+        {% for s in subjects %}
+          <td style="text-align: center;">{{ subjectStats[s.id].average or '-' }}</td>
+        {% endfor %}
+        <td colspan="4" style="text-align: center;">Class Mean: {{ classMean }}</td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,94 @@
+{
+  "pdf": "GRADE 8 CREATIVE ARTS _ SPORTS.pdf",
+  "pdf_pages": 59,
+  "note": "Expected values from the local PDF with the defects in docs/CURRICULUM_RECHECK.md; this design is flagged for review.",
+  "expected_strands": 3,
+  "expected_sub_strands": 8,
+  "expected_lessons": 114,
+  "expected_outcomes": 39,
+  "known_defects": [
+    "strand_order_2_1_3",
+    "strand_2_title_contains_sub_strand_2.1",
+    "strand_1_has_no_sub_strands",
+    "sub_strand_numbers_2.1_and_2.3_missing",
+    "appendix_2_not_found"
+  ],
+  "strands": [
+    {
+      "number": "2.0",
+      "title": "Creating and Performing in Creative Arts and Sports 2.1. Composing rhythm",
+      "page_no": 9,
+      "sub_strands": [
+        {
+          "number": "2.2",
+          "title": "Athletics",
+          "page_no": 21,
+          "lessons": 12,
+          "outcomes": 4
+        },
+        {
+          "number": "2.4",
+          "title": "Netball",
+          "page_no": 27,
+          "lessons": 10,
+          "outcomes": 5
+        },
+        {
+          "number": "2.5",
+          "title": "Descant recorder or any other Western instrument",
+          "page_no": 29,
+          "lessons": 14,
+          "outcomes": 5
+        },
+        {
+          "number": "2.6",
+          "title": "Volleyball",
+          "page_no": 33,
+          "lessons": 10,
+          "outcomes": 5
+        },
+        {
+          "number": "2.7",
+          "title": "Play",
+          "page_no": 35,
+          "lessons": 20,
+          "outcomes": 5
+        },
+        {
+          "number": "2.8",
+          "title": "Swimming",
+          "page_no": 38,
+          "lessons": 15,
+          "outcomes": 5
+        },
+        {
+          "number": "2.9",
+          "title": "Kenyan Folk Dance",
+          "page_no": 40,
+          "lessons": 15,
+          "outcomes": 5
+        }
+      ]
+    },
+    {
+      "number": "1.0",
+      "title": "FOUNDATIONS OF CREATIVE ARTS: INTRODUCTION TO CREATIVE ARTS AND SPORTS",
+      "page_no": 10,
+      "sub_strands": []
+    },
+    {
+      "number": "3.0",
+      "title": "APPRECIATION IN CREATIVE ARTS AND SPORTS: ANALYSIS OF CREATIVE ARTS AND SPORTS",
+      "page_no": 46,
+      "sub_strands": [
+        {
+          "number": "3.1",
+          "title": "Analysis of Creative Arts and Sports",
+          "page_no": 46,
+          "lessons": 18,
+          "outcomes": 5
+        }
+      ]
+    }
+  ]
+}

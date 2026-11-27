@@ -1,0 +1,329 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block head %}
+<style>
+  .timetable-table {
+    width: 100%;
+    min-width: 720px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .timetable-table th, .timetable-table td {
+    border: 1px solid var(--border-color);
+    padding: 8px 8px;
+    vertical-align: top;
+    text-align: center;
+  }
+  .timetable-table th {
+    background-color: var(--card-bg);
+    color: var(--royal-blue);
+    font-weight: 700;
+    white-space: normal;
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .timetable-slot {
+    background: #FFFFFF;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 6px;
+    min-height: 52px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .timetable-slot:hover {
+    border-color: var(--royal-blue);
+    background: #F0F4FC;
+  }
+  .timetable-slot .slot-subject {
+    font-weight: 700;
+    color: var(--royal-blue);
+  }
+  .timetable-slot .slot-time {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .timetable-slot .slot-teacher {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .timetable-add {
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    min-height: 34px; padding: 0 8px; border-radius: 6px;
+    border: 1px dashed var(--border-color); background: transparent;
+    color: var(--text-muted); font-size: 11px; font-weight: 600;
+    cursor: pointer; width: 100%;
+  }
+  .timetable-add:hover { border-color: var(--royal-blue); color: var(--royal-blue); background: #F0F4FC; }
+  .timetable-empty { color: var(--text-muted); font-size: 12px; }
+  .timetable-section-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; padding: 12px; }
+  .timetable-section-nav .btn span { opacity: .8; }
+  .break-column {
+    background-color: #F8F9FA;
+    color: #667085;
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 600;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-orientation: mixed;
+    letter-spacing: 1px;
+    width: 30px;
+  }
+  .timetable-print-header { display: none; }
+  @media print {
+    .class-selector-card, .timetable-section-nav, .timetable-header, .btn, .no-print { display: none !important; }
+    .timetable-print-header {
+      display: grid; grid-template-columns: 64px minmax(0, 1fr) 160px; align-items: center;
+      gap: 12px; margin-bottom: 14px; padding-bottom: 10px;
+      border-bottom: 2px solid #002EA8; color: #111; text-align: center;
+    }
+    .timetable-print-header img { width: 60px; height: 60px; object-fit: contain; }
+    .timetable-print-header h2 { margin: 0; color: #111; font-size: 18pt; }
+    .timetable-print-header p { margin: 3px 0 0; font-size: 10pt; }
+    .timetable-print-header > strong { font-size: 11pt; }
+    .timetable-header { margin-bottom: 12px; }
+    .timetable-header h1 { font-size: 16pt; }
+    .timetable-table { font-size: 10pt; min-width: 0; table-layout: fixed; }
+    .timetable-table th { color: #000; border-color: #666; }
+    .timetable-table .timetable-add { display: none; }
+    .table-responsive { overflow: visible !important; border: 0; }
+    .break-column { writing-mode: horizontal-tb; transform: none; width: auto; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<header class="timetable-print-header">
+  <img src="/img/logo.png" alt="Mary Royal School crest">
+  <div>
+    <h2>MARY ROYAL SCHOOL</h2>
+    <p>P.O. Box 7774-40100 Kisumu</p>
+    <p>{{ sectionLabel or 'School' }} · {{ cls.name }} · Class Teacher: {{ cls.class_teacher_name or 'Unassigned' }}</p>
+  </div>
+  <strong>WEEKLY TIMETABLE</strong>
+</header>
+
+<div class="timetable-header">
+  <div>
+    <div class="back-link-box"><a href="/classes" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Classes</a></div>
+    <h1>{{ cls.name }} - Weekly Timetable</h1>
+    {% if sectionLabel %}<p class="subtitle">{{ sectionLabel }} timetable</p>{% endif %}
+    <p style="color: var(--text-muted); margin-bottom: 0;">
+      Class Teacher: <strong>{{ cls.class_teacher_name or 'Unassigned' }}</strong> &bull; Mon &ndash; Fri Lesson Schedule
+    </p>
+    {% if canManage %}
+    <p class="form-hint">Select a lesson to edit its start and end times, subject or teacher.</p>
+    {% endif %}
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    <a href="/timetable/{{ cls.id }}/pdf" class="btn btn-primary">Download PDF</a>
+    <button type="button" data-print class="btn btn-secondary">{{ icon('printer', 'b-icon', 15) }} Print Timetable</button>
+    {% if canManage %}
+    <form method="POST" action="/timetable/{{ cls.id }}/auto-generate" style="display:inline;">
+      <button type="submit" class="btn btn-secondary" title="Built locally by the school timetable rules — no external AI service">{{ icon('sparkles', 'b-icon', 15) }} Generate timetable</button>
+    </form>
+    <button type="button" class="btn btn-primary" data-slot="||{{ periods[0].start }}|{{ periods[0].end }}||">{{ icon('plus', 'b-icon', 15) }} Add Slot</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if sectionOptions and sectionOptions.length %}
+<nav class="card timetable-section-nav" aria-label="School timetable sections">
+  {% for item in sectionOptions %}
+  <a href="/timetable/{{ item.classId }}" class="btn btn-sm {% if item.active %}btn-primary{% else %}btn-secondary{% endif %}"
+     {% if item.active %}aria-current="page"{% endif %}>
+    {{ item.label }} <span>({{ item.classCount }})</span>
+  </a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<!-- Class Switcher Tab Bar -->
+<div class="card class-selector-card" style="margin-bottom: 20px; padding: 12px;">
+  <div class="flex gap-2 flex-wrap" style="align-items: center;">
+    <span style="font-weight: 600; font-size: 14px; margin-right: 8px;">Select Class:</span>
+    {% for c in classes %}
+    <a href="/timetable/{{ c.id }}" class="btn btn-sm {% if c.id == cls.id %}btn-primary{% else %}btn-secondary{% endif %}">
+      {{ c.name }}
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Timetable Grid -->
+<div class="table-responsive" style="background: white;">
+  <table class="timetable-table">
+    <thead>
+      <tr>
+        <th style="width: 92px;">Day / Time</th>
+        {% for p in periods %}
+        {% if p.isBreak %}
+        <th style="width: 30px; font-size: 10px;">{{ p.label }}</th>
+        {% else %}
+        <th>
+          <div style="font-weight: bold;">{{ p.label }}</div>
+          <div style="font-size: 11px; font-weight: normal; color: var(--text-muted);">{{ p.start }} - {{ p.end }}</div>
+        </th>
+        {% endif %}
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in days %}
+      <tr>
+        <th style="background-color: var(--card-bg); font-weight: 700;">{{ d.name }}</th>
+        {% for p in periods %}
+          {% if p.isBreak %}
+          <td class="break-column">{{ p.label }}</td>
+          {% else %}
+          <td>
+            {% set slot = grid[d.id][p.start] %}
+            {% if slot %}
+            <div class="timetable-slot" {% if canManage %}data-slot="{{ slot.id }}|{{ d.id }}|{{ slot.start_label }}|{{ slot.end_label }}|{{ slot.subject_id }}|{{ slot.teacher_id }}" role="button" tabindex="0" aria-label="Edit {{ slot.subject_name }} on {{ d.name }}, {{ slot.start_label }} to {{ slot.end_label }}"{% endif %}>
+              <div class="slot-subject">{{ slot.subject_name }}</div>
+              <div class="slot-time">{{ slot.start_label }} - {{ slot.end_label }}</div>
+              <div class="slot-teacher">{{ slot.teacher_name or 'No Teacher' }}</div>
+            </div>
+            {% else %}
+              {% if canManage %}
+              <button type="button" class="timetable-add" data-slot="|{{ d.id }}|{{ p.start }}|{{ p.end }}||">
+                {{ icon('plus', 'b-icon', 12) }} Add
+              </button>
+              {% else %}
+              <span class="timetable-empty">&ndash;</span>
+              {% endif %}
+            {% endif %}
+          </td>
+          {% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Slot Edit Modal -->
+{% if canManage %}
+<div id="slotModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; border-radius: var(--radius); padding: 24px; max-width: 450px; width: 90%;">
+    <h3 id="slotModalTitle" style="margin-bottom: 16px;">Configure Timetable Slot</h3>
+    <form method="POST" action="/timetable/{{ cls.id }}">
+      <input type="hidden" name="slot_id" id="modal_slot_id" value="">
+
+      <div class="form-group">
+        <label class="form-label" for="modal_day">Day of Week <span style="color: var(--danger);">*</span></label>
+        <select id="modal_day" name="day_of_week" class="form-control" required>
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+        </select>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label" for="modal_start">Start Time <span style="color: var(--danger);">*</span></label>
+          <input type="time" id="modal_start" name="start_time" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="modal_end">End Time <span style="color: var(--danger);">*</span></label>
+          <input type="time" id="modal_end" name="end_time" class="form-control" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="modal_subject">Subject <span style="color: var(--danger);">*</span></label>
+        <select id="modal_subject" name="subject_id" class="form-control" required>
+          <option value="">-- Select Subject --</option>
+          {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="modal_teacher">Teacher</label>
+        <select id="modal_teacher" name="teacher_id" class="form-control">
+          <option value="">-- None / Default --</option>
+          {% for t in teachers %}
+          <option value="{{ t.id }}">{{ t.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="flex-between" style="margin-top: 24px;">
+        <button type="submit" name="action" value="delete" id="deleteSlotBtn" class="btn btn-danger" style="display: none;" data-confirm="Remove this timetable slot?">
+          Delete Slot
+        </button>
+        <div class="flex gap-2" style="margin-left: auto;">
+          <button type="button" class="btn btn-secondary" data-close-modal="slotModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Slot</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openSlotModal(slotId, day, start, end, subjectId, teacherId) {
+    document.getElementById('modal_slot_id').value = slotId || '';
+    if (day) document.getElementById('modal_day').value = day;
+    if (start) document.getElementById('modal_start').value = start.substring(0, 5);
+    if (end) document.getElementById('modal_end').value = end.substring(0, 5);
+    document.getElementById('modal_subject').value = subjectId || '';
+    document.getElementById('modal_teacher').value = teacherId || '';
+
+    const delBtn = document.getElementById('deleteSlotBtn');
+    const title = document.getElementById('slotModalTitle');
+    if (slotId) {
+      if (delBtn) delBtn.style.display = 'inline-flex';
+      if (title) title.innerText = 'Edit Timetable Slot';
+    } else {
+      if (delBtn) delBtn.style.display = 'none';
+      if (title) title.innerText = 'Add Timetable Slot';
+    }
+
+    document.getElementById('slotModal').style.display = 'flex';
+  }
+
+  // Inline onclick handlers are blocked by the CSP (script-src-attr 'none').
+  // Wire slot openers and modal dismissal from this page-level script.
+  document.querySelectorAll('[data-slot]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var parts = el.getAttribute('data-slot').split('|');
+      openSlotModal(parts[0] || '', parts[1] || '', parts[2] || '', parts[3] || '', parts[4] || '', parts[5] || '');
+    });
+    el.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      el.click();
+    });
+  });
+  document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var modal = document.getElementById(btn.getAttribute('data-close-modal'));
+      if (modal) modal.style.display = 'none';
+    });
+  });
+  var deleteBtn = document.getElementById('deleteSlotBtn');
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', function (event) {
+      if (!window.confirm('Remove this timetable slot?')) event.preventDefault();
+    });
+  }
+</script>
+{% endblock %}

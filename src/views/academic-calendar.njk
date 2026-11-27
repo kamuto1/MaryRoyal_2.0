@@ -1,0 +1,171 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<header class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Academic calendar &amp; progression</h1>
+    <p class="subtitle">Set the school's real term dates. The system tracks term changes and can progress learners after Term 3.</p>
+  </div>
+</header>
+
+<section class="card academic-calendar-status" aria-label="Current academic period">
+  {% if currentTerm %}
+    <h2>Term {{ currentTerm.term }} is in session</h2>
+    <p>{{ currentTerm.starts_on | date('short') }} to {{ currentTerm.ends_on | date('short') }} · Academic year {{ currentTerm.school_year }}</p>
+  {% elif nextTerm %}
+    <h2>No term is currently in session</h2>
+    <p>The next scheduled term is Term {{ nextTerm.term }} of {{ nextTerm.school_year }}, starting {{ nextTerm.starts_on | date('long') }}.</p>
+  {% else %}
+    <h2>Term dates are not configured</h2>
+    <p>Enter the school's confirmed term dates below so the system can track the academic period.</p>
+  {% endif %}
+  <p class="muted">School date: {{ today | date('long') }} · Academic year default: {{ currentSchoolYear }}</p>
+</section>
+
+{% if formError %}
+<div class="alert alert-danger" role="alert">{{ formError }}</div>
+{% endif %}
+
+{% if canEdit %}
+<section class="card">
+  <div class="card-header">
+    <h2>Set term dates</h2>
+    <span class="badge badge-info">Director or Head Teacher</span>
+  </div>
+  <p class="muted">Use the dates confirmed by school leadership. Term dates must be sequential and cannot overlap.</p>
+  <form method="POST" action="/academic-calendar">
+    <div class="form-group academic-calendar-year">
+      <label for="school-year">Academic year</label>
+      <input id="school-year" name="school_year" class="form-control" type="number"
+             min="2020" max="2100" step="1" value="{{ schoolYear }}" required>
+    </div>
+    <div class="academic-term-grid">
+      {% for term in terms %}
+      <fieldset class="academic-term-fieldset">
+        <legend>Term {{ term.term }}</legend>
+        <div class="form-group">
+          <label for="term{{ term.term }}-start">Start date</label>
+          <input id="term{{ term.term }}-start" name="term{{ term.term }}_start"
+                 class="form-control" type="date" value="{{ term.starts_on }}" required>
+        </div>
+        <div class="form-group">
+          <label for="term{{ term.term }}-end">End date</label>
+          <input id="term{{ term.term }}-end" name="term{{ term.term }}_end"
+                 class="form-control" type="date" value="{{ term.ends_on }}" required>
+        </div>
+      </fieldset>
+      {% endfor %}
+    </div>
+
+    <div class="form-group academic-auto-promotion">
+      <input id="auto-promote" name="auto_promote" type="checkbox" value="on"
+             {% if autoPromoteValue %}checked{% endif %}
+             aria-describedby="auto-promote-help">
+      <label for="auto-promote">Automatically progress learners after Term 3 ends</label>
+      <small id="auto-promote-help" class="muted">
+        When enabled, matching learners move to their next existing class; Grade 9 learners are marked graduated.
+        Learners without a safe class match are held for school placement review. This cannot be enabled after the
+        configured Term 3 end date.
+      </small>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save academic calendar</button>
+  </form>
+</section>
+{% else %}
+<section class="card">
+  <h2>Term date editing is restricted</h2>
+  <p class="muted">Only the Director and Head Teacher can change term dates or automatic promotion settings.</p>
+</section>
+{% endif %}
+
+{% if configuredTerms.length %}
+<section class="card">
+  <h2>Configured terms for {{ schoolYear }}</h2>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Term</th><th>Starts</th><th>Ends</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for term in configuredTerms %}
+        <tr>
+          <td>Term {{ term.term }}</td>
+          <td>{{ term.starts_on | date('short') }}</td>
+          <td>{{ term.ends_on | date('short') }}</td>
+          <td>
+            {% if today < term.starts_on %}<span class="badge badge-info">Scheduled</span>
+            {% elif today > term.ends_on %}<span class="badge badge-neutral">Completed</span>
+            {% else %}<span class="badge badge-primary">In session</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if yearRow and yearRow.auto_promote %}
+<section class="card">
+  <div class="card-header">
+    <h2>Automatic learner progression</h2>
+    {% if yearRow.promotion_processed_at %}
+      <span class="badge badge-primary">Processed {{ yearRow.promotion_processed_at | date('short') }}</span>
+    {% else %}
+      <span class="badge badge-info">Scheduled after Term 3</span>
+    {% endif %}
+  </div>
+  {% if yearRow.promotion_processed_at %}
+  <div class="academic-promotion-counts">
+    <span><strong>{{ yearRow.promotion_promoted_count }}</strong> promoted</span>
+    <span><strong>{{ yearRow.promotion_graduated_count }}</strong> graduated</span>
+    <span><strong>{{ yearRow.promotion_needs_placement_count }}</strong> need placement</span>
+  </div>
+  {% else %}
+  <p class="muted">Learner placement will run once the configured Term 3 end date has passed. Processing is idempotent and recorded for this academic year.</p>
+  {% endif %}
+
+  {% if promotionRecords.length %}
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Learner</th><th>From</th><th>Next class</th><th>Outcome</th><th>Placement review</th></tr></thead>
+      <tbody>
+      {% for record in promotionRecords %}
+        <tr>
+          <td>{{ record.full_name }} <span class="muted">({{ record.admission_no }})</span></td>
+          <td>{{ record.from_class_name or 'No class' }}</td>
+          <td>{{ record.to_class_name or ('Grade ' ~ record.to_grade if record.to_grade else '—') }}</td>
+          <td><span class="badge {% if record.outcome == 'needs_placement' %}badge-warning{% else %}badge-primary{% endif %}">{{ record.outcome | replace('_', ' ') | capitalize }}</span></td>
+          <td>
+            {% if record.outcome == 'needs_placement' %}
+              {% if canEdit and placementOptions[record.id].length %}
+              <form method="POST" action="/academic-calendar/placements/{{ record.id }}" class="academic-placement-form">
+                <label class="sr-only" for="placement-{{ record.id }}">Next class for {{ record.full_name }}</label>
+                <select id="placement-{{ record.id }}" name="class_id" class="form-control" required>
+                  <option value="">Choose class</option>
+                  {% for klass in placementOptions[record.id] %}
+                  <option value="{{ klass.id }}">{{ klass.name }}{% if klass.stream %} · {{ klass.stream }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Place learner</button>
+              </form>
+              {% else %}
+                <span class="muted">{{ record.detail or 'No matching target class. Create or correct the class first.' }}</span>
+              {% endif %}
+            {% elif record.resolved_at %}
+              <span class="muted">Placed by leadership</span>
+            {% else %}
+              <span class="muted">{{ record.detail or 'No review needed' }}</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

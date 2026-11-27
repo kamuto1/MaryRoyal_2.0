@@ -1,0 +1,114 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Classes Management - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h1>Classes &amp; Streams</h1>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Overview of all school classes, assigned class teachers, and enrollment.</p>
+  </div>
+  <div class="flex gap-2">
+    {% if user.role in ['secretary','head_teacher','director','developer'] %}<a href="/attendance/daily-register/download?format=print" class="btn btn-secondary" target="_blank">{{ icon('clipboard', 'b-icon', 14) }} Download Daily Attendance Register</a>{% endif %}
+    {% if canManage %}
+    <button type="button" class="btn btn-primary" data-open-modal="createClassModal">+ Create Class</button>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Class Cards Grid -->
+<div class="grid grid-3" style="margin-bottom: 24px;">
+  {% for c in classes %}
+  <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+    <div>
+      <div class="flex-between" style="margin-bottom: 8px;">
+        <h3 class="card-title" style="margin-bottom: 0;">{{ c.name }}</h3>
+        <span class="badge badge-info">Grade {{ c.grade }}</span>
+      </div>
+      <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">
+        Class Teacher: <strong>{{ c.class_teacher_name or 'Unassigned' }}</strong>
+      </p>
+      <div class="flex gap-4" style="font-size: 14px; margin-bottom: 16px;">
+        <div style="display: flex; align-items: center; gap: 4px;">{{ icon('learners', 'b-icon', 15) }} <strong>{{ c.learner_count }}</strong> Learners</div>
+        <div style="display: flex; align-items: center; gap: 4px;">{{ icon('book', 'b-icon', 15) }} <strong>{{ c.subject_count }}</strong> Subjects</div>
+      </div>
+    </div>
+    <div class="class-card-actions" style="border-top: 1px solid var(--border-color); padding-top: 12px;">
+      <a href="/classes/{{ c.id }}" class="btn btn-primary btn-sm">View Class</a>
+      {% if c.can_mark %}<a href="/attendance/{{ c.id }}" class="btn btn-secondary btn-sm" title="Register">{{ icon('clipboard', 'b-icon', 13) }} Register</a>{% endif %}
+      <a href="/timetable/{{ c.id }}" class="btn btn-secondary btn-sm" title="Timetable">{{ icon('clock', 'b-icon', 13) }} Timetable</a>
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+    <p style="color: var(--text-muted);">No classes configured yet.</p>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Quick Link to Subjects -->
+<div class="card flex-between" style="align-items: center; flex-wrap: wrap; gap: 12px;">
+  <div>
+    <h3 class="card-title" style="margin-bottom: 4px;">Subjects Curriculum Catalog</h3>
+    <p style="color: var(--text-muted); margin-bottom: 0; font-size: 14px;">Manage standard subjects taught at Mary Royal School.</p>
+  </div>
+  <a href="/classes/subjects" class="btn btn-secondary">View All Subjects {{ icon('arrow-right', 'b-icon', 13) }}</a>
+</div>
+
+<!-- Create Class Modal -->
+{% if canManage %}
+<div id="createClassModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; border-radius: var(--radius); padding: 24px; max-width: 450px; width: 90%;">
+    <h3 style="margin-bottom: 16px;">Create New Class</h3>
+    <form method="POST" action="/classes">
+      <div class="form-group">
+        <label class="form-label" for="name">Class Name <span style="color: var(--danger);">*</span></label>
+        <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Grade 4 North" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="grade">Grade Level <span style="color: var(--danger);">*</span></label>
+        <input type="number" min="0" max="9" id="grade" name="grade" class="form-control" placeholder="e.g. 4 (PP1 = 0)" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="stream">Stream (Optional)</label>
+        <input type="text" id="stream" name="stream" class="form-control" placeholder="e.g. North, Blue, East">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="class_teacher_id">Assign Class Teacher</label>
+        <select id="class_teacher_id" name="class_teacher_id" class="form-control">
+          <option value="">-- None / Select Later --</option>
+          {% for t in teachers %}
+          <option value="{{ t.id }}">{{ t.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="flex gap-2" style="justify-content: flex-end; margin-top: 20px;">
+        <button type="button" class="btn btn-secondary" data-close-modal="createClassModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Class</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Inline event attributes are blocked by the CSP (script-src-attr 'none').
+  // Wire the create-class modal from a normal page script instead.
+  (function () {
+    var modal = document.getElementById('createClassModal');
+    if (!modal) return;
+    document.querySelectorAll('[data-open-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () { modal.style.display = 'flex'; });
+    });
+    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () { modal.style.display = 'none'; });
+    });
+  })();
+</script>
+{% endblock %}

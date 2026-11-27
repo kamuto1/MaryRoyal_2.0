@@ -1,0 +1,111 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Daily Lesson Plans{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <h1>Daily Lesson Plans</h1>
+    <p class="subtitle">CBE structured lesson plans with objectives, learning activities, and assessment.</p>
+  </div>
+  <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <a href="/lesson-plans/assistant" class="btn btn-primary">{{ icon('lightbulb', 'b-icon', 16) }} Lesson Plan Assistant</a>
+    <a href="/lesson-plans/create" class="btn btn-outline">{{ icon('add', 'b-icon', 16) }} Simple Create</a>
+    <a href="/lesson-plans/records" class="btn btn-outline">{{ icon('records', 'b-icon', 16) }} Records of Work</a>
+  </div>
+</div>
+
+{% if isTeacher %}
+<section class="card card-flush" aria-labelledby="completed-curriculum-title">
+  <div class="card-header">
+    <div>
+      <h2 id="completed-curriculum-title">{{ icon('curriculum', 'b-icon', 17) }} Completed curriculum lessons</h2>
+      <p class="subtitle">View a completed lesson's full plan on the page, or keep a printable copy.</p>
+    </div>
+    <a href="/curriculum/assistant" class="btn btn-sm btn-outline">Open Curriculum Assistant</a>
+  </div>
+  {% if completedCurriculumLessons.length %}
+  <div class="table-responsive">
+    <table class="data-table stack-cards">
+      <thead>
+        <tr><th>Completed</th><th>Grade / Subject</th><th>Week / Lesson</th><th>Strand / Sub-strand</th><th>Lesson plan</th></tr>
+      </thead>
+      <tbody>
+        {% for lesson in completedCurriculumLessons %}
+        <tr>
+          <td data-label="Completed">{{ lesson.completed_at | date('short') }}</td>
+          <td data-label="Grade / Subject">Grade {{ lesson.grade }} · {{ lesson.subject }}</td>
+          <td data-label="Week / Lesson">Week {{ lesson.week }} · Lesson {{ lesson.lesson_no }}<br><code>{{ lesson.lesson_id }}</code></td>
+          <td data-label="Strand / Sub-strand"><strong>{{ lesson.strand }}</strong><br>{{ lesson.sub_strand }}</td>
+          <td data-label="Lesson plan">
+            <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+              <a class="btn btn-sm btn-primary" href="/lesson-plans/curriculum/{{ lesson.scheme_id | urlencode }}/{{ lesson.lesson_id | urlencode }}/view">
+                {{ icon('eye', 'b-icon', 14) }} View
+              </a>
+              <a class="btn btn-sm btn-outline" href="/lesson-plans/curriculum/{{ lesson.scheme_id | urlencode }}/{{ lesson.lesson_id | urlencode }}/download.docx" download title="Download lesson plan (.docx)">
+                {{ icon('download', 'b-icon', 13) }} Download
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No completed lessons yet</h3>
+    <p>Mark a lesson complete in Curriculum Assistant and its downloadable plan will appear here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="table-container">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Class</th>
+        <th>Subject</th>
+        <th>Sub-strand</th>
+        <th>Version</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if plans.length == 0 %}
+        <tr>
+          <td colspan="7" style="text-align: center; padding: 2.5rem;">No lesson plans created yet.</td>
+        </tr>
+      {% endif %}
+
+      {% for p in plans %}
+        <tr>
+          <td style="white-space: nowrap;"><strong>{{ p.plan_date | date('short') }}</strong></td>
+          <td>{{ p.class_name }}</td>
+          <td>{{ p.subject_name }}</td>
+          <td>{{ p.sub_strand_title or '-' }}</td>
+          <td>v{{ p.version or 1 }}</td>
+          <td>
+            <span class="badge {% if p.status in ['saved', 'approved'] %}badge-success{% elif p.status == 'submitted' %}badge-info{% elif p.status == 'returned' %}badge-danger{% else %}badge-warning{% endif %}">
+              {{ p.status | capitalize }}
+            </span>
+          </td>
+          <td>
+            <div style="display: flex; gap: 0.5rem;">
+              <a href="/lesson-plans/{{ p.id }}" class="btn btn-sm btn-outline" style="min-height: 32px; padding: 0.2rem 0.5rem;">View / Edit</a>
+              {% if p.status in ['saved', 'approved'] %}
+                <a href="/lesson-plans/{{ p.id }}/print" class="btn btn-sm btn-primary" style="min-height: 32px; padding: 0.2rem 0.5rem;" target="_blank">{{ icon('print', 'b-icon', 14) }} Print</a>
+                <a href="/lesson-plans/{{ p.id }}/download.docx" class="btn btn-sm btn-outline" style="min-height: 32px; padding: 0.2rem 0.5rem;" download>{{ icon('download', 'b-icon', 14) }} .docx</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

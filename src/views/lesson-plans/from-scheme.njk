@@ -1,0 +1,30 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/lesson-plans" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Lesson Plans</a>
+    <h1>Lesson plans from approved schemes</h1>
+    <p class="subtitle">Only approved schemes can supply a lesson plan.</p>
+  </div>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Subject</th><th>Grade</th><th>Term</th><th>Year</th><th>Weeks</th><th></th></tr></thead>
+      <tbody>
+        {% for s in schemes %}
+        <tr>
+          <td>{{ s.subject_name }}</td><td>{{ s.grade }}</td><td>{{ s.term }}</td><td>{{ s.year }}</td><td>{{ s.week_count }}</td>
+          <td><a href="/lesson-plans/from-scheme/{{ s.id }}" class="btn btn-secondary btn-sm">Select weeks</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="muted">No approved schemes yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

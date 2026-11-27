@@ -1,0 +1,108 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Record Fee Payment - Mary Royal School{% endblock %}
+
+{% block content %}
+<div style="max-width: 680px; margin: 0 auto;">
+  <div class="flex-between" style="margin-bottom: 20px;">
+    <div>
+      <h1>Record Fee Payment</h1>
+      <p style="color: var(--text-muted); margin-bottom: 0;">Issue official school fee payment and receipt</p>
+    </div>
+    <a href="/finance" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Finance</a>
+  </div>
+
+  <div class="card" style="padding: 24px;">
+    <form method="POST" action="/finance/payments/record">
+      <!-- Learner Selection -->
+      <div class="form-group">
+        <label class="form-label" for="learner_id">Select Learner <span style="color: var(--danger);">*</span></label>
+        <select name="learner_id" id="learner_id" class="form-control" required autofocus>
+          <option value="">-- Choose Learner by Name or Admission No --</option>
+          {% for l in learners %}
+          <option value="{{ l.id }}" 
+            {% if (selectedLearner and selectedLearner.id == l.id) or (formData and formData.learner_id == l.id) %}selected{% endif %}>
+            {{ l.admission_no }} - {{ l.full_name }} ({{ l.class_name }})
+          </option>
+          {% endfor %}
+        </select>
+        <small style="color: var(--text-muted);">Only currently active learners are listed.</small>
+      </div>
+
+      <!-- Fee section -->
+      <div class="form-group">
+        <label class="form-label" for="fee_section">Fee section <span style="color: var(--danger);">*</span></label>
+        <select class="form-control" id="fee_section" name="fee_section" required>
+          {% for section in (feeSections or ['tuition','uniform','food','transport','activity','other']) %}
+          <option value="{{ section }}" {% if formData.fee_section == section %}selected{% endif %}>{{ section | capitalize }}</option>
+          {% endfor %}
+        </select>
+        <div class="form-hint">Tuition, uniform, food and other fee sections are recorded separately.</div>
+      </div>
+
+      <!-- Amount -->
+      <div class="form-group">
+        <label class="form-label" for="amount">Amount Paid (KES) <span style="color: var(--danger);">*</span></label>
+        <input 
+          type="number" 
+          step="0.01" 
+          name="amount" 
+          id="amount" 
+          class="form-control" 
+          placeholder="e.g. 15000" 
+          value="{{ formData.amount if formData else '' }}" 
+          required 
+          min="1"
+        />
+      </div>
+
+      <div class="grid grid-2">
+        <!-- Payment Method -->
+        <div class="form-group">
+          <label class="form-label" for="method">Payment Method <span style="color: var(--danger);">*</span></label>
+          <select name="method" id="method" class="form-control" required>
+            <option value="mpesa" {% if (formData and formData.method == 'mpesa') or not formData %}selected{% endif %}>M-Pesa</option>
+            <option value="cash" {% if formData and formData.method == 'cash' %}selected{% endif %}>Cash</option>
+            <option value="bank" {% if formData and formData.method == 'bank' %}selected{% endif %}>Bank Deposit / Transfer</option>
+            <option value="cheque" {% if formData and formData.method == 'cheque' %}selected{% endif %}>Cheque</option>
+            <option value="other" {% if formData and formData.method == 'other' %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+
+        <!-- Payment Date -->
+        <div class="form-group">
+          <label class="form-label" for="payment_date">Payment Date <span style="color: var(--danger);">*</span></label>
+          <input 
+            type="date" 
+            name="payment_date" 
+            id="payment_date" 
+            class="form-control" 
+            value="{{ formData.payment_date if formData else today }}" 
+            required
+          />
+        </div>
+      </div>
+
+      <!-- Reference -->
+      <div class="form-group">
+        <label class="form-label" for="reference">Reference / Transaction Code</label>
+        <input 
+          type="text" 
+          name="reference" 
+          id="reference" 
+          class="form-control" 
+          placeholder="e.g. QBC8291KL0 (M-Pesa code), Slip No, or Cheque No" 
+          value="{{ formData.reference if formData else '' }}"
+        />
+        <small style="color: var(--text-muted);">Recommended for M-Pesa, Bank, and Cheque payments.</small>
+      </div>
+
+      <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color);">
+        <button type="submit" class="btn btn-primary btn-block" style="font-size: 16px;">
+          {{ icon('check', 'b-icon', 16) }} Record Payment & Generate Receipt
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Parent Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--parent">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Parent / guardian portal &middot; {{ year }}</p>
+      <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
+      <p class="dash-sub">Follow your children's progress, fees and school messages.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/diary" class="btn btn-primary">{{ icon('mail', 'b-icon', 16) }} Teacher diary</a>
+    </div>
+  </header>
+
+  {% if stats['Diary Messages'] and stats['Diary Messages'] != 'All read' %}
+  <div class="dash-callout dash-callout--warn">
+    <div>
+      <div class="dash-callout-title">{{ icon('mail', 'b-icon', 16) }} {{ stats['Diary Messages'] }}</div>
+      <div class="dash-callout-copy">New messages from teachers are waiting in your diary.</div>
+    </div>
+    <a href="/diary" class="btn btn-secondary">Open diary</a>
+  </div>
+  {% endif %}
+
+  <section class="dash-stats dash-stats--two" aria-label="Family summary">
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Linked children</span>
+        <span class="dash-stat-icon">{{ icon('learners', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Linked Children'] }}</div>
+      <div class="dash-stat-meta">Learners linked to your account</div>
+    </div>
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Diary messages</span>
+        <span class="dash-stat-icon {{ 'is-warn' if stats['Diary Messages'] and stats['Diary Messages'] != 'All read' else 'is-ok' }}">{{ icon('mail', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Diary Messages'] }}</div>
+      <div class="dash-stat-meta">Teacher messages and announcements</div>
+      <a href="/diary" class="dash-stat-link">Teacher Diary {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="Quick actions">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Quick actions</h2>
+        <p class="dash-section-note">Reports, fees, attendance and support</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      {% for link in quickLinks %}
+      <a href="{{ link.url }}" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">{{ link.title }}</span>
+          <span class="dash-tile-meta">{{ link.desc }}</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="dash-section" aria-labelledby="my-children-title">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title" id="my-children-title">My children</h2>
+        <p class="dash-section-note">Reports, statements and attendance for each learner</p>
+      </div>
+    </div>
+    <div class="dash-card">
+      {% if extraData.learners and extraData.learners.length > 0 %}
+      <div class="dash-child-grid">
+        {% for ch in extraData.learners %}
+        <div class="dash-child">
+          <div class="dash-child-name">{{ ch.full_name }}</div>
+          <div class="dash-child-meta">Admission {{ ch.admission_no }} &middot; Class {{ ch.class_name or 'Not assigned' }}</div>
+          <div class="dash-child-balance {{ 'is-due' if ch.balance > 0 else 'is-clear' }}">Fee balance: {{ ch.balance | currency }}</div>
+          <div class="dash-child-actions">
+            <a href="/exams/my-results?learner_id={{ ch.id }}" class="btn btn-sm btn-primary">Results &amp; Report Card</a>
+            <a href="/finance/my-statement?learner_id={{ ch.id }}" class="btn btn-sm btn-secondary">Fee Statement</a>
+            <a href="/attendance/learner/me?learner_id={{ ch.id }}" class="btn btn-sm btn-secondary">Attendance</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('learners', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">No linked learners</p>
+        <p class="dash-empty-copy">No learner records are linked to your guardian account. Please contact the school office.</p>
+        <a href="/complaints/new" class="btn btn-primary">Contact the school</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

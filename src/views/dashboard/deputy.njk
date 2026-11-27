@@ -1,0 +1,125 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Deputy Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="dash dash--deputy">
+  <header class="dash-head">
+    <div class="dash-head-copy">
+      <p class="dash-eyebrow">Deputy principal &middot; academics &amp; operations</p>
+      <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
+      <p class="dash-sub">Assessment, attendance and curriculum oversight in one view.</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/exams" class="btn btn-primary">{{ icon('award', 'b-icon', 16) }} Exams &amp; assessment</a>
+    </div>
+  </header>
+
+  {% set approvals = extraData.academicApprovals %}
+  {% set approvalTotal = approvals.curriculumDesigns + approvals.schemePdfs + approvals.schemes + approvals.recordsOfWork if approvals else 0 %}
+
+  <section class="dash-stats" aria-label="Academic indicators">
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Approvals due</span>
+        <span class="dash-stat-icon {{ 'is-warn' if approvalTotal > 0 else 'is-ok' }}">{{ icon('list-check', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ approvalTotal }}</div>
+      <div class="dash-stat-meta">Designs, schemes and records of work</div>
+      <a href="/curriculum" class="dash-stat-link">Review queue {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Active exams</span>
+        <span class="dash-stat-icon">{{ icon('award', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Active Exams'] }}</div>
+      <div class="dash-stat-meta">Sessions currently open</div>
+      <a href="/exams" class="dash-stat-link">Manage exams {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+    <div class="dash-stat">
+      <div class="dash-stat-head">
+        <span class="dash-stat-label">Total classes</span>
+        <span class="dash-stat-icon">{{ icon('classes', 'b-icon', 15) }}</span>
+      </div>
+      <div class="dash-stat-value">{{ stats['Total Classes'] }}</div>
+      <div class="dash-stat-meta">Streams across the school</div>
+      <a href="/timetable" class="dash-stat-link">Timetable {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+  </section>
+
+  <section class="dash-section" aria-labelledby="deputy-approvals-title">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title" id="deputy-approvals-title">Academic approvals</h2>
+        <p class="dash-section-note">Submissions waiting on your review</p>
+      </div>
+      <span class="badge {{ 'badge-warning' if approvalTotal > 0 else 'badge-success' }}">{{ approvalTotal }} waiting</span>
+    </div>
+    <div class="dash-card">
+      {% if approvals and approvalTotal > 0 %}
+      <ul class="dash-list">
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Curriculum designs</div>
+            <div class="dash-row-meta">{{ approvals.curriculumDesigns }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/curriculum" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Schemes of work</div>
+            <div class="dash-row-meta">{{ approvals.schemePdfs + approvals.schemes }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/schemes" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+        <li class="dash-row">
+          <div class="dash-row-main">
+            <div class="dash-row-title">Records of work</div>
+            <div class="dash-row-meta">{{ approvals.recordsOfWork }} awaiting approval</div>
+          </div>
+          <div class="dash-row-side"><a href="/lesson-plans" class="btn btn-sm btn-primary">Review</a></div>
+        </li>
+      </ul>
+      {% else %}
+      <div class="dash-empty">
+        <span class="dash-empty-icon">{{ icon('success', 'b-icon', 22) }}</span>
+        <p class="dash-empty-title">All caught up</p>
+        <p class="dash-empty-copy">No academic submissions are awaiting your approval.</p>
+        <a href="/curriculum" class="btn btn-secondary">Open curriculum</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="dash-section" aria-label="Curriculum coverage">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Curriculum coverage</h2>
+        <p class="dash-section-note">Progress by subject across the school</p>
+      </div>
+    </div>
+    {% include "dashboard/subject-progress.njk" %}
+  </section>
+
+  <section class="dash-section" aria-label="Quick actions">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Quick actions</h2>
+        <p class="dash-section-note">Where you need to go next</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      {% for link in quickLinks %}
+      <a href="{{ link.url }}" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">{{ link.title }}</span>
+          <span class="dash-tile-meta">{{ link.desc }}</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

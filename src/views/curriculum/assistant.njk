@@ -1,0 +1,260 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/curriculum-workspace.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+<main class="curriculum-workspace">
+  <header class="cw-page-head">
+    <div>
+      <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Curriculum sources</a>
+      <h1>Curriculum assistant</h1>
+      <p class="cw-intro">Choose a grade, subject, term, week, and lesson to view one complete lesson at a time.</p>
+    </div>
+    <div class="cw-actions">
+      {% if canUploadCsv %}
+      <a href="/curriculum/upload-scheme" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Manage grade CSVs</a>
+      {% endif %}
+      {% if canUpload %}
+      <a href="/curriculum/upload" class="btn btn-outline">Upload curriculum design</a>
+      <a href="/schemes/documents/upload" class="btn btn-outline">Upload scheme PDF</a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if imported %}
+  <div class="cw-import-note" role="status">
+    {{ icon('success', 'b-icon', 18) }}
+    <span>Imported {{ imported }} lesson entries. The scheme is now available to teaching staff.</span>
+  </div>
+  {% endif %}
+
+  {% if not selectedScheme %}
+  <section class="cw-empty">
+    <div class="cw-empty-mark" aria-hidden="true">{{ icon('curriculum', 'b-icon', 26) }}</div>
+    <h2>No scheme has been added yet</h2>
+    <p>Authorized school leaders can upload a validated CSV scheme. Teachers and school leaders can browse and search it after approval.</p>
+    {% if canUploadCsv %}
+    <div class="cw-actions">
+      <a href="/curriculum/upload-scheme" class="btn btn-primary">Manage grade CSVs</a>
+    </div>
+    {% endif %}
+    {% if canUpload %}
+    <div class="cw-actions">
+      <a href="/schemes/documents/upload" class="btn btn-outline">Upload scheme PDF</a>
+      <a href="/curriculum/upload" class="btn btn-outline">Upload curriculum design</a>
+    </div>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="cw-assistant-heading" aria-labelledby="scheme-title">
+    <div>
+      <span class="cw-kicker">Curriculum assistant</span>
+      <h2 id="scheme-title">{{ selectedScheme.subject }}</h2>
+      <p>{{ selectedScheme.year }} curriculum · {{ schemeStats.lessons }} lesson entries across {{ termCount }} terms</p>
+      {% if canUploadCsv and sourceCsvAvailable %}
+      <div class="cw-actions">
+        <a href="/curriculum/{{ selectedScheme.source_id }}/file" class="btn btn-outline">Download CSV to edit</a>
+        <a href="/curriculum/upload-scheme" class="btn btn-primary">Upload revised CSV</a>
+      </div>
+      {% endif %}
+    </div>
+    {% if selectedScheme.status == 'pending_approval' and canReviewPending %}
+    <div class="cw-scheme-review-status" role="status">
+      <span class="badge badge-warning">Pending approval · hidden from teaching staff</span>
+      <a href="/curriculum/{{ selectedScheme.source_id }}/review">Review curriculum</a>
+    </div>
+    {% endif %}
+  </section>
+  {% if canManageApproval and selectedScheme.status == 'active' %}
+  <section class="cw-approval" aria-label="Subject curriculum approval">
+    <div>
+      <h2>Grade {{ selectedScheme.grade }} · {{ selectedScheme.subject }}</h2>
+      {% if subjectApproval %}
+      <p>Teaching staff can use this curriculum.</p>
+      {% else %}
+      <p>Approve this curriculum to make it available for teaching.</p>
+      {% endif %}
+    </div>
+    {% if subjectApproval %}
+    <span class="badge badge-success">Approved</span>
+    <form method="POST" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/withdraw-approval">
+      <button type="submit" class="btn btn-outline">Withdraw approval</button>
+    </form>
+    {% else %}
+    <span class="badge badge-warning">Awaiting approval</span>
+    <form method="POST" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/approve">
+      <button type="submit" class="btn btn-primary">Approve curriculum</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <form method="GET" action="/curriculum/assistant" class="cw-picker-bar" aria-label="Choose a curriculum lesson">
+    <div class="cw-picker-field">
+      <label for="assistant-grade">Grade</label>
+      <select id="assistant-grade" name="grade">
+        {% for grade in grades %}
+            <option value="{{ grade }}" {% if grade == selectedGrade %}selected{% endif %}>Grade {{ grade }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="cw-picker-field">
+      <label for="assistant-subject">Subject</label>
+      <select id="assistant-subject" name="subject">
+        {% for scheme in subjectOptions %}
+        <option value="{{ scheme.subject }}" data-grade="{{ scheme.grade }}" {% if scheme.grade != selectedScheme.grade %}hidden{% endif %} {% if scheme.subject == selectedScheme.subject and scheme.grade == selectedScheme.grade %}selected{% endif %}>{{ scheme.subject }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <input type="hidden" name="type" value="{{ selectedType }}">
+    <nav class="cw-picker-group" aria-label="Scheme term, week and lesson">
+    <div class="cw-picker-field">
+      <label for="assistant-term">Term</label>
+      <select id="assistant-term" name="term">
+        {% for term in termOptions %}
+        <option value="{{ term.term }}" {% if term.term == selectedTerm %}selected{% endif %}>
+          Term {{ term.term }} · {{ term.lesson_count }} entries
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="cw-picker-field">
+      <label for="assistant-week">Week</label>
+      <select id="assistant-week" name="week">
+        <option value="all" {% if not selectedWeek %}selected{% endif %}>All available</option>
+        {% for week in weekOverview %}
+        <option value="{{ week.week }}" {% if week.week == selectedWeek %}selected{% endif %} {% if week.locked %}disabled{% endif %}>
+          Week {{ week.week }}{% if week.locked %} · Locked{% elif isProgressTracked %} · {{ week.completed_count }}/{{ week.lesson_count }}{% endif %}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="cw-picker-field cw-picker-lesson">
+      <label for="assistant-lesson">Lesson</label>
+      <select id="assistant-lesson" name="lesson" {% if not lessons.length %}disabled{% endif %}>
+        {% for item in lessons %}
+        <option value="{{ item.lesson_id }}" {% if selectedLesson and item.lesson_id == selectedLesson.lesson_id %}selected{% endif %}>
+          W{{ item.week }} · {{ item.lesson_no }} · {{ item.sub_strand | truncate(48) }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    </nav>
+    <button class="btn btn-primary cw-picker-submit" type="submit">Open lesson</button>
+  </form>
+
+  <details class="cw-search-details" {% if search %}open{% endif %}>
+    <summary>Search and lesson type</summary>
+    <form method="GET" action="/curriculum/assistant" class="cw-search" role="search">
+      <input type="hidden" name="scheme" value="{{ selectedScheme.id }}">
+      <input type="hidden" name="term" value="{{ selectedTerm }}">
+      <input type="hidden" name="week" value="{{ selectedWeek if selectedWeek else 'all' }}">
+      <div class="cw-search-input">
+        <label for="curriculum-query">Search this scheme</label>
+        <input id="curriculum-query" type="search" name="q" value="{{ search }}" maxlength="120"
+               placeholder="Strand, outcome, activity or resource">
+      </div>
+      <div class="cw-type-filter">
+        <label for="lesson-type">Lesson type</label>
+        <select id="lesson-type" name="type">
+          <option value="all" {% if selectedType == 'all' %}selected{% endif %}>All entries</option>
+          <option value="teaching" {% if selectedType == 'teaching' %}selected{% endif %}>Teaching lessons</option>
+          <option value="assessment" {% if selectedType == 'assessment' %}selected{% endif %}>Assessments</option>
+        </select>
+      </div>
+      <button class="btn btn-secondary" type="submit">Apply filters</button>
+      <a class="cw-reset" href="/curriculum/assistant?scheme={{ selectedScheme.id }}&term={{ selectedTerm }}&week=all">Clear</a>
+    </form>
+  </details>
+
+  {% if lockedTerm %}
+  <p class="cw-locked-note" role="alert">
+    Term {{ lockedTerm }} is not open yet. Complete the current term before progressing.
+  </p>
+  {% endif %}
+
+  {% if isProgressTracked and weekProgress %}
+  <section class="cw-progress" aria-label="Term {{ selectedTerm }} completion progress" role="status">
+    {% if weekProgress.termComplete %}
+    <div>
+      <strong>Term {{ selectedTerm }} complete</strong>
+      <p>You have completed every lesson in this term.</p>
+    </div>
+    {% elif currentWeekData %}
+    <div>
+      <strong>Week {{ currentWeekData.week }} is open</strong>
+      <p>Complete all {{ currentWeekData.lesson_count }} lessons to unlock the next week.</p>
+    </div>
+    <span class="cw-progress-count">{{ currentWeekData.completed_count }} of {{ currentWeekData.lesson_count }} complete</span>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if lockedWeek %}
+  <p class="cw-locked-note" role="alert">
+    Week {{ lockedWeek }} is locked. Complete every lesson in Week {{ weekProgress.currentWeek }} to unlock it.
+  </p>
+  {% endif %}
+
+  {% if progressMessage %}
+  <div class="mrs-toast mrs-toast--side mrs-toast--show" role="status">{{ progressMessage }}</div>
+  {% endif %}
+
+  {% if answer %}
+  <p class="cw-answer" aria-live="polite">{{ icon('search', 'b-icon', 16) }} {{ answer }}</p>
+  {% endif %}
+
+  <section class="cw-lessons" aria-label="Selected lesson">
+    {% if selectedLesson %}
+    <nav class="cw-lesson-navigation" aria-label="Lesson navigation">
+      {% if previousLessonUrl %}<a class="btn btn-outline btn-sm" href="{{ previousLessonUrl }}">Previous lesson</a>{% else %}<span></span>{% endif %}
+      <span class="cw-lesson-position">Lesson {{ lessonPosition }} of {{ lessons.length }} · Week {{ selectedLesson.week }}</span>
+      {% if nextLessonUrl %}<a class="btn btn-primary btn-sm" href="{{ nextLessonUrl }}">Next lesson</a>{% else %}<span></span>{% endif %}
+    </nav>
+    <div class="cw-week-lesson-list">{% set lesson = selectedLesson %}{% include "curriculum/_lesson-card.njk" %}</div>
+    {% elif search and not lessons.length %}
+    <div class="cw-empty cw-no-results">
+      <h2>No lessons match these filters</h2>
+      <p>Try another week, lesson type, or search term.</p>
+      <a href="/curriculum/assistant?scheme={{ selectedScheme.id }}&term={{ selectedTerm }}&week=all" class="btn btn-secondary">Show available lessons</a>
+    </div>
+    {% else %}
+    <div class="cw-empty cw-no-results">
+      <h2>No lessons are available</h2>
+      <p>Try another grade, subject, week, or lesson type.</p>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+<script>
+  (function () {
+    var grade = document.getElementById('assistant-grade');
+    var subject = document.getElementById('assistant-subject');
+    if (!grade || !subject) return;
+    function syncSubjects() {
+      var firstAvailable = null;
+      Array.prototype.forEach.call(subject.options, function (option) {
+        option.hidden = option.dataset.grade !== grade.value;
+        if (!option.hidden && !firstAvailable) firstAvailable = option;
+      });
+      if ((!subject.selectedOptions[0] || subject.selectedOptions[0].hidden) && firstAvailable) {
+        firstAvailable.selected = true;
+      }
+    }
+    grade.addEventListener('change', syncSubjects);
+    syncSubjects();
+  })();
+  // After "mark lesson complete", return the viewport to the lesson card.
+  (function () {
+    var hash = window.location.hash;
+    if (hash.indexOf('#lesson-') !== 0) return;
+    var target = document.getElementById(hash.slice(1)) || document.querySelector('.cw-lesson');
+    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start' });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Examinations</a>
+    <h1>Edit examination</h1>
+    <p class="subtitle">Changes apply school-wide. Maximum marks cannot be lowered below an existing score.</p>
+  </div>
+</header>
+
+{% if errors.length %}
+<div class="notification-box notification-error" role="alert">
+  <strong>Check these fields:</strong>
+  <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<section class="card" style="max-width: 720px;">
+  <form method="POST" action="/exams/{{ exam.id }}/edit">
+    <div class="form-group">
+      <label for="name">Exam title</label>
+      <input id="name" name="name" class="form-control" value="{{ data.name }}" maxlength="200" required>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="term">Term</label>
+        <select id="term" name="term" class="form-control" required>
+          {% for term in [1, 2, 3] %}
+          <option value="{{ term }}" {% if data.term == term %}selected{% endif %}>Term {{ term }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="year">Academic year</label>
+        <input id="year" name="year" type="number" class="form-control" min="2020" max="2100" value="{{ data.year }}" required>
+      </div>
+      <div class="form-group">
+        <label for="max_marks">Maximum marks</label>
+        <input id="max_marks" name="max_marks" type="number" class="form-control" min="1" max="500" value="{{ data.max_marks }}" required>
+      </div>
+      <div class="form-group">
+        <label for="status">Status</label>
+        <select id="status" name="status" class="form-control" required>
+          {% for status in ['active', 'closed', 'draft'] %}
+          <option value="{{ status }}" {% if data.status == status %}selected{% endif %}>{{ status | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="btn-group">
+      <button type="submit" class="btn btn-primary">Save exam changes</button>
+      <a href="/exams/{{ exam.id }}/overview" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

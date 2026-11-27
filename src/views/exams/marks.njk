@@ -1,0 +1,180 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="{% if canManageExam %}/exams/{{ exam.id }}/edit{% else %}/exams{% endif %}" class="back-link">
+      {{ icon('arrow-left', 'b-icon', 13) }} {% if canManageExam %}Back to exam settings{% else %}Back to Exams{% endif %}
+    </a>
+    <h1>Enter Marks: {{ exam.name }}</h1>
+    <p class="subtitle">{{ targetClass.name }} &bull; {{ targetSubject.name }} &bull; Maximum Score: {{ exam.max_marks }}</p>
+  </div>
+  <div>
+    <a href="/exams/{{ exam.id }}/import?class_id={{ targetClass.id }}&subject_id={{ targetSubject.id }}" class="btn btn-outline">Upload Excel File</a>
+    <a href="/exams/{{ exam.id }}/results/{{ targetClass.id }}" class="btn btn-outline" style="margin-left: 0.5rem;">View Results Sheet</a>
+  </div>
+</div>
+
+<section class="stat-grid" aria-label="Class subject performance">
+  <article class="stat"><span class="stat-label">Learners</span><strong class="stat-value">{{ performance.learnerCount }}</strong></article>
+  <article class="stat"><span class="stat-label">Scores entered</span><strong class="stat-value">{{ performance.markedCount }} / {{ performance.learnerCount }}</strong></article>
+  <article class="stat"><span class="stat-label">Class average</span><strong class="stat-value">{% if performance.average == null %}—{% else %}{{ performance.average }}{% endif %}</strong></article>
+  <article class="stat"><span class="stat-label">Highest / lowest</span><strong class="stat-value">{% if performance.highest == null %}—{% else %}{{ performance.highest }} / {{ performance.lowest }}{% endif %}</strong></article>
+</section>
+
+<section class="card no-print" aria-label="CBE grading scale">
+  <div class="card-header">
+    <h2>CBE grade boundaries</h2>
+    <span class="muted">Scores are normalized to 100 before assigning a grade.</span>
+  </div>
+  <p class="form-hint">EE1 ≥ 90 · EE2 ≥ 75 · ME1 ≥ 58 · ME2 ≥ 41 · AE1 ≥ 31 · AE2 ≥ 21 · BE1 ≥ 10 · BE2 &lt; 10</p>
+</section>
+
+<section class="card no-print exam-editor-tools" aria-label="Marks editor status">
+  <div class="form-row">
+    <div class="form-group">
+      <label for="learner-filter">Find a learner</label>
+      <input id="learner-filter" class="form-control" type="search" placeholder="Admission number or learner name">
+    </div>
+    <p id="mark-editor-status" role="status" aria-live="polite">
+      <strong id="marks-entered-count">0</strong> scores entered · No unsaved changes
+    </p>
+  </div>
+</section>
+
+<div class="card no-print" style="margin-bottom: 1rem;">
+  <form method="GET" action="/exams/marks" class="filter-bar" id="marksSelectionForm">
+    <input type="hidden" name="exam_id" value="{{ exam.id }}">
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="marks_class_id">Class</label>
+      <select id="marks_class_id" name="class_id" class="form-control" required>
+        {% for c in classes or [] %}
+        <option value="{{ c.id }}" {% if c.id == targetClass.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label for="marks_subject_id">Subject</label>
+      <select id="marks_subject_id" name="subject_id" class="form-control" required>
+        {% for s in subjects or [] %}
+        <option value="{{ s.id }}" {% if s.id == targetSubject.id %}selected{% endif %}>{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-bar-actions" style="margin-bottom:0;">
+      <button type="submit" class="btn btn-primary">Open marks sheet</button>
+    </div>
+  </form>
+</div>
+
+<form method="POST" action="/exams/{{ exam.id }}/marks" id="mark-editor-form">
+  <input type="hidden" name="class_id" value="{{ targetClass.id }}">
+  <input type="hidden" name="subject_id" value="{{ targetSubject.id }}">
+
+  <div class="table-container">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="hide-mobile-col">Admission No</th>
+          <th>Learner Name</th>
+          <th style="width: 140px;">Score (Max {{ exam.max_marks }})</th>
+          <th>Current CBE Grade</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for learner in learners %}
+          {% set currentMark = marksMap[learner.id] %}
+          <tr data-mark-row data-search="{{ learner.admission_no }} {{ learner.full_name | lower }}">
+            <td class="hide-mobile-col"><strong>{{ learner.admission_no }}</strong></td>
+            <td>
+              <a href="/learners/{{ learner.id }}">{{ learner.full_name }}</a>
+              {% if currentMark and currentMark.auto_comment %}
+              <div class="text-caption auto-comment">{{ icon('sparkle', 'b-icon', 11) }} {{ currentMark.auto_comment }}</div>
+              {% endif %}
+            </td>
+            <td>
+              <input type="number"
+                     name="score_{{ learner.id }}" 
+                     value="{% if currentMark %}{{ currentMark.score }}{% endif %}" 
+                     min="0" 
+                     max="{{ exam.max_marks }}" 
+                     step="0.5" 
+                     class="form-control"
+                     data-live-score
+                     data-original-value="{% if currentMark %}{{ currentMark.score }}{% endif %}"
+                     style="height: 44px; font-size: 1.1rem; font-weight: bold; width: 120px;" 
+                     placeholder="0 - {{ exam.max_marks }}">
+            </td>
+            <td>
+              <span data-live-grade class="badge {% if currentMark and currentMark.grade in ['EE1', 'EE2'] %}badge-success{% elif currentMark and currentMark.grade in ['ME1', 'ME2'] %}badge-primary{% elif currentMark and currentMark.grade in ['AE1', 'AE2'] %}badge-info{% elif currentMark %}badge-warning{% endif %}">{% if currentMark %}{{ currentMark.grade }}{% else %}-{% endif %}</span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+    <button type="submit" class="btn btn-primary" style="min-width: 200px;">Save All Marks</button>
+    <a href="{% if canManageExam %}/exams/{{ exam.id }}/edit{% else %}/exams{% endif %}" class="btn btn-outline">Cancel</a>
+  </div>
+</form>
+<script>
+  (function () {
+    var form = document.getElementById('mark-editor-form');
+    if (!form) return;
+    var inputs = Array.prototype.slice.call(form.querySelectorAll('[data-live-score]'));
+    var count = document.getElementById('marks-entered-count');
+    var status = document.getElementById('mark-editor-status');
+    var filter = document.getElementById('learner-filter');
+    var rows = Array.prototype.slice.call(form.querySelectorAll('[data-mark-row]'));
+
+    function gradeFor(value, max) {
+      if (value === '') return '-';
+      var percentage = Number(value) / max * 100;
+      if (percentage >= 90) return 'EE1';
+      if (percentage >= 75) return 'EE2';
+      if (percentage >= 58) return 'ME1';
+      if (percentage >= 41) return 'ME2';
+      if (percentage >= 31) return 'AE1';
+      if (percentage >= 21) return 'AE2';
+      if (percentage >= 10) return 'BE1';
+      return 'BE2';
+    }
+
+    function refresh() {
+      var entered = 0;
+      var changed = 0;
+      inputs.forEach(function (input) {
+        var value = input.value.trim();
+        if (value !== '') entered++;
+        var original = input.dataset.originalValue;
+        if ((value === '' && original !== '') || (value !== '' && Number(value) !== Number(original))) changed++;
+        var grade = gradeFor(value, Number(input.max));
+        var badge = input.closest('tr').querySelector('[data-live-grade]');
+        badge.textContent = grade;
+        input.setCustomValidity(value !== '' && (Number(value) < 0 || Number(value) > Number(input.max))
+          ? 'Enter a score between 0 and ' + input.max + '.'
+          : '');
+      });
+      count.textContent = entered;
+      status.lastChild.textContent = changed
+        ? ' scores entered · ' + changed + ' unsaved change' + (changed === 1 ? '' : 's')
+        : ' scores entered · No unsaved changes';
+    }
+
+    inputs.forEach(function (input) { input.addEventListener('input', refresh); });
+    if (filter) {
+      filter.addEventListener('input', function () {
+        var query = filter.value.trim().toLowerCase();
+        rows.forEach(function (row) {
+          row.hidden = query && !row.dataset.search.includes(query);
+        });
+      });
+    }
+    refresh();
+  })();
+</script>
+{% endblock %}

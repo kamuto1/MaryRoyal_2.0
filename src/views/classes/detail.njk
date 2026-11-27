@@ -1,0 +1,177 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ cls.name }} - Class Details{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+  <div>
+    <div class="flex gap-2" style="align-items: center;">
+      <h1 style="margin-bottom: 4px;">{{ cls.name }}</h1>
+      <span class="badge badge-info">Grade {{ cls.grade }}</span>
+    </div>
+    <p style="color: var(--text-muted); margin-bottom: 0;">
+      Class Teacher: <strong>{{ cls.class_teacher_name or 'Not assigned' }}</strong> &bull; Total Enrolled: <strong>{{ learners.length }}</strong>
+    </p>
+  </div>
+  <div class="flex gap-2 flex-wrap">
+    {% if canMark %}<a href="/attendance/{{ cls.id }}" class="btn btn-primary">{{ icon('clipboard', 'b-icon', 15) }} Daily Attendance</a>{% endif %}
+    <a href="/timetable/{{ cls.id }}" class="btn btn-secondary">{{ icon('clock', 'b-icon', 15) }} View Timetable</a>
+    <a href="/classes" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Classes</a>
+  </div>
+</div>
+
+<!-- Subjects & Teachers Allocation Table -->
+<div class="card">
+  <div class="flex-between" style="margin-bottom: 12px; align-items: center;">
+    <h3 class="card-title" style="margin-bottom: 0;">Subjects &amp; Teacher Allocations</h3>
+    {% if canManage %}
+    <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('assignTeacherModal').style.display='flex'">{{ icon('plus', 'b-icon', 14) }} Assign / Change Teacher</button>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive" style="margin-bottom: 0;">
+    <table>
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th>Code</th>
+          <th>Assigned Teacher</th>
+          {% if canManage %}
+          <th style="text-align: right;">Action</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in classSubjects %}
+        <tr>
+          <td style="font-weight: 600;">{{ s.subject_name }}</td>
+          <td><code>{{ s.subject_code or '-' }}</code></td>
+          <td>
+            {% if s.teacher_name %}
+            <a href="/staff/{{ s.teacher_id }}" style="font-weight: 600;">{{ s.teacher_name }}</a>
+            {% else %}
+            <span style="color: var(--danger);">Unassigned</span>
+            {% endif %}
+          </td>
+          {% if canManage %}
+          <td style="text-align: right;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openAssignModal('{{ s.subject_id }}', '{{ s.teacher_id }}')">Change</button>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="{% if canManage %}4{% else %}3{% endif %}" style="text-align: center; padding: 24px; color: var(--text-muted);">
+            No subjects assigned to this class yet.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Enrolled Learners Table -->
+<div class="card">
+  <h3 class="card-title">Enrolled Learners ({{ learners.length }})</h3>
+  <div class="table-responsive" style="margin-bottom: 0;">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 44px;">Photo</th>
+          <th>Admission No</th>
+          <th>Full Name</th>
+          <th>Gender</th>
+          <th>Status</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in learners %}
+        <tr>
+          <td>
+            <a href="/learners/{{ l.id }}">
+              {% if l.photo_path %}
+              <img src="{{ l.photo_path }}" alt="{{ l.full_name }}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
+              {% else %}
+              <div style="width: 32px; height: 32px; border-radius: 50%; background: #DCE5F8; color: var(--royal-blue); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold;">
+                {{ l.full_name.charAt(0) }}
+              </div>
+              {% endif %}
+            </a>
+          </td>
+          <td>
+            <a href="/learners/{{ l.id }}" style="font-weight: 600;">{{ l.admission_no }}</a>
+          </td>
+          <td>
+            <a href="/learners/{{ l.id }}" style="font-weight: 600;">{{ l.full_name }}</a>
+          </td>
+          <td style="text-transform: capitalize;">{{ l.gender }}</td>
+          <td>
+            {% if l.status == 'active' %}
+            <span class="badge badge-success">Active</span>
+            {% else %}
+            <span class="badge badge-danger">{{ l.status }}</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <a href="/learners/{{ l.id }}" class="btn btn-secondary btn-sm">Profile</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" style="text-align: center; padding: 24px; color: var(--text-muted);">
+            No learners currently enrolled in this class.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Assign Teacher Modal -->
+{% if canManage %}
+<div id="assignTeacherModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+  <div style="background: white; border-radius: var(--radius); padding: 24px; max-width: 420px; width: 90%;">
+    <h3 style="margin-bottom: 16px;">Assign Subject Teacher</h3>
+    <form method="POST" action="/classes/{{ cls.id }}/assign-teacher">
+      <div class="form-group">
+        <label class="form-label" for="modal_subject_id">Subject <span style="color: var(--danger);">*</span></label>
+        <select id="modal_subject_id" name="subject_id" class="form-control" required>
+          <option value="">-- Select Subject --</option>
+          {% for s in allSubjects %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="modal_teacher_id">Teacher <span style="color: var(--danger);">*</span></label>
+        <select id="modal_teacher_id" name="teacher_id" class="form-control" required>
+          <option value="">-- Select Teacher --</option>
+          {% for t in teachers %}
+          <option value="{{ t.id }}">{{ t.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="flex gap-2" style="justify-content: flex-end; margin-top: 20px;">
+        <button type="button" class="btn btn-secondary" onclick="document.getElementById('assignTeacherModal').style.display='none'">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Assignment</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openAssignModal(subjectId, teacherId) {
+    document.getElementById('modal_subject_id').value = subjectId;
+    document.getElementById('modal_teacher_id').value = teacherId || '';
+    document.getElementById('assignTeacherModal').style.display = 'flex';
+  }
+</script>
+{% endblock %}

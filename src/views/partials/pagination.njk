@@ -1,0 +1,46 @@
+{#
+  Reusable pagination. 25 rows per page.
+  Variables: page, totalPages, baseUrl (may already contain a query string).
+#}
+{% if totalPages and totalPages > 1 %}
+{% set sep = '&' if '?' in baseUrl else '?' %}
+<nav class="pagination" aria-label="Pagination">
+  <div class="pagination-info">Page {{ page }} of {{ totalPages }}</div>
+  <div class="pagination-links">
+    {% if page > 1 %}
+      <a href="{{ baseUrl }}{{ sep }}page=1" class="pagination-btn" aria-label="First page">{{ icon('arrow-left', 'b-icon', 13) }}</a>
+      <a href="{{ baseUrl }}{{ sep }}page={{ page - 1 }}" class="pagination-btn" aria-label="Previous page">{{ page - 1 }}</a>
+    {% else %}
+      <span class="pagination-btn disabled" aria-hidden="true">{{ icon('arrow-left', 'b-icon', 13) }}</span>
+    {% endif %}
+
+    {% set startPage = [page - 2, 1] | max %}
+    {% set endPage = [page + 2, totalPages] | min %}
+
+    {% if startPage > 1 %}
+      <a href="{{ baseUrl }}{{ sep }}page=1" class="pagination-btn">1</a>
+      {% if startPage > 2 %}<span class="pagination-ellipsis">&hellip;</span>{% endif %}
+    {% endif %}
+
+    {% for p in range(startPage, endPage + 1) %}
+      {% if p == page %}
+        <span class="pagination-btn active" aria-current="page">{{ p }}</span>
+      {% else %}
+        <a href="{{ baseUrl }}{{ sep }}page={{ p }}" class="pagination-btn">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+
+    {% if endPage < totalPages %}
+      {% if endPage < totalPages - 1 %}<span class="pagination-ellipsis">&hellip;</span>{% endif %}
+      <a href="{{ baseUrl }}{{ sep }}page={{ totalPages }}" class="pagination-btn">{{ totalPages }}</a>
+    {% endif %}
+
+    {% if page < totalPages %}
+      <a href="{{ baseUrl }}{{ sep }}page={{ page + 1 }}" class="pagination-btn" aria-label="Next page">{{ page + 1 }}</a>
+      <a href="{{ baseUrl }}{{ sep }}page={{ totalPages }}" class="pagination-btn" aria-label="Last page">{{ icon('arrow-right', 'b-icon', 13) }}</a>
+    {% else %}
+      <span class="pagination-btn disabled" aria-hidden="true">{{ icon('arrow-right', 'b-icon', 13) }}</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

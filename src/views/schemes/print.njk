@@ -1,0 +1,86 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/scheme-review.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+<div class="no-print" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+  <a href="/schemes/{{ scheme.id }}" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Scheme View</a>
+  <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print Scheme of Work</button>
+</div>
+
+<div class="printable-card" style="background: white; border: 2px solid var(--color-primary); padding: 2rem; max-width: 900px; margin: 0 auto;">
+  <div style="text-align: center; border-bottom: 2px solid var(--color-primary); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+    <h1 style="margin: 0; color: var(--color-primary); font-size: 1.6rem;">MARY ROYAL SCHOOL</h1>
+    <div style="font-size: 0.9rem; color: #555;">P.O. Box 2445, Obunga, Kisumu, Kenya</div>
+    <h2 style="margin: 0.5rem 0 0 0; font-size: 1.3rem;">SCHEME OF WORK</h2>
+    <div style="font-weight: 600; color: #333; margin-top: 0.25rem;">
+      {{ scheme.subject_name }} &bull; {{ scheme.class_name }} (Grade {{ scheme.grade }}) &bull; Term {{ scheme.term }}, {{ scheme.year }}
+    </div>
+    <div style="font-size: 0.85rem; color: #666; margin-top: 0.25rem;">
+      Teacher: <strong>{{ scheme.teacher_name }}</strong>
+    </div>
+  </div>
+
+  <section class="scheme-weeks" aria-label="Weekly lesson plans">
+    {% for w in weeks %}
+    <article class="scheme-week-card">
+      <header class="scheme-week-header">
+        <div class="scheme-week-heading">
+          <span class="scheme-week-number">Week {{ w.week_number }}</span>
+          <h2>{{ w.sub_strand_name or 'Learning area not linked' }}</h2>
+        </div>
+        {% if w.ai_drafted %}<span class="badge badge-warning">AI-drafted content</span>{% endif %}
+      </header>
+      <dl class="scheme-taxonomy">
+        <div><dt>Strand</dt><dd>{{ w.strand_name or 'Not assigned' }}</dd></div>
+        <div><dt>Sub-strand</dt><dd>{{ w.sub_strand_name or 'Not assigned' }}</dd></div>
+      </dl>
+      <div class="scheme-lesson-fields">
+        <section class="scheme-field">
+          <h3>Specific learning outcomes</h3>
+          <p>{{ w.learning_outcomes or 'Not provided in this scheme.' }}</p>
+        </section>
+        <section class="scheme-field scheme-field-highlight">
+          <h3>Key inquiry questions</h3>
+          <p>{{ w.key_inquiry_questions or 'Not provided in this scheme.' }}</p>
+        </section>
+        <section class="scheme-field">
+          <h3>Learning experiences</h3>
+          <p>{{ w.activities or 'Not provided in this scheme.' }}</p>
+        </section>
+        <section class="scheme-field">
+          <h3>Assessment</h3>
+          <p>{{ w.assessment or 'Not provided in this scheme.' }}</p>
+        </section>
+        <section class="scheme-field">
+          <h3>Suggested learning resources</h3>
+          <p>{{ w.suggested_resources or 'Not provided in this scheme.' }}</p>
+        </section>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+
+  <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid #ccc; font-size: 0.85rem;">
+    <div>
+      <p style="margin-bottom: 2rem;"><strong>Subject Teacher:</strong> _______________________</p>
+      <p>Date: _______________</p>
+    </div>
+    <div style="text-align: right;">
+      <p style="margin-bottom: 2rem;"><strong>Head Teacher / Academic Dean:</strong> _______________________</p>
+      <p>Stamp & Date: _______________</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Print automatically if requested via URL hash or user action
+  if (window.location.search.includes('autoprint=true')) {
+    window.onload = function() { window.print(); }
+  }
+</script>
+{% endblock %}

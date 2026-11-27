@@ -1,0 +1,66 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="/static/css/scheme-review.css?v={{ assetVersion }}">
+{% endblock %}
+
+{% block content %}
+<main class="scheme-workspace">
+  <header class="scheme-header">
+    <div>
+      <a href="/schemes" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Schemes of work</a>
+      <h1>Upload a scheme PDF</h1>
+      <p class="scheme-subtitle">Send a term scheme PDF to the Deputy, Senior Teacher and Head Teacher for approval.</p>
+    </div>
+  </header>
+
+  <section class="scheme-upload-panel">
+    <p class="scheme-publish-note">Teachers can view the PDF after an academic leader approves it. Your own upload cannot be approved by your account.</p>
+    <form action="/schemes/documents/upload" method="POST" enctype="multipart/form-data">
+      <div class="scheme-upload-grid">
+        <div class="form-group">
+          <label class="form-label" for="grade">Grade <span class="req">*</span></label>
+          <select class="form-control" id="grade" name="grade" required>
+            <option value="">Select grade</option>
+            {% for grade in [0,1,2,3,4,5,6,7,8,9] %}
+            <option value="{{ grade }}" {% if values.grade == grade %}selected{% endif %}>
+              {{ 'PP1 / PP2' if grade == 0 else 'Grade ' + grade }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="subject">Subject / learning area <span class="req">*</span></label>
+          <input class="form-control" id="subject" name="subject" value="{{ values.subject or '' }}" maxlength="120" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="term">Term <span class="req">*</span></label>
+          <select class="form-control" id="term" name="term" required>
+            <option value="">Select term</option>
+            {% for term in [1,2,3] %}
+            <option value="{{ term }}" {% if values.term == term %}selected{% endif %}>Term {{ term }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="year">Year <span class="req">*</span></label>
+          <input class="form-control" id="year" name="year" type="number" min="2000" max="2100"
+                 value="{{ values.year or currentYear }}" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="scheme_pdf">Scheme of work PDF <span class="req">*</span></label>
+        <input class="form-control" id="scheme_pdf" name="scheme_pdf" type="file" accept=".pdf,application/pdf" required>
+        <p class="form-hint">PDF only, up to 30 MB. Choose the correct grade, subject, term and year so teachers can find it quickly.</p>
+      </div>
+      {% if flash_error %}<p class="scheme-upload-error" role="alert">{{ flash_error }}</p>{% endif %}
+      <div class="scheme-header-actions">
+        <button type="submit" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Submit scheme PDF for approval</button>
+        <a href="/schemes" class="btn btn-outline">Cancel</a>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}

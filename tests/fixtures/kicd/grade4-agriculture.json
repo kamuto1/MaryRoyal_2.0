@@ -1,0 +1,53 @@
+{
+  "source": "docs/kicd/GRADE-4-AGRICULTURE-NUTRITION.pdf",
+  "grade": 4,
+  "subject": "Agriculture and Nutrition",
+  "expected_strands": 4,
+  "expected_sub_strands": 12,
+  "strands": [
+    {
+      "number": "1.0",
+      "title": "CONSERVATION OF RESOURCES",
+      "page_no": 10,
+      "printed_page": 2,
+      "sub_strands": [
+        { "number": "1.1", "title": "Soil Conservation", "page_no": 10 },
+        { "number": "1.2", "title": "Water Conservation", "page_no": 11 },
+        { "number": "1.3", "title": "Fuel Conservation", "page_no": 12 },
+        { "number": "1.4", "title": "Conserving Wild Animals", "page_no": 13 }
+      ]
+    },
+    {
+      "number": "2.0",
+      "title": "FOOD PRODUCTION PROCESSES",
+      "page_no": 15,
+      "printed_page": 7,
+      "sub_strands": [
+        { "number": "2.1", "title": "Direct Sowing of Tiny Seeds", "page_no": 15 },
+        { "number": "2.2", "title": "Uses of Domestic Animals", "page_no": 16 },
+        { "number": "2.3", "title": "Balanced Diet", "page_no": 17 },
+        { "number": "2.4", "title": "Boiling and Shallow Frying Food", "page_no": 18 }
+      ]
+    },
+    {
+      "number": "3.0",
+      "title": "HYGIENE PRACTICES",
+      "page_no": 21,
+      "printed_page": 13,
+      "sub_strands": [
+        { "number": "3.1", "title": "Personal Hygiene", "page_no": 21 },
+        { "number": "3.2", "title": "Domestic Hygiene", "page_no": 22 },
+        { "number": "3.3", "title": "Cleaning Personal Protective Equipment", "page_no": 23 }
+      ]
+    },
+    {
+      "number": "4.0",
+      "title": "PRODUCTION TECHNIQUES",
+      "page_no": 25,
+      "printed_page": 17,
+      "sub_strands": [
+        { "number": "4.1", "title": "Making Tacking Stitches", "page_no": 25 }
+      ]
+    }
+  ]
+}
