@@ -59,6 +59,13 @@
 .scheme-document-empty { padding: 1rem; }
 .scheme-upload-panel { max-width: 780px; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-primary); }
 .scheme-upload-panel form { margin-top: .8rem; }
+.upload-progress-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; }
+.upload-progress-button:disabled { cursor: wait; opacity: .82; }
+.upload-progress-spinner { width: 1rem; height: 1rem; flex: 0 0 auto; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: scheme-upload-spin .7s linear infinite; }
+.upload-progress-spinner[hidden], .upload-progress-message[hidden] { display: none !important; }
+.upload-progress-message { margin: .65rem 0 0; color: var(--text-secondary); font-size: .82rem; }
+@keyframes scheme-upload-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .upload-progress-spinner { animation: none; } }
 .scheme-upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .scheme-publish-note { margin: 0; padding: .65rem .75rem; border-left: 3px solid var(--accent-600); background: var(--accent-50); color: var(--text-secondary); font-size: .82rem; }
 .scheme-upload-error { color: var(--red-700); font-size: .84rem; }

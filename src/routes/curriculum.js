@@ -59,6 +59,7 @@ function highlightFor(pages, item) {
 const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
 const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const CSV_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'director'];
+const LESSON_EDIT_ROLES = ['developer', 'deputy', 'senior_teacher'];
 const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const VERIFY_ROLES = ['head_teacher', 'senior_teacher', 'deputy'];
 const APPROVE_ROLES = ['developer', 'head_teacher'];
@@ -597,11 +598,19 @@ router.get('/grade-csv', requireAuth, requireRole(...CSV_UPLOAD_ROLES), async (r
       return res.status(404).type('text').send(`No lessons are available for Grade ${grade}, ${year}.`);
     }
 
-    const csvRows = lessons.map(lesson => ({
-      ...lesson,
-      type: lesson.lesson_type,
-      values: lesson.values_text
-    }));
+    const csvRows = lessons.map(lesson => {
+      const content = questionAndExperiencePoints(lesson.key_questions, lesson.learning_experiences);
+      return {
+        ...lesson,
+        type: lesson.lesson_type,
+        values: lesson.values_text,
+        outcomes: outcomePoints(lesson.outcomes)
+          .map((point, index) => `${String.fromCharCode(97 + index)}) ${point}`).join('\n'),
+        key_questions: content.questions.map(point => `• ${point}`).join('\n'),
+        learning_experiences: content.experiences.map(point => `• ${point}`).join('\n'),
+        competencies: competencyPoints(lesson.competencies).map(point => `• ${point}`).join('\n')
+      };
+    });
     res.type('text/csv');
     res.attachment(`grade-${grade}-curriculum-${year}.csv`);
     return res.send(serializeCurriculumCsv(csvRows));
@@ -620,7 +629,8 @@ router.get('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), asyn
     res.render('curriculum/upload-scheme.njk', {
       title: 'Upload Grade Curriculum CSV',
       availableGradeYears,
-      flash_error: req.query.error
+      flash_error: req.query.error,
+      flash_success: req.query.success
     });
   } catch (err) {
     next(err);
@@ -642,7 +652,8 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
   const renderError = (status, message) => {
     return res.status(status).render('curriculum/upload-scheme.njk', {
       title: 'Upload Grade Curriculum CSV',
-      flash_error: message
+      flash_error: message,
+      flash_success: null
     });
   };
 
@@ -737,7 +748,7 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
       await notifyRoles(['deputy', 'senior_teacher', 'head_teacher'], 'curriculum',
         `Grade ${parsed.grade} curriculum CSV ${req.file.originalname} uploaded by ${req.session.user.full_name}: ${parsed.groups.length} learning areas and ${parsed.lessons.length} lessons are awaiting approval.`,
         req.session.user.id);
-      res.redirect(`/curriculum?grade=${parsed.grade}&success=${encodeURIComponent(
+      res.redirect(`/curriculum/upload-scheme?success=${encodeURIComponent(
         `${parsed.lessons.length} lessons across ${parsed.groups.length} learning areas uploaded for academic approval.`
       )}`);
     });
@@ -1098,6 +1109,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
       imported: Number.isInteger(imported) ? imported : null,
       sourceUrl: '',
       canUpload: role === 'developer',
+      canEditLesson: LESSON_EDIT_ROLES.includes(role),
       canManageApproval: false,
       subjectApproval: null,
       isProgressTracked,
@@ -1320,6 +1332,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
     sourceUrl,
     sourceCsvAvailable,
     canUpload: role === 'developer',
+    canEditLesson: LESSON_EDIT_ROLES.includes(role),
     canUploadCsv: CSV_UPLOAD_ROLES.includes(role),
     canManageApproval,
     canReviewPending,
@@ -1328,7 +1341,9 @@ async function getCurriculumAssistantView(req, query = req.query) {
       ? 'Curriculum items approved successfully.'
       : query.withdrawn
         ? 'Curriculum approval withdrawn successfully.'
-        : null
+        : query.updated === '1'
+          ? 'Lesson changes saved. Download the grade CSV to get the updated content.'
+          : null
   };
 }
 
@@ -1342,6 +1357,86 @@ router.get('/assistant', requireAuth, requireRole(...PROGRESS_ROLES), async (req
     res.render('curriculum/assistant.njk', await getCurriculumAssistantView(req));
   } catch (err) {
     next(err);
+  }
+});
+
+router.post('/assistant/:schemeId/lessons/:lessonId/edit', requireAuth, requireRole(...LESSON_EDIT_ROLES), async (req, res, next) => {
+  const fields = [
+    ['strand', 500, true], ['sub_strand', 500, true], ['outcomes', 12000, true],
+    ['key_questions', 6000, false], ['competencies', 6000, false], ['values_text', 4000, false],
+    ['learning_experiences', 12000, true], ['resources', 4000, false], ['assessment', 8000, true]
+  ];
+  const values = {};
+  for (const [field, maxLength, required] of fields) {
+    values[field] = String(req.body[field] || '').trim();
+    if (values[field].length > maxLength) {
+      return res.status(400).render('error.njk', {
+        title: 'Lesson content is too long', code: 400,
+        message: `The ${field.replace(/_/g, ' ')} field must be ${maxLength} characters or fewer.`
+      });
+    }
+    if (required && !values[field]) {
+      return res.status(400).render('error.njk', {
+        title: 'Required lesson content is missing', code: 400,
+        message: `Enter ${field.replace(/_/g, ' ')} before saving this lesson.`
+      });
+    }
+  }
+
+  try {
+    const saved = await transaction(async client => {
+      const existing = await client.query(
+        `SELECT lesson.*, scheme.status AS scheme_status
+         FROM curriculum_lessons lesson
+         JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
+         WHERE lesson.scheme_id = $1 AND lesson.lesson_id = $2
+         FOR UPDATE OF lesson`,
+        [req.params.schemeId, req.params.lessonId]
+      );
+      if (!existing.rows.length) return null;
+      const before = existing.rows[0];
+      if (before.scheme_status === 'archived') {
+        const error = new Error('Archived curriculum versions cannot be edited.');
+        error.status = 409;
+        throw error;
+      }
+      const sourceText = [
+        `Lesson ${before.lesson_id}`, `Term ${before.term}, week ${before.week}, lesson ${before.lesson_no}`,
+        `Type: ${before.lesson_type}`, `Strand: ${values.strand}`, `Sub-strand: ${values.sub_strand}`,
+        `Learning outcomes: ${values.outcomes}`, `Key questions: ${values.key_questions}`,
+        `Competencies: ${values.competencies}`, `Values: ${values.values_text}`,
+        `Learning experiences: ${values.learning_experiences}`, `Resources: ${values.resources}`,
+        `Assessment: ${values.assessment}`
+      ].filter(line => !line.endsWith(': ')).join('\n');
+      const result = await client.query(
+        `UPDATE curriculum_lessons
+         SET strand = $1, sub_strand = $2, outcomes = $3, key_questions = $4,
+             competencies = $5, values_text = $6, learning_experiences = $7,
+             resources = $8, assessment = $9, source_text = $10
+         WHERE scheme_id = $11 AND lesson_id = $12
+         RETURNING lesson_id, term`,
+        [values.strand, values.sub_strand, values.outcomes, values.key_questions,
+          values.competencies, values.values_text, values.learning_experiences,
+          values.resources, values.assessment, sourceText, req.params.schemeId, req.params.lessonId]
+      );
+      return { before, after: result.rows[0] };
+    });
+    if (!saved) return res.status(404).render('error.njk', {
+      title: 'Lesson not found', code: 404, message: 'This curriculum lesson could not be found.'
+    });
+    try {
+      await logAudit(req.session.user.id, 'edit_curriculum_lesson', 'curriculum_lessons', req.params.lessonId,
+        Object.fromEntries(fields.map(([field]) => [field, saved.before[field]])), values);
+    } catch (auditError) {
+      console.error('Curriculum lesson edit audit failed', req.params.lessonId, auditError);
+    }
+    const search = new URLSearchParams({ scheme: req.params.schemeId, term: String(saved.after.term), week: 'all', lesson: req.params.lessonId, updated: '1' });
+    return res.redirect(`/curriculum/assistant?${search.toString()}`);
+  } catch (err) {
+    if (err.status === 409) return res.status(409).render('error.njk', {
+      title: 'Archived curriculum', code: 409, message: err.message
+    });
+    return next(err);
   }
 });
 

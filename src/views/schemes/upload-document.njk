@@ -18,7 +18,7 @@
 
   <section class="scheme-upload-panel">
     <p class="scheme-publish-note">Teachers can view the PDF after an academic leader approves it. Your own upload cannot be approved by your account.</p>
-    <form action="/schemes/documents/upload" method="POST" enctype="multipart/form-data">
+    <form action="/schemes/documents/upload" method="POST" enctype="multipart/form-data" data-scheme-pdf-upload-form>
       <div class="scheme-upload-grid">
         <div class="form-group">
           <label class="form-label" for="grade">Grade <span class="req">*</span></label>
@@ -53,14 +53,106 @@
       <div class="form-group">
         <label class="form-label" for="scheme_pdf">Scheme of work PDF <span class="req">*</span></label>
         <input class="form-control" id="scheme_pdf" name="scheme_pdf" type="file" accept=".pdf,application/pdf" required>
-        <p class="form-hint">PDF only, up to 30 MB. Choose the correct grade, subject, term and year so teachers can find it quickly.</p>
+        <p class="form-hint">PDF only, up to 30 MB. The file uploads directly to secure storage with live progress. Choose the correct grade, subject, term and year so teachers can find it quickly.</p>
       </div>
       {% if flash_error %}<p class="scheme-upload-error" role="alert">{{ flash_error }}</p>{% endif %}
       <div class="scheme-header-actions">
-        <button type="submit" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Submit scheme PDF for approval</button>
+        <button type="submit" class="btn btn-primary upload-progress-button" data-upload-progress-button data-loading-label="Uploading PDF…">
+          <span data-upload-progress-icon>{{ icon('upload', 'b-icon', 15) }}</span>
+          <span data-upload-progress-spinner class="upload-progress-spinner" aria-hidden="true" hidden></span>
+          <span data-upload-progress-label>Submit scheme PDF for approval</span>
+        </button>
         <a href="/schemes" class="btn btn-outline">Cancel</a>
       </div>
+      <p class="upload-progress-message" data-upload-progress-message role="status" aria-live="polite" hidden>Saving your PDF and sending it for academic approval. Please keep this page open.</p>
+      <p class="scheme-upload-error" data-scheme-upload-error role="alert" hidden></p>
     </form>
   </section>
 </main>
+<script>
+  (() => {
+    const form = document.querySelector('[data-scheme-pdf-upload-form]');
+    if (!form) return;
+    const button = form.querySelector('[data-upload-progress-button]');
+    const progress = form.querySelector('[data-upload-progress-message]');
+    const errorBox = form.querySelector('[data-scheme-upload-error]');
+    const setProgress = message => { progress.textContent = message; progress.hidden = false; };
+    const setBusy = (busy, label = 'Submit scheme PDF for approval') => {
+      button.disabled = busy;
+      button.setAttribute('aria-busy', String(busy));
+      form.querySelector('[data-upload-progress-icon]').hidden = busy;
+      form.querySelector('[data-upload-progress-spinner]').hidden = !busy;
+      form.querySelector('[data-upload-progress-label]').textContent = busy ? label : 'Submit scheme PDF for approval';
+    };
+    const hashFile = async file => {
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    };
+    const directUpload = (url, file) => new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open('PUT', url);
+      request.setRequestHeader('Content-Type', 'application/pdf');
+      request.setRequestHeader('cache-control', 'max-age=3600');
+      request.setRequestHeader('x-upsert', 'false');
+      request.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const percent = Math.round(event.loaded / event.total * 100);
+        setProgress(`Uploading PDF… ${percent}%`);
+        setBusy(true, `Uploading ${percent}%…`);
+      };
+      request.onerror = () => reject(new Error('Network error while uploading the PDF. Check your connection and try again.'));
+      request.onload = () => {
+        if (request.status >= 200 && request.status < 300) return resolve();
+        let message = 'Storage rejected the PDF. Please try again.';
+        try { message = JSON.parse(request.responseText).message || message; } catch (_) {}
+        reject(new Error(message));
+      };
+      request.send(file);
+    });
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!form.reportValidity() || button.disabled) return;
+      errorBox.hidden = true;
+      errorBox.textContent = '';
+      const file = form.elements.scheme_pdf.files[0];
+      if (!file) return;
+      if (file.size > 30 * 1024 * 1024) {
+        errorBox.textContent = 'The PDF is larger than the 30 MB limit.';
+        errorBox.hidden = false;
+        return;
+      }
+      setBusy(true, 'Preparing secure upload…');
+      try {
+        const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+        if (new TextDecoder().decode(header) !== '%PDF-') throw new Error('The selected file is not a valid PDF document.');
+        const values = new FormData(form);
+        const metadata = {
+          grade: values.get('grade'), subject: values.get('subject'), term: values.get('term'), year: values.get('year'),
+          fileName: file.name, fileSize: file.size, fileHash: await hashFile(file)
+        };
+        const signedResponse = await fetch('/schemes/documents/upload/sign', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(metadata)
+        });
+        const signed = await signedResponse.json().catch(() => ({}));
+        if (!signedResponse.ok) throw new Error(signed.error || 'Could not prepare a secure PDF upload.');
+        await directUpload(signed.signedUrl, file);
+        setProgress('Upload complete. Adding the PDF to the scheme library…');
+        setBusy(true, 'Saving to scheme library…');
+        const completeResponse = await fetch('/schemes/documents/upload/complete', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...metadata, filePath: signed.filePath, proof: signed.proof })
+        });
+        const complete = await completeResponse.json().catch(() => ({}));
+        if (!completeResponse.ok) throw new Error(complete.error || 'The PDF uploaded but could not be added to the scheme library.');
+        window.location.assign(complete.redirect);
+      } catch (error) {
+        errorBox.textContent = error.message || 'The PDF could not be uploaded. Please try again.';
+        errorBox.hidden = false;
+        progress.hidden = true;
+        setBusy(false);
+      }
+    });
+  })();
+</script>
 {% endblock %}

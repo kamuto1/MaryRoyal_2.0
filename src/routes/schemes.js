@@ -25,6 +25,39 @@ const schemePdfUpload = multer({
   }
 });
 
+const SCHEME_PDF_MAX_BYTES = 30 * 1024 * 1024;
+
+function normalizeSchemePdfMetadata(body = {}) {
+  const grade = Number(body.grade);
+  const term = Number(body.term);
+  const year = Number(body.year);
+  const subject = String(body.subject || '').trim();
+  const fileName = path.basename(String(body.fileName || ''));
+  const fileSize = Number(body.fileSize);
+  const fileHash = String(body.fileHash || '').toLowerCase();
+  if (!Number.isInteger(grade) || grade < 0 || grade > 9
+      || !Number.isInteger(term) || term < 1 || term > 3
+      || !Number.isInteger(year) || year < 2000 || year > 2100
+      || !subject || subject.length > 120
+      || !fileName || !/\.pdf$/i.test(fileName)
+      || !Number.isSafeInteger(fileSize) || fileSize < 5 || fileSize > SCHEME_PDF_MAX_BYTES
+      || !/^[a-f0-9]{64}$/.test(fileHash)) return null;
+  return { grade, term, year, subject, fileName, fileSize, fileHash };
+}
+
+function schemePdfUploadProof(userId, filePath, metadata) {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error('Session signing is not configured.');
+  const payload = JSON.stringify([userId, filePath, metadata.grade, metadata.subject,
+    metadata.term, metadata.year, metadata.fileName, metadata.fileSize, metadata.fileHash]);
+  return crypto.createHmac('sha256', secret).update(payload).digest('hex');
+}
+
+function matchesProof(actual, expected) {
+  if (!/^[a-f0-9]{64}$/i.test(String(actual || ''))) return false;
+  return crypto.timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
+}
+
 /**
  * GET /schemes
  * List teacher's schemes of work. Teacher, Head Teacher, Developer.
@@ -114,8 +147,94 @@ router.get('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLE
     title: 'Upload Scheme of Work PDF',
     currentYear: getCurrentSchoolYear(),
     values: {},
-    flash_error: req.query.error
+    flash_error: req.query.error,
+    flash_success: req.query.success
   });
+});
+
+// Create a short-lived signed storage URL so large PDFs bypass the Vercel
+// Function request body limit and upload directly into the private bucket.
+router.post('/documents/upload/sign', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLES), async (req, res) => {
+  const metadata = normalizeSchemePdfMetadata(req.body);
+  if (!metadata) return res.status(400).json({ error: 'Check the grade, subject, term, year and PDF. Files must be valid PDFs under 30 MB.' });
+  try {
+    const safeName = metadata.fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'scheme.pdf';
+    const filePath = `/uploads/scheme-work/${Date.now()}-${crypto.randomBytes(12).toString('hex')}-${safeName}`;
+    const signedUpload = await fileStorage.createSignedUploadUrl(filePath);
+    return res.json({ signedUrl: signedUpload.signedUrl, filePath,
+      proof: schemePdfUploadProof(req.session.user.id, filePath, metadata) });
+  } catch (err) {
+    const reference = 'MRS-PDF-' + Date.now().toString(36).toUpperCase();
+    console.error(reference, 'Could not create signed scheme PDF upload URL', err);
+    return res.status(503).json({ error: `PDF storage is unavailable. Please try again later. Quote ${reference} if this continues.` });
+  }
+});
+
+router.post('/documents/upload/complete', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLES), async (req, res) => {
+  const metadata = normalizeSchemePdfMetadata(req.body);
+  const filePath = String(req.body.filePath || '').replace(/\\/g, '/');
+  const proof = String(req.body.proof || '');
+  if (!metadata || !/^\/uploads\/scheme-work\/[A-Za-z0-9._-]+\.pdf$/i.test(filePath)) {
+    return res.status(400).json({ error: 'The upload details are incomplete. Please choose the PDF and try again.' });
+  }
+  let expectedProof;
+  try {
+    expectedProof = schemePdfUploadProof(req.session.user.id, filePath, metadata);
+  } catch (err) {
+    return res.status(503).json({ error: 'PDF upload verification is not configured. Contact the system developer.' });
+  }
+  if (!matchesProof(proof, expectedProof)) return res.status(403).json({ error: 'This upload session expired. Please start the upload again.' });
+
+  let savedDocument = false;
+  try {
+    const stored = await fileStorage.objectInfo(filePath);
+    if (!stored || stored.size !== metadata.fileSize
+        || (stored.contentType && stored.contentType !== 'application/pdf')) {
+      return res.status(400).json({ error: 'The PDF did not finish uploading. Please try again.' });
+    }
+    const duplicate = await queryOne(
+      `SELECT id FROM curriculum_scheme_documents
+       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND term = $3 AND year = $4 AND file_hash = $5`,
+      [metadata.grade, metadata.subject, metadata.term, metadata.year, metadata.fileHash]
+    );
+    if (duplicate) {
+      await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
+      return res.status(409).json({ error: 'This exact scheme PDF is already available for that grade, subject, term and year.' });
+    }
+    const gradeLabel = metadata.grade === 0 ? 'PP1 / PP2' : `Grade ${metadata.grade}`;
+    const title = `${gradeLabel} ${metadata.subject} · Term ${metadata.term} · ${metadata.year}`;
+    const document = await queryOne(
+      `INSERT INTO curriculum_scheme_documents
+       (grade, subject, term, year, title, file_name, file_path, file_hash, file_size, uploaded_by, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending')
+       RETURNING id`,
+      [metadata.grade, metadata.subject, metadata.term, metadata.year, title, metadata.fileName,
+        filePath, metadata.fileHash, metadata.fileSize, req.session.user.id]
+    );
+    savedDocument = true;
+    try {
+      await logAudit(req.session.user.id, 'upload_scheme_pdf', 'curriculum_scheme_documents', document.id, null, {
+        grade: metadata.grade, subject: metadata.subject, term: metadata.term, year: metadata.year,
+        file_name: metadata.fileName, file_hash: metadata.fileHash
+      });
+    } catch (auditError) {
+      console.error('Scheme PDF upload audit failed', document.id, auditError);
+    }
+    try {
+      await notifyRoles(DOCUMENT_REVIEW_ROLES, 'schemes',
+        `A Grade ${metadata.grade} ${metadata.subject} Term ${metadata.term} scheme PDF was uploaded by ${req.session.user.full_name} and is awaiting approval.`,
+        req.session.user.id);
+    } catch (notificationError) {
+      console.error('Scheme PDF upload notification failed', document.id, notificationError);
+    }
+    return res.json({ success: true, redirect: `/schemes?success=${encodeURIComponent('Scheme PDF uploaded and sent for academic approval.')}` });
+  } catch (err) {
+    if (!savedDocument) await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
+    const reference = 'MRS-PDF-' + Date.now().toString(36).toUpperCase();
+    console.error(reference, 'Could not register uploaded scheme PDF', err);
+    if (err.code === '23505') return res.status(409).json({ error: 'This exact scheme PDF is already available for that grade, subject, term and year.' });
+    return res.status(500).json({ error: `The PDF reached storage but could not be added to the scheme library. Quote ${reference} if this continues.` });
+  }
 });
 
 router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLES), (req, res, next) => {
@@ -128,7 +247,8 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
       title: 'Upload Scheme of Work PDF',
       currentYear: getCurrentSchoolYear(),
       values: req.body,
-      flash_error: message
+      flash_error: message,
+      flash_success: null
     });
   });
 }, async (req, res, next) => {
@@ -139,7 +259,8 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
       title: 'Upload Scheme of Work PDF',
       currentYear: getCurrentSchoolYear(),
       values: req.body,
-      flash_error: message
+      flash_error: message,
+      flash_success: null
     });
   };
 
@@ -185,12 +306,23 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
       [grade, subject, term, year, title, req.file.originalname, filePath, fileHash, req.file.size, req.session.user.id]
     );
     storedInDatabase = true;
-    await logAudit(req.session.user.id, 'upload_scheme_pdf', 'curriculum_scheme_documents', document.id, null, {
-      grade, subject, term, year, file_name: req.file.originalname, file_hash: fileHash
-    });
-    await notifyRoles(DOCUMENT_REVIEW_ROLES, 'schemes',
-      `A Grade ${grade} ${subject} Term ${term} scheme PDF was uploaded by ${req.session.user.full_name} and is awaiting approval.`,
-      req.session.user.id);
+    // The PDF and its database record are committed at this point. Keep
+    // secondary audit/notification failures from making a successful upload
+    // look as though it failed (and prompting a duplicate retry).
+    try {
+      await logAudit(req.session.user.id, 'upload_scheme_pdf', 'curriculum_scheme_documents', document.id, null, {
+        grade, subject, term, year, file_name: req.file.originalname, file_hash: fileHash
+      });
+    } catch (auditError) {
+      console.error('Scheme PDF upload audit failed', document.id, auditError);
+    }
+    try {
+      await notifyRoles(DOCUMENT_REVIEW_ROLES, 'schemes',
+        `A Grade ${grade} ${subject} Term ${term} scheme PDF was uploaded by ${req.session.user.full_name} and is awaiting approval.`,
+        req.session.user.id);
+    } catch (notificationError) {
+      console.error('Scheme PDF upload notification failed', document.id, notificationError);
+    }
     res.redirect(`/schemes?success=${encodeURIComponent('Scheme PDF uploaded and sent for academic approval.')}`);
   } catch (err) {
     if (storedPath && !storedInDatabase) {
@@ -201,10 +333,22 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
         title: 'Upload Scheme of Work PDF',
         currentYear: getCurrentSchoolYear(),
         values: req.body,
-        flash_error: 'This exact scheme PDF is already available for that grade, subject, term and year.'
+        flash_error: 'This exact scheme PDF is already available for that grade, subject, term and year.',
+        flash_success: null
       });
     }
-    next(err);
+    const reference = 'MRS-PDF-' + Date.now().toString(36).toUpperCase();
+    console.error(reference, 'Scheme PDF upload failed', err);
+    let message = 'The PDF could not be saved. Please try again.';
+    const detail = String(err.message || '').toLowerCase();
+    if (detail.includes('storage is not configured') || detail.includes('bucket not found')) {
+      message = 'PDF storage is not available right now. Contact the system developer and quote ' + reference + '.';
+    } else if (err.statusCode === '413' || err.status === 413 || detail.includes('file size') || detail.includes('payload too large')) {
+      message = 'This PDF is larger than the storage limit. Reduce its size and try again. Quote ' + reference + ' if it continues.';
+    } else {
+      message += ' Quote ' + reference + ' if the problem continues.';
+    }
+    return renderError(500, message);
   }
 });
 

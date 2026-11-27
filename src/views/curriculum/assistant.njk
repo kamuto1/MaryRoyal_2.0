@@ -55,10 +55,10 @@
       <span class="cw-kicker">Curriculum assistant</span>
       <h2 id="scheme-title">{{ selectedScheme.subject }}</h2>
       <p>{{ selectedScheme.year }} curriculum · {{ schemeStats.lessons }} lesson entries across {{ termCount }} terms</p>
-      {% if canUploadCsv and sourceCsvAvailable %}
+      {% if canEditLesson or (canUploadCsv and sourceCsvAvailable) %}
       <div class="cw-actions">
-        <a href="/curriculum/{{ selectedScheme.source_id }}/file" class="btn btn-outline">Download CSV to edit</a>
-        <a href="/curriculum/upload-scheme" class="btn btn-primary">Upload revised CSV</a>
+        <a href="/curriculum/grade-csv?grade_year={{ selectedScheme.grade }}:{{ selectedScheme.year }}" class="btn btn-outline">Download current grade CSV</a>
+        {% if canUploadCsv %}<a href="/curriculum/upload-scheme" class="btn btn-primary">Upload revised CSV</a>{% endif %}
       </div>
       {% endif %}
     </div>
@@ -273,6 +273,38 @@
     if (hash.indexOf('#lesson-') !== 0) return;
     var target = document.getElementById(hash.slice(1)) || document.querySelector('.cw-lesson');
     if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start' });
+  })();
+  (function () {
+    document.querySelectorAll('.cw-lesson').forEach(function (card) {
+      var toggle = card.querySelector('[data-lesson-edit-toggle]');
+      var editor = card.querySelector('[data-lesson-editor]');
+      if (!toggle || !editor) return;
+      toggle.addEventListener('click', function () {
+        var opening = editor.hidden;
+        editor.hidden = !opening;
+        card.classList.toggle('is-editing', opening);
+        toggle.setAttribute('aria-expanded', String(opening));
+        toggle.textContent = opening ? 'Close editor' : 'Edit lesson';
+        if (opening) editor.querySelector('input, textarea').focus();
+      });
+      var cancel = editor.querySelector('[data-editor-cancel]');
+      cancel.addEventListener('click', function () {
+        editor.reset();
+        editor.hidden = true;
+        card.classList.remove('is-editing');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.textContent = 'Edit lesson';
+        toggle.focus();
+      });
+      editor.addEventListener('submit', function () {
+        var save = editor.querySelector('[data-editor-save]');
+        if (!save || save.disabled) return;
+        save.disabled = true;
+        save.setAttribute('aria-busy', 'true');
+        editor.querySelector('[data-editor-save-label]').textContent = 'Saving changes…';
+        editor.querySelector('[data-editor-spinner]').hidden = false;
+      });
+    });
   })();
 </script>
 {% endblock %}

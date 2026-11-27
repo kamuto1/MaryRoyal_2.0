@@ -3,9 +3,11 @@
     <div class="cw-lesson-id">
       <code>{{ lesson.lesson_id }}</code>
     </div>
+    {% if canEditLesson %}<button class="btn btn-outline btn-sm cw-lesson-edit-toggle" type="button" data-lesson-edit-toggle aria-expanded="false">Edit lesson</button>{% endif %}
     <span class="cw-kind">{{ 'Assessment' if lesson.lesson_type == 'assessment' else 'Teaching' }}</span>
   </div>
   <div class="cw-lesson-body">
+    <div class="cw-lesson-readonly">
     <h3 class="cw-lesson-heading">{{ lesson.sub_strand }}</h3>
     <p class="cw-subject-name">Lesson {{ lesson.lesson_no }} of {{ selectedScheme.subject }}</p>
     <p class="cw-lesson-topic" aria-label="Strand">
@@ -77,5 +79,28 @@
       {% endif %}
     </div>
     {% endif %}
+    </div>
   </div>
+  {% if canEditLesson %}
+  <form class="cw-lesson-editor" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/edit" method="POST" data-lesson-editor hidden>
+    <div class="cw-editor-heading">
+      <div><h4>Edit this lesson</h4><p>Use one point per line. Add, remove or rewrite lines, then save. The grade CSV download will reflect your changes.</p></div>
+    </div>
+    <div class="cw-editor-grid">
+      <label>Strand<input name="strand" maxlength="500" value="{{ lesson.strand }}" required></label>
+      <label>Sub-strand / lesson title<input name="sub_strand" maxlength="500" value="{{ lesson.sub_strand }}" required></label>
+      <label>Learning outcomes<textarea name="outcomes" rows="4" maxlength="12000" required>{{ lesson.outcomes }}</textarea></label>
+      <label>Key inquiry questions<textarea name="key_questions" rows="3" maxlength="6000">{{ lesson.key_questions }}</textarea></label>
+      <label>Learning experiences<textarea name="learning_experiences" rows="4" maxlength="12000" required>{{ lesson.learning_experiences }}</textarea></label>
+      <label>Core competencies<textarea name="competencies" rows="3" maxlength="6000">{{ lesson.competencies }}</textarea></label>
+      <label>Values<textarea name="values_text" rows="3" maxlength="4000">{{ lesson.values_text }}</textarea></label>
+      <label>Learning resources<textarea name="resources" rows="3" maxlength="4000">{{ lesson.resources }}</textarea></label>
+      <label>Assessment<textarea name="assessment" rows="3" maxlength="8000" required>{{ lesson.assessment }}</textarea></label>
+    </div>
+    <div class="cw-editor-actions">
+      <button class="btn btn-primary" type="submit" data-editor-save><span data-editor-save-label>Save lesson changes</span><span class="upload-progress-spinner" data-editor-spinner aria-hidden="true" hidden></span></button>
+      <button class="btn btn-outline" type="button" data-editor-cancel>Cancel</button>
+    </div>
+  </form>
+  {% endif %}
 </article>

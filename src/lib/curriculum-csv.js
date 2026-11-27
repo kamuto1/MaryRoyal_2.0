@@ -2,9 +2,21 @@
 
 const HEADERS = [
   'lesson_id', 'subject', 'term', 'year', 'week', 'lesson_no', 'type', 'strand',
-  'sub_strand', 'outcomes', 'key_questions', 'competencies', 'values',
-  'learning_experiences', 'resources', 'assessment', 'source'
+  'sub_strand', 'outcomes', 'key_questions', 'learning_experiences', 'competencies',
+  'values', 'resources', 'assessment', 'source'
 ];
+
+const HEADER_LABELS = {
+  lesson_id: 'Lesson ID', subject: 'Subject / learning area', term: 'Term', year: 'Academic year',
+  week: 'Week', lesson_no: 'Lesson number', type: 'Lesson type', strand: 'Strand',
+  sub_strand: 'Sub-strand / lesson title', outcomes: 'Learning outcomes',
+  key_questions: 'Key inquiry questions', learning_experiences: 'Learning experiences',
+  competencies: 'Core competencies', values: 'Values', resources: 'Learning resources',
+  assessment: 'Assessment', source: 'Source reference'
+};
+
+const HEADER_ALIASES = Object.fromEntries(Object.entries(HEADER_LABELS)
+  .flatMap(([key, label]) => [[key, key], [label.toLowerCase(), key]]));
 
 const REQUIRED_CONTENT = [
   'lesson_id', 'term', 'year', 'week', 'lesson_no', 'type', 'strand',
@@ -76,12 +88,15 @@ function parseCurriculumCsv(input, selectedGrade = null) {
   if (rows.length < 2) throw new Error('The CSV must include a header and at least one lesson.');
   if (rows.length > 10001) throw new Error('A curriculum CSV cannot contain more than 10,000 lessons.');
 
-  const headers = rows[0].map(value => value.trim().replace(/^\uFEFF/, '').toLowerCase());
+  const headers = rows[0].map(value => {
+    const normalized = value.trim().replace(/^\uFEFF/, '').toLowerCase();
+    return HEADER_ALIASES[normalized] || normalized;
+  });
   const legacyHeaders = HEADERS.filter(header => header !== 'subject');
   if (new Set(headers).size !== headers.length
       || ![HEADERS, legacyHeaders].some(expected =>
         headers.length === expected.length && expected.every(header => headers.includes(header)))) {
-    throw new Error(`The CSV must contain these columns: ${HEADERS.join(', ')}.`);
+    throw new Error(`The CSV must contain these columns: ${HEADERS.map(header => HEADER_LABELS[header]).join(', ')}.`);
   }
 
   const indexes = Object.fromEntries(headers.map((header, index) => [header, index]));
@@ -190,10 +205,10 @@ function serializeCurriculumCsv(lessons = []) {
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const lines = [
-    HEADERS.map(escapeValue).join(','),
+    HEADERS.map(header => escapeValue(HEADER_LABELS[header])).join(','),
     ...lessons.map(lesson => HEADERS.map(header => escapeValue(lesson[header])).join(','))
   ];
   return `${lines.join('\r\n')}\r\n`;
 }
 
-module.exports = { HEADERS, parseCurriculumCsv, serializeCurriculumCsv };
+module.exports = { HEADERS, HEADER_LABELS, parseCurriculumCsv, serializeCurriculumCsv };

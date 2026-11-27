@@ -9,7 +9,7 @@ const { normalizeUsername, isUsernameConflict } = require('../lib/usernames');
 // DEC-054: the Deputy cannot see staff information.
 const ALL_STAFF_ROLES = ['developer', 'director', 'head_teacher', 'senior_teacher', 'secretary', 'accountant', 'teacher', 'non_teaching_staff'];
 const STATUTORY_ROLES = ['director', 'head_teacher', 'accountant'];
-const CREATE_ROLES = ['developer', 'director'];
+const CREATE_ROLES = ['developer', 'director', 'head_teacher'];
 const STAFF_ACCOUNT_ROLES = [
   { role: 'teacher', label: 'Teacher' },
   { role: 'senior_teacher', label: 'Senior Teacher' },
@@ -23,7 +23,16 @@ const STAFF_ACCOUNT_ROLES = [
 function creatableRolesFor(creatorRole) {
   if (creatorRole === 'developer') return ['director'];
   if (creatorRole === 'director') return STAFF_ACCOUNT_ROLES.map(({ role }) => role);
+  if (creatorRole === 'head_teacher') return STAFF_ACCOUNT_ROLES
+    .map(({ role }) => role).filter(role => !['head_teacher'].includes(role));
   return [];
+}
+
+function roleOptionsFor(creatorRole) {
+  const allowed = new Set(creatableRolesFor(creatorRole));
+  return creatorRole === 'developer'
+    ? [{ role: 'director', label: 'Director' }]
+    : STAFF_ACCOUNT_ROLES.filter(option => allowed.has(option.role));
 }
 
 // ---------------------------------------------------------------------------
@@ -78,7 +87,7 @@ router.get('/', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, n
 });
 
 // ---------------------------------------------------------------------------
-// GET /staff/create - Developer provisions the Director; Director provisions staff.
+// Developer provisions the Director; Director and Head Teacher can provision school staff.
 // ---------------------------------------------------------------------------
 router.get('/create', requireAuth, requireRole(...CREATE_ROLES), async (req, res, next) => {
   try {
@@ -88,9 +97,7 @@ router.get('/create', requireAuth, requireRole(...CREATE_ROLES), async (req, res
       title: 'Add New Staff Member',
       errors: [],
       data: {},
-      roleOptions: req.session.user.role === 'developer'
-        ? [{ role: 'director', label: 'Director' }]
-        : STAFF_ACCOUNT_ROLES,
+      roleOptions: roleOptionsFor(req.session.user.role),
       classes,
       subjects,
       sections: SECTION_KEYS.map(key => ({ key, label: SECTIONS[key].label, classes: SECTIONS[key].classNames }))
@@ -122,17 +129,16 @@ router.post('/create', requireAuth, requireRole(...CREATE_ROLES), async (req, re
       section
     } = req.body;
 
-    // The developer provisions the director. Only the director provisions
-    // school accounts; enforce this on the server even if a form is altered.
+    // The developer provisions the director. The director may provision all
+    // school staff; the head teacher may provision operational staff accounts,
+    // but cannot create another head teacher or alter the developer/director.
     if (!creatableRolesFor(req.session.user.role).includes(role)) {
       return res.status(403).render('error.njk', {
         title: 'Access Denied', code: 403,
         message: 'Your account cannot create this role.'
       });
     }
-    const roleOptions = req.session.user.role === 'developer'
-      ? [{ role: 'director', label: 'Director' }]
-      : STAFF_ACCOUNT_ROLES;
+    const roleOptions = roleOptionsFor(req.session.user.role);
 
     const errors = [];
     if (!full_name || !full_name.trim()) errors.push('Full name is required.');

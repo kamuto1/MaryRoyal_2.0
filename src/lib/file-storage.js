@@ -47,6 +47,28 @@ async function uploadPath(path, buffer, contentType, options = {}) {
   return upload(key, buffer, contentType, options);
 }
 
+async function createSignedUploadUrl(path) {
+  const key = keyFromUploadPath(path);
+  if (!key) throw new Error('Invalid stored upload path.');
+  const { data, error } = await getClient().storage.from(BUCKET).createSignedUploadUrl(key);
+  if (error) throw error;
+  return data;
+}
+
+async function objectInfo(path) {
+  const key = keyFromUploadPath(path);
+  if (!key) return null;
+  const segments = key.split('/');
+  const name = segments.pop();
+  const { data, error } = await getClient().storage.from(BUCKET).list(segments.join('/'), {
+    limit: 100,
+    search: name
+  });
+  if (error) throw error;
+  const item = (data || []).find(entry => entry.name === name);
+  return item ? { size: Number(item.metadata?.size), contentType: item.metadata?.mimetype || null } : null;
+}
+
 async function download(key) {
   const safeKey = normalizeKey(key);
   if (!safeKey) return null;
@@ -84,4 +106,4 @@ async function list(prefix, limit = 100) {
   return data || [];
 }
 
-module.exports = { BUCKET, download, downloadPath, keyFromUploadPath, list, normalizeKey, remove, upload, uploadPath };
+module.exports = { BUCKET, createSignedUploadUrl, download, downloadPath, keyFromUploadPath, list, normalizeKey, objectInfo, remove, upload, uploadPath };
