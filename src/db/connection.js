@@ -10,7 +10,7 @@ const supabaseSsl = process.env.VERCEL
   : undefined;
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres',
+  connectionString: process.env.DATABASE_URL || process.env.POSTGRES_URL || 'postgresql://postgres:postgres@localhost:5432/postgres',
   ...(supabaseSsl ? { ssl: supabaseSsl } : {}),
   max: process.env.VERCEL ? 4 : 20
 });
