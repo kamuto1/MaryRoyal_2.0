@@ -76,8 +76,8 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:"],
-      // The scheme PDF form sends its signed upload directly to private
-      // Supabase Storage, so allow only the configured Supabase project origin.
+      // PDF forms send signed uploads directly to private Supabase Storage,
+      // so allow only the configured project origin.
       connectSrc: ["'self'", ...(supabaseConnectOrigin ? [supabaseConnectOrigin] : [])],
       // Inline PDF viewers need both frame-src and object-src; object-src
       // defaults to 'none' in Helmet and Chrome then blocks the PDF plugin.

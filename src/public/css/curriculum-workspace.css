@@ -260,6 +260,8 @@
 .upload-progress-spinner { width: 1rem; height: 1rem; flex: 0 0 auto; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: cw-submit-spin .7s linear infinite; }
 .upload-progress-spinner[hidden], .upload-progress-message[hidden] { display: none !important; }
 .upload-progress-message { margin: .65rem 0 0; color: var(--text-secondary); font-size: .82rem; }
+.curriculum-upload-error { margin: .65rem 0 0; color: var(--red-700); font-size: .875rem; }
+.curriculum-upload-error[hidden] { display: none !important; }
 @keyframes cw-submit-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cw-submit-spinner { animation: none; } }
 /* Lesson card borders use the theme's own colour tokens. */

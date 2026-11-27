@@ -2,6 +2,10 @@
 
 {% block title %}Upload Curriculum Design - Mary Royal School{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="/static/css/curriculum-workspace.css?v={{ assetVersion }}">
+{% endblock %}
+
 {% block content %}
 <header class="page-header">
   <div>
@@ -12,7 +16,7 @@
 </header>
 
 <div class="card" style="max-width: 720px;">
-  <form action="/curriculum/upload" method="POST" enctype="multipart/form-data">
+  <form action="/curriculum/upload/complete" method="POST" data-curriculum-pdf-upload-form>
     <div class="form-row">
       <div class="form-group">
         <label class="form-label" for="grade">Target grade <span class="req">*</span></label>
@@ -44,7 +48,7 @@
     <div class="form-group">
       <label class="form-label" for="curriculum_pdf">Curriculum design PDF <span class="req">*</span></label>
       <input type="file" class="form-control" id="curriculum_pdf" name="curriculum_pdf" accept=".pdf,application/pdf" required>
-      <p class="form-hint">Maximum 30 MB. The original file is stored unchanged; a SHA-256 hash prevents accidental duplicates. Text-based PDFs work best — scanned images need OCR first.</p>
+      <p class="form-hint">Maximum 30 MB. The PDF uploads directly to secure storage with live progress. The original is kept unchanged; exact duplicates are checked before saving. Text-based PDFs work best — scanned images need OCR first.</p>
     </div>
 
     {% if confirmDuplicate %}
@@ -54,12 +58,123 @@
         <span>Confirm duplicate — this exact PDF has already been uploaded for this grade and subject.</span>
       </label>
     </div>
+    {% else %}
+    <div class="form-group" data-confirm-duplicate-wrap hidden>
+      <label class="checkbox-row">
+        <input type="checkbox" name="confirm_duplicate" value="1">
+        <span>Confirm duplicate — this exact PDF has already been uploaded for this grade and subject.</span>
+      </label>
+    </div>
     {% endif %}
 
     <div class="btn-group mt-2">
-      <button type="submit" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Upload and process</button>
+      <button type="submit" class="btn btn-primary upload-progress-button" data-upload-progress-button data-loading-label="Uploading PDF…">
+        <span data-upload-progress-icon>{{ icon('upload', 'b-icon', 15) }}</span>
+        <span data-upload-progress-spinner class="upload-progress-spinner" aria-hidden="true" hidden></span>
+        <span data-upload-progress-label>Upload and process</span>
+      </button>
       <a href="/curriculum" class="btn btn-secondary">Cancel</a>
     </div>
+    <p class="upload-progress-message" data-upload-progress-message role="status" aria-live="polite" hidden></p>
+    <p class="curriculum-upload-error" data-curriculum-upload-error role="alert" hidden></p>
   </form>
 </div>
+<script>
+  (() => {
+    const form = document.querySelector('[data-curriculum-pdf-upload-form]');
+    if (!form) return;
+    const button = form.querySelector('[data-upload-progress-button]');
+    const progress = form.querySelector('[data-upload-progress-message]');
+    const errorBox = form.querySelector('[data-curriculum-upload-error]');
+    const duplicateWrap = form.querySelector('[data-confirm-duplicate-wrap]');
+    const setProgress = message => { progress.textContent = message; progress.hidden = false; };
+    const setBusy = (busy, label = 'Upload and process') => {
+      button.disabled = busy;
+      button.setAttribute('aria-busy', String(busy));
+      form.querySelector('[data-upload-progress-icon]').hidden = busy;
+      form.querySelector('[data-upload-progress-spinner]').hidden = !busy;
+      form.querySelector('[data-upload-progress-label]').textContent = busy ? label : 'Upload and process';
+    };
+    const hashFile = async file => {
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    };
+    const directUpload = (url, file) => new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open('PUT', url);
+      request.setRequestHeader('Content-Type', 'application/pdf');
+      request.setRequestHeader('cache-control', 'max-age=3600');
+      request.setRequestHeader('x-upsert', 'false');
+      request.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const percent = Math.round(event.loaded / event.total * 100);
+        setProgress(`Uploading PDF… ${percent}%`);
+        setBusy(true, `Uploading ${percent}%…`);
+      };
+      request.onerror = () => reject(new Error('Could not connect to secure file storage. Check your connection and retry.'));
+      request.onload = () => {
+        if (request.status >= 200 && request.status < 300) return resolve();
+        let message = 'Storage rejected the PDF. Please try again.';
+        try { message = JSON.parse(request.responseText).message || message; } catch (_) {}
+        reject(new Error(message));
+      };
+      request.send(file);
+    });
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!form.reportValidity() || button.disabled) return;
+      errorBox.hidden = true;
+      errorBox.textContent = '';
+      const file = form.elements.curriculum_pdf.files[0];
+      if (!file) return;
+      if (file.size > 30 * 1024 * 1024) {
+        errorBox.textContent = 'The PDF is larger than the 30 MB limit.';
+        errorBox.hidden = false;
+        return;
+      }
+      setBusy(true, 'Preparing secure upload…');
+      try {
+        const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+        if (new TextDecoder().decode(header) !== '%PDF-') throw new Error('The selected file is not a valid PDF document.');
+        const metadata = {
+          grade: form.elements.grade.value,
+          subject: form.elements.subject.value,
+          year: form.elements.year.value,
+          fileName: file.name,
+          fileSize: file.size,
+          fileHash: await hashFile(file)
+        };
+        const signedResponse = await fetch('/curriculum/upload/sign', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(metadata)
+        });
+        const signed = await signedResponse.json().catch(() => ({}));
+        if (!signedResponse.ok) throw new Error(signed.error || 'Could not prepare a secure PDF upload.');
+        await directUpload(signed.signedUrl, file);
+        setProgress('Upload complete. Adding the curriculum design…');
+        setBusy(true, 'Saving curriculum design…');
+        const completeResponse = await fetch('/curriculum/upload/complete', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...metadata, filePath: signed.filePath, proof: signed.proof,
+            confirm_duplicate: form.elements.confirm_duplicate?.checked ? '1' : '' })
+        });
+        const complete = await completeResponse.json().catch(() => ({}));
+        if (!completeResponse.ok) {
+          if (complete.confirmDuplicate && duplicateWrap) {
+            duplicateWrap.hidden = false;
+            duplicateWrap.querySelector('input').required = true;
+          }
+          throw new Error(complete.error || 'The PDF uploaded but could not be added to curriculum sources.');
+        }
+        window.location.assign(complete.redirect);
+      } catch (error) {
+        errorBox.textContent = error.message || 'The PDF could not be uploaded. Please try again.';
+        errorBox.hidden = false;
+        progress.hidden = true;
+        setBusy(false);
+      }
+    });
+  })();
+</script>
 {% endblock %}

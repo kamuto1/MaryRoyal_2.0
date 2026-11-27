@@ -71,6 +71,37 @@ function storedUploadName(originalName) {
   return `${Date.now()}-${crypto.randomBytes(8).toString('hex')}-${safeName}`;
 }
 
+const CURRICULUM_PDF_MAX_BYTES = 30 * 1024 * 1024;
+
+function normalizeCurriculumPdfMetadata(body = {}) {
+  const grade = Number(body.grade);
+  const year = Number(body.year);
+  const subject = String(body.subject || '').trim();
+  const fileName = path.basename(String(body.fileName || ''));
+  const fileSize = Number(body.fileSize);
+  const fileHash = String(body.fileHash || '').toLowerCase();
+  if (String(body.grade ?? '').trim() === '' || !Number.isInteger(grade) || grade < 0 || grade > 9
+      || !subject || subject.length > 120
+      || !Number.isInteger(year) || year < 2000 || year > 2100
+      || !fileName || !/\.pdf$/i.test(fileName)
+      || !Number.isSafeInteger(fileSize) || fileSize < 5 || fileSize > CURRICULUM_PDF_MAX_BYTES
+      || !/^[a-f0-9]{64}$/.test(fileHash)) return null;
+  return { grade, subject, year, fileName, fileSize, fileHash };
+}
+
+function curriculumPdfUploadProof(userId, filePath, metadata) {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error('Session signing is not configured.');
+  const payload = JSON.stringify([userId, filePath, metadata.grade, metadata.subject,
+    metadata.year, metadata.fileName, metadata.fileSize, metadata.fileHash]);
+  return crypto.createHmac('sha256', secret).update(payload).digest('hex');
+}
+
+function matchesUploadProof(actual, expected) {
+  if (!/^[a-f0-9]{64}$/i.test(String(actual || ''))) return false;
+  return crypto.timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
+}
+
 /**
  * DEC-044: extra KICD fields are stored as a JSON array of exact source
  * lines. Legacy semicolon-joined text is converted once on write; it is never
@@ -354,18 +385,6 @@ async function teacherScope(userId) {
   return rows.map(row => ({ grade: row.grade, subject: row.subject }));
 }
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 30 * 1024 * 1024 }, // 30 MB max
-  fileFilter: (req, file, cb) => {
-    if (file.originalname.toLowerCase().endsWith('.pdf')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only PDF documents are permitted for curriculum uploads.'));
-    }
-  }
-});
-
 const schemeUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
@@ -469,86 +488,98 @@ router.get('/upload', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res
   }
 });
 
-/**
- * POST /curriculum/upload
- * Store the original PDF bytes unchanged, hash them, and begin processing.
- */
-router.post('/upload', requireAuth, requireRole(...UPLOAD_ROLES), upload.single('curriculum_pdf'), async (req, res, next) => {
-  let storedPath = null;
-  let storedInDatabase = false;
-  const renderError = (status, message, extra = {}) => {
-    return res.status(status).render('curriculum/upload.njk', {
-      title: 'Upload Curriculum Design',
-      subjects: extra.subjects || [],
-      learningAreas: ALL_LEARNING_AREAS,
-      currentYear: getCurrentSchoolYear(),
-      values: req.body,
-      confirmDuplicate: Boolean(extra.confirmDuplicate),
-      flash_error: message
-    });
-  };
+/** Create an authenticated, short-lived upload URL so PDFs bypass Vercel's body-size limit. */
+router.post('/upload/sign', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res) => {
+  const metadata = normalizeCurriculumPdfMetadata(req.body);
+  if (!metadata) return res.status(400).json({ error: 'Check the grade, subject, year and PDF. Files must be valid PDFs under 30 MB.' });
   try {
-    const subjects = await queryAll(`SELECT id, name FROM subjects ORDER BY name ASC`);
-    if (!req.file) return renderError(400, 'Please select a curriculum design PDF to upload.', { subjects });
+    const filePath = `/uploads/curriculum/${storedUploadName(metadata.fileName)}`;
+    const signedUpload = await fileStorage.createSignedUploadUrl(filePath);
+    return res.json({ signedUrl: signedUpload.signedUrl, filePath,
+      proof: curriculumPdfUploadProof(req.session.user.id, filePath, metadata) });
+  } catch (err) {
+    const reference = 'MRS-CUR-' + Date.now().toString(36).toUpperCase();
+    console.error(reference, 'Could not create signed curriculum PDF upload URL', err);
+    return res.status(503).json({ error: `Secure file storage is unavailable. Please try again later. Quote ${reference} if this continues.` });
+  }
+});
 
-    const grade = Number(req.body.grade);
-    const subject = (req.body.subject || '').trim();
-    const year = Number(req.body.year);
-    if (String(req.body.grade ?? '').trim() === '' || !Number.isInteger(grade) || grade < 0 || grade > 9
-        || !subject || subject.length > 120) {
-      return renderError(400, 'Choose a valid grade and subject.', { subjects });
-    }
-    // A curriculum design is a whole-year document; no term is chosen by the
-    // uploader. Stored as term 1 for the three generated term schemes.
-    const storedTerm = 1;
-    if (!Number.isInteger(year) || year < 2000 || year > 2100) return renderError(400, 'Enter a valid year.', { subjects });
+/** Verify a direct storage upload, register its curriculum source and begin processing. */
+router.post('/upload/complete', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res) => {
+  const metadata = normalizeCurriculumPdfMetadata(req.body);
+  const filePath = String(req.body.filePath || '').replace(/\\/g, '/');
+  const proof = String(req.body.proof || '');
+  if (!metadata || !/^\/uploads\/curriculum\/[A-Za-z0-9._-]+\.pdf$/i.test(filePath)) {
+    return res.status(400).json({ error: 'The upload details are incomplete. Please choose the PDF and try again.' });
+  }
+  let expectedProof;
+  try {
+    expectedProof = curriculumPdfUploadProof(req.session.user.id, filePath, metadata);
+  } catch (_) {
+    return res.status(503).json({ error: 'PDF upload verification is not configured. Contact the system developer.' });
+  }
+  if (!matchesUploadProof(proof, expectedProof)) {
+    return res.status(403).json({ error: 'This upload session expired. Please start the upload again.' });
+  }
 
-    const bytes = req.file.buffer;
-    if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
-      return renderError(400, 'The selected file is not a valid PDF document.', { subjects });
+  let savedInDatabase = false;
+  try {
+    const stored = await fileStorage.objectInfo(filePath);
+    if (!stored || stored.size !== metadata.fileSize
+        || (stored.contentType && stored.contentType !== 'application/pdf')) {
+      return res.status(400).json({ error: 'The PDF did not finish uploading. Please try again.' });
     }
-    const fileHash = crypto.createHash('sha256').update(bytes).digest('hex');
     const duplicate = await queryOne(
       `SELECT id FROM curriculum_sources
        WHERE file_hash = $1 AND grade = $2 AND LOWER(subject) = LOWER($3) LIMIT 1`,
-      [fileHash, grade, subject]
+      [metadata.fileHash, metadata.grade, metadata.subject]
     );
     if (duplicate && req.body.confirm_duplicate !== '1') {
-      return renderError(409,
-        'This exact PDF has already been uploaded for this grade and subject. Tick "Confirm duplicate" to upload it again.',
-        { subjects, confirmDuplicate: true });
+      await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
+      return res.status(409).json({
+        error: 'This exact PDF has already been uploaded for this grade and subject. Confirm the duplicate to upload it again.',
+        confirmDuplicate: true
+      });
     }
 
-    const relativePath = `/uploads/curriculum/${storedUploadName(req.file.originalname)}`;
-    storedPath = relativePath;
-    await fileStorage.uploadPath(relativePath, bytes, 'application/pdf');
+    // A curriculum design is a whole-year document; term 1 anchors the three generated term schemes.
+    const storedTerm = 1;
     const result = await queryOne(
       `INSERT INTO curriculum_sources
        (grade, subject, pdf_path, uploaded_by, status, file_hash, term, year,
         processing_status, processing_progress, source_type, uploaded_by_role)
        VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, 'pending', 0, $8, $9)
-       RETURNING id, status`,
-      [grade, subject, relativePath, req.session.user.id, fileHash, storedTerm, year,
-        req.session.user.role === 'developer' ? 'official_kicd' : 'school_design',
+       RETURNING id`,
+      [metadata.grade, metadata.subject, filePath, req.session.user.id, metadata.fileHash, storedTerm,
+        metadata.year, req.session.user.role === 'developer' ? 'official_kicd' : 'school_design',
         req.session.user.role]
     );
-    storedInDatabase = true;
+    savedInDatabase = true;
 
     await logProcessing(result.id, 'uploaded',
-      `${req.file.originalname} · SHA-256 ${fileHash} · Year ${year}`);
-    await logAudit(req.session.user.id, 'upload', 'curriculum_sources', result.id, null, {
-      grade, subject, term: storedTerm, year, pdf_path: relativePath, file_hash: fileHash
-    });
-    await notifyRoles(['deputy', 'senior_teacher', 'head_teacher'], 'curriculum',
-      `New ${subject} Grade ${grade} curriculum design uploaded by ${req.session.user.full_name}; approval is pending.`,
-      req.session.user.id);
-
-    res.redirect(`/curriculum/${result.id}/progress`);
-  } catch (err) {
-    if (storedPath && !storedInDatabase) {
-      await fileStorage.remove(fileStorage.keyFromUploadPath(storedPath)).catch(() => {});
+      `${metadata.fileName} · SHA-256 ${metadata.fileHash} · Year ${metadata.year}`);
+    try {
+      await logAudit(req.session.user.id, 'upload', 'curriculum_sources', result.id, null, {
+        grade: metadata.grade, subject: metadata.subject, term: storedTerm, year: metadata.year,
+        pdf_path: filePath, file_hash: metadata.fileHash
+      });
+    } catch (auditError) {
+      console.error('Curriculum upload audit failed', result.id, auditError);
     }
-    next(err);
+    try {
+      await notifyRoles(['deputy', 'senior_teacher', 'head_teacher'], 'curriculum',
+        `New ${metadata.subject} Grade ${metadata.grade} curriculum design uploaded by ${req.session.user.full_name}; approval is pending.`,
+        req.session.user.id);
+    } catch (notificationError) {
+      console.error('Curriculum upload notification failed', result.id, notificationError);
+    }
+    return res.json({ success: true, redirect: `/curriculum/${result.id}/progress` });
+  } catch (err) {
+    if (!savedInDatabase) await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
+    const reference = 'MRS-CUR-' + Date.now().toString(36).toUpperCase();
+    console.error(reference, 'Could not register uploaded curriculum design', err);
+    if (err.code === '23505') return res.status(409).json({ error: 'This exact PDF has already been uploaded for this grade and subject.' });
+    return res.status(500).json({ error: `The PDF could not be added to curriculum sources. Quote ${reference} if this continues.` });
   }
 });
 
