@@ -45,16 +45,13 @@
     {% endif %}
   </section>
   <section class="scheme-pdf-viewer" aria-label="Scheme of work PDF">
-    {% if pageCount and pageCount > 0 %}
-    <p class="scheme-pdf-count">{{ pageCount }} page{{ 's' if pageCount != 1 }}</p>
-    <div class="scheme-pdf-pages">
-      {% for p in pages %}
-      <img class="scheme-pdf-page" src="/schemes/documents/{{ document.id }}/page/{{ p }}" alt="{{ document.title }} page {{ p }}" loading="{{ 'eager' if p == 1 else 'lazy' }}">
-      {% endfor %}
-    </div>
-    {% else %}
-    <p class="form-hint">This PDF could not be previewed. Use Download PDF to open it.</p>
-    {% endif %}
+    <iframe
+      class="scheme-pdf-frame"
+      src="/schemes/documents/{{ document.id }}/file"
+      title="{{ document.title }} PDF preview"
+      loading="eager">
+      <p class="form-hint">Your browser cannot display this PDF inline. <a href="/schemes/documents/{{ document.id }}/file?download=1">Download the PDF</a>.</p>
+    </iframe>
   </section>
 </main>
 {% endblock %}

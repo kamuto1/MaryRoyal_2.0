@@ -6,7 +6,7 @@ const multer = require('multer');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
-const { storedPdfPath, pdfPageCount, renderPdfPage, pdfPageTextStartsWith } = require('../lib/pdf-page-renderer');
+const { storedPdfPath, renderPdfPage } = require('../lib/pdf-page-renderer');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const fileStorage = require('../lib/file-storage');
 
@@ -397,13 +397,6 @@ router.get('/documents/:documentId/page/:page', requireAuth, requireRole(...DOCU
   }
 });
 
-async function safePageCount(document) {
-  try {
-    const filePath = storedPdfPath(document);
-    return filePath ? await pdfPageCount(filePath) : 0;
-  } catch (_) { return 0; }
-}
-
 router.get('/documents/:documentId', requireAuth, requireRole(...DOCUMENT_ROLES), async (req, res, next) => {
   try {
     const document = await queryOne(
@@ -423,15 +416,6 @@ router.get('/documents/:documentId', requireAuth, requireRole(...DOCUMENT_ROLES)
         message: 'This scheme PDF is not available.'
       });
     }
-    const pageCount = await safePageCount(document);
-    let startPage = 1;
-    if (pageCount > 0) {
-      try {
-        const filePath = storedPdfPath(document);
-        if (filePath && await pdfPageTextStartsWith(filePath, 1, ['SCHEMES OF WORK', 'RATIONALISED SCHEMES OF WORK', 'RATIONALIZED SCHEMES OF WORK'])) startPage = 2;
-      } catch (_) { /* show all pages if cover detection fails */ }
-    }
-    const pages = Array.from({ length: Math.max(0, pageCount - startPage + 1) }, (_, i) => startPage + i);
     res.render('schemes/document.njk', {
       title: document.title,
       document,
@@ -439,9 +423,7 @@ router.get('/documents/:documentId', requireAuth, requireRole(...DOCUMENT_ROLES)
         && document.status === 'pending'
         && document.uploaded_by !== req.session.user.id,
       flash: req.query.flash || '',
-      flash_success: req.query.success,
-      pageCount: pages.length,
-      pages
+      flash_success: req.query.success
     });
   } catch (err) {
     next(err);
