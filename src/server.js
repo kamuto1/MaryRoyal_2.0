@@ -37,7 +37,10 @@ const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-app.set('trust proxy', process.env.TRUST_PROXY === '1' ? 1 : false);
+// Vercel terminates HTTPS at its edge proxy. Trust its forwarded protocol so
+// same-origin checks compare against the public HTTPS origin and secure
+// cookies/session handling see the original request scheme.
+app.set('trust proxy', process.env.VERCEL || process.env.TRUST_PROXY === '1' ? 1 : false);
 app.locals.sessionIdleTimeoutMs = SESSION_IDLE_TIMEOUT_MS;
 
 app.get('/healthz', async (_req, res) => {
