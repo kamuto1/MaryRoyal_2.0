@@ -24,6 +24,7 @@ async function query(text, params) {
   try {
     await client.query('BEGIN');
     await client.query('SET LOCAL ROLE mrs_app');
+    await client.query('SET LOCAL search_path TO public, extensions');
     await client.query(`SELECT set_config('app.user_id', $1, TRUE), set_config('app.role', $2, TRUE)`, [context.id || '', context.role || 'anonymous']);
     res = await client.query(text, params);
     await client.query('COMMIT');
@@ -68,6 +69,7 @@ async function transaction(callback) {
     await client.query('BEGIN');
     const context = securityContext.getStore() || { id: null, role: 'anonymous' };
     await client.query('SET LOCAL ROLE mrs_app');
+    await client.query('SET LOCAL search_path TO public, extensions');
     await client.query(`SELECT set_config('app.user_id', $1, TRUE), set_config('app.role', $2, TRUE)`, [context.id || '', context.role || 'anonymous']);
     const result = await callback(client);
     await client.query('COMMIT');
