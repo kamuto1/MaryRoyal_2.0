@@ -14,31 +14,34 @@
     </p>
     <section class="cw-outcome">
       <h4>{{ 'Assessment focus' if lesson.lesson_type == 'assessment' else 'Learning outcomes' }}</h4>
-      <p>{{ lesson.outcomes }}</p>
+      <ul class="cw-content-list">
+        {% for point in lesson.outcome_points %}<li>{{ point }}</li>{% endfor %}
+      </ul>
     </section>
-    {% if lesson.key_questions %}
+    {% if lesson.question_points.length %}
     <section class="cw-questions">
       <h4>Key inquiry questions</h4>
-      <p>{{ lesson.key_questions }}</p>
+      <ul class="cw-content-list">
+        {% for point in lesson.question_points %}<li>{{ point }}</li>{% endfor %}
+      </ul>
     </section>
     {% endif %}
     {% if lesson.experience_points.length %}
     <section class="cw-experiences">
       <h4>Learning experiences</h4>
-      <ul class="cw-experience-list">
-        {% for point in lesson.experience_points %}
-        {% set cleanPoint = point | trim %}
-        {% if cleanPoint and (cleanPoint | first) == '•' %}
-          {% set cleanPoint = cleanPoint.slice(1) | trim %}
-        {% endif %}
-        <li>{{ cleanPoint }}</li>
-        {% endfor %}
+      <ul class="cw-content-list cw-experience-list">
+        {% for point in lesson.experience_points %}<li>{{ point }}</li>{% endfor %}
       </ul>
     </section>
     {% endif %}
     <div class="cw-detail-grid">
       {% if lesson.competencies %}
-      <section><h4>Core competencies</h4><p>{{ lesson.competencies }}</p></section>
+      <section>
+        <h4>Core competencies</h4>
+        <ul class="cw-content-list">
+          {% for point in lesson.competency_points %}<li>{{ point }}</li>{% endfor %}
+        </ul>
+      </section>
       {% endif %}
       {% if lesson.values_text %}
       <section><h4>Values</h4><p>{{ lesson.values_text }}</p></section>

@@ -149,18 +149,76 @@ function storedPdfPath(source) {
   return fullPdfPath(source);
 }
 
-/**
- * Learning experiences are shown as at most three bullets, split at commas.
- * Only text present in the imported lesson is used; nothing is invented.
- */
+function curriculumText(value) {
+  return String(value || '').replace(/\r/g, '').trim();
+}
+
+function markedPoints(value) {
+  const text = curriculumText(value);
+  if (!text) return [];
+  return text
+    .replace(/(?:^|,\s*)[•●▪◦]\s*/g, '\n')
+    .split('\n')
+    .map(point => point.replace(/^\s*[-*•●▪◦]+\s*/, '').trim())
+    .filter(Boolean);
+}
+
+function outcomePoints(value) {
+  const text = curriculumText(value);
+  if (!text) return [];
+  const markers = [...text.matchAll(/(?:^|\s)(?:\(?[a-z]\)|\d+[.)])\s+/gi)];
+  if (markers.length < 2) return markedPoints(text);
+  return markers.map((marker, index) => {
+    const start = marker.index + marker[0].length;
+    const end = markers[index + 1]?.index ?? text.length;
+    return text.slice(start, end).trim();
+  }).filter(Boolean);
+}
+
 function experiencePoints(value) {
-  const text = String(value || '');
-  if (!text.trim()) return [];
-  const parts = text.split(',').map(part => part.trim()).filter(Boolean);
-  if (parts.length > 3) {
-    parts.splice(2, parts.length - 2, parts.slice(2).join(',').trim());
+  const structuralLine = /^(?:specific learning(?: outcomes?)?|suggested learning experiences?|learning experiences?|by the end of the sub[-\s\w]*|the learner is guided to:?|core competencies to be developed:?|values:?|pertinent and contemporary issues?(?:\s*\([^)]*\))?:?|suggested vocabulary:?|theme\b)/i;
+  return markedPoints(value).filter(point => !structuralLine.test(point));
+}
+
+function questionAndExperiencePoints(questionValue, experienceValue) {
+  const experiences = experiencePoints(experienceValue);
+  let questions = markedPoints(questionValue);
+
+  // Some imported tables place activity bullets in the questions column and
+  // leave only a page heading in the experiences column. Recover those exact
+  // source phrases into their intended sections without changing stored data.
+  if (!experiences.length && questions.length > 1 && questions.some(point => /\?/.test(point))) {
+    const recovered = [];
+    const retained = [];
+    for (const point of questions) {
+      const trailingQuestion = point.match(/([.!])\s+((?:what|why|how|when|where|who|which|is|are|do|does|can|could|should|would|will|has|have)\b[^?]*\?)$/i);
+      if (trailingQuestion) {
+        const activity = point.slice(0, trailingQuestion.index + 1).trim();
+        if (activity) recovered.push(activity);
+        retained.push(trailingQuestion[2].trim());
+      } else if (point.includes('?')) {
+        retained.push(point);
+      } else {
+        recovered.push(point);
+      }
+    }
+    if (recovered.length) {
+      questions = retained;
+      experiences.push(...recovered);
+    }
   }
-  return parts.filter(Boolean).slice(0, 3);
+
+  return { questions, experiences };
+}
+
+function competencyPoints(value) {
+  const text = curriculumText(value).replace(/\s+\d{1,3}\s*$/, '');
+  if (!text) return [];
+  return text
+    .replace(/\s+(?=[A-Z][A-Za-z/& -]{1,55}:)/g, '\n')
+    .split(/\n+/)
+    .map(point => point.replace(/^\s*[-*•●▪◦]+\s*/, '').trim())
+    .filter(Boolean);
 }
 
 /**
@@ -1155,11 +1213,16 @@ async function getCurriculumAssistantView(req, query = req.query) {
      ORDER BY lesson.week, lesson.lesson_no, lesson.lesson_id`,
     params
   );
-  // Three bullets at most, split at commas; only imported text is shown.
-  const lessons = lessonRows.map(lesson => ({
-    ...lesson,
-    experience_points: experiencePoints(lesson.learning_experiences)
-  }));
+  const lessons = lessonRows.map(lesson => {
+    const content = questionAndExperiencePoints(lesson.key_questions, lesson.learning_experiences);
+    return {
+      ...lesson,
+      outcome_points: outcomePoints(lesson.outcomes),
+      question_points: content.questions,
+      experience_points: content.experiences,
+      competency_points: competencyPoints(lesson.competencies)
+    };
+  });
   const requestedLesson = String(query.lesson || '');
   const selectedLessonIndex = Math.max(0, lessons.findIndex(lesson => lesson.lesson_id === requestedLesson));
   const selectedLesson = lessons[selectedLessonIndex] || null;

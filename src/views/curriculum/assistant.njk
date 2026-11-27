@@ -93,7 +93,7 @@
   </section>
   {% endif %}
 
-  <form method="GET" action="/curriculum/assistant" class="cw-picker-bar" aria-label="Choose a curriculum lesson">
+  <form id="assistant-picker" method="GET" action="/curriculum/assistant" class="cw-picker-bar" aria-label="Choose a curriculum lesson">
     <div class="cw-picker-field">
       <label for="assistant-grade">Grade</label>
       <select id="assistant-grade" name="grade">
@@ -144,7 +144,10 @@
       </select>
     </div>
     </nav>
-    <button class="btn btn-primary cw-picker-submit" type="submit">Open lesson</button>
+    <button class="btn btn-primary cw-picker-submit" type="submit">
+      <span class="cw-submit-spinner" aria-hidden="true" hidden></span>
+      <span class="cw-picker-submit-label" aria-live="polite">Open lesson</span>
+    </button>
   </form>
 
   <details class="cw-search-details" {% if search %}open{% endif %}>
@@ -232,6 +235,21 @@
   {% endif %}
 </main>
 <script>
+  (function () {
+    var form = document.getElementById('assistant-picker');
+    if (!form) return;
+    form.addEventListener('submit', function () {
+      var button = form.querySelector('.cw-picker-submit');
+      if (!button || button.disabled) return;
+      var spinner = button.querySelector('.cw-submit-spinner');
+      var label = button.querySelector('.cw-picker-submit-label');
+      form.setAttribute('aria-busy', 'true');
+      button.disabled = true;
+      button.setAttribute('aria-label', 'Loading lesson');
+      if (spinner) spinner.hidden = false;
+      if (label) label.textContent = 'Loading lesson…';
+    });
+  })();
   (function () {
     var grade = document.getElementById('assistant-grade');
     var subject = document.getElementById('assistant-subject');
