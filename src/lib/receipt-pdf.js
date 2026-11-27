@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const PDFDocument = require('pdfkit');
 
-const LOGO_PATH = path.join(__dirname, '..', 'public', 'img', 'logo.png');
+const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 const ROYAL_BLUE = '#002EA8';
 const MUTED = '#46506A';
 const TEXT = '#1A1A1A';

@@ -1,35 +1,12 @@
 'use strict';
 
-/**
- * Local database backup service.
- *
- * Creates a self-contained JSON dump of the public schema in `objects/` at the
- * project root. The files are written with owner-only permissions and are never
- * served by the web application: only file metadata (name, kind, time, size)
- * is returned to callers, so the Developer dashboard cannot expose secrets.
- *
- * No third-party scheduler or dump tool is required — the scheduled script in
- * `scripts/backup_weekly.js` calls `createBackup()` directly.
- */
-const fs = require('fs');
-const path = require('path');
+/** Private, durable database backups stored beside application uploads. */
 const { authQuery } = require('../db/connection');
+const fileStorage = require('./file-storage');
 
-const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
-const BACKUP_DIR = path.join(PROJECT_ROOT, 'objects');
-const STATE_FILE = path.join(BACKUP_DIR, 'backup-state.json');
+const STATE_KEY = 'backups/backup-state.json';
 const FILE_PATTERN = /^mrs-backup-(\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}-\d{3})-(manual|daily|weekly)\.json$/;
 const MAX_ENTRIES = 50;
-
-function ensureBackupDir() {
-  if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true, mode: 0o700 });
-  // Generated backups are runtime data, not source. Keep them out of git even
-  // when the repository root has no .gitignore entry for this folder.
-  const ignoreFile = path.join(BACKUP_DIR, '.gitignore');
-  if (!fs.existsSync(ignoreFile)) {
-    fs.writeFileSync(ignoreFile, '*\n!.gitignore\n', { mode: 0o600 });
-  }
-}
 
 function timestampFor(date) {
   return date.toISOString().replace(/[:.]/g, '-').replace('T', '-').replace('Z', '');
@@ -37,14 +14,20 @@ function timestampFor(date) {
 
 function timeFromFilename(filename) {
   const match = FILE_PATTERN.exec(String(filename || ''));
-  if (!match) return null;
-  return `${match[1].replace(/-(\d{2})-(\d{2})-(\d{2})-(\d{3})$/, 'T$1:$2:$3.$4')}Z`;
+  return match
+    ? `${match[1].replace(/-(\d{2})-(\d{2})-(\d{2})-(\d{3})$/, 'T$1:$2:$3.$4')}Z`
+    : null;
 }
 
-/** Read the small metadata ledger. Missing/corrupt files are treated as empty. */
-function readBackupState() {
+function emptyState() {
+  return { last_backup: null, last_manual: null, last_daily: null, last_weekly: null, entries: [] };
+}
+
+async function readBackupState() {
   try {
-    const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+    const stored = await fileStorage.download(STATE_KEY);
+    if (!stored) return emptyState();
+    const parsed = JSON.parse(stored.buffer.toString('utf8'));
     return {
       last_backup: parsed.last_backup || null,
       last_manual: parsed.last_manual || null,
@@ -53,28 +36,25 @@ function readBackupState() {
       entries: Array.isArray(parsed.entries) ? parsed.entries : []
     };
   } catch (_) {
-    return { last_backup: null, last_manual: null, last_daily: null, last_weekly: null, entries: [] };
+    return emptyState();
   }
 }
 
-/** List backup files by metadata only — no file contents are ever read. */
-function listBackups(limit = 5) {
+async function listBackups(limit = 5) {
   try {
-    const state = readBackupState();
+    const state = await readBackupState();
     const byName = new Map(state.entries.map(entry => [entry.filename, entry]));
-    const files = fs.readdirSync(BACKUP_DIR).filter(name => FILE_PATTERN.test(name));
-    return files.map(filename => {
-      const match = FILE_PATTERN.exec(filename);
-      const stored = byName.get(filename) || {};
-      let sizeBytes = stored.sizeBytes;
-      if (sizeBytes == null) {
-        try { sizeBytes = fs.statSync(path.join(BACKUP_DIR, filename)).size; } catch (_) { sizeBytes = null; }
-      }
+    const objects = await fileStorage.list('backups', MAX_ENTRIES);
+    return objects.filter(object => FILE_PATTERN.test(object.name)).map(object => {
+      const stored = byName.get(object.name) || {};
+      const match = FILE_PATTERN.exec(object.name);
       return {
-        filename,
+        filename: object.name,
         kind: match[2],
-        createdAt: stored.createdAt || timeFromFilename(filename) || null,
-        sizeBytes: sizeBytes ?? null,
+        createdAt: stored.createdAt || timeFromFilename(object.name) || object.created_at || null,
+        sizeBytes: stored.sizeBytes ?? (Number.isFinite(Number(object.metadata?.size))
+          ? Number(object.metadata.size)
+          : null),
         tableCount: stored.tableCount ?? null,
         rowCount: stored.rowCount ?? null
       };
@@ -85,26 +65,16 @@ function listBackups(limit = 5) {
   }
 }
 
-/**
- * Dump every base table in the public schema into one timestamped JSON file.
- * Uses the raw pool (not the RLS-scoped application role) so the dump is
- * complete; nothing from the dump is exposed through a route or view.
- *
- * @param {{kind?: 'manual'|'daily'|'weekly'}} options
- * @returns {Promise<{filename:string,kind:string,createdAt:string,sizeBytes:number,tableCount:number,rowCount:number}>}
- */
 async function createBackup(options = {}) {
   const kind = ['manual', 'daily', 'weekly'].includes(options.kind) ? options.kind : 'manual';
-  const now = new Date();
-  const createdAt = now.toISOString();
-  const filename = `mrs-backup-${timestampFor(now)}-${kind}.json`;
+  const createdAt = new Date().toISOString();
+  const filename = `mrs-backup-${timestampFor(new Date(createdAt))}-${kind}.json`;
 
   const tablesResult = await authQuery(
     `SELECT table_name FROM information_schema.tables
      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
      ORDER BY table_name`
   );
-
   const tables = {};
   let rowCount = 0;
   for (const row of tablesResult.rows) {
@@ -122,27 +92,23 @@ async function createBackup(options = {}) {
     note: 'Full public-schema JSON dump. Restore with a database administrator account.',
     tables
   };
-
-  ensureBackupDir();
-  const filePath = path.join(BACKUP_DIR, filename);
-  fs.writeFileSync(filePath, JSON.stringify(payload), { mode: 0o600 });
+  const bytes = Buffer.from(JSON.stringify(payload));
+  await fileStorage.upload(`backups/${filename}`, bytes, 'application/json');
 
   const metadata = {
     filename,
     kind,
     createdAt,
-    sizeBytes: fs.statSync(filePath).size,
+    sizeBytes: bytes.length,
     tableCount: Object.keys(tables).length,
     rowCount
   };
-
-  const state = readBackupState();
+  const state = await readBackupState();
   state.entries = [metadata, ...state.entries].slice(0, MAX_ENTRIES);
   state.last_backup = createdAt;
   state[`last_${kind}`] = createdAt;
-  fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), { mode: 0o600 });
-
+  await fileStorage.upload(STATE_KEY, Buffer.from(JSON.stringify(state)), 'application/json', { upsert: true });
   return metadata;
 }
 
-module.exports = { BACKUP_DIR, createBackup, listBackups, readBackupState };
+module.exports = { createBackup, listBackups, readBackupState };

@@ -16,6 +16,15 @@ const { queryAll } = require('./db/connection');
 const { verifyRequestOrigin } = require('./middleware/csrf');
 const { getCurrentSchoolYear } = require('./lib/school-year');
 const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
+const { runAcademicCalendarAutomation } = require('./lib/academic-calendar');
+const fileStorage = require('./lib/file-storage');
+
+function isAuthorizedCronRequest(req) {
+  const expected = process.env.CRON_SECRET || '';
+  const supplied = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  return expected.length >= 32 && supplied.length === expected.length
+    && crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(expected));
+}
 
 if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32)) {
   throw new Error('SESSION_SECRET must be configured with at least 32 characters in production.');
@@ -42,9 +51,10 @@ app.get('/healthz', async (_req, res) => {
 
 // Immutable static caching is only safe when the URL changes with the file.
 // Bump the asset version from the CSS/JS modification times on each start.
+const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 app.locals.assetVersion = ['css/style.css', 'css/curriculum-workspace.css', 'css/scheme-review.css', 'js/app.js']
   .map((file) => {
-    try { return fs.statSync(path.join(__dirname, 'public', file)).mtimeMs; }
+    try { return fs.statSync(path.join(PUBLIC_DIR, file)).mtimeMs; }
     catch { return 0; }
   })
   .map(String)
@@ -74,11 +84,11 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(express.json({ limit: '10mb' }));
 
 // Static files (mounted at both /static and root for complete compatibility)
-app.use('/static', express.static(path.join(__dirname, 'public'), {
+app.use('/static', express.static(PUBLIC_DIR, {
   maxAge: '1y',
   immutable: true
 }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(PUBLIC_DIR));
 
 // Sessions
 app.use(session({
@@ -146,10 +156,41 @@ app.use('/uploads/scheme-work', (req, res) => res.sendStatus(404));
 
 // Uploaded learner and curriculum files are private school records. Require an
 // authenticated, fully onboarded session before serving legacy upload paths.
-app.use('/uploads', (req, res, next) => {
+app.use('/uploads', async (req, res, next) => {
   if (!req.session?.user || req.session.user.must_change_password) return res.sendStatus(404);
-  next();
-}, express.static(path.join(__dirname, '..', 'uploads'), { maxAge: '1d', index: false }));
+  try {
+    const storedPath = `/uploads${req.path}`;
+    const file = await fileStorage.downloadPath(storedPath);
+    if (!file) return res.sendStatus(404);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.type(file.contentType);
+    return res.send(file.buffer);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/api/cron/academic-calendar', async (req, res) => {
+  if (!isAuthorizedCronRequest(req)) return res.sendStatus(401);
+  try {
+    const result = await runAcademicCalendarAutomation();
+    return res.json({ status: 'ok', processedYears: result.processedYears });
+  } catch (_error) {
+    return res.status(500).json({ status: 'error' });
+  }
+});
+
+app.get('/api/cron/database-backup', async (req, res) => {
+  if (!isAuthorizedCronRequest(req)) return res.sendStatus(401);
+  const kind = ['daily', 'weekly'].includes(req.query.kind) ? req.query.kind : null;
+  if (!kind) return res.status(400).json({ status: 'invalid backup kind' });
+  try {
+    const backup = await require('./lib/backup-service').createBackup({ kind });
+    return res.json({ status: 'ok', filename: backup.filename, sizeBytes: backup.sizeBytes });
+  } catch (_error) {
+    return res.status(500).json({ status: 'error' });
+  }
+});
 
 // Template engine
 const env = nunjucks.configure(path.join(__dirname, 'views'), {
@@ -329,7 +370,7 @@ app.use((err, req, res, next) => {
 });
 
 // Start server (unless running tests)
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`MRS School System running on http://localhost:${PORT}`);
     startAcademicCalendarScheduler();

@@ -1,9 +1,24 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
+  "framework": "express",
+  "functions": {
+    "src/server.js": {
+      "includeFiles": "{src/**,certs/**}",
+      "maxDuration": 60
+    }
+  },
+  "crons": [
     {
-      "source": "/:path*",
-      "destination": "https://maryroyal-school-system.onrender.com/:path*"
+      "path": "/api/cron/academic-calendar",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/database-backup?kind=daily",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/database-backup?kind=weekly",
+      "schedule": "0 3 * * 0"
     }
   ]
 }

@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
+const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction, runWithSecurityContext } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, paginate, hasTeachingAssignment, canAccessClass } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
@@ -65,6 +65,11 @@ const APPROVE_ROLES = ['developer', 'head_teacher'];
 const PROGRESS_ROLES = ['developer', 'head_teacher', 'deputy', 'director', 'teacher', 'senior_teacher'];
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
 
+function storedUploadName(originalName) {
+  const safeName = path.basename(String(originalName || 'file')).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'file';
+  return `${Date.now()}-${crypto.randomBytes(8).toString('hex')}-${safeName}`;
+}
+
 /**
  * DEC-044: extra KICD fields are stored as a JSON array of exact source
  * lines. Legacy semicolon-joined text is converted once on write; it is never
@@ -121,7 +126,7 @@ async function logProcessing(sourceId, step, detail, level = 'info', pageNo = nu
 }
 
 function fullPdfPath(source) {
-  return path.join(__dirname, '..', '..', String(source.pdf_path || '').replace(/^\//, ''));
+  return fileStorage.keyFromUploadPath(source?.pdf_path);
 }
 
 /**
@@ -137,14 +142,11 @@ function canViewSource(req, source) {
   return PROGRESS_ROLES.includes(role);
 }
 
-/** A validated, on-disk curriculum PDF path, or null. */
+/** A validated private-storage key for a curriculum PDF, or null. */
 function storedPdfPath(source) {
   const storedPath = String(source?.pdf_path || '').replace(/\\/g, '/');
   if (!/^\/?uploads\/curriculum\/[^/]+\.pdf$/i.test(storedPath)) return null;
-  const filePath = fullPdfPath(source);
-  const uploadRoot = path.resolve(__dirname, '..', '..', 'uploads', 'curriculum') + path.sep;
-  if (!filePath.startsWith(uploadRoot) || !fs.existsSync(filePath)) return null;
-  return filePath;
+  return fullPdfPath(source);
 }
 
 /**
@@ -178,11 +180,10 @@ async function processSource(sourceId) {
   const source = await queryOne(`SELECT * FROM curriculum_sources WHERE id = $1`, [sourceId]);
   try {
     await logProcessing(sourceId, 'started', `Processing Grade ${source.grade} ${source.subject}`);
-    const filePath = fullPdfPath(source);
-    if (!fs.existsSync(filePath)) {
-      throw new Error('Source PDF file not found on disk.');
-    }
-    const pages = await extractPagesFromPdf(fs.readFileSync(filePath));
+    const fileKey = fullPdfPath(source);
+    const storedFile = await fileStorage.download(fileKey);
+    if (!storedFile) throw new Error('Source PDF file not found in private storage.');
+    const pages = await extractPagesFromPdf(storedFile.buffer);
     const hasText = pages.some(page => cleanPageText(page.text));
     if (!hasText) {
       await query(
@@ -294,22 +295,8 @@ async function teacherScope(userId) {
   return rows.map(row => ({ grade: row.grade, subject: row.subject }));
 }
 
-// Multer storage for curriculum file uploads
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadDir = path.join(__dirname, '..', '..', 'uploads', 'curriculum');
-    fs.mkdirSync(uploadDir, { recursive: true });
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const safeName = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
-    cb(null, `${uniqueSuffix}-${safeName}`);
-  }
-});
-
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 30 * 1024 * 1024 }, // 30 MB max
   fileFilter: (req, file, cb) => {
     if (file.originalname.toLowerCase().endsWith('.pdf')) {
@@ -321,7 +308,7 @@ const upload = multer({
 });
 
 const schemeUpload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.originalname.toLowerCase().endsWith('.csv')) {
@@ -428,8 +415,9 @@ router.get('/upload', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res
  * Store the original PDF bytes unchanged, hash them, and begin processing.
  */
 router.post('/upload', requireAuth, requireRole(...UPLOAD_ROLES), upload.single('curriculum_pdf'), async (req, res, next) => {
+  let storedPath = null;
+  let storedInDatabase = false;
   const renderError = (status, message, extra = {}) => {
-    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
     return res.status(status).render('curriculum/upload.njk', {
       title: 'Upload Curriculum Design',
       subjects: extra.subjects || [],
@@ -456,7 +444,7 @@ router.post('/upload', requireAuth, requireRole(...UPLOAD_ROLES), upload.single(
     const storedTerm = 1;
     if (!Number.isInteger(year) || year < 2000 || year > 2100) return renderError(400, 'Enter a valid year.', { subjects });
 
-    const bytes = fs.readFileSync(req.file.path);
+    const bytes = req.file.buffer;
     if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
       return renderError(400, 'The selected file is not a valid PDF document.', { subjects });
     }
@@ -472,7 +460,9 @@ router.post('/upload', requireAuth, requireRole(...UPLOAD_ROLES), upload.single(
         { subjects, confirmDuplicate: true });
     }
 
-    const relativePath = `/uploads/curriculum/${req.file.filename}`;
+    const relativePath = `/uploads/curriculum/${storedUploadName(req.file.originalname)}`;
+    storedPath = relativePath;
+    await fileStorage.uploadPath(relativePath, bytes, 'application/pdf');
     const result = await queryOne(
       `INSERT INTO curriculum_sources
        (grade, subject, pdf_path, uploaded_by, status, file_hash, term, year,
@@ -483,6 +473,7 @@ router.post('/upload', requireAuth, requireRole(...UPLOAD_ROLES), upload.single(
         req.session.user.role === 'developer' ? 'official_kicd' : 'school_design',
         req.session.user.role]
     );
+    storedInDatabase = true;
 
     await logProcessing(result.id, 'uploaded',
       `${req.file.originalname} · SHA-256 ${fileHash} · Year ${year}`);
@@ -495,6 +486,9 @@ router.post('/upload', requireAuth, requireRole(...UPLOAD_ROLES), upload.single(
 
     res.redirect(`/curriculum/${result.id}/progress`);
   } catch (err) {
+    if (storedPath && !storedInDatabase) {
+      await fileStorage.remove(fileStorage.keyFromUploadPath(storedPath)).catch(() => {});
+    }
     next(err);
   }
 });
@@ -588,7 +582,6 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
   });
 }, async (req, res, next) => {
   const renderError = (status, message) => {
-    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
     return res.status(status).render('curriculum/upload-scheme.njk', {
       title: 'Upload Grade Curriculum CSV',
       flash_error: message
@@ -603,13 +596,7 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
     return renderError(400, 'Choose a valid grade from PG / PP1 / PP2 to Grade 9.');
   }
 
-  let bytes;
-  try {
-    bytes = await fs.promises.readFile(req.file.path);
-  } catch (err) {
-    if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
-    return next(err);
-  }
+  const bytes = req.file.buffer;
   const fileHash = crypto.createHash('sha256').update(bytes).digest('hex');
   let parsed;
   try {
@@ -621,9 +608,10 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
     return renderError(400, 'This curriculum CSV needs a subject column so lessons can be organized by learning area.');
   }
 
-  const filePath = `/uploads/curriculum/${req.file.filename}`;
+  const filePath = `/uploads/curriculum/${storedUploadName(req.file.originalname)}`;
   let importCommitted = false;
   try {
+    await fileStorage.uploadPath(filePath, bytes, 'text/csv');
     await runWithSecurityContext(req.session.user, async () => {
       const results = await transaction(async client => {
         const imported = [];
@@ -696,10 +684,12 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
       )}`);
     });
   } catch (err) {
+    if (!importCommitted) {
+      await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
+    }
     if (err.code === '23505' || err.message === 'This exact CSV has already been imported.') {
       return renderError(409, 'This exact CSV has already been imported. Upload a revised file with a different set of lessons.');
     }
-    if (!importCommitted && req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
     next(err);
   }
 });
@@ -823,15 +813,16 @@ router.get('/:sourceId/pdf', requireAuth, requireRole(...PROGRESS_ROLES), async 
     if (!source || source.source_type === 'school_scheme' || !canViewSource(req, source)) {
       return res.sendStatus(404);
     }
-    const filePath = storedPdfPath(source);
-    if (!filePath) return res.sendStatus(404);
+    const fileKey = storedPdfPath(source);
+    if (!fileKey) return res.sendStatus(404);
+    const file = await fileStorage.download(fileKey);
+    if (!file) return res.sendStatus(404);
 
-    const fileName = path.basename(filePath).replace(/["\\]/g, '_');
+    const fileName = path.basename(source.pdf_path).replace(/["\\]/g, '_');
     res.type('application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${fileName}"`);
-    res.sendFile(filePath, err => {
-      if (err) next(err);
-    });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.buffer);
   } catch (err) {
     next(err);
   }
@@ -851,27 +842,28 @@ router.get('/:sourceId/file', requireAuth, requireRole(...PROGRESS_ROLES), async
           || !['pending', 'approved'].includes(source.status)) {
         return res.sendStatus(404);
       }
-      const filePath = fullPdfPath(source);
-      const uploadRoot = path.resolve(__dirname, '..', '..', 'uploads', 'curriculum') + path.sep;
-      if (!filePath.startsWith(uploadRoot) || !fs.existsSync(filePath)) return res.sendStatus(404);
+      const fileKey = fullPdfPath(source);
+      if (!fileKey || !fileKey.startsWith('uploads/curriculum/')) return res.sendStatus(404);
+      const file = await fileStorage.download(fileKey);
+      if (!file) return res.sendStatus(404);
       const fileName = path.basename(source.file_name).replace(/["\\\r\n]/g, '_');
       res.type('text/csv');
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-      return res.sendFile(filePath, err => {
-        if (err) next(err);
-      });
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.send(file.buffer);
     }
     if (!canViewSource(req, source)) return res.sendStatus(404);
-    const filePath = storedPdfPath(source);
-    if (!filePath) return res.sendStatus(404);
+    const fileKey = storedPdfPath(source);
+    if (!fileKey) return res.sendStatus(404);
+    const file = await fileStorage.download(fileKey);
+    if (!file) return res.sendStatus(404);
 
-    const fileName = path.basename(filePath).replace(/["\\]/g, '_');
+    const fileName = path.basename(source.pdf_path).replace(/["\\]/g, '_');
     const disposition = req.query.download === '1' ? 'attachment' : 'inline';
     res.type('application/pdf');
     res.setHeader('Content-Disposition', `${disposition}; filename="${fileName}"`);
-    res.sendFile(filePath, err => {
-      if (err) next(err);
-    });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.buffer);
   } catch (err) {
     next(err);
   }
@@ -1198,13 +1190,11 @@ async function getCurriculumAssistantView(req, query = req.query) {
     [selectedScheme.id]
   );
   const sourceCsvPath = source ? fullPdfPath(source) : '';
-  const uploadRoot = path.resolve(__dirname, '..', '..', 'uploads', 'curriculum') + path.sep;
   const sourceCsvAvailable = CSV_UPLOAD_ROLES.includes(role)
     && source?.source_type === 'school_scheme'
     && Boolean(source.file_name)
     && /^\/?uploads\/curriculum\/[^/]+\.csv$/i.test(String(source.pdf_path || '').replace(/\\/g, '/'))
-    && sourceCsvPath.startsWith(uploadRoot)
-    && fs.existsSync(sourceCsvPath);
+    && Boolean(sourceCsvPath);
   const subjectApproval = canManageApproval
     ? await queryOne(
       `SELECT * FROM curriculum_approvals

@@ -1,0 +1,10 @@
+/* Leave list — mobile stacked cards / desktop table */
+.leave-cards { display: block; }
+.leave-table-wrap { display: none; }
+
+@media (min-width: 641px) {
+  .leave-cards { display: none; }
+  .leave-table-wrap { display: block; }
+  .leave-table td, .leave-table th { word-wrap: break-word; }
+  .leave-table td[style*="max-width"] { word-break: break-word; }
+}

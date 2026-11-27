@@ -34,8 +34,10 @@ router.get('/', requireAuth, requireRole('developer'), async (req, res, next) =>
 
     // Backup status is metadata only: file names, kinds, times and sizes.
     // Backup contents (which may contain personal data) are never loaded here.
-    const backupState = backupService.readBackupState();
-    const backups = backupService.listBackups(5);
+    const [backupState, backups] = await Promise.all([
+      backupService.readBackupState(),
+      backupService.listBackups(5)
+    ]);
     const formatBackupTime = value => value
       ? new Date(value).toISOString().slice(0, 16).replace('T', ' ')
       : 'Never';
@@ -89,7 +91,7 @@ router.get('/', requireAuth, requireRole('developer'), async (req, res, next) =>
         daily: formatBackupTime(backupState.last_daily),
         weekly: formatBackupTime(backupState.last_weekly)
       },
-      backupDirLabel: 'objects/',
+      backupDirLabel: 'private Supabase Storage',
       flash_success: req.query.success || null,
       flash_error: req.query.error || null
     });
@@ -102,9 +104,8 @@ router.get('/', requireAuth, requireRole('developer'), async (req, res, next) =>
 router.use('/support', supportRoutes);
 
 /**
- * POST /dev/backup — create a timestamped local database backup in objects/.
- * Only file metadata is returned to the browser; the dump itself is written
- * with owner-only permissions and is not served by any route.
+ * POST /dev/backup — create a timestamped database backup in private storage.
+ * Only file metadata is returned to the browser; the dump is never served.
  */
 router.post('/backup', requireAuth, requireRole('developer'), async (req, res, next) => {
   try {
@@ -122,7 +123,7 @@ router.post('/backup', requireAuth, requireRole('developer'), async (req, res, n
       console.error('Backup audit write failed:', auditErr.message);
     }
     res.redirect('/dev?success=' + encodeURIComponent(
-      `Backup created in objects/: ${result.filename}`
+      `Backup created in private storage: ${result.filename}`
     ));
   } catch (err) {
     next(err);

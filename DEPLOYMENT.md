@@ -1,71 +1,55 @@
 # Production deployment
 
-The school system is an Express server-rendered app. Render runs the app and its
-PDF/file workflows; Supabase provides PostgreSQL; Vercel forwards the public
-site to Render. Uploaded learner documents and curriculum PDFs must live on the
-Render disk because the app stores private files on its filesystem.
+The Express application runs as a Vercel Function. Supabase provides PostgreSQL
+and private object storage for learner attachments, curriculum uploads, scheme
+PDFs, and developer backups. Vercel serves the static files from `public/`.
 
 ## Supabase
 
-1. Link the repository's Supabase CLI project to `cszawuyayxgsakzkxxuq`.
-2. The Render Blueprint runs the repository's migration runner before each
-   deployment. It records applied files in `_migrations`; do not also run
-   `supabase db push` against this database, because that uses a separate
-   migration history and would try to apply the same SQL again.
-3. Do not run the demo seed script against production.
-4. Use the Supabase session pooler connection string for `DATABASE_URL` on
-   Render. Its IPv4 endpoint is reachable from Render; the direct endpoint is
-   IPv6-only for this project. Keep the password in the provider's secret
-   environment field. The repository image includes Supabase's public root CA
-   at `/app/certs/supabase-prod-ca-2021.crt`.
+- The production database has the repository's 71 migrations applied. The
+  application and one-time Developer bootstrap use the Supabase session
+  pooler. Vercel's app connection uses the bundled Supabase CA and verifies
+  the certificate and hostname.
+- Do not run the demo seed script against production.
+- The application uses the private `mrs-school-private` Storage bucket. It
+  stores uploaded files and database backups there; private files are served
+  only through authenticated application routes.
+- The six pre-existing Supabase Storage objects are not modified by this app.
 
-## Render
+## Vercel environment variables
 
-Create a Blueprint from `render.yaml`. It configures a Docker web service in
-Frankfurt, a pre-deploy database migration, a `/healthz` health check, and a
-1 GB disk mounted at `/app/uploads`. The Starter service and persistent disk are
-paid Render resources; review the current price in Render before provisioning.
+Set these for Production and Preview in the `mary-royal-2` Vercel team:
 
-Set these values in the Render service's secret environment fields:
+- `DATABASE_URL`: session-pooler URI using the dashboard's
+  `postgres.<project-ref>` username and `aws-0-eu-west-1.pooler.supabase.com`
+  host. Do not add an `sslmode` query; the app loads the bundled CA and applies
+  strict TLS verification.
+- `SUPABASE_URL`: the Supabase project URL.
+- `SUPABASE_SERVICE_ROLE_KEY`: server-only secret used for private file storage.
+- `SUPABASE_STORAGE_BUCKET`: `mrs-school-private`.
+- `SESSION_SECRET`: random secret with at least 32 characters.
+- `TOTP_ENCRYPTION_KEY`: 64 hexadecimal characters (32 random bytes).
+- `CRON_SECRET`: random secret with at least 32 characters for Vercel Cron.
+- `NODE_ENV`: `production`.
 
-- `DATABASE_URL`: Supabase session-pooler PostgreSQL URI, with the dashboard's
-  `postgres.<project-ref>` username and `?sslmode=verify-full&sslrootcert=/app/certs/supabase-prod-ca-2021.crt` appended. This verifies both the server certificate and hostname.
-- `SESSION_SECRET`: a random value with at least 32 characters.
-- `TOTP_ENCRYPTION_KEY`: exactly 64 hexadecimal characters (32 random bytes).
-- `APP_ORIGINS`: the exact public Vercel origin, such as
-  `https://maryroyal-school-system.vercel.app`.
+Never expose the service role key or database URL to browser code or prefix
+them with `NEXT_PUBLIC_` / `VITE_`.
 
-`TRUST_PROXY=1` is already set by the Blueprint. The health check verifies that
-the database is reachable. Render runs migrations before each deployment.
-
-## Vercel
-
-Import the GitHub repository into the `mary-royal-2` Vercel team. The root
-`vercel.json` forwards all paths to
-`https://maryroyal-school-system.onrender.com`; keep the Render service name in
-sync with that hostname. Vercel external rewrites are not cached by default,
-which preserves the app's private session responses.
-
-After Vercel assigns the project's domain, put that exact HTTPS origin in
-Render's `APP_ORIGINS`. Add any custom production domain there as well.
+Vercel deploys the Express app from `src/server.js`, includes server-rendered
+templates, serves root `public/`, and schedules academic-calendar processing
+and private database backups. The application does not write persistent data to
+the function filesystem.
 
 ## First administrator
 
-After migrations finish, run the one-time command from the Render service shell
-with `NODE_ENV=production`, `DATABASE_URL`, `BOOTSTRAP_DEV_USERNAME`, and a
-`BOOTSTRAP_DEV_PASSWORD` of at least 16 characters in that shell's environment:
+After the Vercel environment is configured, run
+`npm run db:bootstrap-developer` once from a trusted workstation with
+`NODE_ENV=production`, the production `DATABASE_URL`, a chosen
+`BOOTSTRAP_DEV_USERNAME`, and a `BOOTSTRAP_DEV_PASSWORD` of at least 16
+characters. The command refuses to run if a Developer account already exists
+and forces the new Developer to change the temporary password on first sign-in.
+The Developer creates the Director; only the Director creates other accounts.
 
-```sh
-npm run db:bootstrap-developer
-```
-
-The command refuses to run if a developer account already exists. The new
-developer must change the temporary password at first sign-in. The developer
-can then create the director; only the director can create staff, learner, and
-parent accounts.
-
-## Local files
-
-Do not commit `.env.local`, database credentials, backups, or files from
-`uploads/`. Existing PDFs in `Documents/` are source materials; files uploaded
-through the live app belong on the persistent Render disk.
+Do not put production credentials in Git. `.env.local`, local `uploads/`, and
+generated backups are ignored by Git. Source curriculum PDFs remain in the
+repository; application uploads live in the private Supabase Storage bucket.

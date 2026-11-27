@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const PDFDocument = require('pdfkit');
 
-const LOGO_PATH = path.join(__dirname, '..', 'public', 'img', 'logo.png');
+const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 const BLUE = '#002EA8';
 const BLUE_LIGHT = '#EEF3FF';
 const BORDER = '#CFD9EA';

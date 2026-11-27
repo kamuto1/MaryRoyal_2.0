@@ -5,7 +5,7 @@ const path = require('node:path');
 const PDFDocument = require('pdfkit');
 const { calculateTotals, calculateUniformTotal } = require('./grade-fee-schedule');
 
-const LOGO_PATH = path.join(__dirname, '..', 'public', 'img', 'logo.png');
+const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 const BLUE = '#002EA8';
 const BLUE_LIGHT = '#EEF3FF';
 const TEXT = '#1A1A1A';

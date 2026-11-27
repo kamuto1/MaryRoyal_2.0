@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
 const sharp = require('sharp');
+const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, paginate, logAudit, canEditLearner, canAccessClass, validateRequired } = require('../middleware/auth');
 
@@ -13,11 +13,6 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
 });
-
-const uploadsDir = path.join(__dirname, '..', '..', 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
 
 const ALL_STAFF_ROLES = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary', 'accountant', 'teacher'];
 const ADMISSION_ROLES = ['director'];
@@ -164,6 +159,8 @@ router.post(
     { name: 'birth_cert', maxCount: 1 }
   ]),
   async (req, res, next) => {
+    const storedPaths = [];
+    let admissionPersisted = false;
     try {
       const {
         action, // 'save_draft' or 'submit'
@@ -256,26 +253,27 @@ router.post(
       // Handle photo upload + compression with sharp (< 100KB)
       if (req.files?.photo && req.files.photo[0]) {
         const pFile = req.files.photo[0];
-        const filename = `photo-${Date.now()}-${Math.round(Math.random() * 1e9)}.webp`;
-        const dest = path.join(uploadsDir, filename);
+        const filename = `photo-${Date.now()}-${crypto.randomBytes(8).toString('hex')}.webp`;
 
-        // Resize and compress to webp under 100KB
-        await sharp(pFile.buffer)
+        // Resize and compress to webp under 100KB before private storage.
+        const photo = await sharp(pFile.buffer)
           .resize(400, 400, { fit: 'cover', position: 'center' })
           .webp({ quality: 80 })
-          .toFile(dest);
+          .toBuffer();
 
         photoPath = `/uploads/${filename}`;
+        storedPaths.push(photoPath);
+        await fileStorage.uploadPath(photoPath, photo, 'image/webp');
       }
 
       // Handle birth certificate upload
       if (req.files?.birth_cert && req.files.birth_cert[0]) {
         const bFile = req.files.birth_cert[0];
-        const ext = path.extname(bFile.originalname) || '.pdf';
-        const filename = `cert-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
-        const dest = path.join(uploadsDir, filename);
-        fs.writeFileSync(dest, bFile.buffer);
+        const ext = (path.extname(bFile.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '') || '.pdf');
+        const filename = `cert-${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
         birthCertPath = `/uploads/${filename}`;
+        storedPaths.push(birthCertPath);
+        await fileStorage.uploadPath(birthCertPath, bFile.buffer, bFile.mimetype || 'application/octet-stream');
       }
 
       const assignedClassId = class_id || class_applied_for || null;
@@ -481,6 +479,7 @@ router.post(
             full_name: learnerData.full_name
           });
         });
+        admissionPersisted = true;
 
         return res.render('auth/password-reset-result.njk', {
           title: 'Learner account created',
@@ -498,11 +497,17 @@ router.post(
            VALUES ($1, 'draft', $2, $3, $4) RETURNING id`,
           [JSON.stringify(learnerData), req.session.user.id, photoPath, birthCertPath]
         );
+        admissionPersisted = true;
 
         await logAudit(req.session.user.id, 'SAVE_ADMISSION_DRAFT', 'admissions', admRes.rows[0].id, null, learnerData);
         return res.redirect('/learners/admissions');
       }
     } catch (err) {
+      if (!admissionPersisted) {
+        await Promise.all(storedPaths.map(storedPath =>
+          fileStorage.remove(fileStorage.keyFromUploadPath(storedPath)).catch(() => {})
+        ));
+      }
       next(err);
     }
   }

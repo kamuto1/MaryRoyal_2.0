@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@internationalized/date": "^3.12.1",
+    "@napi-rs/canvas": "^0.1.80",
     "@remixicon/react": "^4.9.0",
     "@supabase/supabase-js": "^2.45.0",
     "@tailwindcss/postcss": "^4.3.5",

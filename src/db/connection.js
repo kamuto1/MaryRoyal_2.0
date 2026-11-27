@@ -1,12 +1,18 @@
 require('dotenv').config({ path: '.env.local' });
 const { Pool } = require('pg');
 const { AsyncLocalStorage } = require('node:async_hooks');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const securityContext = new AsyncLocalStorage();
+const supabaseSsl = process.env.VERCEL
+  ? { ca: fs.readFileSync(path.resolve(__dirname, '..', '..', 'certs', 'supabase-prod-ca-2021.crt'), 'utf8') }
+  : undefined;
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres',
-  max: 20
+  ...(supabaseSsl ? { ssl: supabaseSsl } : {}),
+  max: process.env.VERCEL ? 4 : 20
 });
 
 // Helper to run a single query

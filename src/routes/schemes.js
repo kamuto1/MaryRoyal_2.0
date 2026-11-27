@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
@@ -9,23 +8,13 @@ const { requireAuth, requireRole, logAudit, hasTeachingAssignment } = require('.
 const { createNotification, notifyRoles } = require('../lib/notifications');
 const { storedPdfPath, pdfPageCount, renderPdfPage, pdfPageTextStartsWith } = require('../lib/pdf-page-renderer');
 const { getCurrentSchoolYear } = require('../lib/school-year');
+const fileStorage = require('../lib/file-storage');
 
 const DOCUMENT_ROLES = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'];
 const DOCUMENT_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const DOCUMENT_REVIEW_ROLES = ['deputy', 'senior_teacher', 'head_teacher'];
-const schemeDocumentStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadDir = path.join(__dirname, '..', '..', 'uploads', 'scheme-work');
-    fs.mkdirSync(uploadDir, { recursive: true });
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const safeName = path.basename(file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'scheme.pdf';
-    cb(null, `${Date.now()}-${crypto.randomBytes(8).toString('hex')}-${safeName}`);
-  }
-});
 const schemePdfUpload = multer({
-  storage: schemeDocumentStorage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: 30 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.originalname.toLowerCase().endsWith('.pdf')) {
@@ -143,8 +132,9 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
     });
   });
 }, async (req, res, next) => {
+  let storedPath = null;
+  let storedInDatabase = false;
   const renderError = (status, message) => {
-    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
     return res.status(status).render('schemes/upload-document.njk', {
       title: 'Upload Scheme of Work PDF',
       currentYear: getCurrentSchoolYear(),
@@ -169,7 +159,7 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
   }
 
   try {
-    const bytes = await fs.promises.readFile(req.file.path);
+    const bytes = req.file.buffer;
     if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
       return renderError(400, 'The selected file is not a valid PDF document.');
     }
@@ -181,7 +171,10 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
     );
     if (duplicate) return renderError(409, 'This exact scheme PDF is already available for that grade, subject, term and year.');
 
-    const filePath = `/uploads/scheme-work/${path.basename(req.file.filename)}`;
+    const safeName = path.basename(req.file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'scheme.pdf';
+    const filePath = `/uploads/scheme-work/${Date.now()}-${crypto.randomBytes(8).toString('hex')}-${safeName}`;
+    storedPath = filePath;
+    await fileStorage.uploadPath(filePath, bytes, 'application/pdf');
     const gradeLabel = grade === 0 ? 'PP1 / PP2' : `Grade ${grade}`;
     const title = `${gradeLabel} ${subject} · Term ${term} · ${year}`;
     const document = await queryOne(
@@ -191,6 +184,7 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
        RETURNING id`,
       [grade, subject, term, year, title, req.file.originalname, filePath, fileHash, req.file.size, req.session.user.id]
     );
+    storedInDatabase = true;
     await logAudit(req.session.user.id, 'upload_scheme_pdf', 'curriculum_scheme_documents', document.id, null, {
       grade, subject, term, year, file_name: req.file.originalname, file_hash: fileHash
     });
@@ -199,7 +193,9 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
       req.session.user.id);
     res.redirect(`/schemes?success=${encodeURIComponent('Scheme PDF uploaded and sent for academic approval.')}`);
   } catch (err) {
-    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    if (storedPath && !storedInDatabase) {
+      await fileStorage.remove(fileStorage.keyFromUploadPath(storedPath)).catch(() => {});
+    }
     if (err.code === '23505') {
       return res.status(409).render('schemes/upload-document.njk', {
         title: 'Upload Scheme of Work PDF',
@@ -224,18 +220,17 @@ router.get('/documents/:documentId/file', requireAuth, requireRole(...DOCUMENT_R
     if (!document || !/^\/?uploads\/scheme-work\/[A-Za-z0-9._-]+\.pdf$/i.test(storedPath)) {
       return res.sendStatus(404);
     }
-    const uploadRoot = path.resolve(__dirname, '..', '..', 'uploads', 'scheme-work');
-    const fileNameOnDisk = path.basename(storedPath);
-    const filePath = path.resolve(uploadRoot, fileNameOnDisk);
-    if (!filePath.startsWith(uploadRoot + path.sep) || !fs.existsSync(filePath)) return res.sendStatus(404);
+    const fileKey = fileStorage.keyFromUploadPath(storedPath);
+    if (!fileKey || !fileKey.startsWith('uploads/scheme-work/')) return res.sendStatus(404);
+    const file = await fileStorage.download(fileKey);
+    if (!file) return res.sendStatus(404);
 
     const downloadName = path.basename(document.file_name).replace(/[\r\n"\\]/g, '_');
     const disposition = req.query.download === '1' ? 'attachment' : 'inline';
     res.setHeader('Content-Disposition', `${disposition}; filename="${downloadName}"`);
     res.type('application/pdf');
-    res.sendFile(filePath, err => {
-      if (err) next(err);
-    });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.buffer);
   } catch (err) {
     next(err);
   }

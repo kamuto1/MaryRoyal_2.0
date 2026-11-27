@@ -482,7 +482,7 @@ let crestBuffer;
 function schoolCrest() {
   if (crestBuffer === undefined) {
     try {
-      crestBuffer = fs.readFileSync(path.join(__dirname, '..', 'public', 'img', 'logo.png'));
+      crestBuffer = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'img', 'logo.png'));
     } catch (_) { crestBuffer = null; }
   }
   return crestBuffer;

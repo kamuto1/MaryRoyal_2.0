@@ -1,9 +1,9 @@
 'use strict';
 
-/** Render PDF pages to PNG locally so documents open inside the app on any device. */
-const fs = require('fs');
+/** Render pages from private object storage so PDFs work on serverless hosts. */
 const pdfjs = require('pdfjs-dist/legacy/build/pdf.mjs');
 const { createCanvas } = require('@napi-rs/canvas');
+const fileStorage = require('./file-storage');
 
 const cache = new Map();
 const MAX_CACHE = 120;
@@ -11,13 +11,14 @@ const MAX_CACHE = 120;
 function storedPdfPath(document) {
   const stored = String((document && document.file_path) || '').replace(/\\/g, '/');
   if (!/^\/?uploads\/scheme-work\/[A-Za-z0-9._-]+\.pdf$/i.test(stored)) return null;
-  const root = require('path').resolve(__dirname, '..', '..', 'uploads', 'scheme-work');
-  const filePath = require('path').resolve(root, require('path').basename(stored));
-  return filePath.startsWith(root + require('path').sep) && fs.existsSync(filePath) ? filePath : null;
+  const key = fileStorage.keyFromUploadPath(stored);
+  return key && key.startsWith('uploads/scheme-work/') ? key : null;
 }
 
-async function open(filePath) {
-  const bytes = new Uint8Array(fs.readFileSync(filePath));
+async function open(fileKey) {
+  const stored = await fileStorage.download(fileKey);
+  if (!stored) throw new Error('The private PDF is unavailable.');
+  const bytes = new Uint8Array(stored.buffer);
   return pdfjs.getDocument({ data: bytes, useSystemFonts: true, verbosity: 0 }).promise;
 }
 
@@ -44,8 +45,8 @@ async function pdfPageTextStartsWith(filePath, pageNumber, text) {
 }
 
 async function renderPdfPage(filePath, pageNumber, scale = 1.25) {
-  const key = `${filePath}:${pageNumber}:${scale}`;
-  if (cache.has(key)) return cache.get(key);
+  const cacheKey = `${filePath}:${pageNumber}:${scale}`;
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
   const doc = await open(filePath);
   try {
     const pageNo = Math.max(1, Math.min(Number(pageNumber) || 1, doc.numPages));
@@ -55,7 +56,7 @@ async function renderPdfPage(filePath, pageNumber, scale = 1.25) {
     await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
     const png = canvas.toBuffer('image/png');
     if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
-    cache.set(key, png);
+    cache.set(cacheKey, png);
     return png;
   } finally {
     if (doc.destroy) await doc.destroy();
