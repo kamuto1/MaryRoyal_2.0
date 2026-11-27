@@ -3,6 +3,7 @@ const router = express.Router();
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const { PDFDocument } = require('pdf-lib');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
@@ -349,6 +350,41 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
       message += ' Quote ' + reference + ' if the problem continues.';
     }
     return renderError(500, message);
+  }
+});
+
+router.get('/documents/:documentId/preview', requireAuth, requireRole(...DOCUMENT_ROLES), async (req, res, next) => {
+  try {
+    const document = await queryOne(
+      `SELECT file_path, file_name FROM curriculum_scheme_documents
+       WHERE id = $1
+         AND ($2::text <> 'teacher' OR status = 'approved' OR uploaded_by = $3)`,
+      [req.params.documentId, req.session.user.role, req.session.user.id]
+    );
+    const filePath = storedPdfPath(document);
+    if (!filePath) return res.sendStatus(404);
+    const file = await fileStorage.download(filePath);
+    if (!file) return res.sendStatus(404);
+
+    let previewBuffer = file.buffer;
+    try {
+      const preview = await PDFDocument.load(file.buffer, { updateMetadata: false });
+      if (preview.getPageCount() > 1) {
+        preview.removePage(0);
+        previewBuffer = Buffer.from(await preview.save({ useObjectStreams: false }));
+      }
+    } catch (previewError) {
+      console.error('Could not hide the scheme PDF cover page', req.params.documentId, previewError);
+      return res.redirect(`/schemes/documents/${encodeURIComponent(req.params.documentId)}/file#page=2&navpanes=0`);
+    }
+
+    const downloadName = path.basename(document.file_name).replace(/[\r\n"\\]/g, '_');
+    res.setHeader('Content-Disposition', `inline; filename="${downloadName}"`);
+    res.type('application/pdf');
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(previewBuffer);
+  } catch (err) {
+    next(err);
   }
 });
 
