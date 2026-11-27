@@ -23,7 +23,7 @@
 </div>
 {% endif %}
 
-<form method="POST" action="/staff/create">
+<form method="POST" action="/staff/create" class="staff-create-form">
   <!-- Profile & Account Details -->
   <div class="card">
     <h3 class="card-title">1. Account &amp; Personal Info</h3>
@@ -43,7 +43,7 @@
         </select>
       </div>
 
-      <div class="form-group" id="teacherSectionGroup">
+      <div class="form-group staff-teaching-field" id="teacherSectionGroup" {% if data.role != 'teacher' and data.role != 'senior_teacher' %}hidden{% endif %}>
         <label class="form-label" for="section">School Section <span style="color: var(--danger);">*</span></label>
         <select id="section" name="section" class="form-control">
           <option value="">-- Select Section --</option>
@@ -60,12 +60,12 @@
         <small id="username-hint" class="form-hint">Use a unique school email such as ken@mrs.ac.ke, or another username you can remember.</small>
       </div>
 
-      <div class="form-group" id="subject_ids">
-        <label class="form-label">Subjects to teach (optional)</label>
-        <div class="grid grid-2">
+      <div class="form-group staff-teaching-field staff-subject-group" id="subjectGroup" role="group" aria-labelledby="subjectGroupLabel" {% if data.role != 'teacher' and data.role != 'senior_teacher' %}hidden{% endif %}>
+        <span class="form-label" id="subjectGroupLabel">Subjects to teach (optional)</span>
+        <div class="staff-subject-grid">
           {% for s in subjects %}
-          <label class="choice-option" style="display:flex;align-items:center;gap:8px;padding:6px 8px;">
-            <input type="checkbox" name="subject_ids" value="{{ s.id }}"> {{ s.name }}
+          <label class="staff-subject-option">
+            <input type="checkbox" name="subject_ids" value="{{ s.id }}"><span>{{ s.name }}</span>
           </label>
           {% endfor %}
         </div>
@@ -73,7 +73,7 @@
       </div>
 
       {% if classes and classes.length %}
-      <div class="form-group">
+      <div class="form-group staff-teaching-field" id="classTeacherGroup" {% if data.role != 'teacher' and data.role != 'senior_teacher' %}hidden{% endif %}>
         <label class="form-label" for="class_id">Assign as Class Teacher</label>
         <select id="class_id" name="class_id" class="form-control">
           <option value="">No class assignment yet</option>
@@ -107,20 +107,36 @@
     var role = document.getElementById('role');
     var section = document.getElementById('section');
     var sectionGroup = document.getElementById('teacherSectionGroup');
+    var subjectGroup = document.getElementById('subjectGroup');
+    var classGroup = document.getElementById('classTeacherGroup');
     var classSelect = document.getElementById('class_id');
     function isTeacher() { return role && ['teacher', 'senior_teacher'].includes(role.value); }
     function refresh() {
-      if (!sectionGroup) return;
-      sectionGroup.style.display = isTeacher() ? '' : 'none';
-      if (section) section.required = isTeacher();
-      if (!classSelect || !section) return;
-      Array.prototype.forEach.call(classSelect.options, function (option) {
-        if (!option.value) return;
-        option.hidden = Boolean(section.value) && option.getAttribute('data-section') !== section.value;
+      var teaching = isTeacher();
+      [sectionGroup, subjectGroup, classGroup].forEach(function (group) {
+        if (group) group.hidden = !teaching;
       });
-      if (classSelect.value) {
-        var chosen = classSelect.options[classSelect.selectedIndex];
-        if (chosen && chosen.hidden) classSelect.value = '';
+      if (section) {
+        section.required = teaching;
+        if (!teaching) section.value = '';
+      }
+      if (classSelect) {
+        if (!teaching) classSelect.value = '';
+        if (section) {
+          Array.prototype.forEach.call(classSelect.options, function (option) {
+            if (!option.value) return;
+            option.hidden = Boolean(section.value) && option.getAttribute('data-section') !== section.value;
+          });
+          if (classSelect.value) {
+            var chosen = classSelect.options[classSelect.selectedIndex];
+            if (chosen && chosen.hidden) classSelect.value = '';
+          }
+        }
+      }
+      if (!teaching && subjectGroup) {
+        subjectGroup.querySelectorAll('input[type="checkbox"]').forEach(function (checkbox) {
+          checkbox.checked = false;
+        });
       }
     }
     if (role) role.addEventListener('change', refresh);
