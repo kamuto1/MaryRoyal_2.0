@@ -100,7 +100,7 @@
         setProgress(`Uploading PDF… ${percent}%`);
         setBusy(true, `Uploading ${percent}%…`);
       };
-      request.onerror = () => reject(new Error('Network error while uploading the PDF. Check your connection and try again.'));
+      request.onerror = () => reject(new Error('Could not connect to secure file storage. Check your connection and retry; if it continues, contact the system developer.'));
       request.onload = () => {
         if (request.status >= 200 && request.status < 300) return resolve();
         let message = 'Storage rejected the PDF. Please try again.';
