@@ -1,12 +1,12 @@
 'use strict';
 
 /** Render pages from private object storage so PDFs work on serverless hosts. */
-const pdfjs = require('pdfjs-dist/legacy/build/pdf.mjs');
 const { createCanvas } = require('@napi-rs/canvas');
 const fileStorage = require('./file-storage');
 
 const cache = new Map();
 const MAX_CACHE = 120;
+let pdfjsPromise;
 
 function storedPdfPath(document) {
   const stored = String((document && document.file_path) || '').replace(/\\/g, '/');
@@ -19,6 +19,7 @@ async function open(fileKey) {
   const stored = await fileStorage.download(fileKey);
   if (!stored) throw new Error('The private PDF is unavailable.');
   const bytes = new Uint8Array(stored.buffer);
+  const pdfjs = await (pdfjsPromise ||= import('pdfjs-dist/legacy/build/pdf.mjs'));
   return pdfjs.getDocument({ data: bytes, useSystemFonts: true, verbosity: 0 }).promise;
 }
 

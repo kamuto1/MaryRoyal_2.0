@@ -104,9 +104,12 @@ const DEFAULT_PILOT_ITEMS = [
 async function tryParsePdf(filePath) {
   try {
     if (fs.existsSync(filePath)) {
-      const pdfParse = require('pdf-parse');
       const dataBuffer = fs.readFileSync(filePath);
-      const data = await pdfParse(dataBuffer);
+      const { PDFParse } = await import('pdf-parse');
+      const parser = new PDFParse({ data: dataBuffer });
+      let data;
+      try { data = await parser.getText(); }
+      finally { await parser.destroy(); }
       if (data && data.text && data.text.trim()) {
         const lines = data.text.split('\n').map(l => l.trim()).filter(Boolean);
         return lines;

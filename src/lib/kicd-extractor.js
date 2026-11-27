@@ -71,8 +71,7 @@ function pageFromText(text, num, height = 1000) {
 async function extractPagesFromPdf(pdfBuffer) {
   let pdfjs = null;
   try {
-    // eslint-disable-next-line global-require
-    pdfjs = require('pdfjs-dist/legacy/build/pdf.mjs');
+    pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   } catch (_) {
     pdfjs = null;
   }
@@ -188,8 +187,7 @@ async function extractPagesFromPdf(pdfBuffer) {
 
 /** Fallback that only needs pdf-parse (no line coordinates). */
 async function extractPagesWithPdfParse(pdfBuffer) {
-  // eslint-disable-next-line global-require
-  const { PDFParse } = require('pdf-parse');
+  const { PDFParse } = await import('pdf-parse');
   const parser = new PDFParse({ data: pdfBuffer });
   let result;
   try {
