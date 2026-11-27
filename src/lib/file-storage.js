@@ -55,6 +55,14 @@ async function createSignedUploadUrl(path) {
   return data;
 }
 
+async function createSignedDownloadUrl(path, expiresIn = 3600, options = {}) {
+  const key = keyFromUploadPath(path);
+  if (!key) throw new Error('Invalid stored upload path.');
+  const { data, error } = await getClient().storage.from(BUCKET).createSignedUrl(key, expiresIn, options);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
 async function objectInfo(path) {
   const key = keyFromUploadPath(path);
   if (!key) return null;
@@ -106,4 +114,4 @@ async function list(prefix, limit = 100) {
   return data || [];
 }
 
-module.exports = { BUCKET, createSignedUploadUrl, download, downloadPath, keyFromUploadPath, list, normalizeKey, objectInfo, remove, upload, uploadPath };
+module.exports = { BUCKET, createSignedDownloadUrl, createSignedUploadUrl, download, downloadPath, keyFromUploadPath, list, normalizeKey, objectInfo, remove, upload, uploadPath };

@@ -1181,7 +1181,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
     lessons: total.lessons + Number(term.lesson_count),
     assessments: total.assessments + Number(term.assessment_count)
   }), { lessons: 0, assessments: 0 });
-  const stats = await queryOne(
+  const statsQuery = queryOne(
     `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE lesson_type = 'teaching')::int AS teaching,
             COUNT(*) FILTER (WHERE lesson_type = 'assessment')::int AS assessments,
@@ -1191,7 +1191,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
      WHERE scheme_id = $1 AND term = $2`,
     [selectedScheme.id, selectedTerm]
   );
-  const allWeekOptions = selectedTerm ? await queryAll(
+  const weekOptionsQuery = selectedTerm ? queryAll(
     `SELECT lesson.week, COUNT(*)::int AS lesson_count,
             COUNT(*) FILTER (WHERE lesson.lesson_type = 'assessment')::int AS assessment_count,
             COUNT(completion.lesson_id)::int AS completed_count
@@ -1204,7 +1204,25 @@ async function getCurriculumAssistantView(req, query = req.query) {
      GROUP BY lesson.week
      ORDER BY lesson.week`,
     [selectedScheme.id, selectedTerm, req.session.user.id]
-  ) : [];
+  ) : Promise.resolve([]);
+  const sourceQuery = queryOne(
+    `SELECT source.pdf_path, source.source_type, scheme.file_name
+     FROM curriculum_schemes scheme
+     JOIN curriculum_sources source ON source.id = scheme.source_id
+     WHERE scheme.id = $1`,
+    [selectedScheme.id]
+  );
+  const subjectApprovalQuery = canManageApproval
+    ? queryOne(
+      `SELECT * FROM curriculum_approvals
+       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND withdrawn_at IS NULL
+       ORDER BY approved_at DESC LIMIT 1`,
+      [selectedScheme.grade, selectedScheme.subject]
+    )
+    : Promise.resolve(null);
+  const [stats, allWeekOptions, source, subjectApproval] = await Promise.all([
+    statsQuery, weekOptionsQuery, sourceQuery, subjectApprovalQuery
+  ]);
   const weekProgress = resolveWeekProgress(allWeekOptions, isProgressTracked);
   const weekOptions = weekProgress.weeks;
   const unlockedWeeks = new Set(weekOptions.map(row => Number(row.week)));
@@ -1241,7 +1259,21 @@ async function getCurriculumAssistantView(req, query = req.query) {
     params.push(search);
     conditions.push(`lesson.search_vector @@ plainto_tsquery('english', $${params.length})`);
   }
-  const lessonRows = await queryAll(
+  const requestedLesson = String(query.lesson || '');
+  const requestedLessonParam = params.length + 1;
+  const lessonRowsPromise = queryAll(
+    `SELECT lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
+            lesson.lesson_type, lesson.sub_strand, completion.completed_at
+     FROM curriculum_lessons lesson
+     LEFT JOIN curriculum_lesson_completions completion
+       ON completion.scheme_id = lesson.scheme_id
+      AND completion.lesson_id = lesson.lesson_id
+      AND completion.user_id = $3
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY lesson.week, lesson.lesson_no, lesson.lesson_id`,
+    params
+  );
+  const selectedLessonPromise = queryOne(
     `SELECT lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
             lesson.lesson_type, lesson.strand, lesson.sub_strand, lesson.outcomes,
             lesson.key_questions, lesson.competencies, lesson.values_text,
@@ -1253,22 +1285,25 @@ async function getCurriculumAssistantView(req, query = req.query) {
       AND completion.lesson_id = lesson.lesson_id
       AND completion.user_id = $3
      WHERE ${conditions.join(' AND ')}
-     ORDER BY lesson.week, lesson.lesson_no, lesson.lesson_id`,
-    params
+     ORDER BY CASE WHEN lesson.lesson_id = $${requestedLessonParam} THEN 0 ELSE 1 END,
+              lesson.week, lesson.lesson_no, lesson.lesson_id
+     LIMIT 1`,
+    [...params, requestedLesson]
   );
-  const lessons = lessonRows.map(lesson => {
-    const content = questionAndExperiencePoints(lesson.key_questions, lesson.learning_experiences);
-    return {
-      ...lesson,
-      outcome_points: outcomePoints(lesson.outcomes),
-      question_points: content.questions,
-      experience_points: content.experiences,
-      competency_points: competencyPoints(lesson.competencies)
-    };
-  });
-  const requestedLesson = String(query.lesson || '');
-  const selectedLessonIndex = Math.max(0, lessons.findIndex(lesson => lesson.lesson_id === requestedLesson));
-  const selectedLesson = lessons[selectedLessonIndex] || null;
+  const [lessonRows, selectedLessonRow] = await Promise.all([lessonRowsPromise, selectedLessonPromise]);
+  const requestedLessonIndex = lessonRows.findIndex(lesson => lesson.lesson_id === selectedLessonRow?.lesson_id);
+  const selectedLessonIndex = requestedLessonIndex < 0 ? 0 : requestedLessonIndex;
+  const lessons = lessonRows;
+  const selectedContent = selectedLessonRow
+    ? questionAndExperiencePoints(selectedLessonRow.key_questions, selectedLessonRow.learning_experiences)
+    : null;
+  const selectedLesson = selectedLessonRow ? {
+    ...selectedLessonRow,
+    outcome_points: outcomePoints(selectedLessonRow.outcomes),
+    question_points: selectedContent.questions,
+    experience_points: selectedContent.experiences,
+    competency_points: competencyPoints(selectedLessonRow.competencies)
+  } : null;
   const lessonHref = (lesson) => {
     if (!lesson) return null;
     const searchParams = new URLSearchParams({
@@ -1288,27 +1323,12 @@ async function getCurriculumAssistantView(req, query = req.query) {
       lessons: lessons.filter(lesson => Number(lesson.week) === Number(week.week))
     }))
     .filter(week => week.locked || week.lessons.length > 0);
-  const source = await queryOne(
-    `SELECT source.pdf_path, source.source_type, scheme.file_name
-     FROM curriculum_schemes scheme
-     JOIN curriculum_sources source ON source.id = scheme.source_id
-     WHERE scheme.id = $1`,
-    [selectedScheme.id]
-  );
   const sourceCsvPath = source ? fullPdfPath(source) : '';
   const sourceCsvAvailable = CSV_UPLOAD_ROLES.includes(role)
     && source?.source_type === 'school_scheme'
     && Boolean(source.file_name)
     && /^\/?uploads\/curriculum\/[^/]+\.csv$/i.test(String(source.pdf_path || '').replace(/\\/g, '/'))
     && Boolean(sourceCsvPath);
-  const subjectApproval = canManageApproval
-    ? await queryOne(
-      `SELECT * FROM curriculum_approvals
-       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND withdrawn_at IS NULL
-       ORDER BY approved_at DESC LIMIT 1`,
-      [selectedScheme.grade, selectedScheme.subject]
-    )
-    : null;
   const normalizedPath = String(source?.pdf_path || '').replace(/\\/g, '/').replace(/^\/+/, '');
   const sourceUrl = role === 'developer' && normalizedPath.startsWith('uploads/curriculum/')
     ? `/${normalizedPath}`

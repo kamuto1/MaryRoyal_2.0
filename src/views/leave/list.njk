@@ -2,7 +2,7 @@
 
 {% block title %}{{ title }}{% endblock %}
 
-{% block head %}<link rel="stylesheet" href="/static/css/leave-mobile.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/leave-mobile.min.css?v={{ assetVersion }}">{% endblock %}
 
 {# Short DD/MM/YY display (e.g. 22/11/26) built from the default en-KE date output. #}
 {% macro ddmmyy(value) -%}

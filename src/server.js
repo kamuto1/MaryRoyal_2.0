@@ -11,8 +11,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { pool, runWithSecurityContext } = require('./db/connection');
-const { getUnreadSections, getUnreadCounts, markSectionRead } = require('./lib/notifications');
-const { queryAll } = require('./db/connection');
+const { getUserShellState, markSectionRead } = require('./lib/notifications');
 const { verifyRequestOrigin } = require('./middleware/csrf');
 const { getCurrentSchoolYear } = require('./lib/school-year');
 const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
@@ -55,7 +54,9 @@ app.get('/healthz', async (_req, res) => {
 // Immutable static caching is only safe when the URL changes with the file.
 // Bump the asset version from the CSS/JS modification times on each start.
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
-app.locals.assetVersion = ['css/style.css', 'css/curriculum-workspace.css', 'css/scheme-review.css', 'js/app.js']
+const PDFJS_VERSION = require('pdfjs-dist/package.json').version;
+app.locals.pdfjsStaticPath = `/static/pdfjs/${PDFJS_VERSION}`;
+app.locals.assetVersion = ['css/style.css', 'css/curriculum-workspace.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/scheme-pdf-preview.js']
   .map((file) => {
     try { return fs.statSync(path.join(PUBLIC_DIR, file)).mtimeMs; }
     catch { return 0; }
@@ -95,6 +96,11 @@ app.use(express.json({ limit: '10mb' }));
 
 // Static files (mounted at both /static and root for complete compatibility)
 app.use('/static', express.static(PUBLIC_DIR, {
+  maxAge: '1y',
+  immutable: true
+}));
+const PDFJS_BUILD_DIR = path.dirname(require.resolve('pdfjs-dist/legacy/build/pdf.mjs'));
+app.use(app.locals.pdfjsStaticPath, express.static(PDFJS_BUILD_DIR, {
   maxAge: '1y',
   immutable: true
 }));
@@ -202,6 +208,17 @@ app.get('/api/cron/database-backup', async (req, res) => {
   }
 });
 
+app.get('/api/cron/scheme-pdf-retention', async (req, res) => {
+  if (!isAuthorizedCronRequest(req)) return res.sendStatus(401);
+  try {
+    const result = await require('./lib/scheme-pdf-retention').purgeSupersededSchemePdfs();
+    return res.json({ status: 'ok', ...result });
+  } catch (error) {
+    console.error('Scheme PDF retention job failed', error);
+    return res.status(500).json({ status: 'error' });
+  }
+});
+
 // Template engine
 const env = nunjucks.configure(path.join(__dirname, 'views'), {
   autoescape: true,
@@ -283,13 +300,10 @@ app.use(async (req, res, next) => {
       if (req.method === 'GET' && notificationSection) {
         await markSectionRead(req.session.user.id, notificationSection);
       }
-      res.locals.unreadSections = await getUnreadSections(req.session.user.id);
-      res.locals.notificationCounts = await getUnreadCounts(req.session.user.id);
-      const privileges = await queryAll(
-        `SELECT privilege FROM user_privileges WHERE user_id = $1 AND revoked_at IS NULL`,
-        [req.session.user.id]
-      );
-      res.locals.userPrivileges = privileges.map(p => p.privilege);
+      const shellState = await getUserShellState(req.session.user.id);
+      res.locals.unreadSections = shellState.unreadSections;
+      res.locals.notificationCounts = shellState.notificationCounts;
+      res.locals.userPrivileges = shellState.privileges;
     } catch (e) {
       res.locals.unreadSections = [];
       res.locals.notificationCounts = {};

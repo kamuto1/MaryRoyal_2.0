@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#002EA8">
   <title>{% block title %}Mary Royal School{% endblock %}</title>
   <link rel="icon" type="image/png" href="/static/img/favicon.png">
-  <link rel="stylesheet" href="/static/css/style.css?v=5-{{ assetVersion }}">
+  <link rel="stylesheet" href="/static/css/style.min.css?v=5-{{ assetVersion }}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block bodyClass %}{% endblock %}">
@@ -83,7 +83,7 @@
     </div>
   </main>
 
-  <script src="/static/js/app.js?v={{ assetVersion }}" defer></script>
+  <script src="/static/js/app.min.js?v={{ assetVersion }}" defer></script>
   {% if user %}
   <form id="idleLogoutForm" method="POST" action="/logout" hidden>
     <input type="hidden" name="reason" value="idle">

@@ -3,7 +3,6 @@ const router = express.Router();
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
-const { PDFDocument } = require('pdf-lib');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
@@ -57,6 +56,41 @@ function schemePdfUploadProof(userId, filePath, metadata) {
 function matchesProof(actual, expected) {
   if (!/^[a-f0-9]{64}$/i.test(String(actual || ''))) return false;
   return crypto.timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
+}
+
+async function saveCurrentSchemePdf(metadata, filePath, userId) {
+  const gradeLabel = metadata.grade === 0 ? 'PP1 / PP2' : `Grade ${metadata.grade}`;
+  const title = `${gradeLabel} ${metadata.subject} · Term ${metadata.term} · ${metadata.year}`;
+  return transaction(async (client) => {
+    const duplicate = await client.query(
+      `SELECT id FROM curriculum_scheme_documents
+       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND term = $3 AND year = $4
+         AND file_hash = $5 AND superseded_at IS NULL
+       LIMIT 1`,
+      [metadata.grade, metadata.subject, metadata.term, metadata.year, metadata.fileHash]
+    );
+    if (duplicate.rows[0]) {
+      const error = new Error('This exact scheme PDF is already available for that grade, subject, term and year.');
+      error.code = 'DUPLICATE_SCHEME_PDF';
+      throw error;
+    }
+    await client.query(
+      `UPDATE curriculum_scheme_documents
+       SET superseded_at = NOW(), purge_after = NOW() + INTERVAL '30 days', updated_at = NOW()
+       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND term = $3 AND year = $4
+         AND superseded_at IS NULL`,
+      [metadata.grade, metadata.subject, metadata.term, metadata.year]
+    );
+    const inserted = await client.query(
+      `INSERT INTO curriculum_scheme_documents
+       (grade, subject, term, year, title, file_name, file_path, file_hash, file_size, uploaded_by, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending')
+       RETURNING id`,
+      [metadata.grade, metadata.subject, metadata.term, metadata.year, title, metadata.fileName,
+        filePath, metadata.fileHash, metadata.fileSize, userId]
+    );
+    return inserted.rows[0];
+  });
 }
 
 /**
@@ -118,7 +152,8 @@ router.get('/', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teac
       `SELECT id, grade, subject, term, year, title, file_name, file_size, created_at,
               status, uploaded_by
        FROM curriculum_scheme_documents
-       ${documentClauses.length ? `WHERE ${documentClauses.join(' AND ')}` : ''}
+       WHERE superseded_at IS NULL
+       ${documentClauses.length ? `AND ${documentClauses.join(' AND ')}` : ''}
        ORDER BY grade, subject, year DESC, term, created_at DESC`,
       documentParams
     );
@@ -193,25 +228,7 @@ router.post('/documents/upload/complete', requireAuth, requireRole(...DOCUMENT_U
         || (stored.contentType && stored.contentType !== 'application/pdf')) {
       return res.status(400).json({ error: 'The PDF did not finish uploading. Please try again.' });
     }
-    const duplicate = await queryOne(
-      `SELECT id FROM curriculum_scheme_documents
-       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND term = $3 AND year = $4 AND file_hash = $5`,
-      [metadata.grade, metadata.subject, metadata.term, metadata.year, metadata.fileHash]
-    );
-    if (duplicate) {
-      await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
-      return res.status(409).json({ error: 'This exact scheme PDF is already available for that grade, subject, term and year.' });
-    }
-    const gradeLabel = metadata.grade === 0 ? 'PP1 / PP2' : `Grade ${metadata.grade}`;
-    const title = `${gradeLabel} ${metadata.subject} · Term ${metadata.term} · ${metadata.year}`;
-    const document = await queryOne(
-      `INSERT INTO curriculum_scheme_documents
-       (grade, subject, term, year, title, file_name, file_path, file_hash, file_size, uploaded_by, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending')
-       RETURNING id`,
-      [metadata.grade, metadata.subject, metadata.term, metadata.year, title, metadata.fileName,
-        filePath, metadata.fileHash, metadata.fileSize, req.session.user.id]
-    );
+    const document = await saveCurrentSchemePdf(metadata, filePath, req.session.user.id);
     savedDocument = true;
     try {
       await logAudit(req.session.user.id, 'upload_scheme_pdf', 'curriculum_scheme_documents', document.id, null, {
@@ -233,7 +250,7 @@ router.post('/documents/upload/complete', requireAuth, requireRole(...DOCUMENT_U
     if (!savedDocument) await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
     const reference = 'MRS-PDF-' + Date.now().toString(36).toUpperCase();
     console.error(reference, 'Could not register uploaded scheme PDF', err);
-    if (err.code === '23505') return res.status(409).json({ error: 'This exact scheme PDF is already available for that grade, subject, term and year.' });
+    if (err.code === '23505' || err.code === 'DUPLICATE_SCHEME_PDF') return res.status(409).json({ error: 'This exact scheme PDF is already available for that grade, subject, term and year.' });
     return res.status(500).json({ error: `The PDF reached storage but could not be added to the scheme library. Quote ${reference} if this continues.` });
   }
 });
@@ -286,26 +303,13 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
       return renderError(400, 'The selected file is not a valid PDF document.');
     }
     const fileHash = crypto.createHash('sha256').update(bytes).digest('hex');
-    const duplicate = await queryOne(
-      `SELECT id FROM curriculum_scheme_documents
-       WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND term = $3 AND year = $4 AND file_hash = $5`,
-      [grade, subject, term, year, fileHash]
-    );
-    if (duplicate) return renderError(409, 'This exact scheme PDF is already available for that grade, subject, term and year.');
-
     const safeName = path.basename(req.file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'scheme.pdf';
     const filePath = `/uploads/scheme-work/${Date.now()}-${crypto.randomBytes(8).toString('hex')}-${safeName}`;
     storedPath = filePath;
     await fileStorage.uploadPath(filePath, bytes, 'application/pdf');
-    const gradeLabel = grade === 0 ? 'PP1 / PP2' : `Grade ${grade}`;
-    const title = `${gradeLabel} ${subject} · Term ${term} · ${year}`;
-    const document = await queryOne(
-      `INSERT INTO curriculum_scheme_documents
-       (grade, subject, term, year, title, file_name, file_path, file_hash, file_size, uploaded_by, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending')
-       RETURNING id`,
-      [grade, subject, term, year, title, req.file.originalname, filePath, fileHash, req.file.size, req.session.user.id]
-    );
+    const metadata = { grade, subject, term, year, fileName: req.file.originalname,
+      fileSize: req.file.size, fileHash };
+    const document = await saveCurrentSchemePdf(metadata, filePath, req.session.user.id);
     storedInDatabase = true;
     // The PDF and its database record are committed at this point. Keep
     // secondary audit/notification failures from making a successful upload
@@ -329,7 +333,7 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
     if (storedPath && !storedInDatabase) {
       await fileStorage.remove(fileStorage.keyFromUploadPath(storedPath)).catch(() => {});
     }
-    if (err.code === '23505') {
+    if (err.code === '23505' || err.code === 'DUPLICATE_SCHEME_PDF') {
       return res.status(409).render('schemes/upload-document.njk', {
         title: 'Upload Scheme of Work PDF',
         currentYear: getCurrentSchoolYear(),
@@ -353,36 +357,19 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
   }
 });
 
-router.get('/documents/:documentId/preview', requireAuth, requireRole(...DOCUMENT_ROLES), async (req, res, next) => {
+router.get('/documents/:documentId/preview-url', requireAuth, requireRole(...DOCUMENT_ROLES), async (req, res, next) => {
   try {
     const document = await queryOne(
-      `SELECT file_path, file_name FROM curriculum_scheme_documents
-       WHERE id = $1
+      `SELECT file_path FROM curriculum_scheme_documents
+       WHERE id = $1 AND superseded_at IS NULL
          AND ($2::text <> 'teacher' OR status = 'approved' OR uploaded_by = $3)`,
       [req.params.documentId, req.session.user.role, req.session.user.id]
     );
     const filePath = storedPdfPath(document);
     if (!filePath) return res.sendStatus(404);
-    const file = await fileStorage.download(filePath);
-    if (!file) return res.sendStatus(404);
-
-    let previewBuffer = file.buffer;
-    try {
-      const preview = await PDFDocument.load(file.buffer, { updateMetadata: false });
-      if (preview.getPageCount() > 1) {
-        preview.removePage(0);
-        previewBuffer = Buffer.from(await preview.save({ useObjectStreams: false }));
-      }
-    } catch (previewError) {
-      console.error('Could not hide the scheme PDF cover page', req.params.documentId, previewError);
-      return res.redirect(`/schemes/documents/${encodeURIComponent(req.params.documentId)}/file#page=2&navpanes=0`);
-    }
-
-    const downloadName = path.basename(document.file_name).replace(/[\r\n"\\]/g, '_');
-    res.setHeader('Content-Disposition', `inline; filename="${downloadName}"`);
-    res.type('application/pdf');
+    const url = await fileStorage.createSignedDownloadUrl(filePath, 3600);
     res.setHeader('Cache-Control', 'private, no-store');
-    return res.send(previewBuffer);
+    return res.json({ url });
   } catch (err) {
     next(err);
   }
@@ -392,7 +379,7 @@ router.get('/documents/:documentId/file', requireAuth, requireRole(...DOCUMENT_R
   try {
     const document = await queryOne(
       `SELECT file_path, file_name FROM curriculum_scheme_documents
-       WHERE id = $1
+       WHERE id = $1 AND superseded_at IS NULL
          AND ($2::text <> 'teacher' OR status = 'approved' OR uploaded_by = $3)`,
       [req.params.documentId, req.session.user.role, req.session.user.id]
     );
@@ -402,15 +389,12 @@ router.get('/documents/:documentId/file', requireAuth, requireRole(...DOCUMENT_R
     }
     const fileKey = fileStorage.keyFromUploadPath(storedPath);
     if (!fileKey || !fileKey.startsWith('uploads/scheme-work/')) return res.sendStatus(404);
-    const file = await fileStorage.download(fileKey);
-    if (!file) return res.sendStatus(404);
-
-    const downloadName = path.basename(document.file_name).replace(/[\r\n"\\]/g, '_');
-    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
-    res.setHeader('Content-Disposition', `${disposition}; filename="${downloadName}"`);
-    res.type('application/pdf');
     res.setHeader('Cache-Control', 'private, no-store');
-    res.send(file.buffer);
+    const downloadName = path.basename(document.file_name).replace(/[\r\n"\\]/g, '_');
+    const url = await fileStorage.createSignedDownloadUrl(fileKey, 3600, {
+      download: req.query.download === '1' ? downloadName : false
+    });
+    return res.redirect(302, url);
   } catch (err) {
     next(err);
   }
@@ -421,7 +405,8 @@ router.get('/documents/:documentId/page/:page', requireAuth, requireRole(...DOCU
   try {
     const document = await queryOne(
       `SELECT file_path FROM curriculum_scheme_documents
-       WHERE id = $1 AND ($2::text <> 'teacher' OR status = 'approved' OR uploaded_by = $3)`,
+       WHERE id = $1 AND superseded_at IS NULL
+         AND ($2::text <> 'teacher' OR status = 'approved' OR uploaded_by = $3)`,
       [req.params.documentId, req.session.user.role, req.session.user.id]
     );
     const filePath = storedPdfPath(document);
@@ -443,6 +428,7 @@ router.get('/documents/:documentId', requireAuth, requireRole(...DOCUMENT_ROLES)
        JOIN profiles uploader ON uploader.id = d.uploaded_by
        LEFT JOIN profiles approver ON approver.id = d.approved_by
        WHERE d.id = $1
+         AND d.superseded_at IS NULL
          AND ($2::text <> 'teacher' OR d.status = 'approved' OR d.uploaded_by = $3)`,
       [req.params.documentId, req.session.user.role, req.session.user.id]
     );
@@ -472,7 +458,7 @@ router.post('/documents/:documentId/approve', requireAuth, requireRole(...DOCUME
       `UPDATE curriculum_scheme_documents
        SET status = 'approved', approved_by = $2, approved_at = NOW(),
            approval_comment = NULL, updated_at = NOW()
-       WHERE id = $1 AND status = 'pending' AND uploaded_by <> $2
+       WHERE id = $1 AND status = 'pending' AND superseded_at IS NULL AND uploaded_by <> $2
        RETURNING id, uploaded_by, title`,
       [req.params.documentId, req.session.user.id]
     );
@@ -503,7 +489,7 @@ router.post('/documents/:documentId/return', requireAuth, requireRole(...DOCUMEN
       `UPDATE curriculum_scheme_documents
        SET status = 'returned', approved_by = $2, approved_at = NOW(),
            approval_comment = $3, updated_at = NOW()
-       WHERE id = $1 AND status = 'pending' AND uploaded_by <> $2
+       WHERE id = $1 AND status = 'pending' AND superseded_at IS NULL AND uploaded_by <> $2
        RETURNING id, uploaded_by, title`,
       [req.params.documentId, req.session.user.id, comment]
     );

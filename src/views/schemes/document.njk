@@ -3,7 +3,7 @@
 {% block title %}{{ title }} - Mary Royal School{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/css/scheme-review.css?v={{ assetVersion }}">
+<link rel="stylesheet" href="/static/css/scheme-review.min.css?v={{ assetVersion }}">
 {% endblock %}
 
 {% block content %}
@@ -45,13 +45,13 @@
     {% endif %}
   </section>
   <section class="scheme-pdf-viewer" aria-label="Scheme of work PDF">
-    <iframe
-      class="scheme-pdf-frame"
-      src="/schemes/documents/{{ document.id }}/preview"
-      title="{{ document.title }} PDF preview"
-      loading="eager">
-      <p class="form-hint">Your browser cannot display this PDF inline. <a href="/schemes/documents/{{ document.id }}/file?download=1">Download the PDF</a>.</p>
-    </iframe>
+    <p class="scheme-pdf-count" data-pdf-status role="status" aria-live="polite">Preparing PDF preview…</p>
+    <div class="scheme-pdf-pages" data-scheme-pdf-preview
+      data-preview-url="/schemes/documents/{{ document.id }}/preview-url"
+      data-download-url="/schemes/documents/{{ document.id }}/file?download=1"
+      data-pdfjs-path="{{ pdfjsStaticPath }}"
+      aria-label="PDF pages, starting after the cover page"></div>
   </section>
 </main>
+<script type="module" src="/static/js/scheme-pdf-preview.min.js?v={{ assetVersion }}"></script>
 {% endblock %}
