@@ -868,19 +868,6 @@ th.sortable a { color: inherit; display: inline-flex; align-items: center; gap: 
   .toast { animation: none; }
   .toast-leaving { transition: none; }
 }
-.live-notification-stack {
-  position: fixed; inset-block-start: calc(var(--topbar-h) + 12px); inset-inline-end: 16px;
-  z-index: 130; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px));
-  pointer-events: none;
-}
-.live-notification-toast { margin: 0; border-inline-start: 4px solid var(--accent-600); }
-.live-notification-toast .toast-body { overflow-wrap: anywhere; }
-.live-notification-open { align-self: flex-start; color: var(--accent-700); font-size: .78rem; font-weight: 700; }
-.live-notification-dismiss { margin-inline-start: auto; padding: 0 4px; border: 0; background: transparent; color: var(--text-tertiary); font: inherit; cursor: pointer; }
-@media (max-width: 899px) {
-  .live-notification-stack { inset-block-start: calc(var(--topbar-h) + 8px); inset-inline-end: 10px; }
-}
-
 /* -------------------------------------------------------------- errors */
 .error-page { max-width: 520px; margin: 10vh auto; text-align: center; padding: 24px; }
 .error-code { font-size: 3.6rem; font-weight: 800; color: var(--accent-200); line-height: 1; }

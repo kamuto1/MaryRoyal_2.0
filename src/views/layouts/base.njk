@@ -61,10 +61,6 @@
   </div>
   {% endif %}
 
-  {% if user and user.totp_verified and not user.must_change_password %}
-  <div class="live-notification-stack" id="live-notification-stack" aria-label="New notifications" aria-live="polite" aria-relevant="additions"></div>
-  {% endif %}
-
   <main class="main-content" id="main">
     <div class="content-area">
       {% if flash_success or flash_error %}

@@ -184,25 +184,16 @@
   /* Poll the authenticated user's notification inbox without refreshing the page. */
   (function () {
     var body = document.body;
-    var stack = document.getElementById('live-notification-stack');
-    if (!body || !body.hasAttribute('data-live-notifications') || !stack) return;
+    if (!body || !body.hasAttribute('data-live-notifications')) return;
 
     var cursor = {
       created_at: body.getAttribute('data-notification-cursor-time') || new Date().toISOString(),
       id: body.getAttribute('data-notification-cursor-id') || '00000000-0000-0000-0000-000000000000'
     };
-    var seen = new Set();
     var timer = null;
     var inFlight = false;
     var retryMs = 12000;
     var stopped = false;
-    var sectionTitles = {
-      attendance: 'Attendance update', complaints: 'Complaint update', curriculum: 'Curriculum update',
-      diary: 'New diary message', exams: 'Assessment update', feedback: 'Feedback update',
-      leave: 'Leave update', 'lesson-plans': 'Lesson plan update', messages: 'New message',
-      schemes: 'Scheme update', support: 'Support update', welfare: 'Welfare update'
-    };
-
     function updateBadges(counts) {
       var hasUnread = false;
       document.querySelectorAll('[data-notification-badge]').forEach(function (badge) {
@@ -216,57 +207,6 @@
       document.querySelectorAll('[data-notification-dot]').forEach(function (dot) {
         dot.hidden = !hasUnread;
       });
-    }
-
-    function showNotification(item) {
-      if (!item || !item.id || seen.has(item.id)) return;
-      seen.add(item.id);
-      if (seen.size > 400) seen.delete(seen.values().next().value);
-
-      var toast = document.createElement('div');
-      toast.className = 'toast toast-success live-notification-toast';
-      toast.setAttribute('role', 'status');
-      var content = document.createElement('div');
-      content.className = 'toast-body';
-      var title = document.createElement('strong');
-      title.textContent = sectionTitles[item.section] || 'New notification';
-      var message = document.createElement('span');
-      message.textContent = String(item.message || 'There is a new update.');
-      content.appendChild(title);
-      content.appendChild(message);
-      if (item.href) {
-        var link = document.createElement('a');
-        link.className = 'live-notification-open';
-        link.href = item.href;
-        link.textContent = 'Open';
-        content.appendChild(link);
-      }
-      var dismiss = document.createElement('button');
-      dismiss.type = 'button';
-      dismiss.className = 'live-notification-dismiss';
-      dismiss.setAttribute('aria-label', 'Dismiss notification');
-      dismiss.textContent = '×';
-      toast.appendChild(content);
-      toast.appendChild(dismiss);
-      stack.prepend(toast);
-
-      var dismissTimer;
-      function scheduleDismiss() {
-        clearTimeout(dismissTimer);
-        dismissTimer = window.setTimeout(function () {
-          toast.classList.add('toast-leaving');
-          window.setTimeout(function () { toast.remove(); }, 250);
-        }, 9000);
-      }
-      function pauseDismiss() { clearTimeout(dismissTimer); }
-      toast.addEventListener('mouseenter', pauseDismiss);
-      toast.addEventListener('focusin', pauseDismiss);
-      toast.addEventListener('mouseleave', scheduleDismiss);
-      toast.addEventListener('focusout', scheduleDismiss);
-      dismiss.addEventListener('click', function () { pauseDismiss(); toast.remove(); });
-      scheduleDismiss();
-
-      while (stack.children.length > 4) stack.lastElementChild.remove();
     }
 
     function schedule(delay) {
@@ -293,7 +233,6 @@
           return response.json();
         })
         .then(function (result) {
-          (result.notifications || []).forEach(showNotification);
           if (result.counts) updateBadges(result.counts);
           if (result.cursor && result.cursor.created_at && result.cursor.id) cursor = result.cursor;
           retryMs = 12000;
