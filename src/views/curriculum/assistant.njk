@@ -264,7 +264,11 @@
         firstAvailable.selected = true;
       }
     }
-    grade.addEventListener('change', syncSubjects);
+    grade.addEventListener('change', function () {
+      syncSubjects();
+      if (form && form.requestSubmit) form.requestSubmit();
+      else if (form) form.submit();
+    });
     syncSubjects();
   })();
   // After "mark lesson complete", return the viewport to the lesson card.

@@ -1,8 +1,24 @@
 const preview = document.querySelector('[data-scheme-pdf-preview]');
 const status = document.querySelector('[data-pdf-status]');
+const zoomOut = document.querySelector('[data-pdf-zoom-out]');
+const zoomIn = document.querySelector('[data-pdf-zoom-in]');
+const zoomReset = document.querySelector('[data-pdf-zoom-reset]');
+const zoomValue = document.querySelector('[data-pdf-zoom-value]');
 
 if (preview && status) {
-  const setStatus = (message) => { status.textContent = message; };
+  let zoom = 1;
+  const minZoom = 0.75;
+  const maxZoom = 2;
+  const zoomStep = 0.25;
+  const setStatus = (message, loading = false) => {
+    status.textContent = message;
+    status.dataset.loading = String(loading);
+  };
+  const syncZoomControls = () => {
+    if (zoomValue) zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+    if (zoomOut) zoomOut.disabled = zoom <= minZoom;
+    if (zoomIn) zoomIn.disabled = zoom >= maxZoom;
+  };
   const showError = (message) => {
     const box = document.createElement('div');
     box.className = 'scheme-pdf-error';
@@ -19,6 +35,7 @@ if (preview && status) {
 
   const start = async () => {
     try {
+      setStatus('Preparing PDF preview…', true);
       const pdfjsPath = preview.dataset.pdfjsPath;
       const pdfjs = await import(`${pdfjsPath}/pdf.mjs`);
       pdfjs.GlobalWorkerOptions.workerSrc = `${pdfjsPath}/pdf.worker.mjs`;
@@ -53,43 +70,68 @@ if (preview && status) {
         placeholder.textContent = 'Page will load as you scroll';
         section.append(label, placeholder);
         preview.append(section);
-        pages.push({ section, placeholder, pageNumber, task: null, rendered: false });
+        pages.push({ section, placeholder, pageNumber, task: null, rendered: false, nearby: false, renderVersion: 0, baseWidth: 0 });
       }
 
-      setStatus(`Cover hidden · ${pageCount} pages · loading pages as you scroll`);
+      setStatus(`Cover hidden · ${pageCount} pages · scroll to load pages`);
+      syncZoomControls();
+      const getFitWidth = (section) => {
+        const container = section.parentElement;
+        const style = window.getComputedStyle(container);
+        const horizontalPadding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+        return Math.max(1, Math.min(1100, container.clientWidth - horizontalPadding));
+      };
+      const makePlaceholder = (entry, message, loading = false) => {
+        const placeholder = document.createElement('div');
+        placeholder.className = `scheme-pdf-loading${loading ? ' is-loading' : ''}`;
+        placeholder.textContent = message;
+        placeholder.setAttribute('aria-busy', String(loading));
+        entry.placeholder = placeholder;
+        return placeholder;
+      };
       const renderPage = async (entry) => {
         if (entry.rendered || entry.task) return;
-        entry.placeholder.textContent = 'Loading page…';
+        const renderVersion = ++entry.renderVersion;
+        entry.section.replaceChildren(entry.section.firstElementChild, makePlaceholder(entry, 'Rendering page…', true));
         try {
           const page = await pdf.getPage(entry.pageNumber);
+          if (renderVersion !== entry.renderVersion) return;
           const baseViewport = page.getViewport({ scale: 1 });
-          const width = Math.max(1, entry.section.clientWidth - 2);
-          const scale = width / baseViewport.width;
+          entry.baseWidth = entry.baseWidth || getFitWidth(entry.section);
+          const scale = (entry.baseWidth / baseViewport.width) * zoom;
           const viewport = page.getViewport({ scale });
-          const outputScale = Math.min(window.devicePixelRatio || 1, 1.5);
+          const pagePixels = viewport.width * viewport.height;
+          const outputScale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3, Math.sqrt(12000000 / pagePixels));
           const canvas = document.createElement('canvas');
           canvas.width = Math.ceil(viewport.width * outputScale);
           canvas.height = Math.ceil(viewport.height * outputScale);
+          canvas.style.width = `${viewport.width}px`;
+          canvas.style.height = `${viewport.height}px`;
           canvas.setAttribute('aria-label', `Rendered PDF page ${entry.pageNumber}`);
           const context = canvas.getContext('2d', { alpha: false });
           entry.task = page.render({ canvasContext: context, viewport, transform: [outputScale, 0, 0, outputScale, 0, 0] });
           await entry.task.promise;
+          if (renderVersion !== entry.renderVersion) return;
+          entry.section.style.width = `${Math.ceil(viewport.width + 2)}px`;
+          entry.section.style.maxWidth = 'none';
           entry.section.replaceChildren(entry.section.firstElementChild, canvas);
           entry.section.dataset.rendered = 'true';
           entry.rendered = true;
           entry.task = null;
         } catch (error) {
+          if (renderVersion !== entry.renderVersion) return;
           entry.task = null;
-          entry.placeholder.textContent = 'This page could not be rendered. Scroll away and back to retry.';
+          entry.section.replaceChildren(entry.section.firstElementChild, makePlaceholder(entry, 'This page could not be rendered. Scroll away and back to retry.'));
           console.error('Scheme PDF page render failed', entry.pageNumber, error);
         }
       };
 
       const observer = new IntersectionObserver((changes) => {
         changes.forEach((change) => {
-          if (!change.isIntersecting) return;
           const entry = pages.find((candidate) => candidate.section === change.target);
-          if (entry) renderPage(entry);
+          if (!entry) return;
+          entry.nearby = change.isIntersecting;
+          if (change.isIntersecting) renderPage(entry);
         });
       }, { rootMargin: '900px 0px' });
       pages.forEach((entry) => observer.observe(entry.section));
@@ -100,30 +142,51 @@ if (preview && status) {
           const entry = pages.find((candidate) => candidate.section === change.target);
           if (!entry?.rendered || entry.task) return;
           const canvas = entry.section.querySelector('canvas');
-          if (canvas) entry.placeholder.style.minHeight = `${canvas.getBoundingClientRect().height}px`;
-          entry.placeholder.textContent = 'Page will reload as you scroll';
-          entry.section.replaceChildren(entry.section.firstElementChild, entry.placeholder);
+          const minHeight = canvas ? `${canvas.getBoundingClientRect().height}px` : '';
+          const placeholder = makePlaceholder(entry, 'Page will reload as you scroll');
+          placeholder.style.minHeight = minHeight;
+          entry.section.replaceChildren(entry.section.firstElementChild, placeholder);
           entry.section.removeAttribute('data-rendered');
           entry.rendered = false;
         });
       }, { rootMargin: '1800px 0px' });
       pages.forEach((entry) => releaseObserver.observe(entry.section));
 
+      const updateZoom = (nextZoom) => {
+        zoom = Math.min(maxZoom, Math.max(minZoom, nextZoom));
+        syncZoomControls();
+        pages.forEach((entry) => {
+          if (!entry.rendered && !entry.task) return;
+          entry.renderVersion += 1;
+          if (entry.task) entry.task.cancel();
+          entry.task = null;
+          entry.rendered = false;
+          entry.section.removeAttribute('data-rendered');
+          const placeholder = makePlaceholder(entry, 'Updating page clarity…', true);
+          entry.section.replaceChildren(entry.section.firstElementChild, placeholder);
+          if (entry.nearby) renderPage(entry);
+        });
+      };
+      zoomOut?.addEventListener('click', () => updateZoom(zoom - zoomStep));
+      zoomIn?.addEventListener('click', () => updateZoom(zoom + zoomStep));
+      zoomReset?.addEventListener('click', () => updateZoom(1));
+
       let resizeTimer;
       window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
           pages.forEach((entry) => {
-            if (!entry.rendered) return;
+            entry.baseWidth = getFitWidth(entry.section);
+            entry.section.style.width = '';
+            entry.section.style.maxWidth = '';
+            if (!entry.rendered && !entry.task) return;
+            entry.renderVersion += 1;
+            if (entry.task) entry.task.cancel();
+            entry.task = null;
             entry.rendered = false;
             entry.section.removeAttribute('data-rendered');
-            const label = entry.section.firstElementChild;
-            const placeholder = document.createElement('div');
-            placeholder.className = 'scheme-pdf-loading';
-            placeholder.textContent = 'Updating page size…';
-            entry.section.replaceChildren(label, placeholder);
-            entry.placeholder = placeholder;
-            renderPage(entry);
+            entry.section.replaceChildren(entry.section.firstElementChild, makePlaceholder(entry, 'Updating page size…', true));
+            if (entry.nearby) renderPage(entry);
           });
         }, 180);
       }, { passive: true });

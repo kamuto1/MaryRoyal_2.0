@@ -45,7 +45,13 @@
     {% endif %}
   </section>
   <section class="scheme-pdf-viewer" aria-label="Scheme of work PDF">
-    <p class="scheme-pdf-count" data-pdf-status role="status" aria-live="polite">Preparing PDF preview…</p>
+    <p class="scheme-pdf-count" data-pdf-status data-loading="true" role="status" aria-live="polite">Preparing PDF preview…</p>
+    <nav class="scheme-pdf-controls" aria-label="PDF zoom controls">
+      <button type="button" class="btn btn-outline btn-sm" data-pdf-zoom-out aria-label="Zoom out" disabled>−</button>
+      <span data-pdf-zoom-value aria-live="polite">100%</span>
+      <button type="button" class="btn btn-outline btn-sm" data-pdf-zoom-in aria-label="Zoom in">+</button>
+      <button type="button" class="btn btn-outline btn-sm" data-pdf-zoom-reset>Fit page</button>
+    </nav>
     <div class="scheme-pdf-pages" data-scheme-pdf-preview
       data-preview-url="/schemes/documents/{{ document.id }}/preview-url"
       data-download-url="/schemes/documents/{{ document.id }}/file?download=1"
