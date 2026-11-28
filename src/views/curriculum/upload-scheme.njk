@@ -61,7 +61,7 @@
     <div class="form-group">
       <label class="form-label" for="scheme_csv">Complete curriculum CSV <span class="req">*</span></label>
       <input type="file" class="form-control" id="scheme_csv" name="scheme_csv" accept=".csv,text/csv" required>
-      <p class="form-hint">Maximum 10 MB. Use one row per lesson and keep every subject for that grade in this file. Column names follow the lesson sections in the Curriculum Assistant. All rows are validated before any records are saved.</p>
+      <p class="form-hint">Maximum 10 MB. Use one row per lesson and keep every subject for that grade in this file. Lesson IDs are checked before upload; all rows are validated before saving. If any row fails, the whole file is rejected and no curriculum records are saved.</p>
     </div>
 
     <div class="cw-upload-notice">
@@ -111,6 +111,68 @@
       event.returnValue = '';
     };
     const clearLeaveWarning = () => window.removeEventListener('beforeunload', leaveWarning);
+    const findInvalidLessonId = (csvText) => {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let quoted = false;
+      let quoteClosed = false;
+      const finishField = () => {
+        row.push(field);
+        field = '';
+        quoteClosed = false;
+      };
+      const finishRow = () => {
+        finishField();
+        if (row.some(value => value.trim() !== '')) rows.push(row);
+        row = [];
+      };
+      const text = csvText.charCodeAt(0) === 0xFEFF ? csvText.slice(1) : csvText;
+      for (let index = 0; index < text.length; index++) {
+        const character = text[index];
+        if (quoted) {
+          if (character === '"') {
+            if (text[index + 1] === '"') {
+              field += '"';
+              index++;
+            } else {
+              quoted = false;
+              quoteClosed = true;
+            }
+          } else {
+            field += character;
+          }
+        } else if (character === '"') {
+          if (field.length || quoteClosed) return 'The CSV contains a misplaced quote. No data was uploaded.';
+          quoted = true;
+        } else if (character === ',') {
+          finishField();
+        } else if (character === '\n' || character === '\r') {
+          if (character === '\r' && text[index + 1] === '\n') index++;
+          finishRow();
+        } else if (quoteClosed && character !== ' ' && character !== '\t') {
+          return 'The CSV contains text after a closing quote. No data was uploaded.';
+        } else if (!quoteClosed) {
+          field += character;
+        }
+      }
+      if (quoted) return 'The CSV contains an unclosed quoted field. No data was uploaded.';
+      if (field.length || row.length) finishRow();
+      if (rows.length < 2) return 'The CSV must include a header and at least one lesson. No data was uploaded.';
+
+      const lessonIdIndex = rows[0].findIndex(header => {
+        const normalized = header.trim().replace(/^\uFEFF/, '').toLowerCase();
+        return normalized === 'lesson_id' || normalized === 'lesson id';
+      });
+      if (lessonIdIndex < 0) return 'The CSV needs a Lesson ID column. No data was uploaded.';
+      const validLessonId = /^G\d+-[A-Z0-9]+-T\d+-W\d+-L\d+$/i;
+      for (let index = 1; index < rows.length; index++) {
+        if (!validLessonId.test(String(rows[index][lessonIdIndex] || '').trim())) {
+          return `Row ${index + 1} has an invalid lesson_id. No data was uploaded.`;
+        }
+      }
+      return null;
+    };
     const restoreForm = (errorText) => {
       clearLeaveWarning();
       isSubmitting = false;
@@ -161,7 +223,7 @@
       panel.classList.remove('is-complete');
       toastStack.hidden = true;
     });
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
       if (isSubmitting) {
         event.preventDefault();
         return;
@@ -177,14 +239,30 @@
       button.setAttribute('aria-busy', 'true');
       icon.hidden = true;
       spinner.hidden = false;
-      label.textContent = 'Uploading CSV…';
+      label.textContent = 'Checking CSV…';
       panel.hidden = false;
       cancel.hidden = true;
       message.setAttribute('role', 'status');
-      message.textContent = 'Uploading your CSV…';
+      message.textContent = 'Checking lesson IDs before upload…';
       track.classList.remove('is-determinate');
       track.classList.add('is-indeterminate');
       track.removeAttribute('aria-valuenow');
+      track.setAttribute('aria-valuetext', 'Checking CSV');
+
+      let localValidationError;
+      try {
+        localValidationError = findInvalidLessonId(await fileInput.files[0].text());
+      } catch {
+        restoreForm('The selected CSV could not be read. Please choose it again.');
+        return;
+      }
+      if (localValidationError) {
+        restoreForm(localValidationError);
+        return;
+      }
+
+      label.textContent = 'Uploading CSV…';
+      message.textContent = 'Lesson IDs are valid. Uploading your CSV…';
       track.setAttribute('aria-valuetext', 'Uploading CSV');
       window.addEventListener('beforeunload', leaveWarning);
 
