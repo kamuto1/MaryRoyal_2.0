@@ -18,7 +18,8 @@
     if (!button || button.disabled) return;
     var spinner = button.querySelector('[data-login-spinner]');
     var label = button.querySelector('[data-login-submit-label]');
-    var progress = form.querySelector('[data-login-progress]');
+    var card = form.closest('.auth-card');
+    var progress = card ? card.querySelector('[data-login-progress]') : null;
     var originalLabel = label ? label.textContent : 'Sign in securely';
     function showProgress(message, kind) {
       if (!progress) return;
