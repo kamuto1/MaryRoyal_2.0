@@ -13,21 +13,65 @@
       event.preventDefault();
     }
     if (!form.matches('form[action="/login"]')) return;
+    event.preventDefault();
     var button = form.querySelector('[data-login-submit]');
     if (!button || button.disabled) return;
     var spinner = button.querySelector('[data-login-spinner]');
     var label = button.querySelector('[data-login-submit-label]');
     var progress = form.querySelector('[data-login-progress]');
+    var originalLabel = label ? label.textContent : 'Sign in securely';
+    function showProgress(message, kind) {
+      if (!progress) return;
+      progress.hidden = false;
+      progress.className = 'auth-login-progress alert alert-' + kind;
+      progress.setAttribute('role', kind === 'danger' ? 'alert' : 'status');
+      progress.textContent = message;
+      progress.focus();
+    }
+    function unlockButton() {
+      form.removeAttribute('aria-busy');
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.removeAttribute('aria-label');
+      if (spinner) spinner.hidden = true;
+      if (label) label.textContent = originalLabel;
+    }
     form.setAttribute('aria-busy', 'true');
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     button.setAttribute('aria-label', 'Signing in securely');
     if (spinner) spinner.hidden = false;
     if (label) label.textContent = 'Signing in securely…';
-    if (progress) {
-      progress.hidden = false;
-      progress.textContent = 'Checking your account…';
-    }
+    showProgress('Checking your account…', 'info');
+
+    fetch(form.action, {
+      method: 'POST',
+      body: new FormData(form),
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' }
+    }).then(function (response) {
+      var contentType = response.headers.get('content-type') || '';
+      if (contentType.indexOf('application/json') !== -1) {
+        return response.json().then(function (result) {
+          if (!response.ok || !result.success || !result.redirect) throw new Error('Sign in could not be completed. Please try again.');
+          var destination = new URL(result.redirect, window.location.origin);
+          if (destination.origin !== window.location.origin) throw new Error('Sign in could not be completed. Please try again.');
+          showProgress(result.message || 'Sign in successful. Opening your account…', 'success');
+          if (label) label.textContent = destination.pathname.indexOf('/verify-2fa') === 0 || destination.pathname.indexOf('/setup-2fa') === 0
+            ? 'Continue to verification…' : 'Opening your account…';
+          window.setTimeout(function () { window.location.assign(destination.href); }, 1400);
+        });
+      }
+      return response.text().then(function (html) {
+        var documentResult = new DOMParser().parseFromString(html, 'text/html');
+        var error = documentResult.querySelector('.alert-danger');
+        showProgress(error ? error.textContent.trim() : 'Sign in failed. Check your details and try again.', 'danger');
+        unlockButton();
+      });
+    }).catch(function (error) {
+      showProgress(error.message || 'Could not reach the sign-in service. Check your connection and try again.', 'danger');
+      unlockButton();
+    });
   });
 
   /* Show/hide password on the login form (CSP-safe delegated listener). */

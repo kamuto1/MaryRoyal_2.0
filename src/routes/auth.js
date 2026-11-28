@@ -178,13 +178,15 @@ router.post('/login', loginLimiter, async (req, res) => {
       totp_verified: false,
       must_change_password: Boolean(profile.must_change_password)
     };
-    req.session.loginSuccessMessage = 'You have signed in successfully.';
+    const wantsJson = String(req.get('accept') || '').includes('application/json');
 
     // 7. If role requires 2FA
     if (TWO_FA_ROLES.includes(profile.role)) {
       if (profile.totp_enabled && profile.totp_secret) {
+        if (wantsJson) return res.json({ success: true, redirect: '/verify-2fa', message: 'Password accepted. Continue with two-factor verification.' });
         return res.redirect('/verify-2fa');
       } else {
+        if (wantsJson) return res.json({ success: true, redirect: '/setup-2fa', message: 'Password accepted. Continue with two-factor setup.' });
         return res.redirect('/setup-2fa');
       }
     }
@@ -193,6 +195,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     req.session.user.totp_verified = true;
     const dest = redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\')
       ? redirect : '/dashboard';
+    if (wantsJson) return res.json({ success: true, redirect: dest, message: 'You have signed in successfully.' });
     return res.redirect(dest);
 
   } catch (err) {
