@@ -86,6 +86,13 @@ async function getUserShellState(userId) {
                GROUP BY section) counts
        ), '{}'::jsonb) AS notification_counts,
        COALESCE((
+         SELECT jsonb_build_object('created_at', created_at, 'id', id)
+         FROM user_notifications
+         WHERE user_id = $1
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1
+       ), jsonb_build_object('created_at', clock_timestamp(), 'id', '00000000-0000-0000-0000-000000000000')) AS notification_cursor,
+       COALESCE((
          SELECT array_agg(privilege ORDER BY privilege)
          FROM user_privileges
          WHERE user_id = $1 AND revoked_at IS NULL
@@ -95,6 +102,7 @@ async function getUserShellState(userId) {
   return {
     unreadSections: row?.unread_sections || [],
     notificationCounts: row?.notification_counts || {},
+    notificationCursor: row?.notification_cursor || null,
     privileges: row?.privileges || []
   };
 }

@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/css/style.min.css?v=5-{{ assetVersion }}">
   {% block head %}{% endblock %}
 </head>
-<body class="{% block bodyClass %}{% endblock %}">
+<body class="{% block bodyClass %}{% endblock %}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications data-notification-cursor-time="{{ notificationCursor.created_at if notificationCursor else '' }}" data-notification-cursor-id="{{ notificationCursor.id if notificationCursor else '00000000-0000-0000-0000-000000000000' }}"{% endif %}>
   <a class="sr-only" href="#main">Skip to main content</a>
 
   {% if user %}
@@ -45,7 +45,7 @@
     <label for="navToggle" class="more-tab" aria-label="Open full menu">
       <span class="more-tab-icon">{{ icon('menu', 'b-icon', 20) }}</span>
       <span>More</span>
-      {% if unreadSections and unreadSections.length %}<span class="more-tab-dot" aria-label="Unread notifications"></span>{% endif %}
+      <span class="more-tab-dot" data-notification-dot aria-label="Unread notifications"{% if not (unreadSections and unreadSections.length) %} hidden{% endif %}></span>
     </label>
   </nav>
 
@@ -59,6 +59,10 @@
       {% include "partials/nav.njk" %}
     </div>
   </div>
+  {% endif %}
+
+  {% if user and user.totp_verified and not user.must_change_password %}
+  <div class="live-notification-stack" id="live-notification-stack" aria-label="New notifications" aria-live="polite" aria-relevant="additions"></div>
   {% endif %}
 
   <main class="main-content" id="main">

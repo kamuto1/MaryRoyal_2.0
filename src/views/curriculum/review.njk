@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}Review curriculum candidates - {{ source.subject }} Grade {{ source.grade }}{% endblock %}
+{% block title %}Review curriculum candidates - {{ source.subject }} {{ source.grade | gradeLabel }}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="/static/css/curriculum-workspace.min.css?v={{ assetVersion }}">
@@ -10,7 +10,7 @@
 <header class="page-header">
   <div>
     <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum sources</a>
-    <h1>Review &middot; Grade {{ source.grade }} {{ source.subject }}</h1>
+    <h1>Review &middot; {{ source.grade | gradeLabel }} {{ source.subject }}</h1>
     <p class="subtitle">
       Uploaded {{ source.created_at | date('short') }} by {{ source.uploader_name or 'System' }} &middot;
       {% if source.status == 'approved' %}<span class="badge badge-success">Approved — visible to teachers</span>
@@ -23,7 +23,7 @@
     {% if sourceLink %}<a href="{{ sourceLink }}" class="btn btn-outline">{{ icon('file-text', 'b-icon', 15) }} {% if source.source_type == 'school_scheme' %}Download original curriculum CSV{% else %}View PDF inline{% endif %}</a>{% endif %}
     {% if nextBatchSource %}
     <a href="/curriculum/{{ nextBatchSource.id }}/review" class="btn btn-primary">
-      Next subject: Grade {{ nextBatchSource.grade }} {{ nextBatchSource.subject }}
+      Next subject: {{ nextBatchSource.grade | gradeLabel }} {{ nextBatchSource.subject }}
     </a>
     {% endif %}
     {% if canApproveSource %}
@@ -39,7 +39,7 @@
     </form>
     {% if canReview %}
     <form action="/curriculum/{{ source.grade }}/{{ source.subject | urlencode }}/approve" method="POST"
-          class="inline-form" data-confirm="Approve all accepted items for Grade {{ source.grade }} {{ source.subject }}?">
+          class="inline-form" data-confirm="Approve all accepted items for {{ source.grade | gradeLabel }} {{ source.subject }}?">
       <button type="submit" class="btn btn-primary">{{ icon('success', 'b-icon', 15) }} Approve items</button>
     </form>
     {% endif %}
@@ -51,7 +51,7 @@
 <section class="card" aria-labelledby="scheme-review-title">
   <div class="card-header">
     <div>
-      <h2 id="scheme-review-title">{{ scheme.title }}</h2>
+      <h2 id="scheme-review-title">{{ scheme.title | replace('Grade 0', 'PG / PP1 / PP2 (EYE)') }}</h2>
       <p class="subtitle">{{ scheme.year }} · {{ schemeLessons.length }} lesson entries · Version status: {{ scheme.status | replace('_', ' ') }}</p>
     </div>
     {% if scheme.status == 'pending_approval' %}<span class="badge badge-warning">Awaiting academic approval</span>

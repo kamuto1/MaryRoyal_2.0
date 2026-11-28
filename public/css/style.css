@@ -267,6 +267,8 @@ body.auth .content-area { padding: 20px; max-width: none; }
   width: 9px; height: 9px; border-radius: 50%;
   background: var(--red-600); box-shadow: 0 0 0 2px var(--bg-primary);
 }
+.nav-badge[hidden], .tab-badge[hidden], .more-tab-dot[hidden] { display: none !important; }
+.cw-approval[hidden], .cw-scheme-review-status[hidden] { display: none !important; }
 .sidebar-foot {
   margin-top: 18px; padding: 10px; border-radius: var(--radius);
   background: var(--bg-secondary); color: var(--text-tertiary);
@@ -865,6 +867,18 @@ th.sortable a { color: inherit; display: inline-flex; align-items: center; gap: 
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }
   .toast-leaving { transition: none; }
+}
+.live-notification-stack {
+  position: fixed; inset-block-start: calc(var(--topbar-h) + 12px); inset-inline-end: 16px;
+  z-index: 130; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.live-notification-toast { margin: 0; border-inline-start: 4px solid var(--accent-600); }
+.live-notification-toast .toast-body { overflow-wrap: anywhere; }
+.live-notification-open { align-self: flex-start; color: var(--accent-700); font-size: .78rem; font-weight: 700; }
+.live-notification-dismiss { margin-inline-start: auto; padding: 0 4px; border: 0; background: transparent; color: var(--text-tertiary); font: inherit; cursor: pointer; }
+@media (max-width: 899px) {
+  .live-notification-stack { inset-block-start: calc(var(--topbar-h) + 8px); inset-inline-end: 10px; }
 }
 
 /* -------------------------------------------------------------- errors */

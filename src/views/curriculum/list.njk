@@ -41,7 +41,7 @@
       <label class="form-label" for="grade">Grade</label>
       <select id="grade" name="grade" class="form-control">
         <option value="">All grades</option>
-        {% for g in grades %}<option value="{{ g }}" {% if gradeFilter == g %}selected{% endif %}>Grade {{ g }}</option>{% endfor %}
+        {% for g in grades %}<option value="{{ g }}" {% if gradeFilter == g %}selected{% endif %}>{{ g | gradeLabel }}</option>{% endfor %}
       </select>
     </div>
     <div class="form-group">
@@ -64,7 +64,7 @@
     <table>
       <thead>
         <tr>
-          <th>Grade</th>
+          <th>Class / grade</th>
           <th>Subject</th>
           <th>Status</th>
           <th class="num">Actions</th>
@@ -73,7 +73,7 @@
       <tbody>
         {% for s in sources %}
         <tr>
-          <td><strong>Grade {{ s.grade }}</strong></td>
+          <td><strong>{{ s.grade | gradeLabel }}</strong></td>
           <td>
             <div class="font-semibold">{{ s.subject }}</div>
             {% if s.source_type == 'school_scheme' %}

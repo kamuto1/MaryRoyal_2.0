@@ -7,14 +7,12 @@
 
 {% macro navLink(item) %}
 {% set itemSec = item.section or (item.href.replace('/', '').split('/')[0] if item.href else '') %}
-<a href="{{ item.href }}" class="{{ isActive(item.href) }}"{% if isActive(item.href) %} aria-current="page"{% endif %}>
+  <a href="{{ item.href }}" class="{{ isActive(item.href) }}" data-notification-link="{{ itemSec }}"{% if isActive(item.href) %} aria-current="page"{% endif %}>
   {{ icon(item.icon, 'b-icon', 18) }}
   <span>{{ item.label }}</span>
   {% if item.badge %}<span class="badge badge-info">{{ item.badge }}</span>{% endif %}
   {% set unreadCount = notificationCounts[itemSec] if notificationCounts else 0 %}
-  {% if unreadCount and unreadCount > 0 %}
-    <span class="nav-badge" title="{{ unreadCount }} item{{ 's' if unreadCount != 1 }} needing attention" aria-label="{{ unreadCount }} unread notifications">{{ unreadCount if unreadCount < 10 else '9+' }}</span>
-  {% endif %}
+  <span class="nav-badge" data-notification-badge="{{ itemSec }}" title="{{ unreadCount }} unread notification{{ 's' if unreadCount != 1 }}" aria-label="{{ unreadCount }} unread notifications"{% if not unreadCount %} hidden{% endif %}>{{ unreadCount if unreadCount and unreadCount < 10 else ('9+' if unreadCount) }}</span>
 </a>
 {% endmacro %}
 

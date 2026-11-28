@@ -1,0 +1,15 @@
+<section class="cw-lessons" id="assistant-selected-lesson" aria-label="Selected lesson">
+  {% if selectedLesson %}
+  <nav class="cw-lesson-navigation" aria-label="Lesson navigation">
+    {% if previousLessonUrl %}<a class="btn btn-outline btn-sm" href="{{ previousLessonUrl }}">Previous lesson</a>{% else %}<span></span>{% endif %}
+    <span class="cw-lesson-position">Lesson {{ lessonPosition }} of {{ lessons.length }} · Week {{ selectedLesson.week }}</span>
+    {% if nextLessonUrl %}<a class="btn btn-primary btn-sm" href="{{ nextLessonUrl }}">Next lesson</a>{% else %}<span></span>{% endif %}
+  </nav>
+  <div class="cw-week-lesson-list">{% set lesson = selectedLesson %}{% include "curriculum/_lesson-card.njk" %}</div>
+  {% else %}
+  <div class="cw-empty cw-no-results">
+    <h2>No lessons are available</h2>
+    <p>Try another term, week, or lesson type.</p>
+  </div>
+  {% endif %}
+</section>

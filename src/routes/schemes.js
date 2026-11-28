@@ -9,6 +9,7 @@ const { createNotification, notifyRoles } = require('../lib/notifications');
 const { storedPdfPath, renderPdfPage } = require('../lib/pdf-page-renderer');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const fileStorage = require('../lib/file-storage');
+const { gradeLabel } = require('../lib/grade-label');
 
 const DOCUMENT_ROLES = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'];
 const DOCUMENT_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
@@ -59,8 +60,7 @@ function matchesProof(actual, expected) {
 }
 
 async function saveCurrentSchemePdf(metadata, filePath, userId) {
-  const gradeLabel = metadata.grade === 0 ? 'PP1 / PP2' : `Grade ${metadata.grade}`;
-  const title = `${gradeLabel} ${metadata.subject} · Term ${metadata.term} · ${metadata.year}`;
+  const title = `${gradeLabel(metadata.grade)} ${metadata.subject} · Term ${metadata.term} · ${metadata.year}`;
   return transaction(async (client) => {
     const duplicate = await client.query(
       `SELECT id FROM curriculum_scheme_documents
@@ -240,7 +240,7 @@ router.post('/documents/upload/complete', requireAuth, requireRole(...DOCUMENT_U
     }
     try {
       await notifyRoles(DOCUMENT_REVIEW_ROLES, 'schemes',
-        `A Grade ${metadata.grade} ${metadata.subject} Term ${metadata.term} scheme PDF was uploaded by ${req.session.user.full_name} and is awaiting approval.`,
+        `A ${gradeLabel(metadata.grade)} ${metadata.subject} Term ${metadata.term} scheme PDF was uploaded by ${req.session.user.full_name} and is awaiting approval.`,
         req.session.user.id);
     } catch (notificationError) {
       console.error('Scheme PDF upload notification failed', document.id, notificationError);
@@ -323,7 +323,7 @@ router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROL
     }
     try {
       await notifyRoles(DOCUMENT_REVIEW_ROLES, 'schemes',
-        `A Grade ${grade} ${subject} Term ${term} scheme PDF was uploaded by ${req.session.user.full_name} and is awaiting approval.`,
+        `A ${gradeLabel(grade)} ${subject} Term ${term} scheme PDF was uploaded by ${req.session.user.full_name} and is awaiting approval.`,
         req.session.user.id);
     } catch (notificationError) {
       console.error('Scheme PDF upload notification failed', document.id, notificationError);
@@ -864,7 +864,7 @@ router.post('/:id/approve', requireAuth, requireRole('deputy', 'senior_teacher',
 
     await logAudit(req.session.user.id, 'approve', 'schemes', schemeId, scheme, { status: 'approved' });
     const subjectName = scheme.subject_name || 'the subject';
-    const message = `Scheme approved for Grade ${scheme.grade} ${subjectName}, Term ${scheme.term} by ${req.session.user.full_name}`;
+    const message = `Scheme approved for ${gradeLabel(scheme.grade)} ${subjectName}, Term ${scheme.term} by ${req.session.user.full_name}`;
     await createNotification(scheme.teacher_id, 'schemes', message);
 
     res.redirect(`/schemes/${schemeId}?success=` + encodeURIComponent(message));

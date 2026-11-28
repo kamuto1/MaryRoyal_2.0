@@ -54,41 +54,41 @@
   <section class="cw-assistant-heading" aria-labelledby="scheme-title">
     <div>
       <span class="cw-kicker">Curriculum assistant</span>
-      <h2 id="scheme-title">{{ selectedScheme.subject }}</h2>
-      {% if selectedScheme.grade == 0 %}<p class="cw-intro">This shared Early Years curriculum group covers Playgroup (PG), PP1 and PP2.</p>{% endif %}
-      <p>{{ selectedScheme.year }} curriculum · {{ schemeStats.lessons }} lesson entries across {{ termCount }} terms</p>
+      <h2 id="scheme-title" data-assistant-subject-title>{{ selectedScheme.subject }}</h2>
+      <p class="cw-intro" data-assistant-eye-note{% if selectedScheme.grade != 0 %} hidden{% endif %}>This shared Early Years curriculum group covers Playgroup (PG), PP1 and PP2.</p>
+      <p data-assistant-curriculum-summary>{{ selectedScheme.year }} curriculum · {{ schemeStats.lessons }} lesson entries across {{ termCount }} terms</p>
       {% if canEditLesson or (canUploadCsv and sourceCsvAvailable) %}
       <div class="cw-actions">
-        <a href="/curriculum/grade-csv?grade_year={{ selectedScheme.grade }}:{{ selectedScheme.year }}" class="btn btn-outline">Download current grade CSV</a>
-        {% if canUploadCsv %}<a href="/curriculum/upload-scheme" class="btn btn-primary">Upload revised CSV</a>{% endif %}
+        <a data-assistant-download href="/curriculum/grade-csv?grade_year={{ selectedScheme.grade }}:{{ selectedScheme.year }}" class="btn btn-outline">Download current grade CSV</a>
+        {% if canUploadCsv %}<a data-assistant-upload href="/curriculum/upload-scheme" class="btn btn-primary">Upload revised CSV</a>{% endif %}
       </div>
       {% endif %}
     </div>
-    {% if selectedScheme.status == 'pending_approval' and canReviewPending %}
-    <div class="cw-scheme-review-status" role="status">
+    {% if canReviewPending %}
+    <div class="cw-scheme-review-status" data-assistant-pending-status role="status"{% if selectedScheme.status != 'pending_approval' %} hidden{% endif %}>
       <span class="badge badge-warning">Pending approval · hidden from teaching staff</span>
-      <a href="/curriculum/{{ selectedScheme.source_id }}/review">Review curriculum</a>
+      <a data-assistant-review-link href="/curriculum/{{ selectedScheme.source_id }}/review">Review curriculum</a>
     </div>
     {% endif %}
   </section>
-  {% if canManageApproval and selectedScheme.status == 'active' %}
-  <section class="cw-approval" aria-label="Subject curriculum approval">
+  {% if canManageApproval %}
+  <section class="cw-approval" data-assistant-approval aria-label="Subject curriculum approval"{% if selectedScheme.status != 'active' %} hidden{% endif %}>
     <div>
-      <h2>{{ selectedGradeLabel }} · {{ selectedScheme.subject }}</h2>
+      <h2 data-assistant-approval-title>{{ selectedGradeLabel }} · {{ selectedScheme.subject }}</h2>
       {% if subjectApproval %}
-      <p>Teaching staff can use this curriculum.</p>
+      <p data-assistant-approval-copy>Teaching staff can use this curriculum.</p>
       {% else %}
-      <p>Approve this curriculum to make it available for teaching.</p>
+      <p data-assistant-approval-copy>Approve this curriculum to make it available for teaching.</p>
       {% endif %}
     </div>
     {% if subjectApproval %}
-    <span class="badge badge-success">Approved</span>
-    <form method="POST" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/withdraw-approval">
+    <span class="badge badge-success" data-assistant-approval-status>Approved</span>
+    <form method="POST" data-assistant-approval-form="withdraw" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/withdraw-approval">
       <button type="submit" class="btn btn-outline">Withdraw approval</button>
     </form>
     {% else %}
-    <span class="badge badge-warning">Awaiting approval</span>
-    <form method="POST" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/approve">
+    <span class="badge badge-warning" data-assistant-approval-status>Awaiting approval</span>
+    <form method="POST" data-assistant-approval-form="approve" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/approve">
       <button type="submit" class="btn btn-primary">Approve curriculum</button>
     </form>
     {% endif %}
@@ -96,6 +96,7 @@
   {% endif %}
 
   <form id="assistant-picker" method="GET" action="/curriculum/assistant" class="cw-picker-bar" aria-label="Choose a curriculum lesson">
+    <input type="hidden" id="assistant-scheme" name="scheme" value="{{ selectedScheme.id }}">
     <div class="cw-picker-field">
       <label for="assistant-grade">Class / grade</label>
       <select id="assistant-grade" name="grade">
@@ -148,7 +149,7 @@
     </nav>
     <button class="btn btn-primary cw-picker-submit" type="submit">
       <span class="cw-submit-spinner" aria-hidden="true" hidden></span>
-      <span class="cw-picker-submit-label" aria-live="polite">Open lesson</span>
+      <span class="cw-picker-submit-label" aria-live="polite">View selected lesson</span>
     </button>
   </form>
 
@@ -213,7 +214,7 @@
   <p class="cw-answer" aria-live="polite">{{ icon('search', 'b-icon', 16) }} {{ answer }}</p>
   {% endif %}
 
-  <section class="cw-lessons" aria-label="Selected lesson">
+  <section class="cw-lessons" id="assistant-selected-lesson" aria-label="Selected lesson">
     {% if selectedLesson %}
     <nav class="cw-lesson-navigation" aria-label="Lesson navigation">
       {% if previousLessonUrl %}<a class="btn btn-outline btn-sm" href="{{ previousLessonUrl }}">Previous lesson</a>{% else %}<span></span>{% endif %}
@@ -239,44 +240,207 @@
 <script>
   (function () {
     var form = document.getElementById('assistant-picker');
-    if (!form) return;
-    form.addEventListener('submit', function () {
-      var button = form.querySelector('.cw-picker-submit');
-      if (!button || button.disabled) return;
-      var spinner = button.querySelector('.cw-submit-spinner');
-      var label = button.querySelector('.cw-picker-submit-label');
-      form.setAttribute('aria-busy', 'true');
-      button.disabled = true;
-      button.setAttribute('aria-label', 'Loading lesson');
-      if (spinner) spinner.hidden = false;
-      if (label) label.textContent = 'Loading lesson…';
-    });
-  })();
-  (function () {
-    var form = document.getElementById('assistant-picker');
     var grade = document.getElementById('assistant-grade');
     var subject = document.getElementById('assistant-subject');
     if (!form || !grade || !subject) return;
-    function loadSelection() {
-      if (form.requestSubmit) form.requestSubmit();
-      else form.submit();
-    }
-    function syncSubjects() {
-      var firstAvailable = null;
-      Array.prototype.forEach.call(subject.options, function (option) {
-        option.hidden = option.dataset.grade !== grade.value;
-        if (!option.hidden && !firstAvailable) firstAvailable = option;
+    var schemeInput = document.getElementById('assistant-scheme');
+    var term = document.getElementById('assistant-term');
+    var week = document.getElementById('assistant-week');
+    var lesson = document.getElementById('assistant-lesson');
+    var typeInput = form.querySelector('input[name="type"]');
+    var button = form.querySelector('.cw-picker-submit');
+    var spinner = button && button.querySelector('.cw-submit-spinner');
+    var label = button && button.querySelector('.cw-picker-submit-label');
+    var controller = null;
+    var requestNumber = 0;
+    var optionCache = new Map();
+    var gradeNames = { '0': 'PG / PP1 / PP2 (EYE)' };
+
+    function setOptions(select, items, getValue, getLabel, selectedValue) {
+      select.replaceChildren();
+      items.forEach(function (item) {
+        var option = document.createElement('option');
+        option.value = String(getValue(item));
+        option.textContent = getLabel(item);
+        select.appendChild(option);
       });
-      if ((!subject.selectedOptions[0] || subject.selectedOptions[0].hidden) && firstAvailable) {
-        firstAvailable.selected = true;
+      select.disabled = items.length === 0;
+      if (items.length) select.value = String(selectedValue);
+    }
+
+    function setBusy(isBusy) {
+      form.setAttribute('aria-busy', String(isBusy));
+      if (button) button.disabled = isBusy;
+      if (spinner) spinner.hidden = !isBusy;
+      if (label) label.textContent = isBusy ? 'Loading curriculum…' : 'View selected lesson';
+    }
+
+    function updateAddress() {
+      var params = new URLSearchParams();
+      ['scheme', 'grade', 'subject', 'term', 'week', 'lesson', 'type'].forEach(function (name) {
+        var input = form.elements.namedItem(name);
+        if (input && input.value) params.set(name, input.value);
+      });
+      window.history.pushState({}, '', form.action + '?' + params.toString());
+    }
+
+    function updatePage(result) {
+      setOptions(subject, result.subjects || [], function (item) { return item; }, function (item) { return item; }, result.scheme ? result.scheme.subject : '');
+      setOptions(term, (result.terms || []).map(function (item) {
+        return { value: item.term, label: 'Term ' + item.term + ' · ' + item.lesson_count + ' entries' };
+      }), function (item) { return item.value; }, function (item) { return item.label; }, result.selectedTerm);
+      var weekItems = result.scheme ? [{ value: 'all', label: 'All available', disabled: false }].concat((result.weeks || []).map(function (item) {
+        var locked = item.locked;
+        var progress = item.lesson_count ? ' · ' + item.completed_count + '/' + item.lesson_count : '';
+        return { value: item.week, label: 'Week ' + item.week + (locked ? ' · Locked' : progress), disabled: locked };
+      })) : [];
+      setOptions(week, weekItems, function (item) { return item.value; }, function (item) { return item.label; }, result.selectedWeek || 'all');
+      weekItems.forEach(function (item, index) { week.options[index].disabled = item.disabled; });
+      setOptions(lesson, result.lessons || [], function (item) { return item.lesson_id; }, function (item) {
+        return 'W' + item.week + ' · ' + item.lesson_no + ' · ' + String(item.sub_strand || '').slice(0, 48);
+      }, result.selectedLesson || '');
+      if (schemeInput) schemeInput.value = result.scheme ? result.scheme.id : '';
+
+      var heading = document.querySelector('[data-assistant-subject-title]');
+      if (heading) heading.textContent = result.scheme ? result.scheme.subject : 'No curriculum available';
+      var summary = document.querySelector('[data-assistant-curriculum-summary]');
+      if (summary) summary.textContent = result.scheme
+        ? result.scheme.year + ' curriculum · ' + result.scheme.lesson_count + ' lesson entries across ' + result.scheme.term_count + ' terms'
+        : 'No curriculum has been uploaded for this class / grade.';
+      var eyeNote = document.querySelector('[data-assistant-eye-note]');
+      if (eyeNote) eyeNote.hidden = String(result.grade) !== '0';
+      var gradeLabel = gradeNames[String(result.grade)] || 'Grade ' + result.grade;
+      var approval = document.querySelector('[data-assistant-approval]');
+      if (approval) {
+        var active = Boolean(result.scheme && result.scheme.status === 'active');
+        approval.hidden = !active;
+        var approvalTitle = approval.querySelector('[data-assistant-approval-title]');
+        var approvalCopy = approval.querySelector('[data-assistant-approval-copy]');
+        var approvalStatus = approval.querySelector('[data-assistant-approval-status]');
+        var approvalForm = approval.querySelector('form');
+        if (approvalTitle) approvalTitle.textContent = gradeLabel + ' · ' + (result.scheme ? result.scheme.subject : '');
+        if (approvalCopy) approvalCopy.textContent = result.subjectApproved
+          ? 'Teaching staff can use this curriculum.' : 'Approve this curriculum to make it available for teaching.';
+        if (approvalStatus) {
+          approvalStatus.className = result.subjectApproved ? 'badge badge-success' : 'badge badge-warning';
+          approvalStatus.textContent = result.subjectApproved ? 'Approved' : 'Awaiting approval';
+        }
+        if (approvalForm && result.scheme) {
+          var action = result.subjectApproved ? 'withdraw-approval' : 'approve';
+          approvalForm.dataset.assistantApprovalForm = result.subjectApproved ? 'withdraw' : 'approve';
+          approvalForm.action = '/curriculum/' + encodeURIComponent(result.scheme.grade) + '/' + encodeURIComponent(result.scheme.subject) + '/' + action;
+          var approvalButton = approvalForm.querySelector('button');
+          if (approvalButton) {
+            approvalButton.className = result.subjectApproved ? 'btn btn-outline' : 'btn btn-primary';
+            approvalButton.textContent = result.subjectApproved ? 'Withdraw approval' : 'Approve curriculum';
+          }
+        }
+      }
+      var pending = document.querySelector('[data-assistant-pending-status]');
+      if (pending) {
+        var isPending = Boolean(result.scheme && result.scheme.status === 'pending_approval');
+        pending.hidden = !isPending;
+        var reviewLink = pending.querySelector('[data-assistant-review-link]');
+        if (reviewLink && result.scheme) reviewLink.href = '/curriculum/' + result.scheme.source_id + '/review';
+      }
+      var download = document.querySelector('[data-assistant-download]');
+      if (download) {
+        download.hidden = !result.scheme;
+        if (result.scheme) download.href = '/curriculum/grade-csv?grade_year=' + encodeURIComponent(result.scheme.grade + ':' + result.scheme.year);
+      }
+      var lessonSection = document.getElementById('assistant-selected-lesson');
+      if (lessonSection && result.lessonHtml) {
+        var fragment = new DOMParser().parseFromString(result.lessonHtml, 'text/html').getElementById('assistant-selected-lesson');
+        if (fragment) {
+          lessonSection.replaceWith(fragment);
+          if (window.bindCurriculumLessonEditors) window.bindCurriculumLessonEditors(fragment);
+        }
       }
     }
+
+    function loadSelection(pushAddress) {
+      if (controller) controller.abort();
+      controller = new AbortController();
+      var thisRequest = ++requestNumber;
+      setBusy(true);
+      var params = new URLSearchParams({
+        grade: grade.value,
+        subject: subject.value,
+        term: term.value,
+        week: week.value,
+        lesson: lesson.value,
+        type: typeInput ? typeInput.value : 'all'
+      });
+      var cacheKey = params.toString();
+      var cached = optionCache.get(cacheKey);
+      if (cached && Date.now() - cached.savedAt < 30000) {
+        updatePage(cached.result);
+        if (pushAddress) updateAddress();
+        setBusy(false);
+        return;
+      }
+      fetch('/curriculum/assistant/options?' + params.toString(), {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: controller.signal
+      }).then(function (response) {
+        if (!response.ok) throw new Error('Could not load curriculum options');
+        return response.json();
+      }).then(function (result) {
+        if (thisRequest !== requestNumber) return;
+        optionCache.set(cacheKey, { result: result, savedAt: Date.now() });
+        if (optionCache.size > 16) optionCache.delete(optionCache.keys().next().value);
+        updatePage(result);
+        if (pushAddress) updateAddress();
+        setBusy(false);
+      }).catch(function (error) {
+        if (error.name === 'AbortError' || thisRequest !== requestNumber) return;
+        window.location.assign(form.action + '?' + params.toString());
+      });
+    }
+
     grade.addEventListener('change', function () {
-      syncSubjects();
-      loadSelection();
+      var first = null;
+      Array.prototype.forEach.call(subject.options, function (option) {
+        if (option.dataset.grade === grade.value && !first) first = option;
+      });
+      if (first) subject.value = first.value;
+      if (schemeInput) schemeInput.value = '';
+      loadSelection(true);
     });
-    subject.addEventListener('change', loadSelection);
-    syncSubjects();
+    [subject, term, week, lesson].forEach(function (select) {
+      select.addEventListener('change', function () {
+        if (select === subject && schemeInput) schemeInput.value = '';
+        loadSelection(true);
+      });
+    });
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var target = document.getElementById('assistant-selected-lesson');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    document.addEventListener('click', function (event) {
+      var link = event.target.closest('#assistant-selected-lesson .cw-lesson-navigation a[href*="/curriculum/assistant?"]');
+      if (!link) return;
+      event.preventDefault();
+      var params = new URL(link.href).searchParams;
+      if (params.has('grade')) grade.value = params.get('grade');
+      if (params.has('subject')) subject.value = params.get('subject');
+      if (params.has('term')) term.value = params.get('term');
+      if (params.has('week')) week.value = params.get('week');
+      if (params.has('lesson')) lesson.value = params.get('lesson');
+      loadSelection(true);
+    });
+    window.addEventListener('popstate', function () {
+      var params = new URL(window.location.href).searchParams;
+      if (params.has('grade')) grade.value = params.get('grade');
+      if (params.has('subject')) subject.value = params.get('subject');
+      if (params.has('term')) term.value = params.get('term');
+      if (params.has('week')) week.value = params.get('week');
+      if (params.has('lesson')) lesson.value = params.get('lesson');
+      loadSelection(false);
+    });
   })();
   // After "mark lesson complete", return the viewport to the lesson card.
   (function () {
@@ -285,8 +449,10 @@
     var target = document.getElementById(hash.slice(1)) || document.querySelector('.cw-lesson');
     if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start' });
   })();
-  (function () {
-    document.querySelectorAll('.cw-lesson').forEach(function (card) {
+  window.bindCurriculumLessonEditors = function (root) {
+    (root || document).querySelectorAll('.cw-lesson').forEach(function (card) {
+      if (card.dataset.editorBound) return;
+      card.dataset.editorBound = 'true';
       var toggle = card.querySelector('[data-lesson-edit-toggle]');
       var editor = card.querySelector('[data-lesson-editor]');
       if (!toggle || !editor) return;
@@ -316,6 +482,7 @@
         editor.querySelector('[data-editor-spinner]').hidden = false;
       });
     });
-  })();
+  };
+  window.bindCurriculumLessonEditors(document);
 </script>
 {% endblock %}

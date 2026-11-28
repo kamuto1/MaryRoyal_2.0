@@ -14,6 +14,7 @@ const { pool, runWithSecurityContext } = require('./db/connection');
 const { getUserShellState, markSectionRead } = require('./lib/notifications');
 const { verifyRequestOrigin } = require('./middleware/csrf');
 const { getCurrentSchoolYear } = require('./lib/school-year');
+const { gradeLabel } = require('./lib/grade-label');
 const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
 const { runAcademicCalendarAutomation } = require('./lib/academic-calendar');
 const fileStorage = require('./lib/file-storage');
@@ -287,6 +288,7 @@ env.addFilter('min', (arr) => {
   if (Array.isArray(arr)) return Math.min(...arr);
   return arr;
 });
+env.addFilter('gradeLabel', gradeLabel);
 
 // Global template variables
 app.use(async (req, res, next) => {
@@ -306,6 +308,13 @@ app.use(async (req, res, next) => {
   res.locals.backHref = back;
 
   if (req.session?.user) {
+    if (req.path.startsWith('/api/')) {
+      res.locals.unreadSections = [];
+      res.locals.notificationCounts = {};
+      res.locals.notificationCursor = null;
+      res.locals.userPrivileges = [];
+      return next();
+    }
     try {
       const sectionMatch = req.path.split('/')[1];
       const notificationSection = req.path.startsWith('/dev/support') ? 'support' : sectionMatch;
@@ -315,15 +324,18 @@ app.use(async (req, res, next) => {
       const shellState = await getUserShellState(req.session.user.id);
       res.locals.unreadSections = shellState.unreadSections;
       res.locals.notificationCounts = shellState.notificationCounts;
+      res.locals.notificationCursor = shellState.notificationCursor;
       res.locals.userPrivileges = shellState.privileges;
     } catch (e) {
       res.locals.unreadSections = [];
       res.locals.notificationCounts = {};
+      res.locals.notificationCursor = null;
       res.locals.userPrivileges = [];
     }
   } else {
     res.locals.unreadSections = [];
     res.locals.notificationCounts = {};
+    res.locals.notificationCursor = null;
     res.locals.userPrivileges = [];
   }
   next();
@@ -355,6 +367,7 @@ const accountResetRoutes = require('./routes/account-reset');
 const messagesRoutes = require('./routes/messages');
 const supportRoutes = require('./routes/support');
 const academicCalendarRoutes = require('./routes/academic-calendar');
+const notificationRoutes = require('./routes/notifications');
 
 app.use('/', authRoutes);
 app.use('/dashboard', dashboardRoutes);
@@ -381,6 +394,7 @@ app.use('/accounts', accountResetRoutes);
 app.use('/messages', messagesRoutes);
 app.use('/support', supportRoutes);
 app.use('/academic-calendar', academicCalendarRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // 404 handler
 app.use((req, res) => {

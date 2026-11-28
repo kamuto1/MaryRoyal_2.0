@@ -93,6 +93,7 @@
     const form = document.querySelector('[data-upload-progress-form]');
     if (!form) return;
     let isSubmitting = false;
+    let toastDismissTimer = null;
     const button = form.querySelector('[data-upload-progress-button]');
     const icon = form.querySelector('[data-upload-progress-icon]');
     const completeIcon = form.querySelector('[data-upload-complete-icon]');
@@ -111,6 +112,21 @@
       event.returnValue = '';
     };
     const clearLeaveWarning = () => window.removeEventListener('beforeunload', leaveWarning);
+    const dismissToast = () => {
+      clearTimeout(toastDismissTimer);
+      toastDismissTimer = window.setTimeout(() => {
+        toastStack.classList.add('toast-leaving');
+        window.setTimeout(() => {
+          toastStack.hidden = true;
+          toastStack.classList.remove('toast-leaving');
+          panel.hidden = true;
+        }, 250);
+      }, 8000);
+    };
+    toastStack.addEventListener('mouseenter', () => clearTimeout(toastDismissTimer));
+    toastStack.addEventListener('focusin', () => clearTimeout(toastDismissTimer));
+    toastStack.addEventListener('mouseleave', dismissToast);
+    toastStack.addEventListener('focusout', dismissToast);
     const findInvalidLessonId = (csvText) => {
       const rows = [];
       let row = [];
@@ -211,10 +227,13 @@
       message.setAttribute('role', 'status');
       message.textContent = successMessage;
       successText.textContent = successMessage;
+      toastStack.classList.remove('toast-leaving');
       toastStack.hidden = false;
+      dismissToast();
     };
     fileInput.addEventListener('change', () => {
       if (!fileInput.files.length || !panel.classList.contains('is-complete')) return;
+      clearTimeout(toastDismissTimer);
       button.disabled = false;
       icon.hidden = false;
       completeIcon.hidden = true;
@@ -222,6 +241,7 @@
       panel.hidden = true;
       panel.classList.remove('is-complete');
       toastStack.hidden = true;
+      toastStack.classList.remove('toast-leaving');
     });
     form.addEventListener('submit', async (event) => {
       if (isSubmitting) {

@@ -2,10 +2,10 @@
 {% macro tab(href, iconName, label) %}
 {% set sec = href.replace('/', '').split('/')[0] if href else '' %}
 {% set unreadCount = notificationCounts[sec] if notificationCounts else 0 %}
-<a href="{{ href }}" class="{{ 'active' if currentPath == href or (currentPath and href != '/dashboard' and currentPath.startsWith(href + '/')) else '' }}">
+<a href="{{ href }}" class="{{ 'active' if currentPath == href or (currentPath and href != '/dashboard' and currentPath.startsWith(href + '/')) else '' }}" data-notification-link="{{ sec }}">
   {{ icon(iconName, 'b-icon', 20) }}
   <span>{{ label }}</span>
-  {% if unreadCount and unreadCount > 0 %}<span class="tab-badge" aria-label="{{ unreadCount }} unread notifications">{{ unreadCount if unreadCount < 10 else '9+' }}</span>{% endif %}
+  <span class="tab-badge" data-notification-badge="{{ sec }}" aria-label="{{ unreadCount }} unread notifications"{% if not unreadCount %} hidden{% endif %}>{{ unreadCount if unreadCount and unreadCount < 10 else ('9+' if unreadCount) }}</span>
 </a>
 {% endmacro %}
 
