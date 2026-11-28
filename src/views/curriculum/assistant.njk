@@ -50,7 +50,7 @@
     {% endif %}
   </section>
   {% else %}
-  {% set selectedGradeLabel = 'PG / PP1 / PP2 (EYE)' if selectedScheme.grade == 0 else 'Grade ' + selectedScheme.grade %}
+  {% set selectedGradeLabel = selectedScheme.grade | gradeLabel %}
   <section class="cw-assistant-heading" aria-labelledby="scheme-title">
     <div>
       <span class="cw-kicker">Curriculum assistant</span>
@@ -101,7 +101,7 @@
       <label for="assistant-grade">Class / grade</label>
       <select id="assistant-grade" name="grade">
         {% for grade in grades %}
-            <option value="{{ grade }}" {% if grade == selectedGrade %}selected{% endif %}>{{ 'PG / PP1 / PP2 (EYE)' if grade == '0' else 'Grade ' + grade }}</option>
+            <option value="{{ grade }}" {% if grade == selectedGrade %}selected{% endif %}>{{ grade | gradeLabel }}</option>
         {% endfor %}
       </select>
     </div>

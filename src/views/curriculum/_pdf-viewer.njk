@@ -1,6 +1,6 @@
 {# Shared inline PDF viewer: the iframe fills the page and scrolls in-page. #}
 <section class="cw-pdf-viewer" aria-label="Curriculum PDF">
   <iframe src="/curriculum/{{ source.id }}/pdf"
-          title="{{ source.subject }} Grade {{ source.grade }} curriculum PDF"
+          title="{{ source.subject }} {{ source.grade | gradeLabel }} curriculum PDF"
           loading="lazy"></iframe>
 </section>

@@ -18,7 +18,7 @@
 {% if source %}
 <section class="card">
   <div class="card-header">
-    <h2>Grade {{ source.grade }} · {{ source.subject }}</h2>
+    <h2>{{ source.grade | gradeLabel }} · {{ source.subject }}</h2>
     <span class="badge badge-{{ 'success' if source.status == 'approved' else 'warning' }}">
       {{ 'Released to teachers' if source.status == 'approved' else 'Awaiting approval' }}
     </span>
@@ -74,7 +74,7 @@
       <tbody>
         {% for s in sources %}
         <tr>
-          <td><strong>Grade {{ s.grade }}</strong></td>
+          <td><strong>{{ s.grade | gradeLabel }}</strong></td>
           <td>{{ s.subject }}</td>
           <td>
             {% if s.status != 'approved' or not s.total_sub_strands %}

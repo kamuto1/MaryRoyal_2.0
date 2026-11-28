@@ -12,7 +12,7 @@
     <div>
       <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Curriculum sources</a>
       <h1>{{ source.subject }}</h1>
-      <p class="cw-intro">{{ 'PP1 / PP2' if source.grade == 0 else 'Grade ' + source.grade }}{% if source.term %} · Term {{ source.term }}{% endif %}{% if source.year %} · {{ source.year }}{% endif %} · Curriculum design PDF</p>
+      <p class="cw-intro">{{ source.grade | gradeLabel }}{% if source.term %} · Term {{ source.term }}{% endif %}{% if source.year %} · {{ source.year }}{% endif %} · Curriculum design PDF</p>
     </div>
     <nav class="cw-pdf-toolbar" aria-label="PDF viewer actions">
       <a class="btn btn-outline" href="/curriculum/{{ source.id }}/pdf">{{ icon('file-text', 'b-icon', 15) }} Open PDF inline</a>

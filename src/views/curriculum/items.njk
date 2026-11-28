@@ -20,7 +20,7 @@
 {% if selectedGrade and selectedSubject and ['developer', 'head_teacher'].includes(user.role) %}
 <section class="card" aria-label="Subject curriculum approval">
   <div class="card-header">
-    <h2>Grade {{ selectedGrade }} · {{ selectedSubject }}</h2>
+    <h2>{{ selectedGrade | gradeLabel }} · {{ selectedSubject }}</h2>
     {% if subjectApproval and not subjectApproval.withdrawn_at %}
     <span class="badge badge-success">Approved</span>
     {% else %}
@@ -92,7 +92,7 @@
 
       {% for item in items %}
       <tr>
-        <td><strong>Grade {{ item.grade }}</strong></td>
+        <td><strong>{{ item.grade | gradeLabel }}</strong></td>
         <td>{{ item.subject }}</td>
         <td>
           <span class="badge {% if item.item_type == 'strand' %}badge-primary{% elif item.item_type == 'sub_strand' %}badge-info{% elif item.item_type == 'outcome' %}badge-success{% else %}badge-warning{% endif %}">
