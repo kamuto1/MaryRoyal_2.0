@@ -160,6 +160,7 @@
       request.upload.addEventListener('load', () => {
         label.textContent = 'Validating CSV…';
         message.textContent = 'Upload complete. Checking every row and saving the curriculum… Please keep this page open.';
+        fill.style.width = '';
         track.classList.remove('is-determinate');
         track.classList.add('is-indeterminate');
         track.removeAttribute('aria-valuenow');
