@@ -220,6 +220,17 @@ app.get('/api/cron/scheme-pdf-retention', async (req, res) => {
   }
 });
 
+app.get('/api/cron/curriculum-csv-retention', async (req, res) => {
+  if (!isAuthorizedCronRequest(req)) return res.sendStatus(401);
+  try {
+    const result = await require('./lib/curriculum-csv-retention').purgeSupersededCurriculumCsvs();
+    return res.json({ status: 'ok', ...result });
+  } catch (error) {
+    console.error('Curriculum CSV retention job failed', error);
+    return res.status(500).json({ status: 'error' });
+  }
+});
+
 // Template engine
 const env = nunjucks.configure(path.join(__dirname, 'views'), {
   autoescape: true,

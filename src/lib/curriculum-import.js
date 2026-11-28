@@ -167,6 +167,7 @@ async function approveImportedCurriculumScheme(client, sourceId, approverId, app
       `UPDATE curriculum_sources
        SET archived = TRUE, archived_at = NOW(),
            archived_reason = 'Replaced by an approved curriculum scheme',
+           file_purge_after = NOW() + INTERVAL '30 days',
            updated_at = NOW()
        WHERE id = ANY($1::uuid[])`,
       [oldSourceIds]

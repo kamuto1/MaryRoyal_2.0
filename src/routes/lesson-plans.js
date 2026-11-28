@@ -647,7 +647,7 @@ function loadCurriculumLesson(req) {
        ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
      JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
      WHERE completion.user_id = $1 AND completion.scheme_id = $2
-       AND completion.lesson_id = $3 AND scheme.status = 'active'`,
+       AND completion.lesson_id = $3 AND scheme.status IN ('active', 'archived')`,
     [req.session.user.id, req.params.schemeId, req.params.lessonId]
   );
 }
@@ -712,7 +712,7 @@ router.get('/', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teac
            JOIN curriculum_lessons lesson
              ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
            JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
-           WHERE completion.user_id = $1 AND scheme.status = 'active'
+           WHERE completion.user_id = $1 AND scheme.status IN ('active', 'archived')
            ORDER BY completion.completed_at DESC, lesson.week, lesson.lesson_no`,
           [req.session.user.id]
         )
@@ -791,7 +791,7 @@ async function recordsOfWorkData(req) {
            ON assignment.class_id = class.id AND assignment.teacher_id = completion.user_id
           AND assignment.subject_id = $2
          JOIN profiles profile ON profile.id = completion.user_id
-         WHERE completion.user_id = $3 AND scheme.status = 'active'
+         WHERE completion.user_id = $3 AND scheme.status IN ('active', 'archived')
          ORDER BY completion.completed_at ASC`,
         [selectedClassId, selectedSubjectId, req.session.user.id]
       );
