@@ -71,8 +71,11 @@
         {% if records.length == 0 %}
           <tr>
             <td colspan="5" style="text-align: center; padding: 2.5rem;">
-              No saved lesson plans or coverage records found for {{ targetClass.name if targetClass else 'this class' }} and {{ targetSubject.name if targetSubject else 'this learning area' }}.
-              Complete a matching lesson in Curriculum Assistant or approve a lesson plan to populate the record.
+              {% if isTeachingStaff %}
+                No completed Curriculum Assistant lessons found for {{ targetClass.name if targetClass else 'this class' }} and {{ targetSubject.name if targetSubject else 'this learning area' }}. Complete a lesson in Curriculum Assistant to add it here.
+              {% else %}
+                No approved lesson plans found for {{ targetClass.name if targetClass else 'this class' }} and {{ targetSubject.name if targetSubject else 'this learning area' }}.
+              {% endif %}
             </td>
           </tr>
         {% endif %}

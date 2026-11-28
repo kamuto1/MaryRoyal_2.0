@@ -743,7 +743,7 @@ router.get('/new', requireAuth, requireRole(...TEACHING_ROLES), async (req, res,
 });
 
 async function recordsOfWorkData(req) {
-  const isTeacher = req.session.user.role === 'teacher';
+  const isTeachingStaff = ['teacher', 'senior_teacher'].includes(req.session.user.role);
   const classes = await teacherClasses(req);
   const selectedClassId = classes.some(cls => cls.id === req.query.class_id)
     ? req.query.class_id : (classes[0] ? classes[0].id : null);
@@ -755,54 +755,55 @@ async function recordsOfWorkData(req) {
   let records = [];
 
   if (targetClass && targetSubject) {
-    records = await queryAll(
-      `SELECT lp.id, lp.plan_date, ci.item_text AS sub_strand_title, parent.item_text AS strand_title,
-               lp.objectives, lp.activities, lp.status, ce.covered_on, p.full_name AS teacher_name,
-               'lesson_plan'::text AS record_source
-       FROM lesson_plans lp
-       LEFT JOIN curriculum_items ci ON lp.sub_strand_id = ci.id
-       LEFT JOIN curriculum_items parent ON ci.parent_id = parent.id
-       LEFT JOIN profiles p ON lp.teacher_id = p.id
-       LEFT JOIN coverage_entries ce ON ce.class_id = lp.class_id AND ce.sub_strand_id = lp.sub_strand_id
-       WHERE lp.class_id = $1 AND lp.subject_id = $2 AND lp.status = 'approved'
-          AND COALESCE(lp.archived, FALSE) = FALSE
-       ORDER BY lp.plan_date ASC`,
-      [selectedClassId, selectedSubjectId]
-    );
-    if (isTeacher) {
-      const curriculumRecords = await queryAll(
-         `SELECT completion.completed_at::date AS plan_date,
-                 lesson.sub_strand AS sub_strand_title, lesson.strand AS strand_title,
-                 ('Lesson ID: ' || lesson.lesson_id || E'\\n' || lesson.outcomes) AS objectives,
-                 lesson.learning_experiences AS activities,
-                 'completed'::text AS status,
-                 completion.completed_at::date AS covered_on,
-                 profile.full_name AS teacher_name,
-                 'curriculum_assistant'::text AS record_source
-          FROM curriculum_lesson_completions completion
-          JOIN curriculum_lessons lesson
-            ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
-          JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
-          JOIN classes class ON class.id = $1 AND class.grade = scheme.grade
-          JOIN class_subjects assignment
-            ON assignment.class_id = class.id AND assignment.teacher_id = completion.user_id
-           AND assignment.subject_id = $2
-          JOIN subjects subject
-            ON subject.id = assignment.subject_id
-           AND LOWER(BTRIM(subject.name)) = LOWER(BTRIM(scheme.subject))
-          JOIN profiles profile ON profile.id = completion.user_id
-          WHERE completion.user_id = $3 AND scheme.status = 'active'
-          ORDER BY completion.completed_at ASC`,
-         [selectedClassId, selectedSubjectId, req.session.user.id]
+    if (!isTeachingStaff) {
+      records = await queryAll(
+        `SELECT lp.id, lp.plan_date, ci.item_text AS sub_strand_title, parent.item_text AS strand_title,
+                 lp.objectives, lp.activities, lp.status, ce.covered_on, p.full_name AS teacher_name,
+                 'lesson_plan'::text AS record_source
+         FROM lesson_plans lp
+         LEFT JOIN curriculum_items ci ON lp.sub_strand_id = ci.id
+         LEFT JOIN curriculum_items parent ON ci.parent_id = parent.id
+         LEFT JOIN profiles p ON lp.teacher_id = p.id
+         LEFT JOIN coverage_entries ce ON ce.class_id = lp.class_id AND ce.sub_strand_id = lp.sub_strand_id
+         WHERE lp.class_id = $1 AND lp.subject_id = $2 AND lp.status = 'approved'
+            AND COALESCE(lp.archived, FALSE) = FALSE
+         ORDER BY lp.plan_date ASC`,
+        [selectedClassId, selectedSubjectId]
       );
-      records = [...records, ...curriculumRecords]
-         .sort((a, b) => new Date(a.plan_date) - new Date(b.plan_date));
+    }
+    if (isTeachingStaff) {
+      const curriculumRecords = await queryAll(
+        `SELECT completion.completed_at::date AS plan_date,
+                lesson.sub_strand AS sub_strand_title, lesson.strand AS strand_title,
+                ('Lesson ID: ' || lesson.lesson_id || E'\\n' || lesson.outcomes) AS objectives,
+                lesson.learning_experiences AS activities,
+                'completed'::text AS status,
+                completion.completed_at::date AS covered_on,
+                profile.full_name AS teacher_name,
+                scheme.subject AS scheme_subject,
+                'curriculum_assistant'::text AS record_source
+         FROM curriculum_lesson_completions completion
+         JOIN curriculum_lessons lesson
+           ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
+         JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
+         JOIN classes class ON class.id = $1 AND class.grade = scheme.grade
+         JOIN class_subjects assignment
+           ON assignment.class_id = class.id AND assignment.teacher_id = completion.user_id
+          AND assignment.subject_id = $2
+         JOIN profiles profile ON profile.id = completion.user_id
+         WHERE completion.user_id = $3 AND scheme.status = 'active'
+         ORDER BY completion.completed_at ASC`,
+        [selectedClassId, selectedSubjectId, req.session.user.id]
+      );
+      records = curriculumRecords
+        .filter(record => sameSubject(record.scheme_subject, targetSubject.name))
+        .sort((a, b) => new Date(a.plan_date) - new Date(b.plan_date));
     }
   }
 
   return {
     title: 'Records of Work', classes, subjects, selectedClassId, selectedSubjectId,
-    targetClass, targetSubject,
+    targetClass, targetSubject, isTeachingStaff,
     teacherName: records.length > 0 ? records[0].teacher_name : (req.session.user.full_name || null),
     year: getCurrentSchoolYear(), records
   };
