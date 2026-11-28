@@ -288,3 +288,26 @@
 .curriculum-workspace .mrs-toast--side { position: fixed; top: 76px; right: 18px; left: auto; z-index: 60; max-width: 320px; padding: .7rem .95rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-primary); box-shadow: var(--shadow-md); font-size: .85rem; opacity: 0; transform: translateX(14px); transition: opacity .18s ease-out, transform .18s ease-out; pointer-events: none; }
 .curriculum-workspace .mrs-toast--side.mrs-toast--show { opacity: 1; transform: translateX(0); pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .curriculum-workspace .mrs-toast--side { transition-duration: .01ms; } }
+
+/* Keep lesson section labels and their content on one readable mobile type scale. */
+@media (max-width: 720px) {
+  .cw-lesson-body .cw-outcome h4,
+  .cw-lesson-body .cw-questions h4,
+  .cw-lesson-body .cw-experiences h4,
+  .cw-lesson-body .cw-detail-grid h4,
+  .cw-lesson-body .cw-outcome p,
+  .cw-lesson-body .cw-questions p,
+  .cw-lesson-body .cw-experiences p,
+  .cw-lesson-body .cw-detail-grid p,
+  .cw-lesson-body .cw-content-list {
+    font-size: .875rem;
+  }
+
+  .cw-lesson-body .cw-outcome p,
+  .cw-lesson-body .cw-questions p,
+  .cw-lesson-body .cw-experiences p,
+  .cw-lesson-body .cw-detail-grid p,
+  .cw-lesson-body .cw-content-list {
+    line-height: 1.45;
+  }
+}

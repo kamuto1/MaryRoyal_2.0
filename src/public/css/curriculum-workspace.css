@@ -264,6 +264,29 @@
 .curriculum-upload-error[hidden] { display: none !important; }
 @keyframes cw-submit-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cw-submit-spinner { animation: none; } }
+
+/* Keep lesson section labels and their content on one readable mobile type scale. */
+@media (max-width: 720px) {
+  .cw-lesson-body .cw-outcome h4,
+  .cw-lesson-body .cw-questions h4,
+  .cw-lesson-body .cw-experiences h4,
+  .cw-lesson-body .cw-detail-grid h4,
+  .cw-lesson-body .cw-outcome p,
+  .cw-lesson-body .cw-questions p,
+  .cw-lesson-body .cw-experiences p,
+  .cw-lesson-body .cw-detail-grid p,
+  .cw-lesson-body .cw-content-list {
+    font-size: .875rem;
+  }
+
+  .cw-lesson-body .cw-outcome p,
+  .cw-lesson-body .cw-questions p,
+  .cw-lesson-body .cw-experiences p,
+  .cw-lesson-body .cw-detail-grid p,
+  .cw-lesson-body .cw-content-list {
+    line-height: 1.45;
+  }
+}
 /* Lesson card borders use the theme's own colour tokens. */
 .cw-lesson { border: 1px solid var(--border-strong); border-radius: 12px; }
 .cw-lesson.is-assessment { border-top: 3px solid var(--amber-600); }
