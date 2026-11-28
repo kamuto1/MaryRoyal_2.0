@@ -31,6 +31,7 @@
       {% if error %}
       <div class="alert alert-danger" role="alert">{{ icon('warning', 'b-icon', 16) }}<div>{{ error }}</div></div>
       {% endif %}
+      <p class="auth-login-progress" data-login-progress role="status" aria-live="polite" tabindex="-1" hidden></p>
       <form method="POST" action="/login" autocomplete="off">
         <input type="hidden" name="login_intent" value="manual">
         {% if redirect %}<input type="hidden" name="redirect" value="{{ redirect }}">{% endif %}
@@ -45,7 +46,6 @@
             <button type="button" class="password-toggle" data-password-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
           </div>
         </div>
-        <p class="auth-login-progress" data-login-progress role="status" aria-live="polite" tabindex="-1" hidden></p>
         <button type="submit" class="btn btn-primary btn-lg btn-block auth-login-submit" data-login-submit>
           <span class="auth-submit-spinner" data-login-spinner aria-hidden="true" hidden></span>
           <span data-login-submit-label>Sign in securely</span>

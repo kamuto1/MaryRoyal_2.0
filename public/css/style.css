@@ -1985,6 +1985,6 @@ body.auth .auth-login { margin: 0 auto; }
 .auth-login-submit:disabled { cursor: wait; opacity: .88; }
 .auth-submit-spinner { width: 1rem; height: 1rem; flex: 0 0 auto; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: auth-submit-spin .7s linear infinite; }
 .auth-submit-spinner[hidden] { display: none !important; }
-.auth-login-progress { margin: .7rem 0 0; color: var(--text-secondary); font-size: .85rem; text-align: center; }
+.auth-login-progress:not([hidden]) { position: fixed; z-index: 200; inset-block-start: 1rem; inset-inline-end: 1rem; width: min(360px, calc(100vw - 32px)); margin: 0; box-shadow: var(--shadow-md); text-align: start; }
 @keyframes auth-submit-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .auth-submit-spinner { animation: none; } }
