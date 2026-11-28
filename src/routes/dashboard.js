@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { query, queryOne, queryAll } = require('../db/connection');
+const { query, queryOne, queryAll, transactionHandler } = require('../db/connection');
 const { requireAuth, require2FA } = require('../middleware/auth');
 
 async function getAcademicApprovalCounts() {
@@ -68,7 +68,8 @@ async function getSubjectProgress() {
 // ---------------------------------------------------------------------------
 // GET /dashboard
 // ---------------------------------------------------------------------------
-router.get('/', requireAuth, require2FA, async (req, res, next) => {
+router.get('/', requireAuth, require2FA, transactionHandler(async (req, res) => {
+  await req.loadShellState?.();
   const user = req.session.user;
   const role = user.role;
 
@@ -95,9 +96,9 @@ router.get('/', requireAuth, require2FA, async (req, res, next) => {
     }
   } catch (err) {
     console.error('Dashboard error:', err);
-    next(err);
+    throw err;
   }
-});
+}));
 
 // ---------------------------------------------------------------------------
 // Teacher Dashboard Handler
@@ -107,73 +108,63 @@ async function renderTeacherDashboard(req, res, user) {
   const jsDay = new Date().getDay();
   const dayOfWeek = (jsDay >= 1 && jsDay <= 5) ? jsDay : 1;
 
-  // 1. Today's classes/subjects from timetable
+  // Load the independent dashboard panels in one transaction. This avoids
+  // four serial pool checkouts for each teacher page view under peak traffic.
   let timetable = [];
-  try {
-    timetable = await queryAll(
-      `SELECT ts.*, c.name AS class_name, s.name AS subject_name
-       FROM timetable_slots ts
-       JOIN classes c ON c.id = ts.class_id
-       JOIN subjects s ON s.id = ts.subject_id
-       WHERE ts.teacher_id = $1 AND ts.day_of_week = $2
-       ORDER BY ts.start_time ASC`,
-      [user.id, dayOfWeek]
-    );
-  } catch (e) {
-    console.warn('Timetable query failed:', e.message);
-  }
-
-  // 2. Attendance to take today (classes where teacher is class_teacher or teaches)
   let attendanceToTake = [];
-  try {
-    attendanceToTake = await queryAll(
-      `SELECT c.id, c.name,
-              EXISTS (
-                SELECT 1 FROM attendance_registers ar
-                WHERE ar.class_id = c.id AND ar.date = CURRENT_DATE
-              ) AS taken_today
-       FROM classes c
-       WHERE c.class_teacher_id = $1
-       ORDER BY c.grade ASC, c.name ASC`,
-      [user.id]
-    );
-  } catch (e) {
-    console.warn('Attendance query failed:', e.message);
-  }
-
-  // 3. Marks to enter (active exams for teacher's class subjects)
   let marksToEnter = [];
-  try {
-    marksToEnter = await queryAll(
-      `SELECT e.id AS exam_id, e.name AS exam_name, c.id AS class_id, c.name AS class_name,
-              s.id AS subject_id, s.name AS subject_name,
-              (SELECT COUNT(*) FROM marks m WHERE m.exam_id = e.id AND m.class_id = c.id AND m.subject_id = s.id) AS marks_entered,
-              (SELECT COUNT(*) FROM learners l WHERE l.class_id = c.id AND l.status = 'active') AS total_learners
-       FROM exams e
-       JOIN class_subjects cs ON true
-       JOIN classes c ON c.id = cs.class_id
-       JOIN subjects s ON s.id = cs.subject_id
-       WHERE e.status = 'active' AND cs.teacher_id = $1
-       ORDER BY e.created_at DESC, c.name ASC
-       LIMIT 6`,
-      [user.id]
-    );
-  } catch (e) {
-    console.warn('Marks to enter query failed:', e.message);
-  }
-
-  // 4. Leave balance / recent requests
   let leaveRequests = [];
   try {
-    leaveRequests = await queryAll(
-      `SELECT * FROM leave_requests
-       WHERE staff_id = $1
-       ORDER BY created_at DESC
-       LIMIT 5`,
-      [user.id]
+    const panels = await queryOne(
+      `WITH timetable AS (
+         SELECT ts.*, c.name AS class_name, s.name AS subject_name
+         FROM timetable_slots ts
+         JOIN classes c ON c.id = ts.class_id
+         JOIN subjects s ON s.id = ts.subject_id
+         WHERE ts.teacher_id = $1 AND ts.day_of_week = $2
+       ), attendance AS (
+         SELECT c.id, c.name,
+                EXISTS (
+                  SELECT 1 FROM attendance_registers ar
+                  WHERE ar.class_id = c.id AND ar.date = CURRENT_DATE
+                ) AS taken_today,
+                c.grade
+         FROM classes c
+         WHERE c.class_teacher_id = $1
+       ), marks_to_enter AS (
+         SELECT e.id AS exam_id, e.name AS exam_name, c.id AS class_id, c.name AS class_name,
+                s.id AS subject_id, s.name AS subject_name,
+                (SELECT COUNT(*) FROM marks m
+                 WHERE m.exam_id = e.id AND m.class_id = c.id AND m.subject_id = s.id) AS marks_entered,
+                (SELECT COUNT(*) FROM learners l
+                 WHERE l.class_id = c.id AND l.status = 'active') AS total_learners,
+                e.created_at
+         FROM exams e
+         JOIN class_subjects cs ON TRUE
+         JOIN classes c ON c.id = cs.class_id
+         JOIN subjects s ON s.id = cs.subject_id
+         WHERE e.status = 'active' AND cs.teacher_id = $1
+         ORDER BY e.created_at DESC, c.name ASC
+         LIMIT 6
+       ), recent_leave_requests AS (
+         SELECT * FROM leave_requests
+         WHERE staff_id = $1
+         ORDER BY created_at DESC
+         LIMIT 5
+       )
+       SELECT
+         COALESCE((SELECT jsonb_agg(to_jsonb(t) ORDER BY t.start_time) FROM timetable t), '[]'::jsonb) AS timetable,
+         COALESCE((SELECT jsonb_agg(to_jsonb(a) ORDER BY a.grade, a.name) FROM attendance a), '[]'::jsonb) AS attendance_to_take,
+         COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'created_at' ORDER BY m.created_at DESC, m.class_name) FROM marks_to_enter m), '[]'::jsonb) AS marks_to_enter,
+         COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.created_at DESC) FROM recent_leave_requests l), '[]'::jsonb) AS leave_requests`,
+      [user.id, dayOfWeek]
     );
+    timetable = panels?.timetable || [];
+    attendanceToTake = panels?.attendance_to_take || [];
+    marksToEnter = panels?.marks_to_enter || [];
+    leaveRequests = panels?.leave_requests || [];
   } catch (e) {
-    console.warn('Leave requests query failed:', e.message);
+    console.warn('Teacher dashboard data query failed:', e.message);
   }
 
   let academicApprovals = null;

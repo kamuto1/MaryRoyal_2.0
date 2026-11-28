@@ -6,11 +6,10 @@ PDFs, and developer backups. Vercel serves the static files from `public/`.
 
 ## Supabase
 
-- The production database has the repository's 71 migrations applied. The
-  application and one-time Developer bootstrap use the Supabase session
-  pooler. Vercel's app connection uses the bundled Supabase CA and verifies
-  the certificate and hostname.
-- Do not run the demo seed script against production.
+- Apply all outstanding repository migrations before deploying. Do not run
+  the demo seed script against production.
+- Vercel's app connection uses the bundled Supabase CA and verifies the
+  certificate and hostname.
 - The application uses the private `mrs-school-private` Storage bucket. It
   stores uploaded files and database backups there; private files are served
   only through authenticated application routes.
@@ -20,10 +19,11 @@ PDFs, and developer backups. Vercel serves the static files from `public/`.
 
 Set these for Production and Preview in the `mary-royal-2` Vercel team:
 
-- `DATABASE_URL`: session-pooler URI using the dashboard's
-  `postgres.<project-ref>` username and `aws-0-eu-west-1.pooler.supabase.com`
-  host. Do not add an `sslmode` query; the app loads the bundled CA and applies
-  strict TLS verification.
+- `DATABASE_URL`: Supabase **transaction pooler** URI copied from the
+  project's Connect dialog (Transaction pooler, port `6543`). Vercel is a
+  serverless runtime; do not use the direct database endpoint or session
+  pooler here. Do not add an `sslmode` query; the app loads the bundled CA and
+  applies strict TLS verification.
 - `SUPABASE_URL`: the Supabase project URL.
 - `SUPABASE_SERVICE_ROLE_KEY`: server-only secret used for private file storage.
 - `SUPABASE_STORAGE_BUCKET`: `mrs-school-private`.

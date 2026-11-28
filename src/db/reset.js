@@ -59,8 +59,15 @@ async function reset() {
     for (const file of files) {
       const filePath = path.join(MIGRATIONS_DIR, file);
       const sql = fs.readFileSync(filePath, 'utf8');
+      const nonTransactional = /^--\s*pg-delta:\s*transaction=false\s*$/i.test(sql.split(/\r?\n/, 1)[0] || '');
 
       console.log(`  → Applying ${file}...`);
+      if (nonTransactional) {
+        await client.query(sql);
+        await client.query('INSERT INTO _migrations (name) VALUES ($1)', [file]);
+        console.log(`  ✓ ${file} applied`);
+        continue;
+      }
       await client.query('BEGIN');
       try {
         await client.query(sql);

@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/static/css/style.min.css?v=5-{{ assetVersion }}">
   {% block head %}{% endblock %}
 </head>
-<body class="{% block bodyClass %}{% endblock %}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications data-notification-cursor-time="{{ notificationCursor.created_at if notificationCursor else '' }}" data-notification-cursor-id="{{ notificationCursor.id if notificationCursor else '00000000-0000-0000-0000-000000000000' }}"{% endif %}>
+<body class="{% block bodyClass %}{% endblock %}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications{% endif %}>
   <a class="sr-only" href="#main">Skip to main content</a>
 
   {% if user %}

@@ -2,6 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
   "buildCommand": "npm run build",
+  "fluid": true,
+  "regions": ["dub1"],
   "functions": {
     "src/server.js": {
       "includeFiles": "{src/**,certs/**,node_modules/pdfjs-dist/legacy/build/**}",

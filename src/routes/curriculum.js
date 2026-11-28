@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const fileStorage = require('../lib/file-storage');
-const { query, queryOne, queryAll, transaction, runWithSecurityContext } = require('../db/connection');
+const { query, queryOne, queryAll, transaction, transactionHandler, runWithSecurityContext } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, paginate, hasTeachingAssignment, canAccessClass } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
 const {
@@ -1417,9 +1417,8 @@ async function getCurriculumAssistantView(req, query = req.query) {
  * The imported scheme is available to teaching roles without requiring a
  * class or subject assignment; upload remains Developer-only.
  */
-router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), transactionHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store, private');
-  try {
     const grade = Number(req.query.grade);
     if (!Number.isInteger(grade) || grade < 0 || grade > 9) {
       return res.status(400).json({ error: 'Choose a valid class or grade.' });
@@ -1592,18 +1591,12 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), as
       lessonHtml,
       subjectApproved: Boolean(subjectApproval)
     });
-  } catch (error) {
-    next(error);
-  }
-});
+}));
 
-router.get('/assistant', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
-  try {
-    res.render('curriculum/assistant.njk', await getCurriculumAssistantView(req));
-  } catch (err) {
-    next(err);
-  }
-});
+router.get('/assistant', requireAuth, requireRole(...PROGRESS_ROLES), transactionHandler(async (req, res) => {
+  await req.loadShellState?.();
+  res.render('curriculum/assistant.njk', await getCurriculumAssistantView(req));
+}));
 
 router.post('/assistant/:schemeId/lessons/:lessonId/edit', requireAuth, requireRole(...LESSON_EDIT_ROLES), async (req, res, next) => {
   const fields = [

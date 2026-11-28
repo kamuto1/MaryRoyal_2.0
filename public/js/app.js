@@ -186,10 +186,6 @@
     var body = document.body;
     if (!body || !body.hasAttribute('data-live-notifications')) return;
 
-    var cursor = {
-      created_at: body.getAttribute('data-notification-cursor-time') || new Date().toISOString(),
-      id: body.getAttribute('data-notification-cursor-id') || '00000000-0000-0000-0000-000000000000'
-    };
     var timer = null;
     var inFlight = false;
     var retryMs = 12000;
@@ -212,7 +208,8 @@
     function schedule(delay) {
       if (stopped || document.hidden) return;
       clearTimeout(timer);
-      timer = window.setTimeout(poll, delay);
+      var jitteredDelay = delay >= 5000 ? Math.round(delay * (0.85 + Math.random() * 0.3)) : delay;
+      timer = window.setTimeout(poll, jitteredDelay);
     }
 
     function poll() {
@@ -223,8 +220,6 @@
       }
       inFlight = true;
       var url = new URL('/api/notifications/poll', window.location.origin);
-      url.searchParams.set('since', cursor.created_at);
-      url.searchParams.set('id', cursor.id);
       fetch(url.href, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })
         .then(function (response) {
           if (!response.ok || !(response.headers.get('content-type') || '').includes('application/json')) {
@@ -234,9 +229,8 @@
         })
         .then(function (result) {
           if (result.counts) updateBadges(result.counts);
-          if (result.cursor && result.cursor.created_at && result.cursor.id) cursor = result.cursor;
           retryMs = 12000;
-          schedule(result.hasMore ? 100 : retryMs);
+          schedule(retryMs);
         })
         .catch(function () {
           retryMs = Math.min(Math.round(retryMs * 1.7), 60000);
@@ -249,6 +243,6 @@
       if (!document.hidden) schedule(100);
       else clearTimeout(timer);
     });
-    poll();
+    schedule(1000 + Math.round(Math.random() * 10000));
   })();
 })();

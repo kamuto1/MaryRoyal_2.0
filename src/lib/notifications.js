@@ -69,40 +69,43 @@ async function getUnreadCounts(userId) {
 }
 
 /** Read the user shell's notification and privilege state in one DB round trip. */
-async function getUserShellState(userId) {
+async function getUserShellState(userId, readSection = null) {
   if (!userId) return { unreadSections: [], notificationCounts: {}, privileges: [] };
   const row = await queryOne(
-    `SELECT
+    `WITH marked_notifications AS (
+       UPDATE user_notifications
+       SET is_read = TRUE
+       WHERE user_id = $1
+         AND $2::text IS NOT NULL
+         AND section = $2
+         AND is_read = FALSE
+       RETURNING id
+     ), unread_counts AS MATERIALIZED (
+       SELECT section, COUNT(*)::int AS count
+       FROM user_notifications
+       WHERE user_id = $1 AND is_read = FALSE
+         AND ($2::text IS NULL OR section <> $2)
+       GROUP BY section
+     )
+     SELECT
        COALESCE((
          SELECT array_agg(section ORDER BY section)
-         FROM (SELECT DISTINCT section FROM user_notifications
-               WHERE user_id = $1 AND is_read = FALSE) unread
+         FROM unread_counts
        ), ARRAY[]::text[]) AS unread_sections,
        COALESCE((
          SELECT jsonb_object_agg(section, count)
-         FROM (SELECT section, COUNT(*)::int AS count
-               FROM user_notifications
-               WHERE user_id = $1 AND is_read = FALSE
-               GROUP BY section) counts
+         FROM unread_counts
        ), '{}'::jsonb) AS notification_counts,
-       COALESCE((
-         SELECT jsonb_build_object('created_at', created_at, 'id', id)
-         FROM user_notifications
-         WHERE user_id = $1
-         ORDER BY created_at DESC, id DESC
-         LIMIT 1
-       ), jsonb_build_object('created_at', clock_timestamp(), 'id', '00000000-0000-0000-0000-000000000000')) AS notification_cursor,
        COALESCE((
          SELECT array_agg(privilege ORDER BY privilege)
          FROM user_privileges
          WHERE user_id = $1 AND revoked_at IS NULL
        ), ARRAY[]::text[]) AS privileges`,
-    [userId]
+    [userId, readSection]
   );
   return {
     unreadSections: row?.unread_sections || [],
     notificationCounts: row?.notification_counts || {},
-    notificationCursor: row?.notification_cursor || null,
     privileges: row?.privileges || []
   };
 }

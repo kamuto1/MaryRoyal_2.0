@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { pool, runWithSecurityContext } = require('./db/connection');
-const { getUserShellState, markSectionRead } = require('./lib/notifications');
+const { getUserShellState } = require('./lib/notifications');
 const { verifyRequestOrigin } = require('./middleware/csrf');
 const { getCurrentSchoolYear } = require('./lib/school-year');
 const { gradeLabel } = require('./lib/grade-label');
@@ -109,12 +109,50 @@ app.use(app.locals.pdfjsStaticPath, express.static(PDFJS_BUILD_DIR, {
 app.use(express.static(PUBLIC_DIR));
 
 // Sessions
+// Keep rolling cookie behavior while avoiding an UPDATE to the session table
+// on every response. The persisted idle expiry is refreshed at most once per
+// interval; this reduces write pressure without shortening the 15-minute idle
+// timeout by more than the configured touch interval.
+const sessionStore = new PgSession({
+  pool,
+  tableName: 'session',
+  createTableIfMissing: false
+});
+const sessionTouchIntervalMs = Math.min(
+  SESSION_IDLE_TIMEOUT_MS,
+  Math.max(5000, Number.parseInt(process.env.SESSION_TOUCH_INTERVAL_MS || '30000', 10) || 30000)
+);
+const sessionTouchTimes = new Map();
+function rememberSessionTouch(sid, touchedAt = Date.now()) {
+  sessionTouchTimes.set(sid, touchedAt);
+  if (sessionTouchTimes.size <= 10000) return;
+  const staleBefore = Date.now() - SESSION_IDLE_TIMEOUT_MS;
+  for (const [sessionId, timestamp] of sessionTouchTimes) {
+    if (timestamp < staleBefore || sessionTouchTimes.size > 10000) sessionTouchTimes.delete(sessionId);
+    if (sessionTouchTimes.size <= 8000) break;
+  }
+}
+const originalSessionTouch = sessionStore.touch.bind(sessionStore);
+sessionStore.touch = (sid, sess, callback) => {
+  const now = Date.now();
+  const lastTouchedAt = sessionTouchTimes.get(sid);
+  if (lastTouchedAt && now - lastTouchedAt < sessionTouchIntervalMs) {
+    return process.nextTick(() => callback?.());
+  }
+  rememberSessionTouch(sid, now);
+  return originalSessionTouch(sid, sess, error => {
+    if (error) sessionTouchTimes.delete(sid);
+    callback?.(error);
+  });
+};
+const originalSessionSet = sessionStore.set.bind(sessionStore);
+sessionStore.set = (sid, sess, callback) => originalSessionSet(sid, sess, error => {
+  if (error) sessionTouchTimes.delete(sid);
+  else rememberSessionTouch(sid);
+  callback?.(error);
+});
 app.use(session({
-  store: new PgSession({
-    pool: pool,
-    tableName: 'session',
-    createTableIfMissing: false
-  }),
+  store: sessionStore,
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
@@ -311,31 +349,63 @@ app.use(async (req, res, next) => {
     if (req.path.startsWith('/api/')) {
       res.locals.unreadSections = [];
       res.locals.notificationCounts = {};
-      res.locals.notificationCursor = null;
+      res.locals.userPrivileges = [];
+      return next();
+    }
+    const deferredShellStateRoute = /^\/dashboard\/?$/.test(req.path)
+      || /^\/curriculum\/assistant\/?$/.test(req.path);
+    if (deferredShellStateRoute) {
+      // These page handlers already run inside a request transaction. Defer
+      // shell state until that transaction starts so it shares its DB checkout.
+      let shellStatePromise;
+      req.loadShellState = () => {
+        if (!shellStatePromise) {
+          const sectionMatch = req.path.split('/')[1];
+          const notificationSection = req.path.startsWith('/dev/support') ? 'support' : sectionMatch;
+          const sectionToRead = req.method === 'GET' ? notificationSection : null;
+          shellStatePromise = getUserShellState(req.session.user.id, sectionToRead)
+            .then(shellState => {
+              res.locals.unreadSections = shellState.unreadSections;
+              res.locals.notificationCounts = shellState.notificationCounts;
+              res.locals.userPrivileges = shellState.privileges;
+            })
+            .catch(() => {
+              res.locals.unreadSections = [];
+              res.locals.notificationCounts = {};
+              res.locals.userPrivileges = [];
+            });
+        }
+        return shellStatePromise;
+      };
+      res.locals.unreadSections = [];
+      res.locals.notificationCounts = {};
+      res.locals.userPrivileges = [];
+      return next();
+    }
+    // Assistant option data is a JSON request. Its shell badges are not
+    // consumed by the client, so avoid an extra notification/privilege query.
+    if (/^\/curriculum\/assistant\/options\/?$/.test(req.path)) {
+      res.locals.unreadSections = [];
+      res.locals.notificationCounts = {};
       res.locals.userPrivileges = [];
       return next();
     }
     try {
       const sectionMatch = req.path.split('/')[1];
       const notificationSection = req.path.startsWith('/dev/support') ? 'support' : sectionMatch;
-      if (req.method === 'GET' && notificationSection) {
-        await markSectionRead(req.session.user.id, notificationSection);
-      }
-      const shellState = await getUserShellState(req.session.user.id);
+      const sectionToRead = req.method === 'GET' ? notificationSection : null;
+      const shellState = await getUserShellState(req.session.user.id, sectionToRead);
       res.locals.unreadSections = shellState.unreadSections;
       res.locals.notificationCounts = shellState.notificationCounts;
-      res.locals.notificationCursor = shellState.notificationCursor;
       res.locals.userPrivileges = shellState.privileges;
     } catch (e) {
       res.locals.unreadSections = [];
       res.locals.notificationCounts = {};
-      res.locals.notificationCursor = null;
       res.locals.userPrivileges = [];
     }
   } else {
     res.locals.unreadSections = [];
     res.locals.notificationCounts = {};
-    res.locals.notificationCursor = null;
     res.locals.userPrivileges = [];
   }
   next();
@@ -409,6 +479,7 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   const reference = 'MRS-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
   console.error(reference, err.stack);
+  if (res.headersSent || res.writableEnded) return next(err);
   res.status(500).render('error.njk', {
     title: 'Server Error',
     message: process.env.NODE_ENV === 'production'
