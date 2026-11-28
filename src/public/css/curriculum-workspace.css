@@ -334,6 +334,21 @@
 .cw-lesson-editor .upload-progress-spinner[hidden] { display: none !important; }
 @media (max-width: 600px) { .cw-editor-grid { grid-template-columns: 1fr; } }
 
+.upload-progress-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; }
+.upload-progress-button:disabled { cursor: wait; opacity: .82; }
+.upload-progress-spinner { width: 1rem; height: 1rem; flex: 0 0 auto; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: cw-submit-spin .7s linear infinite; }
+.upload-progress-spinner[hidden], .upload-progress-panel[hidden], [data-upload-cancel][hidden] { display: none !important; }
+.upload-progress-panel { margin-top: .85rem; padding: .75rem .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); }
+.upload-progress-track { height: .45rem; overflow: hidden; border-radius: 999px; background: var(--border); }
+.upload-progress-track > span { display: block; width: 38%; height: 100%; border-radius: inherit; background: var(--accent-700); animation: cw-upload-progress 1.25s ease-in-out infinite alternate; }
+.upload-progress-message { margin: .55rem 0 0; color: var(--text-secondary); font-size: .875rem; line-height: 1.45; }
+@keyframes cw-submit-spin { to { transform: rotate(360deg); } }
+@keyframes cw-upload-progress { from { transform: translateX(-15%); } to { transform: translateX(180%); } }
+@media (prefers-reduced-motion: reduce) {
+  .upload-progress-spinner, .upload-progress-track > span { animation: none; }
+  .upload-progress-track > span { margin-inline-start: 31%; }
+}
+
 /* Curator layout refinements: lesson directly under subject beside week. */
 .curriculum-workspace .cw-picker-bar { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); align-items: end; }
 .curriculum-workspace .cw-picker-group { grid-column: 1 / -1; grid-template-columns: minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.4fr); }

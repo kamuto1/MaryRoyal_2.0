@@ -71,25 +71,40 @@
         <span data-upload-progress-spinner class="upload-progress-spinner" aria-hidden="true" hidden></span>
         <span data-upload-progress-label>Validate full grade and upload</span>
       </button>
-      <a href="/curriculum/assistant" class="btn btn-secondary">Cancel</a>
+      <a href="/curriculum/assistant" class="btn btn-secondary" data-upload-cancel>Cancel</a>
     </div>
-    <p class="upload-progress-message" data-upload-progress-message role="status" aria-live="polite" hidden>Checking each row and saving the curriculum. Please keep this page open.</p>
+    <div class="upload-progress-panel" data-upload-progress-panel role="status" aria-live="polite" hidden>
+      <div class="upload-progress-track" role="progressbar" aria-label="Curriculum upload in progress" aria-valuetext="Uploading and processing the CSV">
+        <span></span>
+      </div>
+      <p class="upload-progress-message" data-upload-progress-message>Uploading and processing your CSV. The system is checking every row before saving. Please keep this page open; this button will stay disabled until the upload finishes.</p>
+    </div>
   </form>
 </section>
 <script>
   (() => {
     const form = document.querySelector('[data-upload-progress-form]');
     if (!form) return;
-    form.addEventListener('submit', () => {
+    let isSubmitting = false;
+    form.addEventListener('submit', (event) => {
+      if (isSubmitting) {
+        event.preventDefault();
+        return;
+      }
       if (!form.reportValidity()) return;
       const button = form.querySelector('[data-upload-progress-button]');
-      if (!button || button.disabled) return;
+      if (!button || button.disabled) {
+        event.preventDefault();
+        return;
+      }
+      isSubmitting = true;
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
       form.querySelector('[data-upload-progress-icon]').hidden = true;
       form.querySelector('[data-upload-progress-spinner]').hidden = false;
       form.querySelector('[data-upload-progress-label]').textContent = button.dataset.loadingLabel;
-      form.querySelector('[data-upload-progress-message]').hidden = false;
+      form.querySelector('[data-upload-progress-panel]').hidden = false;
+      form.querySelector('[data-upload-cancel]').hidden = true;
     });
   })();
 </script>
