@@ -7,6 +7,12 @@
 {% endblock %}
 
 {% block content %}
+<div class="toast-stack" data-upload-toast-stack aria-live="polite" hidden>
+  <div class="toast toast-success" data-upload-success-toast role="status">
+    {{ icon('success', 'b-icon', 18) }}
+    <div class="toast-body"><strong>Upload complete</strong><span data-upload-success-text></span></div>
+  </div>
+</div>
 <header class="page-header">
   <div>
     <a href="/curriculum/assistant" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum assistant</a>
@@ -68,6 +74,7 @@
     <div class="btn-group mt-2">
       <button type="submit" class="btn btn-primary upload-progress-button" data-upload-progress-button>
         <span data-upload-progress-icon>{{ icon('upload', 'b-icon', 15) }}</span>
+        <span data-upload-complete-icon hidden>{{ icon('success', 'b-icon', 15) }}</span>
         <span data-upload-progress-spinner class="upload-progress-spinner" aria-hidden="true" hidden></span>
         <span data-upload-progress-label>Validate full grade and upload</span>
       </button>
@@ -88,6 +95,7 @@
     let isSubmitting = false;
     const button = form.querySelector('[data-upload-progress-button]');
     const icon = form.querySelector('[data-upload-progress-icon]');
+    const completeIcon = form.querySelector('[data-upload-complete-icon]');
     const spinner = form.querySelector('[data-upload-progress-spinner]');
     const label = form.querySelector('[data-upload-progress-label]');
     const panel = form.querySelector('[data-upload-progress-panel]');
@@ -95,6 +103,9 @@
     const track = form.querySelector('[data-upload-progress-track]');
     const fill = form.querySelector('[data-upload-progress-fill]');
     const cancel = form.querySelector('[data-upload-cancel]');
+    const toastStack = document.querySelector('[data-upload-toast-stack]');
+    const successText = document.querySelector('[data-upload-success-text]');
+    const fileInput = form.querySelector('input[type="file"]');
     const leaveWarning = (event) => {
       event.preventDefault();
       event.returnValue = '';
@@ -106,7 +117,9 @@
       button.disabled = false;
       button.removeAttribute('aria-busy');
       icon.hidden = false;
+      completeIcon.hidden = true;
       spinner.hidden = true;
+      panel.classList.remove('is-complete');
       label.textContent = 'Validate full grade and upload';
       cancel.hidden = false;
       track.classList.remove('is-determinate');
@@ -117,6 +130,37 @@
       message.textContent = errorText;
       message.setAttribute('role', 'alert');
     };
+    const showComplete = (successMessage) => {
+      clearLeaveWarning();
+      isSubmitting = false;
+      button.disabled = true;
+      button.removeAttribute('aria-busy');
+      icon.hidden = true;
+      completeIcon.hidden = false;
+      spinner.hidden = true;
+      label.textContent = 'Upload complete';
+      cancel.hidden = false;
+      panel.classList.add('is-complete');
+      track.classList.remove('is-indeterminate');
+      track.classList.add('is-determinate');
+      track.setAttribute('aria-valuenow', '100');
+      track.setAttribute('aria-valuetext', 'Upload complete');
+      fill.style.width = '100%';
+      message.setAttribute('role', 'status');
+      message.textContent = successMessage;
+      successText.textContent = successMessage;
+      toastStack.hidden = false;
+    };
+    fileInput.addEventListener('change', () => {
+      if (!fileInput.files.length || !panel.classList.contains('is-complete')) return;
+      button.disabled = false;
+      icon.hidden = false;
+      completeIcon.hidden = true;
+      label.textContent = 'Validate full grade and upload';
+      panel.hidden = true;
+      panel.classList.remove('is-complete');
+      toastStack.hidden = true;
+    });
     form.addEventListener('submit', (event) => {
       if (isSubmitting) {
         event.preventDefault();
@@ -147,6 +191,7 @@
       const request = new XMLHttpRequest();
       request.open('POST', form.action);
       request.timeout = 120000;
+      request.setRequestHeader('Accept', 'application/json');
       request.upload.addEventListener('progress', (progressEvent) => {
         if (!progressEvent.lengthComputable || progressEvent.total <= 0) return;
         const percent = Math.min(100, Math.round(progressEvent.loaded / progressEvent.total * 100));
@@ -159,7 +204,7 @@
       });
       request.upload.addEventListener('load', () => {
         label.textContent = 'Validating CSV…';
-        message.textContent = 'Upload complete. Checking every row and saving the curriculum… Please keep this page open.';
+        message.textContent = 'File received. Validating every row and saving the curriculum… Please keep this page open.';
         fill.style.width = '';
         track.classList.remove('is-determinate');
         track.classList.add('is-indeterminate');
@@ -168,6 +213,21 @@
       });
       request.addEventListener('load', () => {
         clearLeaveWarning();
+        if (/application\/json/i.test(request.getResponseHeader('Content-Type') || '')) {
+          let result;
+          try {
+            result = JSON.parse(request.responseText);
+          } catch {
+            restoreForm('The server returned an unreadable upload response. Please try again.');
+            return;
+          }
+          if (!request.status || request.status >= 400 || !result.success) {
+            restoreForm(result.error || 'The curriculum CSV could not be saved. Please check it and try again.');
+            return;
+          }
+          showComplete(result.message || 'Upload complete. The curriculum is awaiting academic approval.');
+          return;
+        }
         const responseUrl = new URL(request.responseURL || form.action, window.location.href);
         const postUrl = new URL(form.action, window.location.href);
         if (responseUrl.origin !== window.location.origin) {
@@ -187,7 +247,7 @@
         restoreForm(request.responseText || 'The upload could not be completed. Please try again.');
       });
       request.addEventListener('error', () => restoreForm('The connection was interrupted before the upload finished. Check your connection and try again.'));
-      request.addEventListener('timeout', () => restoreForm('The upload is taking too long to respond. Please try again.'));
+      request.addEventListener('timeout', () => restoreForm('No completion confirmation arrived. Check the Curriculum Assistant for a pending upload before retrying this file.'));
       request.addEventListener('abort', () => restoreForm('The upload was interrupted. Please try again.'));
       try {
         request.send(new FormData(form));

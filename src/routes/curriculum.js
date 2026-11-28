@@ -674,6 +674,9 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
     const message = err.code === 'LIMIT_FILE_SIZE'
       ? 'The CSV file is larger than the 10 MB limit.'
       : err.message;
+    if (req.headers.accept && req.headers.accept.includes('application/json')) {
+      return res.status(400).json({ success: false, error: message });
+    }
     return res.status(400).render('curriculum/upload-scheme.njk', {
       title: 'Upload Grade Curriculum CSV',
       flash_error: message
@@ -681,6 +684,9 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
   });
 }, async (req, res, next) => {
   const renderError = (status, message) => {
+    if (req.headers.accept && req.headers.accept.includes('application/json')) {
+      return res.status(status).json({ success: false, error: message });
+    }
     return res.status(status).render('curriculum/upload-scheme.njk', {
       title: 'Upload Grade Curriculum CSV',
       flash_error: message,
@@ -776,12 +782,18 @@ router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (re
           source_file: req.file.originalname
         });
       }
-      await notifyRoles(['deputy', 'senior_teacher', 'head_teacher'], 'curriculum',
-        `Grade ${parsed.grade} curriculum CSV ${req.file.originalname} uploaded by ${req.session.user.full_name}: ${parsed.groups.length} learning areas and ${parsed.lessons.length} lessons are awaiting approval.`,
-        req.session.user.id);
-      res.redirect(`/curriculum/upload-scheme?success=${encodeURIComponent(
-        `${parsed.lessons.length} lessons across ${parsed.groups.length} learning areas uploaded for academic approval.`
-      )}`);
+      try {
+        await notifyRoles(['deputy', 'senior_teacher', 'head_teacher'], 'curriculum',
+          `Grade ${parsed.grade} curriculum CSV ${req.file.originalname} uploaded by ${req.session.user.full_name}: ${parsed.groups.length} learning areas and ${parsed.lessons.length} lessons are awaiting approval.`,
+          req.session.user.id);
+      } catch (notificationError) {
+        console.error('Curriculum CSV saved, but reviewer notification could not be sent', notificationError);
+      }
+      const message = `Upload complete: ${parsed.lessons.length} lessons across ${parsed.groups.length} learning areas are saved and awaiting academic approval.`;
+      if (req.headers.accept && req.headers.accept.includes('application/json')) {
+        return res.json({ success: true, message });
+      }
+      return res.redirect(`/curriculum/upload-scheme?success=${encodeURIComponent(message)}`);
     });
   } catch (err) {
     if (!importCommitted) {

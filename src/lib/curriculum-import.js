@@ -59,66 +59,122 @@ async function importCurriculumScheme(client, options) {
     [sourceId, grade, subject, year, title, fileName, fileHash, version, uploadedBy]
   );
   const schemeId = schemeResult.rows[0].id;
-  const strandIds = new Map();
-  const subStrandIds = new Map();
+  const preparedLessons = lessons.map(lesson => ({
+    lesson_id: lesson.lesson_id,
+    term: lesson.term,
+    year: lesson.year,
+    week: lesson.week,
+    lesson_no: lesson.lesson_no,
+    lesson_type: lesson.type,
+    strand: lesson.strand,
+    sub_strand: lesson.sub_strand,
+    outcomes: lesson.outcomes,
+    key_questions: lesson.key_questions,
+    competencies: lesson.competencies,
+    values_text: lesson.values,
+    learning_experiences: lesson.learning_experiences,
+    resources: lesson.resources,
+    assessment: lesson.assessment,
+    source_text: lessonSourceText(lesson)
+  }));
 
-  for (const lesson of lessons) {
-    const sourceText = lessonSourceText(lesson);
-    await client.query(
-      `INSERT INTO curriculum_lessons
+  // Insert the rows in sets. The old per-lesson insert loop made several
+  // sequential database round trips for every CSV row and could exceed the
+  // serverless request window on a full grade file.
+  await client.query(
+    `INSERT INTO curriculum_lessons
        (scheme_id, lesson_id, term, year, week, lesson_no, lesson_type, strand, sub_strand,
         outcomes, key_questions, competencies, values_text, learning_experiences, resources,
         assessment, source_text)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
-      [
-        schemeId, lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
-        lesson.type, lesson.strand, lesson.sub_strand, lesson.outcomes, lesson.key_questions,
-        lesson.competencies, lesson.values, lesson.learning_experiences, lesson.resources,
-        lesson.assessment, lesson.source
-      ]
-    );
+     SELECT $1, lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
+            lesson.lesson_type, lesson.strand, lesson.sub_strand, lesson.outcomes,
+            lesson.key_questions, lesson.competencies, lesson.values_text,
+            lesson.learning_experiences, lesson.resources, lesson.assessment, lesson.source_text
+     FROM jsonb_to_recordset($2::jsonb) AS lesson(
+       lesson_id text, term integer, year integer, week integer, lesson_no integer,
+       lesson_type text, strand text, sub_strand text, outcomes text, key_questions text,
+       competencies text, values_text text, learning_experiences text, resources text,
+       assessment text, source_text text
+     )`,
+    [schemeId, JSON.stringify(preparedLessons)]
+  );
 
-    await client.query(
-      `INSERT INTO curriculum_chunks (source_id, grade, subject, page_no, source_text)
-       VALUES ($1, $2, $3, NULL, $4)`,
-      [sourceId, grade, subject, sourceText]
-    );
+  await client.query(
+    `INSERT INTO curriculum_chunks (source_id, grade, subject, page_no, source_text)
+     SELECT $1, $2, $3, NULL, lesson.source_text
+     FROM jsonb_to_recordset($4::jsonb) AS lesson(source_text text)`,
+    [sourceId, grade, subject, JSON.stringify(preparedLessons)]
+  );
 
-    let parentId = null;
-    if (lesson.type === 'teaching') {
-      const strandKey = lesson.strand.toLowerCase();
-      if (!strandIds.has(strandKey)) {
-        const result = await client.query(
-          `INSERT INTO curriculum_items
-           (grade, subject, item_type, item_text, source_id, source_text, approved_by, approved_at, approval_origin)
-           VALUES ($1,$2,'strand',$3,$4,$5,NULL,NULL,'human') RETURNING id`,
-          [grade, subject, lesson.strand, sourceId, sourceText]
-        );
-        strandIds.set(strandKey, result.rows[0].id);
-      }
-      const subStrandKey = `${strandKey}\u0000${lesson.sub_strand.toLowerCase()}`;
-      if (!subStrandIds.has(subStrandKey)) {
-        const result = await client.query(
-          `INSERT INTO curriculum_items
-           (grade, subject, item_type, item_text, parent_id, source_id, source_text, approved_by, approved_at, approval_origin)
-           VALUES ($1,$2,'sub_strand',$3,$4,$5,$6,NULL,NULL,'human') RETURNING id`,
-          [grade, subject, lesson.sub_strand, strandIds.get(strandKey), sourceId, sourceText]
-        );
-        subStrandIds.set(subStrandKey, result.rows[0].id);
-      }
-      parentId = subStrandIds.get(subStrandKey);
+  const strandRows = new Map();
+  for (const lesson of preparedLessons) {
+    if (lesson.lesson_type !== 'teaching') continue;
+    const key = lesson.strand.toLowerCase();
+    if (!strandRows.has(key)) {
+      strandRows.set(key, { item_text: lesson.strand, source_text: lesson.source_text });
     }
-
-    await client.query(
-      `INSERT INTO curriculum_items
-       (grade, subject, item_type, item_text, parent_id, source_id, source_text, approved_by, approved_at, approval_origin)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,NULL,'human')`,
-      [
-         grade, subject, lesson.type === 'assessment' ? 'suggested_assessment' : 'outcome',
-        lesson.outcomes, parentId, sourceId, sourceText
-      ]
-    );
   }
+  const strandIds = new Map();
+  if (strandRows.size) {
+    const result = await client.query(
+      `INSERT INTO curriculum_items
+         (grade, subject, item_type, item_text, source_id, source_text, approved_by, approved_at, approval_origin)
+       SELECT $2, $3, 'strand', item.item_text, $4, item.source_text, NULL, NULL, 'human'
+       FROM jsonb_to_recordset($1::jsonb) AS item(item_text text, source_text text)
+       RETURNING id, item_text`,
+      [JSON.stringify([...strandRows.values()]), grade, subject, sourceId]
+    );
+    for (const row of result.rows) strandIds.set(row.item_text.toLowerCase(), row.id);
+  }
+
+  const subStrandRows = new Map();
+  for (const lesson of preparedLessons) {
+    if (lesson.lesson_type !== 'teaching') continue;
+    const strandKey = lesson.strand.toLowerCase();
+    const subStrandKey = `${strandKey}\u0000${lesson.sub_strand.toLowerCase()}`;
+    if (!subStrandRows.has(subStrandKey)) {
+      subStrandRows.set(subStrandKey, {
+        item_text: lesson.sub_strand,
+        parent_id: strandIds.get(strandKey),
+        source_text: lesson.source_text
+      });
+    }
+  }
+  const subStrandIds = new Map();
+  if (subStrandRows.size) {
+    const result = await client.query(
+      `INSERT INTO curriculum_items
+         (grade, subject, item_type, item_text, parent_id, source_id, source_text, approved_by, approved_at, approval_origin)
+       SELECT $2, $3, 'sub_strand', item.item_text, item.parent_id, $4, item.source_text, NULL, NULL, 'human'
+       FROM jsonb_to_recordset($1::jsonb) AS item(item_text text, parent_id uuid, source_text text)
+       RETURNING id, item_text, parent_id`,
+      [JSON.stringify([...subStrandRows.values()]), grade, subject, sourceId]
+    );
+    for (const row of result.rows) {
+      subStrandIds.set(`${row.parent_id}\u0000${row.item_text.toLowerCase()}`, row.id);
+    }
+  }
+
+  const outcomeRows = preparedLessons.map(lesson => {
+    let parentId = null;
+    if (lesson.lesson_type === 'teaching') {
+      const strandId = strandIds.get(lesson.strand.toLowerCase());
+      parentId = subStrandIds.get(`${strandId}\u0000${lesson.sub_strand.toLowerCase()}`);
+    }
+    return {
+      item_type: lesson.lesson_type === 'assessment' ? 'suggested_assessment' : 'outcome',
+      item_text: lesson.outcomes,
+      parent_id: parentId,
+      source_text: lesson.source_text
+    };
+  });
+  await client.query(
+    `INSERT INTO curriculum_items
+       (grade, subject, item_type, item_text, parent_id, source_id, source_text, approved_by, approved_at, approval_origin)
+     SELECT $2, $3, item.item_type, item.item_text, item.parent_id, $4, item.source_text, NULL, NULL, 'human'
+     FROM jsonb_to_recordset($1::jsonb) AS item(item_type text, item_text text, parent_id uuid, source_text text)`,
+    [JSON.stringify(outcomeRows), grade, subject, sourceId]
+  );
 
   return { schemeId, sourceId, version, lessonCount: lessons.length, subject, year };
 }
