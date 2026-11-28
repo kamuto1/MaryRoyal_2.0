@@ -66,7 +66,7 @@
     {% if flash_error %}<p class="text-danger" role="alert">{{ flash_error }}</p>{% endif %}
 
     <div class="btn-group mt-2">
-      <button type="submit" class="btn btn-primary upload-progress-button" data-upload-progress-button data-loading-label="Validating and uploading…">
+      <button type="submit" class="btn btn-primary upload-progress-button" data-upload-progress-button>
         <span data-upload-progress-icon>{{ icon('upload', 'b-icon', 15) }}</span>
         <span data-upload-progress-spinner class="upload-progress-spinner" aria-hidden="true" hidden></span>
         <span data-upload-progress-label>Validate full grade and upload</span>
@@ -74,10 +74,10 @@
       <a href="/curriculum/assistant" class="btn btn-secondary" data-upload-cancel>Cancel</a>
     </div>
     <div class="upload-progress-panel" data-upload-progress-panel role="status" aria-live="polite" hidden>
-      <div class="upload-progress-track" role="progressbar" aria-label="Curriculum upload in progress" aria-valuetext="Uploading and processing the CSV">
-        <span></span>
+      <div class="upload-progress-track is-indeterminate" data-upload-progress-track role="progressbar" aria-label="Curriculum upload in progress" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Waiting to upload">
+        <span data-upload-progress-fill></span>
       </div>
-      <p class="upload-progress-message" data-upload-progress-message>Uploading and processing your CSV. The system is checking every row before saving. Please keep this page open; this button will stay disabled until the upload finishes.</p>
+      <p class="upload-progress-message" data-upload-progress-message>Preparing your CSV upload…</p>
     </div>
   </form>
 </section>
@@ -86,25 +86,113 @@
     const form = document.querySelector('[data-upload-progress-form]');
     if (!form) return;
     let isSubmitting = false;
+    const button = form.querySelector('[data-upload-progress-button]');
+    const icon = form.querySelector('[data-upload-progress-icon]');
+    const spinner = form.querySelector('[data-upload-progress-spinner]');
+    const label = form.querySelector('[data-upload-progress-label]');
+    const panel = form.querySelector('[data-upload-progress-panel]');
+    const message = form.querySelector('[data-upload-progress-message]');
+    const track = form.querySelector('[data-upload-progress-track]');
+    const fill = form.querySelector('[data-upload-progress-fill]');
+    const cancel = form.querySelector('[data-upload-cancel]');
+    const leaveWarning = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    const clearLeaveWarning = () => window.removeEventListener('beforeunload', leaveWarning);
+    const restoreForm = (errorText) => {
+      clearLeaveWarning();
+      isSubmitting = false;
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      icon.hidden = false;
+      spinner.hidden = true;
+      label.textContent = 'Validate full grade and upload';
+      cancel.hidden = false;
+      track.classList.remove('is-determinate');
+      track.classList.add('is-indeterminate');
+      track.removeAttribute('aria-valuenow');
+      track.setAttribute('aria-valuetext', 'Upload interrupted');
+      fill.style.width = '';
+      message.textContent = errorText;
+      message.setAttribute('role', 'alert');
+    };
     form.addEventListener('submit', (event) => {
       if (isSubmitting) {
         event.preventDefault();
         return;
       }
       if (!form.reportValidity()) return;
-      const button = form.querySelector('[data-upload-progress-button]');
       if (!button || button.disabled) {
         event.preventDefault();
         return;
       }
+      event.preventDefault();
       isSubmitting = true;
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
-      form.querySelector('[data-upload-progress-icon]').hidden = true;
-      form.querySelector('[data-upload-progress-spinner]').hidden = false;
-      form.querySelector('[data-upload-progress-label]').textContent = button.dataset.loadingLabel;
-      form.querySelector('[data-upload-progress-panel]').hidden = false;
-      form.querySelector('[data-upload-cancel]').hidden = true;
+      icon.hidden = true;
+      spinner.hidden = false;
+      label.textContent = 'Uploading CSV…';
+      panel.hidden = false;
+      cancel.hidden = true;
+      message.setAttribute('role', 'status');
+      message.textContent = 'Uploading your CSV…';
+      track.classList.remove('is-determinate');
+      track.classList.add('is-indeterminate');
+      track.removeAttribute('aria-valuenow');
+      track.setAttribute('aria-valuetext', 'Uploading CSV');
+      window.addEventListener('beforeunload', leaveWarning);
+
+      const request = new XMLHttpRequest();
+      request.open('POST', form.action);
+      request.timeout = 120000;
+      request.upload.addEventListener('progress', (progressEvent) => {
+        if (!progressEvent.lengthComputable || progressEvent.total <= 0) return;
+        const percent = Math.min(100, Math.round(progressEvent.loaded / progressEvent.total * 100));
+        track.classList.remove('is-indeterminate');
+        track.classList.add('is-determinate');
+        track.setAttribute('aria-valuenow', String(percent));
+        track.setAttribute('aria-valuetext', `Uploading CSV: ${percent}%`);
+        fill.style.width = `${percent}%`;
+        message.textContent = `Uploading your CSV… ${percent}%`;
+      });
+      request.upload.addEventListener('load', () => {
+        label.textContent = 'Validating CSV…';
+        message.textContent = 'Upload complete. Checking every row and saving the curriculum… Please keep this page open.';
+        track.classList.remove('is-determinate');
+        track.classList.add('is-indeterminate');
+        track.removeAttribute('aria-valuenow');
+        track.setAttribute('aria-valuetext', 'CSV received; validating and saving');
+      });
+      request.addEventListener('load', () => {
+        clearLeaveWarning();
+        const responseUrl = new URL(request.responseURL || form.action, window.location.href);
+        const postUrl = new URL(form.action, window.location.href);
+        if (responseUrl.origin !== window.location.origin) {
+          restoreForm('The upload returned an unexpected response. Please try again.');
+          return;
+        }
+        if (responseUrl.href !== postUrl.href) {
+          window.location.assign(responseUrl.href);
+          return;
+        }
+        if (/text\/html/i.test(request.getResponseHeader('Content-Type') || '')) {
+          document.open();
+          document.write(request.responseText);
+          document.close();
+          return;
+        }
+        restoreForm(request.responseText || 'The upload could not be completed. Please try again.');
+      });
+      request.addEventListener('error', () => restoreForm('The connection was interrupted before the upload finished. Check your connection and try again.'));
+      request.addEventListener('timeout', () => restoreForm('The upload is taking too long to respond. Please try again.'));
+      request.addEventListener('abort', () => restoreForm('The upload was interrupted. Please try again.'));
+      try {
+        request.send(new FormData(form));
+      } catch {
+        restoreForm('The upload could not be started. Check the selected file and try again.');
+      }
     });
   })();
 </script>

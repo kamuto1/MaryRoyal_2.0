@@ -296,13 +296,11 @@
 .upload-progress-panel { margin-top: .85rem; padding: .75rem .85rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); }
 .upload-progress-track { height: .45rem; overflow: hidden; border-radius: 999px; background: var(--border); }
 .upload-progress-track > span { display: block; width: 35%; height: 100%; border-radius: inherit; background: var(--accent-700); animation: cw-upload-progress .9s linear infinite; }
+.upload-progress-track.is-determinate > span { width: 0; transform: none; animation: none; transition: width .12s linear; }
 .upload-progress-message { margin: .55rem 0 0; color: var(--text-secondary); font-size: .875rem; line-height: 1.45; }
 @keyframes cw-submit-spin { to { transform: rotate(360deg); } }
 @keyframes cw-upload-progress { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
-@media (prefers-reduced-motion: reduce) {
-  .upload-progress-spinner { animation: none; }
-  .upload-progress-track > span { animation: cw-upload-progress-pulse 1s ease-in-out infinite alternate; }
-}
+@media (prefers-reduced-motion: reduce) { .upload-progress-spinner { animation: none; } }
 @keyframes cw-upload-progress-pulse { from { opacity: .35; } to { opacity: 1; } }
 
 /* Keep lesson section labels and their content on one readable mobile type scale. */
