@@ -178,6 +178,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       totp_verified: false,
       must_change_password: Boolean(profile.must_change_password)
     };
+    req.session.loginSuccessMessage = 'You have signed in successfully.';
 
     // 7. If role requires 2FA
     if (TWO_FA_ROLES.includes(profile.role)) {

@@ -44,7 +44,11 @@
             <button type="button" class="password-toggle" data-password-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
           </div>
         </div>
-        <button type="submit" name="login_intent" value="manual" class="btn btn-primary btn-lg btn-block">Sign in securely</button>
+        <button type="submit" name="login_intent" value="manual" class="btn btn-primary btn-lg btn-block auth-login-submit" data-login-submit>
+          <span class="auth-submit-spinner" data-login-spinner aria-hidden="true" hidden></span>
+          <span data-login-submit-label>Sign in securely</span>
+        </button>
+        <p class="auth-login-progress" data-login-progress role="status" aria-live="polite" hidden></p>
       </form>
       <div class="auth-foot">Need help signing in? Contact the school office.</div>
     </div>

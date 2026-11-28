@@ -280,6 +280,10 @@ env.addFilter('min', (arr) => {
 // Global template variables
 app.use(async (req, res, next) => {
   res.locals.user = req.session?.user || null;
+  if (req.session?.user?.totp_verified && req.session.loginSuccessMessage) {
+    res.locals.login_success_notice = req.session.loginSuccessMessage;
+    delete req.session.loginSuccessMessage;
+  }
   res.locals.currentPath = req.path;
   res.locals.schoolName = 'Mary Royal School';
   res.locals.schoolMotto = 'Nurturing Excellence Through CBE';

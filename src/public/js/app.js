@@ -12,6 +12,22 @@
     if (form.matches('form[data-confirm]') && !window.confirm(form.getAttribute('data-confirm'))) {
       event.preventDefault();
     }
+    if (!form.matches('form[action="/login"]')) return;
+    var button = form.querySelector('[data-login-submit]');
+    if (!button || button.disabled) return;
+    var spinner = button.querySelector('[data-login-spinner]');
+    var label = button.querySelector('[data-login-submit-label]');
+    var progress = form.querySelector('[data-login-progress]');
+    form.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.setAttribute('aria-label', 'Signing in securely');
+    if (spinner) spinner.hidden = false;
+    if (label) label.textContent = 'Signing in securely…';
+    if (progress) {
+      progress.hidden = false;
+      progress.textContent = 'Checking your account…';
+    }
   });
 
   /* Show/hide password on the login form (CSP-safe delegated listener). */

@@ -63,12 +63,12 @@
 
   <main class="main-content" id="main">
     <div class="content-area">
-      {% if flash_success or flash_error %}
+      {% if flash_success or flash_error or login_success_notice %}
       <div class="toast-stack" aria-live="polite">
-        {% if flash_success %}
+        {% if flash_success or login_success_notice %}
         <div class="toast toast-success" role="status" id="flash-banner">
           {{ icon('success', 'b-icon', 18) }}
-          <div class="toast-body"><strong>Success</strong><span>{{ flash_success }}</span></div>
+          <div class="toast-body"><strong>Success</strong><span>{{ flash_success or login_success_notice }}</span></div>
         </div>
         {% elif flash_error %}
         <div class="toast toast-error" role="alert" id="flash-banner-err">
