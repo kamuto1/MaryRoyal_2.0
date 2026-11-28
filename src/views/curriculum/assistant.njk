@@ -50,10 +50,12 @@
     {% endif %}
   </section>
   {% else %}
+  {% set selectedGradeLabel = 'PG / PP1 / PP2 (EYE)' if selectedScheme.grade == 0 else 'Grade ' + selectedScheme.grade %}
   <section class="cw-assistant-heading" aria-labelledby="scheme-title">
     <div>
       <span class="cw-kicker">Curriculum assistant</span>
       <h2 id="scheme-title">{{ selectedScheme.subject }}</h2>
+      {% if selectedScheme.grade == 0 %}<p class="cw-intro">This shared Early Years curriculum group covers Playgroup (PG), PP1 and PP2.</p>{% endif %}
       <p>{{ selectedScheme.year }} curriculum · {{ schemeStats.lessons }} lesson entries across {{ termCount }} terms</p>
       {% if canEditLesson or (canUploadCsv and sourceCsvAvailable) %}
       <div class="cw-actions">
@@ -72,7 +74,7 @@
   {% if canManageApproval and selectedScheme.status == 'active' %}
   <section class="cw-approval" aria-label="Subject curriculum approval">
     <div>
-      <h2>Grade {{ selectedScheme.grade }} · {{ selectedScheme.subject }}</h2>
+      <h2>{{ selectedGradeLabel }} · {{ selectedScheme.subject }}</h2>
       {% if subjectApproval %}
       <p>Teaching staff can use this curriculum.</p>
       {% else %}
@@ -95,10 +97,10 @@
 
   <form id="assistant-picker" method="GET" action="/curriculum/assistant" class="cw-picker-bar" aria-label="Choose a curriculum lesson">
     <div class="cw-picker-field">
-      <label for="assistant-grade">Grade</label>
+      <label for="assistant-grade">Class / grade</label>
       <select id="assistant-grade" name="grade">
         {% for grade in grades %}
-            <option value="{{ grade }}" {% if grade == selectedGrade %}selected{% endif %}>Grade {{ grade }}</option>
+            <option value="{{ grade }}" {% if grade == selectedGrade %}selected{% endif %}>{{ 'PG / PP1 / PP2 (EYE)' if grade == '0' else 'Grade ' + grade }}</option>
         {% endfor %}
       </select>
     </div>
