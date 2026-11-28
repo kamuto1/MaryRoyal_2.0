@@ -251,9 +251,14 @@
     });
   })();
   (function () {
+    var form = document.getElementById('assistant-picker');
     var grade = document.getElementById('assistant-grade');
     var subject = document.getElementById('assistant-subject');
-    if (!grade || !subject) return;
+    if (!form || !grade || !subject) return;
+    function loadSelection() {
+      if (form.requestSubmit) form.requestSubmit();
+      else form.submit();
+    }
     function syncSubjects() {
       var firstAvailable = null;
       Array.prototype.forEach.call(subject.options, function (option) {
@@ -266,9 +271,9 @@
     }
     grade.addEventListener('change', function () {
       syncSubjects();
-      if (form && form.requestSubmit) form.requestSubmit();
-      else if (form) form.submit();
+      loadSelection();
     });
+    subject.addEventListener('change', loadSelection);
     syncSubjects();
   })();
   // After "mark lesson complete", return the viewport to the lesson card.
