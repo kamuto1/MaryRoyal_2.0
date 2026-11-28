@@ -60,7 +60,7 @@
           showProgress(result.message || 'Sign in successful. Opening your account…', 'success');
           if (label) label.textContent = destination.pathname.indexOf('/verify-2fa') === 0 || destination.pathname.indexOf('/setup-2fa') === 0
             ? 'Continue to verification…' : 'Opening your account…';
-          window.setTimeout(function () { window.location.assign(destination.href); }, 1400);
+          window.setTimeout(function () { window.location.assign(destination.href); }, 3000);
         });
       }
       return response.text().then(function (html) {
