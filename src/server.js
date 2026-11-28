@@ -52,17 +52,18 @@ app.get('/healthz', async (_req, res) => {
 });
 
 // Immutable static caching is only safe when the URL changes with the file.
-// Bump the asset version from the CSS/JS modification times on each start.
+// Hash source assets so deployments with fixed filesystem timestamps still bust browser caches.
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const PDFJS_VERSION = require('pdfjs-dist/package.json').version;
 app.locals.pdfjsStaticPath = `/static/pdfjs/${PDFJS_VERSION}`;
-app.locals.assetVersion = ['css/style.css', 'css/curriculum-workspace.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/scheme-pdf-preview.js']
-  .map((file) => {
-    try { return fs.statSync(path.join(PUBLIC_DIR, file)).mtimeMs; }
-    catch { return 0; }
-  })
-  .map(String)
-  .join('-');
+const assetVersionHash = crypto.createHash('sha256');
+for (const file of ['css/style.css', 'css/curriculum-workspace.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/scheme-pdf-preview.js']) {
+  assetVersionHash.update(file).update('\0');
+  try { assetVersionHash.update(fs.readFileSync(path.join(PUBLIC_DIR, file))); }
+  catch { assetVersionHash.update('missing'); }
+  assetVersionHash.update('\0');
+}
+app.locals.assetVersion = assetVersionHash.digest('hex').slice(0, 16);
 
 // Security
 const supabaseConnectOrigin = (() => {
