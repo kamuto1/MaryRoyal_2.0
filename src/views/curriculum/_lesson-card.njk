@@ -112,21 +112,41 @@
   {% if canEditLesson %}
   <form class="cw-lesson-editor" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/edit" method="POST" data-lesson-editor hidden>
     <div class="cw-editor-heading">
-      <div><h4>Edit this lesson</h4><p>Use one point per line. Add, remove or rewrite lines, then save. The grade CSV download will reflect your changes.</p></div>
+      <div><h4>Edit this lesson</h4><p>Change the main lesson details below. Add one point per line. More fields are optional.</p></div>
     </div>
-    <div class="cw-editor-grid">
-      <label>Strand<input name="strand" maxlength="500" value="{{ lesson.strand }}" required></label>
-      <label>Sub-strand / lesson title<input name="sub_strand" maxlength="500" value="{{ lesson.sub_strand }}" required></label>
-      <label>Learning outcomes<textarea name="outcomes" rows="4" maxlength="12000" required>{{ lesson.outcomes }}</textarea></label>
-      <label>Key inquiry questions<textarea name="key_questions" rows="3" maxlength="6000">{{ lesson.key_questions }}</textarea></label>
-      <label>Learning experiences<textarea name="learning_experiences" rows="4" maxlength="12000" required>{{ lesson.learning_experiences }}</textarea></label>
-      <label>Core competencies<textarea name="competencies" rows="3" maxlength="6000">{{ lesson.competencies }}</textarea></label>
-      <label>Values<textarea name="values_text" rows="3" maxlength="4000">{{ lesson.values_text }}</textarea></label>
-      <label>Learning resources<textarea name="resources" rows="3" maxlength="4000">{{ lesson.resources }}</textarea></label>
-      <label>Assessment<textarea name="assessment" rows="3" maxlength="8000" required>{{ lesson.assessment }}</textarea></label>
-    </div>
+    <section class="cw-editor-section" aria-labelledby="lesson-editor-basics-title">
+      <h5 id="lesson-editor-basics-title">Lesson basics</h5>
+      <div class="cw-editor-basics">
+        <label>Lesson title<input name="sub_strand" maxlength="500" value="{{ lesson.sub_strand }}" required></label>
+        <label>Strand<input name="strand" maxlength="500" value="{{ lesson.strand }}" required></label>
+      </div>
+    </section>
+    <section class="cw-editor-section" aria-labelledby="lesson-editor-content-title">
+      <h5 id="lesson-editor-content-title">Lesson content</h5>
+      <div class="cw-editor-primary">
+        <label>Learning outcomes <span class="cw-editor-hint">What should learners know or be able to do?</span>
+          <textarea name="outcomes" rows="3" maxlength="12000" required>{{ lesson.outcomes }}</textarea>
+        </label>
+        <label>Learning activities <span class="cw-editor-hint">What will learners do? Put each activity on a new line.</span>
+          <textarea name="learning_experiences" rows="4" maxlength="12000" required>{{ lesson.learning_experiences }}</textarea>
+        </label>
+        <label>Assessment <span class="cw-editor-hint">How will you check learning?</span>
+          <textarea name="assessment" rows="3" maxlength="8000" required>{{ lesson.assessment }}</textarea>
+        </label>
+      </div>
+    </section>
+    <details class="cw-editor-more">
+      <summary>More lesson details <span>(optional)</span></summary>
+      <div class="cw-editor-more-grid">
+        <label>Key inquiry questions<textarea name="key_questions" rows="3" maxlength="6000">{{ lesson.key_questions }}</textarea></label>
+        <label>Core competencies<textarea name="competencies" rows="3" maxlength="6000">{{ lesson.competencies }}</textarea></label>
+        <label>Values<textarea name="values_text" rows="2" maxlength="4000">{{ lesson.values_text }}</textarea></label>
+        <label>Learning resources<textarea name="resources" rows="2" maxlength="4000">{{ lesson.resources }}</textarea></label>
+      </div>
+    </details>
+    <p class="cw-editor-save-note">Saved changes also appear in the grade CSV download.</p>
     <div class="cw-editor-actions">
-      <button class="btn btn-primary" type="submit" data-editor-save><span data-editor-save-label>Save lesson changes</span><span class="upload-progress-spinner" data-editor-spinner aria-hidden="true" hidden></span></button>
+      <button class="btn btn-primary" type="submit" data-editor-save><span data-editor-save-label>Save changes</span><span class="upload-progress-spinner" data-editor-spinner aria-hidden="true" hidden></span></button>
       <button class="btn btn-outline" type="button" data-editor-cancel>Cancel</button>
     </div>
   </form>

@@ -468,6 +468,7 @@
       var cancel = editor.querySelector('[data-editor-cancel]');
       cancel.addEventListener('click', function () {
         editor.reset();
+        editor.querySelectorAll('details').forEach(function (details) { details.open = false; });
         editor.hidden = true;
         card.classList.remove('is-editing');
         toggle.setAttribute('aria-expanded', 'false');

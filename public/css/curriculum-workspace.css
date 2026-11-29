@@ -345,3 +345,30 @@
 .cw-delivery-notes { margin-top: .6rem; }
 .cw-delivery-form > .btn { justify-self: start; }
 @media (max-width: 600px) { .cw-delivery-main, .cw-delivery-notes { grid-template-columns: 1fr; } }
+
+/* Clear, focused lesson editor with optional curriculum fields tucked away. */
+.cw-lesson-editor { display: grid; gap: 1rem; padding: 1rem; border-top: 1px solid var(--separator); background: var(--bg-secondary); }
+.cw-lesson-editor[hidden] { display: none !important; }
+.cw-editor-heading h4 { margin: 0; color: var(--text-primary); font-size: 1rem; }
+.cw-editor-heading p { margin: .2rem 0 0; color: var(--text-secondary); font-size: .84rem; }
+.cw-editor-section { display: grid; gap: .65rem; }
+.cw-editor-section h5 { margin: 0; color: var(--text-primary); font-size: .88rem; }
+.cw-editor-basics, .cw-editor-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.cw-editor-primary { display: grid; gap: .75rem; }
+.cw-lesson-editor label { display: grid; align-content: start; gap: .3rem; min-width: 0; color: var(--text-secondary); font-size: .84rem; font-weight: 650; }
+.cw-editor-hint { color: var(--text-tertiary); font-size: .76rem; font-weight: 400; }
+.cw-lesson-editor input, .cw-lesson-editor textarea { width: 100%; min-width: 0; padding: .65rem .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: 1rem; font-weight: 400; }
+.cw-lesson-editor textarea { min-height: 6rem; resize: vertical; line-height: 1.5; }
+.cw-lesson-editor input:focus-visible, .cw-lesson-editor textarea:focus-visible { outline: 2px solid var(--accent-600); outline-offset: 2px; }
+.cw-editor-more { padding-top: .75rem; border-top: 1px solid var(--separator); }
+.cw-editor-more > summary { width: fit-content; color: var(--accent-700); font-size: .84rem; font-weight: 650; cursor: pointer; }
+.cw-editor-more > summary span { color: var(--text-tertiary); font-weight: 400; }
+.cw-editor-more-grid { margin-top: .75rem; }
+.cw-editor-save-note { margin: 0; color: var(--text-tertiary); font-size: .76rem; }
+.cw-editor-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cw-editor-actions button:disabled { cursor: wait; opacity: .8; }
+.cw-lesson-editor .upload-progress-spinner[hidden] { display: none !important; }
+@media (max-width: 600px) {
+  .cw-editor-basics, .cw-editor-more-grid { grid-template-columns: 1fr; }
+  .cw-lesson-editor { padding: .8rem; }
+}
