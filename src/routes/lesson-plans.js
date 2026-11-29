@@ -755,8 +755,37 @@ async function recordsOfWorkData(req) {
     ? req.query.subject_id : (subjects[0] ? subjects[0].id : null);
   const targetSubject = subjects.find(subject => subject.id === selectedSubjectId) || null;
   const requestedYear = Number.parseInt(req.query.year, 10);
-  const year = Number.isInteger(requestedYear) && requestedYear >= 2020 && requestedYear <= 2100
-    ? requestedYear : getCurrentSchoolYear();
+  const hasRequestedYear = Number.isInteger(requestedYear) && requestedYear >= 2020 && requestedYear <= 2100;
+  let defaultYear = getCurrentSchoolYear();
+  if (!hasRequestedYear && targetClass && targetSubject) {
+    const recentDeliveryYears = await queryAll(
+      `SELECT scheme.year, scheme.subject, MAX(completion.updated_at) AS last_delivery
+       FROM curriculum_lesson_completions completion
+       JOIN curriculum_schemes scheme ON scheme.id = completion.scheme_id
+       JOIN class_subjects assignment
+         ON assignment.class_id = $1 AND assignment.teacher_id = completion.user_id
+        AND assignment.subject_id = $2
+       WHERE scheme.grade = $3 AND scheme.status IN ('active', 'archived')
+         AND ($4::uuid IS NULL OR completion.user_id = $4)
+       GROUP BY scheme.year, scheme.subject
+       ORDER BY last_delivery DESC, scheme.year DESC`,
+      [selectedClassId, selectedSubjectId, targetClass.grade, isTeachingStaff ? req.session.user.id : null]
+    );
+    const recentMatchingDelivery = recentDeliveryYears.find(row => sameSubject(row.subject, targetSubject.name));
+    if (recentMatchingDelivery) {
+      defaultYear = Number(recentMatchingDelivery.year);
+    } else {
+      const availableSchemeYears = await queryAll(
+        `SELECT DISTINCT year, subject FROM curriculum_schemes
+         WHERE grade = $1 AND status = 'active'
+         ORDER BY year DESC`,
+        [targetClass.grade]
+      );
+      const latestMatchingScheme = availableSchemeYears.find(row => sameSubject(row.subject, targetSubject.name));
+      if (latestMatchingScheme) defaultYear = Number(latestMatchingScheme.year);
+    }
+  }
+  const year = hasRequestedYear ? requestedYear : defaultYear;
   const requestedTerm = Number.parseInt(req.query.term, 10);
   const term = [1, 2, 3].includes(requestedTerm) ? requestedTerm : null;
   const yearRows = await queryAll(
