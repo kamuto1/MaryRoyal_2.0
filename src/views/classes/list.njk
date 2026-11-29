@@ -30,7 +30,10 @@
       </p>
       <div class="flex gap-4" style="font-size: 14px; margin-bottom: 16px;">
         <div style="display: flex; align-items: center; gap: 4px;">{{ icon('learners', 'b-icon', 15) }} <strong>{{ c.learner_count }}</strong> Learners</div>
-        <div style="display: flex; align-items: center; gap: 4px;">{{ icon('book', 'b-icon', 15) }} <strong>{{ c.subject_count }}</strong> Subjects</div>
+        <div class="class-subject-summary">
+          <span style="display: flex; align-items: center; gap: 4px;">{{ icon('book', 'b-icon', 15) }} <strong>{{ c.subject_count }}</strong> assigned subjects</span>
+          <small>CBC guide: up to {{ c.curriculum_area_limit }} learning areas</small>
+        </div>
       </div>
     </div>
     <div class="class-card-actions" style="border-top: 1px solid var(--border-color); padding-top: 12px;">

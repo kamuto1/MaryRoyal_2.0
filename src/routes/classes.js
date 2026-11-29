@@ -17,7 +17,14 @@ router.get('/', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, n
       `SELECT c.id, c.name, c.grade, c.stream, c.section, c.created_at,
               ct.id AS class_teacher_id, ct.full_name AS class_teacher_name,
               COUNT(DISTINCT l.id) AS learner_count,
-              COUNT(DISTINCT cs.id) AS subject_count
+              COUNT(DISTINCT cs.id) AS subject_count,
+              CASE
+                WHEN c.grade = 0 THEN 5
+                WHEN c.grade BETWEEN 1 AND 3 THEN 7
+                WHEN c.grade BETWEEN 4 AND 6 THEN 8
+                WHEN c.grade BETWEEN 7 AND 9 THEN 9
+                ELSE 7
+              END AS curriculum_area_limit
        FROM classes c
        LEFT JOIN profiles ct ON c.class_teacher_id = ct.id
        LEFT JOIN learners l ON l.class_id = c.id AND l.status = 'active'

@@ -839,6 +839,8 @@ th.sortable a { color: inherit; display: inline-flex; align-items: center; gap: 
 .timetable-header > div { min-width: 0; }
 .class-card-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .class-card-actions .btn { width: 100%; min-width: 0; padding: 0 6px; font-size: .72rem; gap: 3px; }
+.class-subject-summary { display: grid; align-content: start; gap: 3px; }
+.class-subject-summary small { padding-inline-start: 20px; color: var(--text-muted); font-size: .7rem; line-height: 1.35; }
 @media (max-width: 420px) {
   .class-card-actions { grid-template-columns: 1fr; }
   .class-card-actions .btn { min-height: 34px; }
