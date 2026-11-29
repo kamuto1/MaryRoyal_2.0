@@ -432,17 +432,17 @@ body.auth .content-area { padding: 20px; max-width: none; }
 
 .btn-primary { background: var(--accent-600); border-color: var(--accent-600); color: #FFFFFF; box-shadow: var(--shadow-xs); }
 .btn-primary:hover { background: var(--accent-700); border-color: var(--accent-700); color: #FFFFFF; }
-.btn-secondary { background: var(--bg-primary); border-color: var(--border-strong); color: var(--text-secondary); }
-.btn-secondary:hover { background: var(--bg-secondary); color: var(--text-primary); }
-.btn-outline { background: transparent; border-color: var(--border-strong); color: var(--text-secondary); }
-.btn-outline:hover { background: var(--bg-secondary); color: var(--text-primary); }
+.btn-secondary { background: var(--accent-50); border-color: var(--accent-100); color: var(--accent-800); }
+.btn-secondary:hover { background: var(--accent-100); border-color: var(--accent-200); color: var(--accent-900); }
+.btn-outline { background: var(--bg-primary); border-color: var(--border-strong); color: var(--text-secondary); }
+.btn-outline:hover { background: var(--bg-secondary); border-color: var(--accent-300); color: var(--accent-800); }
 .btn-ghost { background: transparent; color: var(--accent-600); }
 .btn-ghost:hover { background: var(--accent-50); }
 .btn-danger { background: var(--red-600); border-color: var(--red-600); color: #FFFFFF; }
 .btn-danger:hover { background: var(--red-700); border-color: var(--red-700); }
 .btn-success { background: var(--green-600); border-color: var(--green-600); color: #FFFFFF; }
 .btn-success:hover { background: var(--green-700); }
-.btn-sm { min-height: 30px; padding: 0 9px; font-size: .75rem; gap: 4px; }
+.btn-sm { min-height: 34px; padding: 0 10px; font-size: .75rem; gap: 4px; }
 .btn-lg { min-height: 46px; padding: 0 18px; font-size: .9rem; }
 .btn-block { display: flex; width: 100%; }
 .btn-group { display: inline-flex; gap: 6px; flex-wrap: wrap; }
@@ -456,7 +456,7 @@ body.auth .content-area { padding: 20px; max-width: none; }
 }
 .form-label .req { color: var(--red-600); margin-left: 2px; }
 .form-control {
-  display: block; width: 100%; min-height: 40px; padding: 8px 11px;
+  display: block; width: 100%; min-height: 42px; padding: 8px 11px;
   font-family: inherit; font-size: .875rem; color: var(--text-primary);
   background: var(--bg-primary); border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm); outline: none;
@@ -875,9 +875,9 @@ th.sortable a { color: inherit; display: inline-flex; align-items: center; gap: 
 }
 @media (max-width: 720px) {
   .table-responsive th, .table-responsive td { padding: 8px 9px; font-size: .76rem; }
-  .table-responsive .btn-sm { min-height: 28px; padding: 0 7px; font-size: .7rem; gap: 3px; }
+  .table-responsive .btn-sm { min-height: 40px; padding: 0 9px; font-size: .72rem; gap: 4px; }
   .table-responsive .btn-sm .b-icon { width: 12px; height: 12px; }
-  .table-actions { flex-wrap: nowrap; }
+  .table-actions { flex-wrap: wrap; justify-content: flex-start; }
   .card { padding: 14px; }
   .header-action h1, .page-header h1 { font-size: 1.35rem; }
   .wide-label { display: none; }
@@ -886,6 +886,22 @@ th.sortable a { color: inherit; display: inline-flex; align-items: center; gap: 
   .learners-table th:nth-child(5), .learners-table td:nth-child(5) { display: none; }
   .hide-mobile-col { display: none; }
   .auto-comment { display: block; max-width: 22ch; margin-top: 3px; line-height: 1.35; }
+}
+
+/* Shared application polish across staff and family workspaces. */
+@media (max-width: 640px) {
+  body:not(.auth) .content-area { padding: 16px 12px 96px; }
+  body:not(.auth) .page-header,
+  body:not(.auth) .header-action { align-items: stretch; flex-direction: column; gap: 12px; }
+  body:not(.auth) .page-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:not(.auth) .page-actions .btn { min-height: 42px; white-space: normal; text-align: center; }
+  body:not(.auth) .form-control { min-height: 44px; font-size: 16px; }
+  body:not(.auth) .filter-actions { flex-wrap: wrap; }
+  body:not(.auth) .filter-actions .btn { min-height: 42px; }
+  body:not(.auth) .stack-cards td .btn { min-height: 40px; }
+}
+@media (max-width: 360px) {
+  body:not(.auth) .page-actions { grid-template-columns: 1fr; }
 }
 
 /* --------------------------------------------------------------- print */

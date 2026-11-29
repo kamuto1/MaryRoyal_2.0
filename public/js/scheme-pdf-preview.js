@@ -26,9 +26,13 @@ if (preview && status) {
     const text = document.createElement('p');
     text.textContent = message;
     const link = document.createElement('a');
-    link.href = preview.dataset.downloadUrl;
-    link.textContent = 'Download the PDF';
-    box.append(text, link);
+    box.append(text);
+    if (preview.dataset.downloadUrl) {
+      const link = document.createElement('a');
+      link.href = preview.dataset.downloadUrl;
+      link.textContent = 'Download the PDF';
+      box.append(link);
+    }
     preview.replaceChildren(box);
     setStatus('PDF preview unavailable.');
   };
@@ -50,13 +54,12 @@ if (preview && status) {
 
       const loadingTask = pdfjs.getDocument({ url, rangeChunkSize: 262144, disableAutoFetch: true });
       const pdf = await loadingTask.promise;
-      if (pdf.numPages < 2) {
-        showError('This PDF has no pages after its cover page.');
+      const firstVisiblePage = Math.max(1, Number(preview.dataset.firstPage) || 2);
+      if (pdf.numPages < firstVisiblePage) {
+        showError('This PDF has no pages to display.');
         return;
       }
 
-      const firstVisiblePage = 2;
-      const pageCount = pdf.numPages - 1;
       const pages = [];
       for (let pageNumber = firstVisiblePage; pageNumber <= pdf.numPages; pageNumber += 1) {
         const section = document.createElement('section');
@@ -73,7 +76,8 @@ if (preview && status) {
         pages.push({ section, placeholder, pageNumber, task: null, rendered: false, nearby: false, renderVersion: 0, baseWidth: 0 });
       }
 
-      setStatus(`Cover hidden · ${pageCount} pages · scroll to load pages`);
+      const visiblePageCount = pdf.numPages - firstVisiblePage + 1;
+      setStatus(`${visiblePageCount} pages · scroll to load pages`);
       syncZoomControls();
       const getFitWidth = (section) => {
         const container = section.parentElement;

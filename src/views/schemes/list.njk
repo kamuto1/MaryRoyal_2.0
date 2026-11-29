@@ -71,7 +71,7 @@
   {% if schemeDocuments.length %}
   <div class="scheme-document-grid">
     {% for document in schemeDocuments %}
-    <article class="scheme-document-card">
+    <article class="scheme-document-card scheme-document-card--{{ document.status }}">
       <div class="scheme-document-card-meta">
         <span class="scheme-document-grade">{{ 'PP1 / PP2' if document.grade == 0 else 'Grade ' + document.grade }}</span>
         <span>Term {{ document.term }} · {{ document.year }}</span>

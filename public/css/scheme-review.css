@@ -52,6 +52,11 @@
 .scheme-document-filter-actions { display: flex; gap: .4rem; }
 .scheme-document-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .65rem; }
 .scheme-document-card { min-width: 0; padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); }
+.scheme-document-card { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; border-inline-start: 3px solid var(--accent-300); transition: border-color .15s ease, background .15s ease; }
+.scheme-document-card--approved { border-inline-start-color: var(--green-600); }
+.scheme-document-card--pending { border-inline-start-color: var(--amber-600); }
+.scheme-document-card--returned { border-inline-start-color: var(--red-600); }
+.scheme-document-card .btn { margin-top: auto; }
 .scheme-document-card-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .6rem; color: var(--text-tertiary); font-size: .72rem; }
 .scheme-document-grade { color: var(--accent-700); font-weight: 700; }
 .scheme-document-card h3 { margin: .5rem 0 .2rem; color: var(--text-primary); font-size: .92rem; }
@@ -87,6 +92,20 @@
 .scheme-pdf-loading.is-loading::before { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; border: 2px solid var(--accent-300); border-inline-end-color: var(--accent-700); border-radius: 50%; content: ""; animation: scheme-pdf-spin .7s linear infinite; }
 .scheme-pdf-page canvas { image-rendering: auto; }
 .scheme-pdf-error { margin: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary); color: var(--text-primary); }
+.curriculum-design-review { max-width: 1240px; }
+.curriculum-design-review .cw-page-head { align-items: center; }
+.curriculum-design-review .cw-pdf-toolbar { justify-content: flex-end; }
+.curriculum-design-summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 0 0 .85rem; padding: .8rem 1rem; }
+.curriculum-design-summary > div { display: grid; gap: .2rem; min-width: 0; }
+.curriculum-design-summary strong { color: var(--accent-800); font-size: .95rem; }
+.curriculum-design-summary span:not(.badge) { color: var(--text-secondary); font-size: .78rem; }
+.curriculum-design-review .scheme-pdf-viewer { min-height: 55vh; }
+.curriculum-design-review .scheme-pdf-page { max-width: 1000px; }
+.scheme-document-library, .scheme-document-card, .scheme-pdf-viewer,
+.scheme-week-card, .scheme-review-intro { box-shadow: var(--shadow-sm); }
+.scheme-document-header { padding-bottom: .8rem; border-bottom: 1px solid var(--separator); }
+.scheme-document-card h3 { line-height: 1.35; }
+.scheme-document-card p { line-height: 1.45; }
 @media (max-width: 820px) {
   .scheme-header { align-items: flex-start; flex-direction: column; }
   .scheme-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -103,6 +122,11 @@
   .scheme-document-filters, .scheme-upload-grid { grid-template-columns: 1fr; }
   .scheme-pdf-pages { gap: .75rem; padding: .75rem; }
   .scheme-pdf-controls { top: 2.65rem; }
+  .curriculum-design-review .cw-page-head { gap: .75rem; }
+  .curriculum-design-review .cw-pdf-toolbar { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .curriculum-design-review .cw-pdf-toolbar .btn { width: 100%; min-height: 42px; white-space: normal; }
+  .curriculum-design-summary { align-items: flex-start; flex-direction: column; }
+  .curriculum-design-review .scheme-pdf-viewer { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .scheme-pdf-count[data-loading="true"]::before, .scheme-pdf-loading.is-loading::before { animation: none; } }
 @media print {

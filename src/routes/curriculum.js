@@ -207,6 +207,10 @@ function storedPdfPath(source) {
   return fullPdfPath(source);
 }
 
+function isPdfOnlyDesign(source) {
+  return ['school_design', 'official_kicd'].includes(String(source?.source_type || ''));
+}
+
 function curriculumText(value) {
   return String(value || '').replace(/\r/g, '').trim();
 }
@@ -586,11 +590,10 @@ router.post('/upload/complete', requireAuth, requireRole(...UPLOAD_ROLES), async
       `INSERT INTO curriculum_sources
        (grade, subject, pdf_path, uploaded_by, status, file_hash, term, year,
         processing_status, processing_progress, source_type, uploaded_by_role)
-       VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, 'pending', 0, $8, $9)
+       VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, 'completed', 100, 'school_design', $8)
        RETURNING id`,
       [metadata.grade, metadata.subject, filePath, req.session.user.id, metadata.fileHash, storedTerm,
-        metadata.year, req.session.user.role === 'developer' ? 'official_kicd' : 'school_design',
-        req.session.user.role]
+        metadata.year, req.session.user.role]
     );
     savedInDatabase = true;
 
@@ -611,7 +614,7 @@ router.post('/upload/complete', requireAuth, requireRole(...UPLOAD_ROLES), async
     } catch (notificationError) {
       console.error('Curriculum upload notification failed', result.id, notificationError);
     }
-    return res.json({ success: true, redirect: `/curriculum/${result.id}/progress` });
+    return res.json({ success: true, redirect: `/curriculum/${result.id}/review` });
   } catch (err) {
     if (!savedInDatabase) await fileStorage.remove(fileStorage.keyFromUploadPath(filePath)).catch(() => {});
     const reference = 'MRS-CUR-' + Date.now().toString(36).toUpperCase();
@@ -927,8 +930,11 @@ router.get('/progress', requireAuth, requireRole(...PROGRESS_ROLES), async (req,
 router.get('/:sourceId/document', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
   try {
     const source = await queryOne(
-      `SELECT id, grade, subject, term, year, pdf_path, source_type, status, uploaded_by
-       FROM curriculum_sources WHERE id = $1`,
+      `SELECT cs.id, cs.grade, cs.subject, cs.term, cs.year, cs.pdf_path, cs.source_type,
+              cs.status, cs.uploaded_by, cs.created_at, uploader.full_name AS uploader_name
+       FROM curriculum_sources cs
+       LEFT JOIN profiles uploader ON uploader.id = cs.uploaded_by
+       WHERE cs.id = $1`,
       [req.params.sourceId]
     );
     if (!source || source.source_type === 'school_scheme'
@@ -941,8 +947,33 @@ router.get('/:sourceId/document', requireAuth, requireRole(...PROGRESS_ROLES), a
     }
     res.render('curriculum/document.njk', {
       title: `${source.subject} — ${gradeLabel(source.grade)}`,
-      source
+      source,
+      canApproveSource: VERIFY_ROLES.includes(req.session.user.role)
+        && source.uploaded_by !== req.session.user.id && source.status === 'pending',
+      canDownloadPdf: !['teacher', 'senior_teacher'].includes(req.session.user.role),
+      flash_success: req.query.success,
+      flash_error: req.query.error
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:sourceId/preview-url', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
+  try {
+    const source = await queryOne(
+      `SELECT id, grade, pdf_path, source_type, status, uploaded_by
+       FROM curriculum_sources WHERE id = $1`,
+      [req.params.sourceId]
+    );
+    if (!source || source.source_type === 'school_scheme' || !canViewSource(req, source)) {
+      return res.sendStatus(404);
+    }
+    const fileKey = storedPdfPath(source);
+    if (!fileKey) return res.sendStatus(404);
+    const url = await fileStorage.createSignedDownloadUrl(fileKey, 3600);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({ url });
   } catch (err) {
     next(err);
   }
@@ -1005,6 +1036,7 @@ router.get('/:sourceId/file', requireAuth, requireRole(...PROGRESS_ROLES), async
       return res.send(file.buffer);
     }
     if (!canViewSource(req, source)) return res.sendStatus(404);
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role)) return res.sendStatus(404);
     const fileKey = storedPdfPath(source);
     if (!fileKey) return res.sendStatus(404);
     const file = await fileStorage.download(fileKey);
@@ -1041,6 +1073,10 @@ router.get('/:sourceId/progress', requireAuth, requireRole(...PROGRESS_ROLES), a
           message: 'You can see curriculum design progress only for your school section.'
         });
       }
+    }
+
+    if (isPdfOnlyDesign(source)) {
+      return res.redirect(`/curriculum/${source.id}/document`);
     }
 
     // Only an uploader or curriculum reviewer may start processing. Views by
@@ -1108,12 +1144,19 @@ router.post('/:sourceId/extract', requireAuth, requireRole(...UPLOAD_ROLES), asy
     if (!source) {
       return res.status(404).render('error.njk', { title: 'Not Found', message: 'Curriculum source not found.' });
     }
+    if (isPdfOnlyDesign(source)) {
+      return res.status(409).render('error.njk', {
+        title: 'PDF review only', code: 409,
+        message: 'Curriculum designs are reviewed as PDFs. They are not extracted into candidate items.'
+      });
+    }
     if (TEACHING_ROLES.includes(req.session.user.role)
         && !canAccessCurriculumGrade(req.session.user, source.grade)) {
       return res.status(404).render('error.njk', {
         title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
       });
     }
+
     if (source.uploaded_by !== req.session.user.id && !APPROVE_ROLES.includes(req.session.user.role)) {
       return res.status(403).render('error.njk', {
         title: 'Access Denied', code: 403,
@@ -1959,6 +2002,10 @@ router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async
         title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
       });
     }
+    if (isPdfOnlyDesign(source)) {
+      const query = req.query.success ? `?success=${encodeURIComponent(req.query.success)}` : '';
+      return res.redirect(`/curriculum/${source.id}/document${query}`);
+    }
 
     const scheme = source.source_type === 'school_scheme'
       ? await queryOne(
@@ -2070,7 +2117,7 @@ router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async
       sourceLink,
       canReview: APPROVE_ROLES.includes(req.session.user.role),
       canApproveSource: VERIFY_ROLES.includes(req.session.user.role)
-        && source.uploaded_by !== req.session.user.id && source.status !== 'approved',
+        && source.uploaded_by !== req.session.user.id && source.status === 'pending',
       flash_success: req.query.extracted ? `Extracted ${req.query.extracted} candidates.` : req.query.success,
       flash_error: req.query.error
     });

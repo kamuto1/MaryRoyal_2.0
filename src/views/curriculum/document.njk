@@ -4,21 +4,56 @@
 
 {% block head %}
 <link rel="stylesheet" href="/static/css/curriculum-workspace.min.css?v={{ assetVersion }}">
+<link rel="stylesheet" href="/static/css/scheme-review.min.css?v={{ assetVersion }}">
 {% endblock %}
 
 {% block content %}
-<main class="curriculum-workspace">
+{% if flash_success %}<p class="mrs-toast mrs-toast--show" role="status">{{ flash_success }}</p>{% endif %}
+{% if flash_error %}<p class="alert alert-error" role="alert">{{ flash_error }}</p>{% endif %}
+<main class="curriculum-workspace curriculum-design-review">
   <header class="cw-page-head">
     <div>
       <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Curriculum sources</a>
       <h1>{{ source.subject }}</h1>
       <p class="cw-intro">{{ source.grade | gradeLabel }}{% if source.term %} · Term {{ source.term }}{% endif %}{% if source.year %} · {{ source.year }}{% endif %} · Curriculum design PDF</p>
     </div>
-    <nav class="cw-pdf-toolbar" aria-label="PDF viewer actions">
-      <a class="btn btn-outline" href="/curriculum/{{ source.id }}/pdf">{{ icon('file-text', 'b-icon', 15) }} Open PDF inline</a>
+    <nav class="cw-pdf-toolbar" aria-label="Design actions">
+      {% if canApproveSource %}
+      <form action="/curriculum/{{ source.id }}/approve-source" method="POST" class="inline-form" data-confirm="Approve this design and release it to teachers?">
+        <button type="submit" class="btn btn-success">{{ icon('success', 'b-icon', 15) }} Approve design</button>
+      </form>
+      <form action="/curriculum/{{ source.id }}/reject-source" method="POST" class="inline-form" data-confirm="Return this design to the uploader?">
+        <button type="submit" class="btn btn-outline">Reject design</button>
+      </form>
+      {% endif %}
+      {% if canDownloadPdf %}
       <a class="btn btn-outline" href="/curriculum/{{ source.id }}/file?download=1">{{ icon('download', 'b-icon', 15) }} Download PDF</a>
+      {% endif %}
     </nav>
   </header>
-  {% include "curriculum/_pdf-viewer.njk" %}
+  <section class="curriculum-design-summary card" aria-label="Design details">
+    <div>
+      <strong>{{ source.grade | gradeLabel }} · {{ source.subject }}</strong>
+      <span>Uploaded {{ source.created_at | date('short') }} by {{ source.uploader_name or 'School' }}</span>
+    </div>
+    <span class="badge {% if source.status == 'approved' %}badge-success{% elif source.status == 'rejected' %}badge-danger{% else %}badge-warning{% endif %}">
+      {{ source.status | replace('_', ' ') | title }}
+    </span>
+  </section>
+  <section class="scheme-pdf-viewer" aria-label="Curriculum design PDF">
+    <p class="scheme-pdf-count" data-pdf-status data-loading="true" role="status" aria-live="polite">Preparing PDF preview…</p>
+    <nav class="scheme-pdf-controls" aria-label="PDF zoom controls">
+      <button type="button" class="btn btn-outline btn-sm" data-pdf-zoom-out aria-label="Zoom out" disabled>−</button>
+      <span data-pdf-zoom-value aria-live="polite">100%</span>
+      <button type="button" class="btn btn-outline btn-sm" data-pdf-zoom-in aria-label="Zoom in">+</button>
+      <button type="button" class="btn btn-outline btn-sm" data-pdf-zoom-reset>Fit page</button>
+    </nav>
+    <div class="scheme-pdf-pages" data-scheme-pdf-preview data-first-page="1"
+      data-preview-url="/curriculum/{{ source.id }}/preview-url"
+      data-download-url="{{ '/curriculum/' + source.id + '/file?download=1' if canDownloadPdf else '' }}"
+      data-pdfjs-path="{{ pdfjsStaticPath }}"
+      aria-label="Curriculum design PDF pages"></div>
+  </section>
 </main>
+<script type="module" src="/static/js/scheme-pdf-preview.min.js?v={{ assetVersion }}"></script>
 {% endblock %}
