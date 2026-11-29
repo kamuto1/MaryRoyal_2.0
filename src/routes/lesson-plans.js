@@ -926,8 +926,11 @@ router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 
     if (!result.rowCount) return res.status(404).render('error.njk', {
       title: 'Record not found', code: 404, message: 'Save this lesson from the Curriculum Assistant first.'
     });
-    await logAudit(req.session.user.id, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', req.params.lessonId,
-      null, { delivery_status: deliveryStatus, taught_on: taughtOn, rescheduled_to: rescheduledTo });
+    await logAudit(req.session.user.id, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', null,
+      null, {
+        scheme_id: req.params.schemeId, lesson_id: req.params.lessonId,
+        delivery_status: deliveryStatus, taught_on: taughtOn, rescheduled_to: rescheduledTo
+      });
     const year = Number(req.body.year) || getCurrentSchoolYear();
     return res.redirect(`/lesson-plans/records?class_id=${encodeURIComponent(req.body.class_id)}&subject_id=${encodeURIComponent(req.body.subject_id)}&year=${year}&term=${encodeURIComponent(req.body.term || '')}&saved=1`);
   } catch (err) { return next(err); }

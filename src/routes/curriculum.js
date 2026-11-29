@@ -1683,8 +1683,12 @@ router.post('/assistant/:schemeId/lessons/:lessonId/edit', requireAuth, requireR
       title: 'Lesson not found', code: 404, message: 'This curriculum lesson could not be found.'
     });
     try {
-      await logAudit(req.session.user.id, 'edit_curriculum_lesson', 'curriculum_lessons', req.params.lessonId,
-        Object.fromEntries(fields.map(([field]) => [field, saved.before[field]])), values);
+      await logAudit(req.session.user.id, 'edit_curriculum_lesson', 'curriculum_lessons', null,
+        {
+          scheme_id: req.params.schemeId, lesson_id: req.params.lessonId,
+          ...Object.fromEntries(fields.map(([field]) => [field, saved.before[field]]))
+        },
+        { scheme_id: req.params.schemeId, lesson_id: req.params.lessonId, ...values });
     } catch (auditError) {
       console.error('Curriculum lesson edit audit failed', req.params.lessonId, auditError);
     }
@@ -1796,8 +1800,8 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
         actualWork, reflection, remarks]
     );
 
-    await logAudit(userId, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', lessonId, null, {
-      scheme_id: schemeId, delivery_status: status, taught_on: taughtOn,
+    await logAudit(userId, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', null, null, {
+      scheme_id: schemeId, lesson_id: lessonId, delivery_status: status, taught_on: taughtOn,
       rescheduled_to: rescheduledTo, actual_work: actualWork, reflection, remarks
     });
 
