@@ -1,10 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
-  "installCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR; npm install",
+  "installCommand": "env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR -u npm_config_cache-dir -u NPM_CONFIG_CACHE-DIR npm install",
   "buildCommand": "npm run build",
   "fluid": true,
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "functions": {
     "src/server.js": {
       "includeFiles": "{src/**,certs/**,node_modules/pdfjs-dist/legacy/build/**}",
