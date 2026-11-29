@@ -11,6 +11,7 @@
     border-collapse: collapse;
     font-size: 13px;
   }
+  .timetable-mobile { display: none; }
   .timetable-table th, .timetable-table td {
     border: 1px solid var(--border-color);
     padding: 8px 8px;
@@ -77,6 +78,33 @@
     text-orientation: mixed;
     letter-spacing: 1px;
     width: 30px;
+  }
+  @media screen and (max-width: 900px) {
+    .timetable-desktop { display: none !important; }
+    .timetable-mobile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .timetable-day-card { min-width: 0; overflow: hidden; border: 1px solid var(--border-color); border-radius: 14px; background: var(--card-bg); box-shadow: var(--shadow-sm); }
+    .timetable-day-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--border-color); color: var(--royal-blue); font-size: 1rem; }
+    .timetable-day-heading span { color: var(--text-muted); font-size: .72rem; font-weight: 500; }
+    .timetable-day-list { display: grid; gap: 7px; margin: 0; padding: 10px; list-style: none; }
+    .timetable-mobile-row { display: grid; grid-template-columns: minmax(92px, .7fr) minmax(0, 1.3fr); align-items: center; gap: 8px; width: 100%; min-height: 58px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-primary); color: var(--text-primary); text-align: start; font: inherit; }
+    button.timetable-mobile-row { cursor: pointer; }
+    button.timetable-mobile-row:hover { border-color: var(--royal-blue); background: var(--accent-50); }
+    .timetable-mobile-row.is-open { border-inline-start: 3px solid var(--royal-blue); }
+    .timetable-mobile-time { display: grid; gap: 3px; min-width: 0; }
+    .timetable-mobile-time strong { color: var(--royal-blue); font-size: .76rem; }
+    .timetable-mobile-time time { color: var(--text-muted); font-size: .68rem; white-space: nowrap; }
+    .timetable-mobile-subject { min-width: 0; font-size: .83rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+    .timetable-mobile-teacher { grid-column: 2; margin-top: -5px; color: var(--text-muted); font-size: .7rem; }
+    .timetable-mobile-empty { color: var(--text-muted); font-size: .76rem; font-weight: 500; }
+    .timetable-mobile-add { display: block; min-height: 30px; margin: 6px 0 0 auto; padding: 2px 9px; border: 1px dashed var(--border-color); border-radius: 7px; background: transparent; color: var(--royal-blue); font: inherit; font-size: .72rem; font-weight: 650; }
+    button.timetable-mobile-row:focus-visible, .timetable-mobile-add:focus-visible { outline: 3px solid var(--accent-300); outline-offset: 2px; }
+    .timetable-mobile-break { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 6px; color: var(--text-muted); }
+    .timetable-mobile-break strong { font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
+    .timetable-mobile-break time { font-size: .66rem; }
+  }
+  @media screen and (max-width: 600px) {
+    .timetable-mobile { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .timetable-mobile-row { grid-template-columns: minmax(90px, .62fr) minmax(0, 1.38fr); }
   }
   .timetable-print-header { display: none; }
   @media print {
@@ -161,7 +189,7 @@
 </div>
 
 <!-- Timetable Grid -->
-<div class="table-responsive" style="background: white;">
+<div class="table-responsive timetable-desktop" style="background: white;">
   <table class="timetable-table">
     <thead>
       <tr>
@@ -210,6 +238,49 @@
       {% endfor %}
     </tbody>
   </table>
+</div>
+
+<div class="timetable-mobile" aria-label="Weekly timetable by day">
+  {% for d in days %}
+  <section class="timetable-day-card" aria-labelledby="mobile-day-{{ d.id }}">
+    <h2 class="timetable-day-heading" id="mobile-day-{{ d.id }}">{{ d.name }} <span>Daily schedule</span></h2>
+    <ol class="timetable-day-list">
+      {% for p in periods %}
+        {% if p.isBreak %}
+        <li class="timetable-mobile-break">
+          <strong>{{ p.label }}</strong><time>{{ p.start }}–{{ p.end }}</time>
+        </li>
+        {% else %}
+        {% set slot = grid[d.id][p.start] %}
+        <li>
+          {% if slot and canManage %}
+          <button type="button" class="timetable-mobile-row is-open"
+                  data-slot="{{ slot.id }}|{{ d.id }}|{{ slot.start_label }}|{{ slot.end_label }}|{{ slot.subject_id }}|{{ slot.teacher_id }}"
+                  aria-label="Edit {{ slot.subject_name }} on {{ d.name }}, {{ slot.start_label }} to {{ slot.end_label }}">
+          {% else %}
+          <div class="timetable-mobile-row{% if slot %} is-open{% endif %}">
+          {% endif %}
+            <span class="timetable-mobile-time"><strong>{{ p.label }}</strong><time>{{ p.start }}–{{ p.end }}</time></span>
+            {% if slot %}
+            <span class="timetable-mobile-subject">{{ slot.subject_name }}</span>
+            <span class="timetable-mobile-teacher">{{ slot.teacher_name or 'No teacher assigned' }}</span>
+            {% else %}
+            <span class="timetable-mobile-empty">No lesson scheduled</span>
+            {% endif %}
+          {% if slot and canManage %}
+          </button>
+          {% else %}
+          </div>
+          {% endif %}
+          {% if not slot and canManage %}
+          <button type="button" class="timetable-mobile-add" data-slot="|{{ d.id }}|{{ p.start }}|{{ p.end }}||">+ Add lesson</button>
+          {% endif %}
+        </li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+  </section>
+  {% endfor %}
 </div>
 
 <!-- Slot Edit Modal -->
