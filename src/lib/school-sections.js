@@ -112,6 +112,13 @@ function sectionOf(klass) {
   return sectionForGrade(klass.grade);
 }
 
+/** Curriculum design visibility follows school sections; Upper also includes JSS. */
+function curriculumGradesForSection(section) {
+  if (!SECTIONS[section]) return [];
+  if (section === 'upper') return [...SECTIONS.upper.grades, ...SECTIONS.jss.grades];
+  return [...SECTIONS[section].grades];
+}
+
 function sectionLabel(key) {
   return SECTIONS[key] ? SECTIONS[key].label : '';
 }
@@ -145,7 +152,7 @@ const ALL_LEARNING_AREAS = [...new Set(
 
 module.exports = {
   SECTIONS, SECTION_KEYS, ALL_LEARNING_AREAS,
-  sectionForGrade, sectionOf, sectionLabel,
+  sectionForGrade, sectionOf, sectionLabel, curriculumGradesForSection,
   periodsForSection, teachingPeriodsForSection,
   classesForSection, visibleClassesFor
 };

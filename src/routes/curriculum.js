@@ -16,7 +16,7 @@ const { HEADERS, parseCurriculumCsv, serializeCurriculumCsv } = require('../lib/
 const { importCurriculumScheme, approveImportedCurriculumScheme } = require('../lib/curriculum-import');
 const { resolveWeekProgress, isWeekUnlocked } = require('../lib/curriculum-progress');
 const { buildCoverageStats, groupCoverageByGrade } = require('../lib/curriculum-dashboard');
-const { ALL_LEARNING_AREAS, SECTIONS } = require('../lib/school-sections');
+const { ALL_LEARNING_AREAS, curriculumGradesForSection } = require('../lib/school-sections');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const { sameSubject } = require('../lib/subject-aliases');
 const { gradeLabel } = require('../lib/grade-label');
@@ -72,9 +72,7 @@ function curriculumGradesForUser(user) {
   if (!user || !TEACHING_ROLES.includes(user.role)) {
     return Array.from({ length: 10 }, (_, grade) => grade);
   }
-  if (!SECTIONS[user.section]) return [];
-  if (user.section === 'upper') return [...SECTIONS.upper.grades, ...SECTIONS.jss.grades];
-  return [...SECTIONS[user.section].grades];
+  return curriculumGradesForSection(user.section);
 }
 
 function canAccessCurriculumGrade(user, grade) {
@@ -196,6 +194,7 @@ function canViewSource(req, source) {
   if (!source) return false;
   const role = req.session.user.role;
   if (role === 'teacher' || role === 'senior_teacher') {
+    if (!canAccessCurriculumGrade(req.session.user, source.grade)) return false;
     return source.status === 'approved' || source.uploaded_by === req.session.user.id;
   }
   return PROGRESS_ROLES.includes(role);
@@ -438,10 +437,15 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
     const gradeFilter = String(req.query.grade || '').trim() === ''
       ? null : Number.parseInt(req.query.grade, 10);
     const role = req.session.user.role;
+    const isTeachingRole = TEACHING_ROLES.includes(role);
 
     if (role === 'teacher') {
       params.push(req.session.user.id);
       clauses.push(`(cs.status = 'approved' OR cs.uploaded_by = $${params.length})`);
+    }
+    if (isTeachingRole) {
+      params.push(curriculumGradesForUser(req.session.user));
+      clauses.push(`cs.grade = ANY($${params.length}::int[])`);
     }
     if (search) {
       params.push(`%${search}%`);
@@ -473,7 +477,13 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
     );
 
     const subjects = await queryAll(`SELECT id, name FROM subjects ORDER BY name ASC`);
-    const grades = await queryAll(`SELECT DISTINCT grade FROM curriculum_sources ORDER BY grade ASC`);
+    const gradeParams = isTeachingRole ? [curriculumGradesForUser(req.session.user)] : [];
+    const grades = await queryAll(
+      `SELECT DISTINCT grade FROM curriculum_sources
+       ${isTeachingRole ? 'WHERE grade = ANY($1::int[])' : ''}
+       ORDER BY grade ASC`,
+      gradeParams
+    );
 
     res.render('curriculum/list.njk', {
       title: 'Curriculum Sources',
@@ -947,7 +957,7 @@ router.get('/:sourceId/document', requireAuth, requireRole(...PROGRESS_ROLES), a
 router.get('/:sourceId/pdf', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
   try {
     const source = await queryOne(
-      `SELECT id, pdf_path, source_type, status, uploaded_by
+      `SELECT id, grade, pdf_path, source_type, status, uploaded_by
        FROM curriculum_sources WHERE id = $1`,
       [req.params.sourceId]
     );
@@ -972,7 +982,7 @@ router.get('/:sourceId/pdf', requireAuth, requireRole(...PROGRESS_ROLES), async 
 router.get('/:sourceId/file', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
   try {
     const source = await queryOne(
-      `SELECT source.pdf_path, source.source_type, source.status, source.uploaded_by, scheme.file_name
+      `SELECT source.grade, source.pdf_path, source.source_type, source.status, source.uploaded_by, scheme.file_name
        FROM curriculum_sources source
        LEFT JOIN curriculum_schemes scheme ON scheme.source_id = source.id
        WHERE source.id = $1`,
@@ -980,6 +990,7 @@ router.get('/:sourceId/file', requireAuth, requireRole(...PROGRESS_ROLES), async
     );
     if (source?.source_type === 'school_scheme') {
       if (!CSV_UPLOAD_ROLES.includes(req.session.user.role) || !source.file_name
+          || !canAccessCurriculumGrade(req.session.user, source.grade)
           || !['pending', 'approved'].includes(source.status)) {
         return res.sendStatus(404);
       }
@@ -1023,13 +1034,11 @@ router.get('/:sourceId/progress', requireAuth, requireRole(...PROGRESS_ROLES), a
     if (!source) {
       return res.status(404).render('error.njk', { title: 'Not Found', code: 404, message: 'Curriculum source not found.' });
     }
-    if (['teacher', 'senior_teacher'].includes(role)) {
-      const scope = await teacherScope(req.session.user.id);
-      if (!scope.some(item => item.grade === source.grade
-        && item.subject && String(item.subject).toLowerCase() === String(source.subject).toLowerCase())) {
+    if (TEACHING_ROLES.includes(role)) {
+      if (!canAccessCurriculumGrade(req.session.user, source.grade)) {
         return res.status(403).render('error.njk', {
           title: 'Access Denied', code: 403,
-          message: 'You can see progress only for grades and subjects you teach.'
+          message: 'You can see curriculum design progress only for your school section.'
         });
       }
     }
@@ -1098,6 +1107,12 @@ router.post('/:sourceId/extract', requireAuth, requireRole(...UPLOAD_ROLES), asy
     const source = await queryOne(`SELECT * FROM curriculum_sources WHERE id = $1`, [sourceId]);
     if (!source) {
       return res.status(404).render('error.njk', { title: 'Not Found', message: 'Curriculum source not found.' });
+    }
+    if (TEACHING_ROLES.includes(req.session.user.role)
+        && !canAccessCurriculumGrade(req.session.user, source.grade)) {
+      return res.status(404).render('error.njk', {
+        title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
+      });
     }
     if (source.uploaded_by !== req.session.user.id && !APPROVE_ROLES.includes(req.session.user.role)) {
       return res.status(403).render('error.njk', {
@@ -1938,6 +1953,12 @@ router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async
     if (!source) {
       return res.status(404).render('error.njk', { title: 'Not Found', message: 'Curriculum source not found.' });
     }
+    if (TEACHING_ROLES.includes(req.session.user.role)
+        && !canAccessCurriculumGrade(req.session.user, source.grade)) {
+      return res.status(404).render('error.njk', {
+        title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
+      });
+    }
 
     const scheme = source.source_type === 'school_scheme'
       ? await queryOne(
@@ -2071,6 +2092,12 @@ router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLE
       return res.status(404).render('error.njk', { title: 'Not Found', code: 404,
         message: 'Pending curriculum source not found.' });
     }
+    if (TEACHING_ROLES.includes(req.session.user.role)
+        && !canAccessCurriculumGrade(req.session.user, existing.grade)) {
+      return res.status(404).render('error.njk', {
+        title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
+      });
+    }
     // DEC-049: the verifier can never be the author/uploader.
     if (existing.uploaded_by === req.session.user.id) {
       return res.status(403).render('error.njk', {
@@ -2132,6 +2159,12 @@ router.post('/:sourceId/reject-source', requireAuth, requireRole(...VERIFY_ROLES
     if (!existing) {
       return res.status(404).render('error.njk', {
         title: 'Not Found', code: 404, message: 'Pending curriculum source not found.'
+      });
+    }
+    if (TEACHING_ROLES.includes(req.session.user.role)
+        && !canAccessCurriculumGrade(req.session.user, existing.grade)) {
+      return res.status(404).render('error.njk', {
+        title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
       });
     }
     if (existing.uploaded_by === req.session.user.id) {
