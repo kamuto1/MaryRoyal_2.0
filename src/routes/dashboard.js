@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { query, queryOne, queryAll, transactionHandler } = require('../db/connection');
 const { requireAuth, require2FA } = require('../middleware/auth');
+const { curriculumGradesForSection } = require('../lib/school-sections');
 
 async function getAcademicApprovalCounts() {
   const row = await queryOne(
@@ -140,10 +141,32 @@ async function renderTeacherDashboard(req, res, user) {
                  WHERE l.class_id = c.id AND l.status = 'active') AS total_learners,
                 e.created_at
          FROM exams e
-         JOIN class_subjects cs ON TRUE
-         JOIN classes c ON c.id = cs.class_id
-         JOIN subjects s ON s.id = cs.subject_id
-         WHERE e.status = 'active' AND cs.teacher_id = $1
+         JOIN classes c ON (
+           c.class_teacher_id = $1 OR EXISTS (
+             SELECT 1 FROM class_subjects class_assignment
+             WHERE class_assignment.class_id = c.id AND class_assignment.teacher_id = $1
+           )
+         )
+         CROSS JOIN subjects s
+         WHERE e.status = 'active'
+           AND (c.class_teacher_id = $1 OR EXISTS (
+             SELECT 1 FROM class_subjects subject_assignment
+             WHERE subject_assignment.class_id = c.id
+               AND subject_assignment.subject_id = s.id
+               AND subject_assignment.teacher_id = $1
+           ))
+           AND ($3::int[] IS NULL OR c.grade = ANY($3::int[]))
+           AND EXISTS (
+             SELECT 1 FROM curriculum_schemes curriculum
+             WHERE curriculum.grade = c.grade
+               AND LOWER(BTRIM(curriculum.subject)) = LOWER(BTRIM(s.name))
+               AND curriculum.status IN ('active', 'pending_approval')
+               AND curriculum.year = (
+                 SELECT MAX(available.year) FROM curriculum_schemes available
+                 WHERE available.grade = c.grade AND available.year <= e.year
+                   AND available.status IN ('active', 'pending_approval')
+               )
+           )
          ORDER BY e.created_at DESC, c.name ASC
          LIMIT 6
        ), recent_leave_requests AS (
@@ -157,7 +180,7 @@ async function renderTeacherDashboard(req, res, user) {
          COALESCE((SELECT jsonb_agg(to_jsonb(a) ORDER BY a.grade, a.name) FROM attendance a), '[]'::jsonb) AS attendance_to_take,
          COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'created_at' ORDER BY m.created_at DESC, m.class_name) FROM marks_to_enter m), '[]'::jsonb) AS marks_to_enter,
          COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.created_at DESC) FROM recent_leave_requests l), '[]'::jsonb) AS leave_requests`,
-      [user.id, dayOfWeek]
+      [user.id, dayOfWeek, user.section ? curriculumGradesForSection(user.section) : null]
     );
     timetable = panels?.timetable || [];
     attendanceToTake = panels?.attendance_to_take || [];

@@ -25,7 +25,7 @@
       <span class="exam-launcher-icon" aria-hidden="true">{{ icon('edit', 'b-icon', 20) }}</span>
       <div>
         <h2 id="exam-launcher-title">Enter marks</h2>
-        <p>Pick an exam, class and learning area. Only subjects assigned to that class are listed.</p>
+        <p>Learning areas come from the Curriculum Assistant for each grade.</p>
       </div>
     </div>
     <form method="GET" action="/exams/marks" class="exam-launcher-form">
@@ -33,7 +33,7 @@
         <label for="quick-exam">Exam</label>
         <select id="quick-exam" name="exam_id" class="form-control" required>
           {% for exam in exams %}
-          <option value="{{ exam.id }}"{% if loop.first %} selected{% endif %}>{{ exam.name }} · Term {{ exam.term }} · {{ exam.year }}</option>
+          <option value="{{ exam.id }}"{% if loop.first %} selected{% endif %}>{{ exam.name }} · {% if exam.assessment_stage == 'opening' %}Opening{% elif exam.assessment_stage == 'end_term' %}End term{% else %}Midterm{% endif %} · Term {{ exam.term }} · {{ exam.year }}</option>
           {% endfor %}
         </select>
       </div>
@@ -72,7 +72,7 @@
           <span class="exam-status-dot exam-status-dot--{{ exam.status }}" aria-hidden="true"></span>
           <div>
             <h3>{{ exam.name }}</h3>
-            <p>Term {{ exam.term }} · {{ exam.year }} · Maximum {{ exam.max_marks }}</p>
+            <p>{% if exam.assessment_stage == 'opening' %}Opening exams{% elif exam.assessment_stage == 'end_term' %}End term exams{% else %}Midterm exams{% endif %} · Term {{ exam.term }} · {{ exam.year }} · Maximum {{ exam.max_marks }}</p>
           </div>
         </div>
         <span class="badge {% if exam.status == 'active' %}badge-success{% elif exam.status == 'closed' %}badge-danger{% else %}badge-warning{% endif %}">{{ exam.status | capitalize }}</span>

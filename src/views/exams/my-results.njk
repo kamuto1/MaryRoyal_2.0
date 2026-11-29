@@ -6,7 +6,7 @@
 <header class="page-header">
   <div>
     <h1>{{ title }}</h1>
-    <p class="subtitle">Report cards for learners connected to this account.</p>
+    <p class="subtitle">One term report card combines opening, midterm and end term results.</p>
   </div>
 </header>
 
@@ -18,15 +18,14 @@
   {% if reports.length %}
   <div class="table-container">
     <table class="data-table">
-      <thead><tr><th>Assessment</th><th>Learner</th><th>Class</th><th>Term</th><th></th></tr></thead>
+      <thead><tr><th>Term</th><th>Learner</th><th>Class</th><th></th></tr></thead>
       <tbody>
         {% for report in reports %}
         <tr>
-          <td>{{ report.exam_name }}</td>
+          <td>Term {{ report.term }}, {{ report.year }}</td>
           <td>{{ report.full_name }} <span class="muted">{{ report.admission_no }}</span></td>
           <td>{{ report.class_name }}</td>
-          <td>Term {{ report.term }}, {{ report.year }}</td>
-          <td>{% if report.learner_id %}<a class="btn btn-secondary btn-sm" href="/exams/{{ report.exam_id }}/report-card/{{ report.learner_id }}">View report</a>{% else %}<span class="muted">Not available</span>{% endif %}</td>
+          <td><a class="btn btn-primary btn-sm" href="/exams/term-report/{{ report.year }}/{{ report.term }}/{{ report.learner_id }}.pdf">Download report card</a></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -34,8 +33,8 @@
   </div>
   {% else %}
   <div class="empty-state">
-    <h3>No report cards are available yet</h3>
-    <p>Report cards will appear here once results are recorded for a linked learner.</p>
+    <h3>No term report cards are ready yet</h3>
+    <p>A report card becomes available after end term results are entered.</p>
   </div>
   {% endif %}
 </section>

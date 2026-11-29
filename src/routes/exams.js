@@ -6,6 +6,7 @@ const multer = require('multer');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, canAccessClass, hasSubjectGradeAssignment } = require('../middleware/auth');
 const { generateMarksTemplate, parseMarksExcel, validateImportRow } = require('../lib/excel');
+const { generateTermReportPdf } = require('../lib/term-report-pdf');
 
 // DEC-054: the Developer has no Examinations access.
 router.use((req, res, next) => {
@@ -48,10 +49,15 @@ function groupMarkTargets(targets) {
   return [...groups.values()];
 }
 
-async function classHasSubject(classId, subjectId) {
+async function classHasSubject(classId, subjectId, year = getCurrentSchoolYear()) {
   return !!await queryOne(
-    `SELECT 1 FROM class_subjects WHERE class_id = $1 AND subject_id = $2 LIMIT 1`,
-    [classId, subjectId]
+    `SELECT 1
+     FROM classes c
+     JOIN subjects s ON s.id = $2
+     WHERE c.id = $1
+       AND ${curriculumSubjectExists('s', 'c', '$3')}
+     LIMIT 1`,
+    [classId, subjectId, year]
   );
 }
 
@@ -71,6 +77,40 @@ const upload = multer({
 
 const { calculateGrade, commentForGrade } = require('../lib/grading');
 const { getCurrentSchoolYear } = require('../lib/school-year');
+const { curriculumGradesForSection } = require('../lib/school-sections');
+
+function sectionGradesForUser(user) {
+  if (!['teacher', 'senior_teacher'].includes(user?.role) || !user.section) return null;
+  const grades = curriculumGradesForSection(user.section);
+  return grades.length ? grades : null;
+}
+
+function isWithinTeacherSection(user, grade) {
+  const grades = sectionGradesForUser(user);
+  return !grades || grades.includes(Number(grade));
+}
+
+function curriculumSubjectExists(subjectAlias = 's', classAlias = 'c', yearParam = '$1') {
+  return `EXISTS (
+    SELECT 1 FROM curriculum_schemes curriculum
+    WHERE curriculum.grade = ${classAlias}.grade
+      AND LOWER(BTRIM(curriculum.subject)) = LOWER(BTRIM(${subjectAlias}.name))
+      AND curriculum.status IN ('active', 'pending_approval')
+      AND curriculum.year = (
+        SELECT MAX(available.year) FROM curriculum_schemes available
+        WHERE available.grade = ${classAlias}.grade
+          AND available.year <= ${yearParam}
+          AND available.status IN ('active', 'pending_approval')
+      )
+  )`;
+}
+
+function inferAssessmentStage(name) {
+  const value = String(name || '').toLowerCase();
+  if (/opening|opener|beginning/.test(value)) return 'opening';
+  if (/end[\s_-]*of[\s_-]*term|end[\s_-]*term|final/.test(value)) return 'end_term';
+  return 'mid_term';
+}
 
 /**
  * GET /exams
@@ -90,13 +130,16 @@ router.get('/', requireAuth, requireRole('developer', 'director', 'head_teacher'
     );
 
     const isTeacher = req.session.user.role === 'teacher';
+    const sectionGrades = sectionGradesForUser(req.session.user);
     const classes = isTeacher
       ? await queryAll(
           `SELECT DISTINCT c.* FROM classes c
            LEFT JOIN class_subjects cs ON cs.class_id = c.id
            WHERE (c.class_teacher_id = $1 OR cs.teacher_id = $1)
-             AND ($2::text IS NULL OR c.section = $2)
-           ORDER BY c.grade ASC, c.name ASC`, [req.session.user.id, req.session.user.section || null])
+             AND ($2::int[] IS NULL OR c.grade = ANY($2::int[]))
+           ORDER BY c.grade ASC, c.name ASC`, [req.session.user.id, sectionGrades])
+      : sectionGrades
+        ? await queryAll(`SELECT * FROM classes WHERE grade = ANY($1::int[]) ORDER BY grade, name`, [sectionGrades])
       : await queryAll(`SELECT * FROM classes ORDER BY grade ASC, name ASC`);
     const subjects = isTeacher
       ? await queryAll(
@@ -104,21 +147,21 @@ router.get('/', requireAuth, requireRole('developer', 'director', 'head_teacher'
            JOIN class_subjects cs ON cs.subject_id = s.id
            JOIN classes c ON c.id = cs.class_id
            WHERE (cs.teacher_id = $1 OR c.class_teacher_id = $1)
-             AND ($2::text IS NULL OR c.section = $2)
-           ORDER BY s.name ASC`, [req.session.user.id, req.session.user.section || null])
+             AND ($2::int[] IS NULL OR c.grade = ANY($2::int[]))
+           ORDER BY s.name ASC`, [req.session.user.id, sectionGrades])
       : await queryAll(`SELECT * FROM subjects ORDER BY name ASC`);
     const assignedTargets = await queryAll(
       `SELECT DISTINCT c.id AS class_id, c.name AS class_name,
                c.grade, s.id AS subject_id, s.name AS subject_name
-       FROM class_subjects assignment
-       JOIN classes c ON c.id = assignment.class_id
-       JOIN subjects s ON s.id = assignment.subject_id
-       WHERE ($1::boolean = FALSE OR (
-         (assignment.teacher_id = $2 OR c.class_teacher_id = $2)
-         AND ($3::text IS NULL OR c.section = $3)
-       ))
+       FROM classes c
+       CROSS JOIN subjects s
+       LEFT JOIN class_subjects assignment
+         ON assignment.class_id = c.id AND assignment.subject_id = s.id
+       WHERE ($1::boolean = FALSE OR assignment.teacher_id = $2 OR c.class_teacher_id = $2)
+         AND ($3::int[] IS NULL OR c.grade = ANY($3::int[]))
+         AND ${curriculumSubjectExists('s', 'c', '$4')}
        ORDER BY c.grade, c.name, s.name`,
-      [isTeacher, req.session.user.id, req.session.user.section || null]
+      [isTeacher, req.session.user.id, sectionGrades, getCurrentSchoolYear()]
     );
     res.render('exams/list.njk', {
       title: 'Examinations & Assessments',
@@ -190,6 +233,7 @@ router.get('/grade/:grade', requireAuth, requireRole('director', 'head_teacher',
          LEFT JOIN marks mark
            ON mark.exam_id = e.id AND mark.class_id = c.id AND mark.subject_id = s.id
          WHERE e.id = ANY($2::uuid[])
+           AND ${curriculumSubjectExists('s', 'c', 'e.year')}
          GROUP BY e.id, s.id, s.name
          ORDER BY e.id, s.name`,
         [classIds, examIds]
@@ -241,14 +285,15 @@ router.get('/my-results', requireAuth, requireRole('learner', 'parent'), async (
     const learnerIds = learners.map(learner => learner.id);
     const reports = learnerIds.length
       ? await queryAll(
-        `SELECT DISTINCT e.id AS exam_id, e.name AS exam_name, e.term, e.year,
+        `SELECT DISTINCT e.term, e.year,
                 l.id AS learner_id, l.full_name, l.admission_no, c.name AS class_name
          FROM marks m
          JOIN exams e ON e.id = m.exam_id
          JOIN learners l ON l.id = m.learner_id
          JOIN classes c ON c.id = l.class_id
          WHERE m.learner_id = ANY($1::uuid[]) AND l.id IS NOT NULL AND l.status = 'active'
-         ORDER BY e.year DESC, e.term DESC, e.name`, [learnerIds])
+           AND e.assessment_stage = 'end_term'
+         ORDER BY e.year DESC, e.term DESC, l.full_name`, [learnerIds])
       : [];
 
     res.render('exams/my-results.njk', {
@@ -306,9 +351,10 @@ router.get('/:examId/overview', requireAuth, requireRole('director', 'head_teach
          ON learner.class_id = c.id AND learner.status = 'active'
        LEFT JOIN marks mark
          ON mark.exam_id = $1 AND mark.class_id = c.id AND mark.subject_id = s.id
+       WHERE ${curriculumSubjectExists('s', 'c', '$2')}
        GROUP BY c.id, c.name, c.grade, s.id, s.name
        ORDER BY c.grade, c.name, s.name`,
-      [exam.id]
+      [exam.id, exam.year]
     );
     const subjects = assignedSubjects;
     const summary = classes.reduce((totals, item) => {
@@ -354,6 +400,8 @@ router.get('/new', requireAuth, requireRole('deputy', 'head_teacher', 'senior_te
 const handleCreateExam = async (req, res, next) => {
   try {
     const { name, term, year, max_marks } = req.body;
+    const assessmentStage = ['opening', 'mid_term', 'end_term'].includes(req.body.assessment_stage)
+      ? req.body.assessment_stage : inferAssessmentStage(name);
     const termNum = parseInt(term, 10);
     const yearNum = parseInt(year, 10);
     const maxMarksNum = parseInt(max_marks, 10) || 100;
@@ -377,16 +425,17 @@ const handleCreateExam = async (req, res, next) => {
     }
 
     const result = await queryOne(
-      `INSERT INTO exams (name, term, year, max_marks, status, created_by)
-       VALUES ($1, $2, $3, $4, 'active', $5)
+      `INSERT INTO exams (name, term, year, assessment_stage, max_marks, status, created_by)
+       VALUES ($1, $2, $3, $4, $5, 'active', $6)
        RETURNING id`,
-      [name.trim(), termNum, yearNum, maxMarksNum, req.session.user.id]
+      [name.trim(), termNum, yearNum, assessmentStage, maxMarksNum, req.session.user.id]
     );
 
     await logAudit(req.session.user.id, 'create', 'exams', result.id, null, {
       name: name.trim(),
       term: termNum,
       year: yearNum,
+      assessment_stage: assessmentStage,
       max_marks: maxMarksNum
     });
 
@@ -429,6 +478,8 @@ router.post('/:examId/edit', requireAuth, requireRole(...EXAM_MANAGEMENT_ROLES),
     const year = Number.parseInt(req.body.year, 10);
     const maxMarks = Number.parseInt(req.body.max_marks, 10);
     const status = String(req.body.status || '');
+    const assessmentStage = ['opening', 'mid_term', 'end_term'].includes(req.body.assessment_stage)
+      ? req.body.assessment_stage : inferAssessmentStage(name);
     const errors = [];
     if (!name) errors.push('Exam title is required.');
     if (!Number.isInteger(term) || term < 1 || term > 3) errors.push('Term must be 1, 2, or 3.');
@@ -446,7 +497,7 @@ router.post('/:examId/edit', requireAuth, requireRole(...EXAM_MANAGEMENT_ROLES),
       }
     }
 
-    const data = { ...req.body, name, term, year, max_marks: maxMarks, status };
+    const data = { ...req.body, name, term, year, assessment_stage: assessmentStage, max_marks: maxMarks, status };
     if (errors.length) {
       return res.status(400).render('exams/edit.njk', {
         title: `Edit ${current.name}`, exam: current, data, errors
@@ -454,9 +505,10 @@ router.post('/:examId/edit', requireAuth, requireRole(...EXAM_MANAGEMENT_ROLES),
     }
 
     const updated = await queryOne(
-      `UPDATE exams SET name=$2, term=$3, year=$4, max_marks=$5, status=$6, updated_at=NOW()
+      `UPDATE exams SET name=$2, term=$3, year=$4, assessment_stage=$5,
+                        max_marks=$6, status=$7, updated_at=NOW()
        WHERE id=$1 RETURNING *`,
-      [current.id, name, term, year, maxMarks, status]
+      [current.id, name, term, year, assessmentStage, maxMarks, status]
     );
     await logAudit(req.session.user.id, 'update', 'exams', current.id, current, updated);
     res.redirect(`/exams?success=${encodeURIComponent(`Exam "${name}" updated successfully.`)}`);
@@ -545,27 +597,31 @@ router.get('/template/:classId/:subjectId', requireAuth, requireRole('developer'
  * Allowed: teacher, deputy, developer, head_teacher
  */
 /** Classes and subjects a teacher may choose from when entering marks. */
-async function markSelection(req, classId) {
+async function markSelection(req, classId, year = getCurrentSchoolYear()) {
   const user = req.session.user;
   const isTeacher = user.role === 'teacher';
+  const sectionGrades = sectionGradesForUser(user);
   const classes = isTeacher
     ? await queryAll(
         `SELECT DISTINCT c.* FROM classes c
          LEFT JOIN class_subjects cs ON cs.class_id = c.id
          WHERE (c.class_teacher_id = $1 OR cs.teacher_id = $1)
-           AND ($2::text IS NULL OR c.section = $2)
-         ORDER BY c.grade ASC, c.name ASC`, [user.id, user.section || null])
-    : await queryAll(`SELECT * FROM classes ORDER BY grade ASC, name ASC`);
+           AND ($2::int[] IS NULL OR c.grade = ANY($2::int[]))
+         ORDER BY c.grade ASC, c.name ASC`, [user.id, sectionGrades])
+    : sectionGrades
+      ? await queryAll(`SELECT * FROM classes WHERE grade = ANY($1::int[]) ORDER BY grade, name`, [sectionGrades])
+      : await queryAll(`SELECT * FROM classes ORDER BY grade ASC, name ASC`);
   const targets = classes.length ? await queryAll(
     `SELECT DISTINCT c.id AS class_id, c.name AS class_name,
-            s.id AS subject_id, s.name AS subject_name
+            c.grade, s.id AS subject_id, s.name AS subject_name
      FROM classes c
-     JOIN class_subjects cs ON cs.class_id = c.id
-     JOIN subjects s ON s.id = cs.subject_id
+     CROSS JOIN subjects s
+     LEFT JOIN class_subjects cs ON cs.class_id = c.id AND cs.subject_id = s.id
      WHERE c.id = ANY($1::uuid[])
        AND ($2::boolean = FALSE OR cs.teacher_id = $3 OR c.class_teacher_id = $3)
+       AND ${curriculumSubjectExists('s', 'c', '$4')}
      ORDER BY c.name, s.name`,
-    [classes.map(item => item.id), isTeacher, user.id]
+    [classes.map(item => item.id), isTeacher, user.id, year]
   ) : [];
   const classSubjects = targets
     .filter(item => item.class_id === classId)
@@ -584,12 +640,15 @@ router.get('/:examId/marks/:classId/:subjectId', requireAuth, requireRole('teach
     if (!exam || !targetClass || !targetSubject) {
       return res.status(404).render('error.njk', { title: 'Not Found', message: 'Exam, Class, or Subject not found.' });
     }
-    if (!await classHasSubject(classId, subjectId)) {
+    if (!await classHasSubject(classId, subjectId, exam.year)) {
       return res.status(403).render('error.njk', {
         title: 'Subject Not Assigned',
         message: 'This subject is not assigned to the selected class.',
         code: 403
       });
+    }
+    if (!isWithinTeacherSection(req.session.user, targetClass.grade)) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'This class is outside your school section.', code: 403 });
     }
     if (req.session.user.role === 'teacher' && (exam.status !== 'active' || !await canTeach(req.session.user, classId, subjectId))) {
       return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can enter marks only for active exams and your assigned class and subject.', code: 403 });
@@ -644,7 +703,7 @@ router.get('/:examId/marks/:classId/:subjectId', requireAuth, requireRole('teach
       rubrics,
       performance,
       canManageExam: EXAM_MANAGEMENT_ROLES.includes(req.session.user.role),
-      ...await markSelection(req, targetClass.id),
+      ...await markSelection(req, targetClass.id, exam.year),
       flash_success: req.query.success,
       flash_error: req.query.error
     });
@@ -675,12 +734,15 @@ router.post('/:examId/marks', requireAuth, requireRole('teacher', 'senior_teache
         code: 400
       });
     }
-    if (!await classHasSubject(class_id, subject_id)) {
+    if (!await classHasSubject(class_id, subject_id, exam.year)) {
       return res.status(403).render('error.njk', {
         title: 'Subject Not Assigned',
         message: 'Marks can only be saved for subjects assigned to the selected class.',
         code: 403
       });
+    }
+    if (!isWithinTeacherSection(req.session.user, targetClass.grade)) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'This class is outside your school section.', code: 403 });
     }
     if (req.session.user.role === 'teacher' && (exam.status !== 'active' || !await canTeach(req.session.user, class_id, req.body.subject_id))) {
       return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can save marks only for active exams and your assigned class and subject.', code: 403 });
@@ -784,32 +846,21 @@ router.get('/:examId/import', requireAuth, requireRole('teacher', 'senior_teache
       return res.status(403).render('error.njk', { title: 'Assessment Closed', message: 'Teachers can import marks only into active exams.', code: 403 });
     }
 
-    const classes = req.session.user.role === 'teacher'
-      ? await queryAll(
-          `SELECT DISTINCT c.* FROM classes c
-           LEFT JOIN class_subjects cs ON cs.class_id = c.id
-           WHERE c.class_teacher_id = $1 OR cs.teacher_id = $1
-           ORDER BY c.grade, c.name`, [req.session.user.id])
-      : await queryAll(`SELECT * FROM classes ORDER BY grade ASC, name ASC`);
-    const subjects = req.session.user.role === 'teacher'
-      ? await queryAll(
-          `SELECT DISTINCT s.* FROM subjects s
-           JOIN class_subjects cs ON cs.subject_id = s.id
-           JOIN classes c ON c.id = cs.class_id
-           WHERE cs.teacher_id = $1 OR c.class_teacher_id = $1
-           ORDER BY s.name`, [req.session.user.id])
-      : await queryAll(`SELECT * FROM subjects ORDER BY name ASC`);
-
+    const { classes, markTargets } = await markSelection(req, null, exam.year);
     const selectedClassId = req.query.class_id || (classes[0] ? classes[0].id : null);
-    const selectedSubjectId = req.query.subject_id || (subjects[0] ? subjects[0].id : null);
+    const selectedTargets = markTargets.filter(target => target.class_id === selectedClassId);
+    const selectedTarget = selectedTargets.find(target => target.subject_id === req.query.subject_id) || selectedTargets[0];
+    const selectedSubjectId = selectedTarget ? selectedTarget.subject_id : null;
+    const selectedTargetValue = selectedTarget ? `${selectedTarget.class_id}|${selectedTarget.subject_id}` : '';
 
     res.render('exams/import.njk', {
       title: `Import Marks via Excel: ${exam.name}`,
       exam,
       classes,
-      subjects,
+      markTargets,
       selectedClassId,
       selectedSubjectId,
+      selectedTargetValue,
       preview: null,
       flash_success: req.query.success,
       flash_error: req.query.error
@@ -838,12 +889,11 @@ router.post('/:examId/import', requireAuth, requireRole('teacher', 'senior_teach
     if (req.session.user.role === 'teacher' && (exam.status !== 'active' || !await canTeach(req.session.user, class_id, req.body.subject_id))) {
       return res.status(403).render('error.njk', { title: 'Access Denied', message: 'Imports require an active exam and an assigned class and subject.', code: 403 });
     }
-    const subjectAssigned = await queryOne(
-      `SELECT id FROM class_subjects WHERE class_id=$1 AND subject_id=$2 LIMIT 1`,
-      [class_id, subject_id]
-    );
-    if (!subjectAssigned) {
-      return res.status(400).render('error.njk', { title: 'Invalid Import', message: 'This subject is not assigned to the selected class.' });
+    if (!isWithinTeacherSection(req.session.user, targetClass.grade) || !await classHasSubject(class_id, subject_id, exam.year)) {
+      return res.status(403).render('error.njk', {
+        title: 'Invalid Import', code: 403,
+        message: 'Choose a learning area from the selected class curriculum and your school section.'
+      });
     }
 
     if (!req.file || !req.file.buffer) {
@@ -892,8 +942,7 @@ router.post('/:examId/import', requireAuth, requireRole('teacher', 'senior_teach
       }
     });
 
-    const classes = await queryAll(`SELECT * FROM classes ORDER BY grade ASC, name ASC`);
-    const subjects = await queryAll(`SELECT * FROM subjects ORDER BY name ASC`);
+    const { classes, markTargets } = await markSelection(req, null, exam.year);
 
     res.render('exams/import.njk', {
       title: `Preview Excel Import: ${exam.name}`,
@@ -901,7 +950,7 @@ router.post('/:examId/import', requireAuth, requireRole('teacher', 'senior_teach
       targetClass,
       targetSubject,
       classes,
-      subjects,
+      markTargets,
       selectedClassId: class_id,
       selectedSubjectId: subject_id,
       preview: {
@@ -944,6 +993,15 @@ router.post('/:examId/import/:jobId/confirm', requireAuth, requireRole('teacher'
     }
     if (req.session.user.role === 'teacher' && exam.status !== 'active') {
       return res.status(403).render('error.njk', { title: 'Assessment Closed', message: 'Teachers can import marks only into active exams.', code: 403 });
+    }
+    const jobClass = await queryOne('SELECT grade FROM classes WHERE id = $1', [job.class_id]);
+    if (!jobClass || !isWithinTeacherSection(req.session.user, jobClass.grade)
+        || !await classHasSubject(job.class_id, job.subject_id, exam.year)
+        || (req.session.user.role === 'teacher' && !await canTeach(req.session.user, job.class_id, job.subject_id))) {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied', code: 403,
+        message: 'This import is outside your class, section, or current curriculum assignments.'
+      });
     }
 
     const storedRows = await queryAll(
@@ -1058,9 +1116,10 @@ router.get('/:examId/results/:classId', requireAuth, requireRole('developer', 'd
     if (!['developer', 'director', 'head_teacher', 'deputy', 'teacher', 'senior_teacher'].includes(req.session.user.role)) {
       return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You cannot view class results.', code: 403 });
     }
-    if (req.session.user.role === 'teacher') {
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role)) {
       const allowed = await canAccessClass(req.session.user.id, classId);
-      if (!allowed) {
+      const requestedClass = await queryOne(`SELECT grade FROM classes WHERE id=$1`, [classId]);
+      if (!allowed || !requestedClass || !isWithinTeacherSection(req.session.user, requestedClass.grade)) {
         return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can only view results for your assigned classes.', code: 403 });
       }
     }
@@ -1080,13 +1139,18 @@ router.get('/:examId/results/:classId', requireAuth, requireRole('developer', 'd
 
     // Get subjects for this class
     const assignedSubjects = await queryAll(
-      `SELECT DISTINCT s.id, s.name, s.code
-       FROM subjects s
-       JOIN class_subjects cs ON cs.subject_id = s.id
-       JOIN classes c ON c.id = cs.class_id
-       WHERE cs.class_id = $1 AND ($2::boolean = FALSE OR cs.teacher_id = $3 OR c.class_teacher_id = $3)
-       ORDER BY s.name ASC`,
-      [classId, req.session.user.role === 'teacher', req.session.user.id]
+      `SELECT DISTINCT ON (LOWER(BTRIM(subject.name))) subject.id, subject.name, subject.code
+       FROM curriculum_schemes curriculum
+       JOIN subjects subject ON LOWER(BTRIM(subject.name)) = LOWER(BTRIM(curriculum.subject))
+       WHERE curriculum.grade = $1
+         AND curriculum.status IN ('active', 'pending_approval')
+         AND curriculum.year = (
+           SELECT MAX(available.year) FROM curriculum_schemes available
+           WHERE available.grade = $1 AND available.year <= $2
+             AND available.status IN ('active', 'pending_approval')
+         )
+       ORDER BY LOWER(BTRIM(subject.name)), (curriculum.status = 'active') DESC, subject.name`,
+      [targetClass.grade, exam.year]
     );
     const subjects = assignedSubjects;
 
@@ -1193,138 +1257,177 @@ router.get('/:examId/results/:classId', requireAuth, requireRole('developer', 'd
   }
 });
 
-/**
- * GET /exams/:examId/report-card/:learnerId
- * Term report card (printable).
- */
+const REPORT_STAGES = [
+  { key: 'opening', label: 'Opening exams' },
+  { key: 'mid_term', label: 'Midterm exams' },
+  { key: 'end_term', label: 'End term exams' }
+];
+
+async function loadTermReport(req, yearValue, termValue, learnerId) {
+  const year = Number.parseInt(yearValue, 10);
+  const term = Number.parseInt(termValue, 10);
+  if (!Number.isInteger(year) || year < 2020 || year > 2100 || ![1, 2, 3].includes(term)) return null;
+  const role = req.session.user.role;
+  const allowedRoles = ['director', 'head_teacher', 'deputy', 'senior_teacher', 'teacher', 'learner', 'parent'];
+  if (!allowedRoles.includes(role)) return { forbidden: 'You cannot view learner report cards.' };
+
+  if (role === 'learner') {
+    const ownsLearner = await queryOne('SELECT 1 FROM learners WHERE id = $1 AND user_id = $2', [learnerId, req.session.user.id]);
+    if (!ownsLearner) return { forbidden: 'Learners can only view their own report card.' };
+  } else if (role === 'parent') {
+    const linked = await queryOne(
+      `SELECT 1 FROM guardians g JOIN learner_guardians lg ON lg.guardian_id = g.id
+       WHERE g.user_id = $1 AND lg.learner_id = $2 LIMIT 1`, [req.session.user.id, learnerId]);
+    if (!linked) return { forbidden: 'You can only view report cards for linked learners.' };
+  }
+
+  const learner = await queryOne(
+    `SELECT l.id, l.full_name, l.admission_no, c.id AS class_id, c.name AS class_name,
+            c.grade AS class_grade, p.full_name AS class_teacher_name
+     FROM learners l JOIN classes c ON c.id = l.class_id
+     LEFT JOIN profiles p ON p.id = c.class_teacher_id
+     WHERE l.id = $1 AND l.status = 'active'`, [learnerId]);
+  if (!learner) return null;
+  if (['teacher', 'senior_teacher'].includes(role)) {
+    if (!isWithinTeacherSection(req.session.user, learner.class_grade)
+        || (role === 'teacher' && !await canAccessClass(req.session.user.id, learner.class_id))) {
+      return { forbidden: 'You can only view report cards for classes in your assigned school section.' };
+    }
+  }
+
+  const exams = await queryAll(
+    `SELECT id, assessment_stage, status, max_marks, updated_at, created_at
+     FROM exams WHERE term = $1 AND year = $2 AND status <> 'draft'
+     ORDER BY (status = 'closed') DESC, updated_at DESC, created_at DESC`, [term, year]);
+  const stageExams = {};
+  for (const exam of exams) {
+    if (REPORT_STAGES.some(stage => stage.key === exam.assessment_stage) && !stageExams[exam.assessment_stage]) {
+      stageExams[exam.assessment_stage] = exam;
+    }
+  }
+
+  const subjects = await queryAll(
+    `SELECT DISTINCT ON (LOWER(BTRIM(subject.name))) subject.id, subject.name, subject.code
+     FROM curriculum_schemes curriculum
+     JOIN subjects subject ON LOWER(BTRIM(subject.name)) = LOWER(BTRIM(curriculum.subject))
+     WHERE curriculum.grade = $1
+       AND curriculum.status IN ('active', 'pending_approval')
+       AND curriculum.year = (
+         SELECT MAX(available.year) FROM curriculum_schemes available
+         WHERE available.grade = $1 AND available.year <= $2
+           AND available.status IN ('active', 'pending_approval')
+       )
+     ORDER BY LOWER(BTRIM(subject.name)), (curriculum.status = 'active') DESC, subject.name`,
+    [learner.class_grade, year]);
+
+  const examIds = REPORT_STAGES.map(stage => stageExams[stage.key]?.id).filter(Boolean);
+  const marks = examIds.length && subjects.length
+    ? await queryAll(
+      `SELECT mark.exam_id, mark.subject_id, mark.score, mark.grade,
+              exam.assessment_stage, exam.max_marks
+       FROM marks mark JOIN exams exam ON exam.id = mark.exam_id
+       WHERE mark.learner_id = $1 AND mark.class_id = $2
+         AND mark.exam_id = ANY($3::uuid[]) AND mark.subject_id = ANY($4::uuid[])`,
+      [learnerId, learner.class_id, examIds, subjects.map(subject => subject.id)])
+    : [];
+
+  const stageValues = Object.fromEntries(REPORT_STAGES.map(stage => [stage.key, []]));
+  const subjectRows = subjects.map(subject => ({ ...subject, results: {}, average: null, grade: '-' }));
+  const subjectById = new Map(subjectRows.map(subject => [subject.id, subject]));
+  const subjectAverages = [];
+  for (const mark of marks) {
+    const subject = subjectById.get(mark.subject_id);
+    if (!subject) continue;
+    const score = Number(mark.score);
+    const maxMarks = Number(mark.max_marks) || 100;
+    const percentage = Math.round((score / maxMarks) * 1000) / 10;
+    const grade = calculateGrade(score, maxMarks).grade;
+    subject.results[mark.assessment_stage] = { score, max_marks: maxMarks, percentage, grade };
+    stageValues[mark.assessment_stage].push(percentage);
+  }
+  for (const subject of subjectRows) {
+    const values = Object.values(subject.results).map(result => result.percentage);
+    if (values.length) {
+      subject.average = Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10;
+      subject.grade = calculateGrade(subject.average, 100).grade;
+      subjectAverages.push(subject.average);
+    }
+  }
+
+  const stageSummaries = {};
+  for (const stage of REPORT_STAGES) {
+    const values = stageValues[stage.key];
+    const average = values.length
+      ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 10) / 10
+      : null;
+    stageSummaries[stage.key] = {
+      available: Boolean(stageExams[stage.key]),
+      marked: values.length,
+      average,
+      grade: average === null ? '—' : calculateGrade(average, 100).grade
+    };
+  }
+  const overallAverage = subjectAverages.length
+    ? Math.round(subjectAverages.reduce((sum, value) => sum + value, 0) / subjectAverages.length * 10) / 10
+    : null;
+  const overallGrade = overallAverage === null ? '—' : calculateGrade(overallAverage, 100).grade;
+
+  const attendanceRow = await queryOne(
+    `SELECT COUNT(*) FILTER (WHERE record.status = 'present')::int AS present,
+            COUNT(*)::int AS recorded
+     FROM attendance_records record
+     JOIN attendance_registers register ON register.id = record.register_id
+     JOIN school_academic_terms school_term
+       ON school_term.school_year = $2 AND school_term.term = $3
+      AND register.date BETWEEN school_term.starts_on AND school_term.ends_on
+     WHERE record.learner_id = $1 AND register.class_id = $4`,
+    [learnerId, year, term, learner.class_id]);
+
+  return {
+    year, term, learner, stages: REPORT_STAGES, stageExams, stageSummaries,
+    subjects: subjectRows, overallAverage, overallGrade,
+    overallComment: overallAverage === null
+      ? 'Assessment results have not yet been entered for this term.'
+      : commentForGrade(overallGrade),
+    attendance: { present: Number(attendanceRow?.present || 0), recorded: Number(attendanceRow?.recorded || 0) }
+  };
+}
+
+function reportLoadError(res, report) {
+  if (report?.forbidden) return res.status(403).render('error.njk', { title: 'Access Denied', code: 403, message: report.forbidden });
+  return res.status(404).render('error.njk', { title: 'Report not found', code: 404, message: 'The learner term report could not be found.' });
+}
+
+router.get('/term-report/:year/:term/:learnerId.pdf', requireAuth, async (req, res, next) => {
+  try {
+    const report = await loadTermReport(req, req.params.year, req.params.term, req.params.learnerId);
+    if (!report || report.forbidden) return reportLoadError(res, report);
+    const pdf = await generateTermReportPdf(report);
+    const filename = `Mary-Royal-Term-${report.term}-${report.year}-${String(report.learner.admission_no).replace(/[^A-Za-z0-9_-]/g, '_')}-Report.pdf`;
+    res.type('application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(pdf);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/term-report/:year/:term/:learnerId', requireAuth, async (req, res, next) => {
+  try {
+    const report = await loadTermReport(req, req.params.year, req.params.term, req.params.learnerId);
+    if (!report || report.forbidden) return reportLoadError(res, report);
+    res.render('exams/report-card.njk', { title: `Term ${report.term} Report Card`, ...report });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/:examId/report-card/:learnerId', requireAuth, async (req, res, next) => {
   try {
-    const { examId, learnerId } = req.params;
-
-    const role = req.session.user.role;
-    if (!['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher', 'teacher', 'learner', 'parent'].includes(role)) {
-      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You cannot view learner report cards.', code: 403 });
-    }
-
-    if (role === 'learner') {
-      const ownsLearner = await queryOne(
-        `SELECT 1 FROM learners WHERE id = $1 AND user_id = $2`, [learnerId, req.session.user.id]);
-      if (!ownsLearner) {
-        return res.status(403).render('error.njk', { title: 'Access Denied', message: 'Learners can only view their own report card.', code: 403 });
-      }
-    } else if (role === 'parent') {
-      const linkedLearner = await queryOne(
-        `SELECT 1 FROM guardians g
-         JOIN learner_guardians lg ON lg.guardian_id = g.id
-         WHERE g.user_id = $1 AND lg.learner_id = $2 LIMIT 1`,
-        [req.session.user.id, learnerId]);
-      if (!linkedLearner) {
-        return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can only view report cards for linked learners.', code: 403 });
-      }
-    }
-
-    const exam = await queryOne(`SELECT * FROM exams WHERE id = $1`, [examId]);
-    const learner = await queryOne(
-      `SELECT l.*, c.name as class_name, c.grade as class_grade, c.id as class_id,
-              p.full_name as class_teacher_name
-       FROM learners l
-       JOIN classes c ON l.class_id = c.id
-       LEFT JOIN profiles p ON c.class_teacher_id = p.id
-       WHERE l.id = $1`,
-      [learnerId]
-    );
-
-    if (!exam || !learner) {
-      return res.status(404).render('error.njk', { title: 'Not Found', message: 'Exam or Learner not found.' });
-    }
-    if (role === 'teacher' && !await canAccessClass(req.session.user.id, learner.class_id)) {
-      return res.status(403).render('error.njk', {
-        title: 'Access Denied',
-        message: 'You can only view report cards for your assigned classes.',
-        code: 403
-      });
-    }
-
-    // Get all subjects and marks for this learner in this exam
-    const marks = await queryAll(
-      `SELECT m.*, s.name as subject_name, s.code as subject_code, p.full_name as teacher_name
-       FROM marks m
-       JOIN subjects s ON m.subject_id = s.id
-       JOIN class_subjects assignment
-         ON assignment.class_id = $3 AND assignment.subject_id = m.subject_id
-       LEFT JOIN profiles p ON m.entered_by = p.id
-       WHERE m.exam_id = $1 AND m.learner_id = $2
-       ORDER BY s.name ASC`,
-      [examId, learnerId, learner.class_id]
-    );
-
-    // Get class position / ranking
-    const classMarks = await queryAll(
-      `SELECT learner_id, SUM(score) as total_score, AVG(score) as avg_score
-       FROM marks
-       WHERE exam_id = $1 AND class_id = $2
-       GROUP BY learner_id
-       ORDER BY total_score DESC`,
-      [examId, learner.class_id]
-    );
-
-    const totalLearnersInClass = (await queryOne(
-      `SELECT COUNT(*) as count FROM learners WHERE class_id = $1 AND status = 'active'`,
-      [learner.class_id]
-    ))?.count || classMarks.length;
-
-    let position = '-';
-    const rankIndex = classMarks.findIndex(cm => cm.learner_id === learnerId);
-    if (rankIndex !== -1) {
-      position = rankIndex + 1;
-    }
-
-    // Calculate overall aggregates
-    let totalScore = 0;
-    const formattedMarks = marks.map(m => {
-      const numScore = Number(m.score);
-      totalScore += numScore;
-      const grading = calculateGrade(numScore, exam.max_marks);
-      return {
-        ...m,
-        score: numScore,
-        percentage: Math.round((numScore / exam.max_marks) * 100),
-        cbeGrade: grading.grade,
-        cbeLabel: grading.label,
-        autoComment: commentForGrade(grading.grade)
-      };
-    });
-
-    const averageScore = formattedMarks.length > 0
-      ? Math.round((totalScore / formattedMarks.length) * 10) / 10
-      : 0;
-
-    const overallGrading = calculateGrade(averageScore, exam.max_marks);
-
-    // Attendance records for this term
-    const attendanceStats = await queryOne(
-      `SELECT 
-        COUNT(CASE WHEN ar.status = 'present' THEN 1 END) as present_days,
-        COUNT(CASE WHEN ar.status = 'absent' THEN 1 END) as absent_days
-       FROM attendance_records ar
-       JOIN attendance_registers reg ON ar.register_id = reg.id
-       WHERE ar.learner_id = $1`,
-      [learnerId]
-    );
-
-    res.render('exams/report-card.njk', {
-      title: `Report Card: ${learner.full_name} - ${exam.name}`,
-      exam,
-      learner,
-      marks: formattedMarks,
-      totalScore,
-      averageScore,
-      overallGrading,
-      overallComment: commentForGrade(overallGrading.grade),
-      position,
-      totalLearnersInClass,
-      attendanceStats
-    });
+    const exam = await queryOne(`SELECT year, term FROM exams WHERE id = $1`, [req.params.examId]);
+    if (!exam) return res.status(404).render('error.njk', { title: 'Not Found', code: 404, message: 'Assessment not found.' });
+    return res.redirect(`/exams/term-report/${exam.year}/${exam.term}/${req.params.learnerId}`);
   } catch (err) {
     next(err);
   }

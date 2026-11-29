@@ -9,7 +9,7 @@
   <div>
     <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} &larr; Back to Examinations</a>
     <h1>Create New Examination</h1>
-    <p class="subtitle">Set up a summative assessment session, term parameters, and score limits.</p>
+    <p class="subtitle">Add an opening, mid-term or end-term assessment for the school year.</p>
   </div>
 </div>
 
@@ -38,6 +38,18 @@
     </div>
 
     <div class="exam-create-grid">
+      <div class="form-group">
+        <label for="assessment_stage">Assessment section</label>
+        <select id="assessment_stage" name="assessment_stage" class="form-control" required>
+          {% for stage in [
+            { value: 'opening', label: 'Opening exams' },
+            { value: 'mid_term', label: 'Midterm exams' },
+            { value: 'end_term', label: 'End term exams' }
+          ] %}
+          <option value="{{ stage.value }}"{% if data.assessment_stage == stage.value or (not data.assessment_stage and stage.value == 'mid_term') %} selected{% endif %}>{{ stage.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
       <div class="form-group">
         <label for="term">
           Term <span style="color: #D32F2F;">*</span>

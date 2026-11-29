@@ -17,14 +17,8 @@
   </div>
   <div class="exam-heading-actions">
     <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print results</button>
-    <button type="button" data-print class="btn btn-outline">{{ icon('file-copy', 'b-icon', 15) }} Print report cards</button>
   </div>
 </div>
-
-<nav class="exam-subject-jump no-print" aria-label="Enter marks for a learning area">
-  <strong>Enter or change marks</strong>
-  {% for s in subjects %}<a class="btn btn-sm btn-outline" href="/exams/{{ exam.id }}/marks/{{ targetClass.id }}/{{ s.id }}">{{ s.name }}</a>{% endfor %}
-</nav>
 
 <div class="table-container">
   <table class="data-table exam-results-table">
@@ -38,7 +32,7 @@
         <th style="text-align: center;">Total</th>
         <th style="text-align: center;">Average</th>
         <th style="text-align: center;">Grade</th>
-        <th style="text-align: center;">Report Card</th>
+        {% if exam.assessment_stage == 'end_term' %}<th style="text-align: center;">Term report</th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -60,9 +54,9 @@
           <td style="text-align: center; font-weight: bold; color: var(--color-primary);">{{ lr.total }}</td>
           <td style="text-align: center; font-weight: bold;">{{ lr.average }}</td>
           <td style="text-align: center;">{% if lr.grade != '-' %}<span class="badge badge-info">{{ lr.grade }}</span>{% else %}—{% endif %}</td>
-          <td style="text-align: center;">
-            <a href="/exams/{{ exam.id }}/report-card/{{ lr.id }}" class="btn btn-sm btn-outline" style="min-height: 28px; padding: 0.15rem 0.5rem;" target="_blank">Card</a>
-          </td>
+          {% if exam.assessment_stage == 'end_term' %}<td style="text-align: center;">
+            <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/{{ lr.id }}.pdf" class="btn btn-sm btn-outline" style="min-height: 32px; padding: 0.25rem 0.6rem;">Download</a>
+          </td>{% endif %}
         </tr>
       {% endfor %}
     </tbody>
@@ -72,7 +66,7 @@
         {% for s in subjects %}
           <td style="text-align: center;">{{ subjectStats[s.id].average or '-' }}</td>
         {% endfor %}
-        <td colspan="4" style="text-align: center;">Class Mean: {{ classMean }}</td>
+        <td colspan="{% if exam.assessment_stage == 'end_term' %}5{% else %}4{% endif %}" style="text-align: center;">Class Mean: {{ classMean }}</td>
       </tr>
     </tfoot>
   </table>

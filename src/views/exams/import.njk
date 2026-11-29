@@ -34,11 +34,16 @@
 
       <div class="form-group">
         <label for="subject_id">Subject <span style="color: var(--color-danger);">*</span></label>
-        <select id="subject_id" name="subject_id" class="form-control" required>
-          {% for s in subjects %}
-            <option value="{{ s.id }}" {% if selectedSubjectId == s.id %}selected{% endif %}>{{ s.name }}</option>
+        <select id="subject_target" name="subject_target" class="form-control" required>
+          {% for target in markTargets %}
+            <option value="{{ target.class_id }}|{{ target.subject_id }}"
+                    data-class-id="{{ target.class_id }}" data-subject-id="{{ target.subject_id }}"
+                    {% if selectedTargetValue == target.class_id ~ '|' ~ target.subject_id %}selected{% endif %}>
+              {{ target.subject_name }}
+            </option>
           {% endfor %}
         </select>
+        <input type="hidden" id="subject_id" name="subject_id" value="{{ selectedSubjectId or '' }}">
       </div>
     </div>
 
@@ -56,6 +61,28 @@
     </div>
   </form>
 </div>
+<script>
+  (function () {
+    var classSelect = document.getElementById('class_id');
+    var targetSelect = document.getElementById('subject_target');
+    var subjectInput = document.getElementById('subject_id');
+    if (!classSelect || !targetSelect || !subjectInput) return;
+    function syncSubjects() {
+      var selected = null;
+      Array.prototype.forEach.call(targetSelect.options, function (option) {
+        var visible = option.getAttribute('data-class-id') === classSelect.value;
+        option.hidden = !visible;
+        if (visible && (!selected || option.value === targetSelect.value)) selected = option;
+      });
+      if (selected && selected.value !== targetSelect.value) targetSelect.value = selected.value;
+      subjectInput.value = selected ? selected.getAttribute('data-subject-id') : '';
+      targetSelect.disabled = !selected;
+    }
+    classSelect.addEventListener('change', syncSubjects);
+    targetSelect.addEventListener('change', syncSubjects);
+    syncSubjects();
+  })();
+</script>
 
 {% else %}
 
