@@ -1,7 +1,7 @@
 {% extends "layouts/base.njk" %}
 
 {% block title %}Term {{ term }} Report Card · {{ learner.full_name }}{% endblock %}
-{% block bodyClass %}exam-report-document{% endblock %}
+{% block bodyClass %}{% if user.role != 'teacher' %}exam-report-document{% endif %}{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/exams.min.css?v={{ assetVersion }}">{% endblock %}
 
 {% block content %}
@@ -9,8 +9,15 @@
   <div class="exam-report-actions no-print">
     <a href="/exams/my-results" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Results</a>
     <div class="exam-heading-actions">
+      {% if canDownloadReportCards %}
+      <a class="btn btn-outline" href="/exams/term-report/{{ year }}/{{ term }}/class/{{ learner.class_id }}.pdf">{{ icon('download', 'b-icon', 15) }} Download class reports</a>
+      {% endif %}
+      {% if user.role != 'teacher' %}
       <a class="btn btn-outline" href="/exams/term-report/{{ year }}/{{ term }}/{{ learner.id }}.pdf">{{ icon('download', 'b-icon', 15) }} Download report card</a>
       <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print report card</button>
+      {% else %}
+      <span class="muted">View only</span>
+      {% endif %}
     </div>
   </div>
 

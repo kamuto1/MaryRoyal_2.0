@@ -7,6 +7,7 @@ const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, canAccessClass, hasSubjectGradeAssignment } = require('../middleware/auth');
 const { generateMarksTemplate, parseMarksExcel, validateImportRow } = require('../lib/excel');
 const { generateTermReportPdf } = require('../lib/term-report-pdf');
+const REPORT_DOWNLOAD_ROLES = ['director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary'];
 
 // DEC-054: the Developer has no Examinations access.
 router.use((req, res, next) => {
@@ -116,7 +117,7 @@ function inferAssessmentStage(name) {
  * GET /exams
  * List exams. Accessible to all staff.
  */
-router.get('/', requireAuth, requireRole('developer', 'director', 'head_teacher', 'deputy', 'teacher', 'senior_teacher'), async (req, res, next) => {
+router.get('/', requireAuth, requireRole('developer', 'director', 'head_teacher', 'deputy', 'teacher', 'senior_teacher', 'secretary'), async (req, res, next) => {
   try {
     const exams = await queryAll(
       `SELECT e.*, p.full_name AS creator_name,
@@ -1109,7 +1110,7 @@ router.post('/:examId/import/:jobId/confirm', requireAuth, requireRole('teacher'
  * GET /exams/:examId/results/:classId
  * Results sheet (printable). Matrix of learners and subjects with rankings and statistics.
  */
-router.get('/:examId/results/:classId', requireAuth, requireRole('developer', 'director', 'head_teacher', 'deputy', 'teacher', 'senior_teacher'), async (req, res, next) => {
+router.get('/:examId/results/:classId', requireAuth, requireRole('developer', 'director', 'head_teacher', 'deputy', 'teacher', 'senior_teacher', 'secretary'), async (req, res, next) => {
   try {
     const { examId, classId } = req.params;
 
@@ -1268,7 +1269,7 @@ async function loadTermReport(req, yearValue, termValue, learnerId) {
   const term = Number.parseInt(termValue, 10);
   if (!Number.isInteger(year) || year < 2020 || year > 2100 || ![1, 2, 3].includes(term)) return null;
   const role = req.session.user.role;
-  const allowedRoles = ['director', 'head_teacher', 'deputy', 'senior_teacher', 'teacher', 'learner', 'parent'];
+  const allowedRoles = ['director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary', 'teacher', 'learner', 'parent'];
   if (!allowedRoles.includes(role)) return { forbidden: 'You cannot view learner report cards.' };
 
   if (role === 'learner') {
@@ -1398,8 +1399,64 @@ function reportLoadError(res, report) {
   return res.status(404).render('error.njk', { title: 'Report not found', code: 404, message: 'The learner term report could not be found.' });
 }
 
+router.get('/term-report/:year/:term/class/:classId.pdf', requireAuth, async (req, res, next) => {
+  try {
+    if (!REPORT_DOWNLOAD_ROLES.includes(req.session.user.role)) {
+      return res.status(403).render('error.njk', {
+        title: 'Download Not Allowed', code: 403,
+        message: 'Bulk report card downloads are limited to the Director, Head Teacher, Deputy, Senior Teacher and Secretary.'
+      });
+    }
+    const { year, term, classId } = req.params;
+    const targetClass = await queryOne('SELECT id, name FROM classes WHERE id = $1', [classId]);
+    if (!targetClass) return reportLoadError(res, null);
+    const finalAssessment = await queryOne(
+      `SELECT 1 FROM exams
+       WHERE year = $1 AND term = $2 AND assessment_stage = 'end_term' AND status <> 'draft'
+       LIMIT 1`,
+      [year, term]);
+    if (!finalAssessment) {
+      return res.status(409).render('error.njk', {
+        title: 'End term results are not ready', code: 409,
+        message: 'Class report cards can be downloaded after the end term assessment is set up.'
+      });
+    }
+    const learners = await queryAll(
+      `SELECT id FROM learners WHERE class_id = $1 AND status = 'active' ORDER BY admission_no`,
+      [classId]);
+    if (!learners.length) {
+      return res.status(404).render('error.njk', {
+        title: 'No Learners', code: 404, message: 'There are no active learners in this class.'
+      });
+    }
+    const reports = [];
+    for (let offset = 0; offset < learners.length; offset += 4) {
+      const batch = await Promise.all(learners.slice(offset, offset + 4).map(
+        learner => loadTermReport(req, year, term, learner.id)
+      ));
+      const invalidReport = batch.find(report => !report || report.forbidden);
+      if (invalidReport) return reportLoadError(res, invalidReport);
+      reports.push(...batch);
+    }
+    const pdf = await generateTermReportPdf(reports);
+    const filename = `Mary-Royal-Term-${term}-${year}-${String(targetClass.name).replace(/[^A-Za-z0-9_-]/g, '_')}-Reports.pdf`;
+    res.type('application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(pdf);
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/term-report/:year/:term/:learnerId.pdf', requireAuth, async (req, res, next) => {
   try {
+    if (req.session.user.role === 'teacher') {
+      return res.status(403).render('error.njk', {
+        title: 'Download Not Allowed', code: 403,
+        message: 'Teachers can view report cards, but only the school leadership team and secretary can download them in bulk.'
+      });
+    }
     const report = await loadTermReport(req, req.params.year, req.params.term, req.params.learnerId);
     if (!report || report.forbidden) return reportLoadError(res, report);
     const pdf = await generateTermReportPdf(report);
@@ -1417,7 +1474,11 @@ router.get('/term-report/:year/:term/:learnerId', requireAuth, async (req, res, 
   try {
     const report = await loadTermReport(req, req.params.year, req.params.term, req.params.learnerId);
     if (!report || report.forbidden) return reportLoadError(res, report);
-    res.render('exams/report-card.njk', { title: `Term ${report.term} Report Card`, ...report });
+    res.render('exams/report-card.njk', {
+      title: `Term ${report.term} Report Card`,
+      canDownloadReportCards: REPORT_DOWNLOAD_ROLES.includes(req.session.user.role),
+      ...report
+    });
   } catch (err) {
     next(err);
   }

@@ -16,6 +16,9 @@
     <p class="subtitle">{{ targetClass.name }} &bull; Class Mean Score: <strong>{{ classMean }}</strong> &bull; Total Learners: {{ totalLearners }}</p>
   </div>
   <div class="exam-heading-actions">
+    {% if exam.assessment_stage == 'end_term' and user.role in ['director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary'] %}
+    <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/class/{{ targetClass.id }}.pdf" class="btn btn-outline">{{ icon('download', 'b-icon', 16) }} Download all report cards</a>
+    {% endif %}
     <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print results</button>
   </div>
 </div>
@@ -55,7 +58,11 @@
           <td style="text-align: center; font-weight: bold;">{{ lr.average }}</td>
           <td style="text-align: center;">{% if lr.grade != '-' %}<span class="badge badge-info">{{ lr.grade }}</span>{% else %}—{% endif %}</td>
           {% if exam.assessment_stage == 'end_term' %}<td style="text-align: center;">
+            {% if user.role == 'teacher' %}
+            <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/{{ lr.id }}" class="btn btn-sm btn-outline" style="min-height: 32px; padding: 0.25rem 0.6rem;">View</a>
+            {% else %}
             <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/{{ lr.id }}.pdf" class="btn btn-sm btn-outline" style="min-height: 32px; padding: 0.25rem 0.6rem;">Download</a>
+            {% endif %}
           </td>{% endif %}
         </tr>
       {% endfor %}

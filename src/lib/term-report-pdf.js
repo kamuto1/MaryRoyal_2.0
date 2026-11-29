@@ -12,9 +12,11 @@ const RULE = '#D5DFEC';
 const TINT = '#EEF3FC';
 const MARGIN = 34;
 
-function generateTermReportPdf(report) {
+function generateTermReportPdf(reportInput) {
+  const reports = Array.isArray(reportInput) ? reportInput : [reportInput];
+  const firstReport = reports[0];
   const doc = new PDFDocument({ size: 'A4', margin: 0, info: {
-    Title: `Term ${report.term} Report Card - ${report.learner.full_name}`,
+    Title: `Term ${firstReport.term} Report Cards`,
     Author: 'Mary Royal School'
   }});
   const chunks = [];
@@ -24,6 +26,9 @@ function generateTermReportPdf(report) {
     doc.once('error', reject);
   });
 
+  for (let reportIndex = 0; reportIndex < reports.length; reportIndex += 1) {
+  if (reportIndex > 0) doc.addPage({ size: 'A4', margin: 0 });
+  const report = reports[reportIndex];
   const width = doc.page.width - MARGIN * 2;
   if (fs.existsSync(LOGO_PATH)) doc.image(LOGO_PATH, MARGIN, 34, { fit: [48, 48] });
   doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(16)
@@ -129,6 +134,7 @@ function generateTermReportPdf(report) {
 
   doc.fillColor(MUTED).font('Helvetica').fontSize(7)
     .text('Mary Royal School · P.O. Box 7774 - 40100, Kisumu - Kenya', MARGIN, doc.page.height - 34, { width, align: 'center' });
+  }
 
   doc.end();
   return finished;

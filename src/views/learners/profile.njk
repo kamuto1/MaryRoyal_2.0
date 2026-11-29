@@ -271,7 +271,9 @@
           <td>
             <div class="table-actions">
               <a class="btn btn-secondary btn-sm" href="/exams/{{ report.exam_id }}/report-card/{{ learner.id }}" target="_blank" rel="noopener">View report card</a>
+              {% if user.role != 'teacher' %}
               <a class="btn btn-primary btn-sm" href="/exams/{{ report.exam_id }}/report-card/{{ learner.id }}?print=1" target="_blank" rel="noopener">Print / Save PDF</a>
+              {% endif %}
             </div>
           </td>
         </tr>
@@ -282,7 +284,11 @@
   {% else %}
   <p class="muted" style="margin-bottom: 0;">No report cards are available yet. A report card appears after marks are recorded for an exam.</p>
   {% endif %}
-  <p class="form-hint">Open a report card to review the full exam. Use Print / Save PDF to keep a downloadable copy.</p>
+  {% if user.role == 'teacher' %}
+  <p class="form-hint">Open a report card to review the learner’s term progress.</p>
+  {% else %}
+  <p class="form-hint">Open a report card to review it or print a downloadable copy.</p>
+  {% endif %}
 </section>
 {% endif %}
 
