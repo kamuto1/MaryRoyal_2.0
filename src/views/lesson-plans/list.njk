@@ -17,29 +17,35 @@
 </div>
 
 {% if isTeacher %}
-<section class="card card-flush" aria-labelledby="completed-curriculum-title">
-  <div class="card-header">
-    <div>
-      <h2 id="completed-curriculum-title">{{ icon('curriculum', 'b-icon', 17) }} Completed curriculum lessons</h2>
-      <p class="subtitle">View a completed lesson's full plan on the page, or keep a printable copy.</p>
+<section class="card completed-curriculum" aria-labelledby="completed-curriculum-title">
+  <div class="completed-curriculum-header">
+    <div class="completed-curriculum-heading">
+      <span class="completed-curriculum-icon" aria-hidden="true">{{ icon('curriculum', 'b-icon', 19) }}</span>
+      <div>
+        <div class="completed-curriculum-title-row">
+          <h2 id="completed-curriculum-title">Completed curriculum lessons</h2>
+          <span class="completed-curriculum-count">{{ completedCurriculumLessons.length }} completed</span>
+        </div>
+        <p class="subtitle">Open a lesson plan or download a copy for your records.</p>
+      </div>
     </div>
-    <a href="/curriculum/assistant" class="btn btn-sm btn-outline">Open Curriculum Assistant</a>
+    <a href="/curriculum/assistant" class="btn btn-sm btn-outline completed-curriculum-open">{{ icon('curriculum', 'b-icon', 14) }} Open Curriculum Assistant</a>
   </div>
   {% if completedCurriculumLessons.length %}
-  <div class="table-responsive">
-    <table class="data-table stack-cards">
+  <div class="table-responsive completed-curriculum-table-wrap">
+    <table class="data-table completed-curriculum-table">
       <thead>
         <tr><th>Completed</th><th>Grade / Subject</th><th>Week / Lesson</th><th>Strand / Sub-strand</th><th>Lesson plan</th></tr>
       </thead>
       <tbody>
         {% for lesson in completedCurriculumLessons %}
         <tr>
-          <td data-label="Completed">{{ lesson.completed_at | date('short') }}</td>
-          <td data-label="Grade / Subject">Grade {{ lesson.grade }} · {{ lesson.subject }}</td>
-          <td data-label="Week / Lesson">Week {{ lesson.week }} · Lesson {{ lesson.lesson_no }}<br><code>{{ lesson.lesson_id }}</code></td>
-          <td data-label="Strand / Sub-strand"><strong>{{ lesson.strand }}</strong><br>{{ lesson.sub_strand }}</td>
-          <td data-label="Lesson plan">
-            <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+          <td class="completed-curriculum-date" data-label="Completed">{{ lesson.completed_at | date('short') }}</td>
+          <td class="completed-curriculum-subject" data-label="Grade / Subject"><span class="completed-curriculum-grade">Grade {{ lesson.grade }}</span><strong>{{ lesson.subject }}</strong></td>
+          <td class="completed-curriculum-week" data-label="Week / Lesson"><strong>Week {{ lesson.week }} · Lesson {{ lesson.lesson_no }}</strong><code>{{ lesson.lesson_id }}</code></td>
+          <td class="completed-curriculum-strand" data-label="Strand / Sub-strand"><strong>{{ lesson.strand }}</strong><span>{{ lesson.sub_strand }}</span></td>
+          <td class="completed-curriculum-actions" data-label="Lesson plan">
+            <div class="completed-curriculum-action-group">
               <a class="btn btn-sm btn-primary" href="/lesson-plans/curriculum/{{ lesson.scheme_id | urlencode }}/{{ lesson.lesson_id | urlencode }}/view">
                 {{ icon('eye', 'b-icon', 14) }} View
               </a>
@@ -54,7 +60,7 @@
     </table>
   </div>
   {% else %}
-  <div class="empty-state">
+  <div class="empty-state completed-curriculum-empty">
     <h3>No completed lessons yet</h3>
     <p>Mark a lesson complete in Curriculum Assistant and its downloadable plan will appear here.</p>
   </div>

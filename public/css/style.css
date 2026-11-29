@@ -496,6 +496,93 @@ select.form-control { padding-right: 30px; }
 .filter-bar .form-group { margin-bottom: 12px; }
 @media (min-width: 700px) { .filter-bar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; } }
 @media (min-width: 1000px) { .filter-bar { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) auto; } }
+/* Completed lesson plans: clear desktop table, compact readable cards on phones. */
+.completed-curriculum { padding: 20px; }
+.completed-curriculum-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding-bottom: 16px; border-bottom: 1px solid var(--separator);
+}
+.completed-curriculum-heading { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.completed-curriculum-icon {
+  display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px;
+  border-radius: 12px; background: var(--bg-secondary); color: var(--royal-blue);
+}
+.completed-curriculum-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.completed-curriculum-title-row h2 { margin: 0; font-size: 1.1rem; }
+.completed-curriculum-count {
+  padding: 4px 9px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg-secondary); color: var(--text-secondary); font-size: .72rem; font-weight: 700;
+  white-space: nowrap;
+}
+.completed-curriculum-header .subtitle { margin: 5px 0 0; color: var(--text-muted); font-size: .88rem; }
+.completed-curriculum-open { flex: 0 0 auto; min-height: 40px; }
+.completed-curriculum-table-wrap { margin: 14px 0 0; }
+.completed-curriculum-table { table-layout: fixed; }
+.completed-curriculum-table th:nth-child(1) { width: 11%; }
+.completed-curriculum-table th:nth-child(2) { width: 23%; }
+.completed-curriculum-table th:nth-child(3) { width: 16%; }
+.completed-curriculum-table th:nth-child(4) { width: 32%; }
+.completed-curriculum-table th:nth-child(5) { width: 18%; }
+.completed-curriculum-table td { overflow-wrap: anywhere; }
+.completed-curriculum-subject, .completed-curriculum-week, .completed-curriculum-strand { line-height: 1.45; }
+.completed-curriculum-subject strong, .completed-curriculum-week strong, .completed-curriculum-strand strong { display: block; }
+.completed-curriculum-grade { display: block; margin-bottom: 3px; color: var(--text-tertiary); font-size: .73rem; font-weight: 700; }
+.completed-curriculum-week code { display: block; margin-top: 4px; color: var(--text-tertiary); font-size: .7rem; overflow-wrap: anywhere; }
+.completed-curriculum-strand span { display: block; margin-top: 3px; color: var(--text-muted); }
+.completed-curriculum-action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.completed-curriculum-action-group .btn { min-height: 38px; }
+.completed-curriculum-empty { padding: 28px 16px; }
+
+@media screen and (max-width: 640px) {
+  .completed-curriculum { padding: 15px; }
+  .completed-curriculum-header { align-items: stretch; flex-direction: column; gap: 12px; padding-bottom: 14px; }
+  .completed-curriculum-icon { flex-basis: 36px; width: 36px; height: 36px; }
+  .completed-curriculum-title-row { gap: 6px 8px; }
+  .completed-curriculum-title-row h2 { font-size: 1rem; }
+  .completed-curriculum-header .subtitle { font-size: .82rem; line-height: 1.4; }
+  .completed-curriculum-open { width: 100%; justify-content: center; }
+  .completed-curriculum-table-wrap { overflow: visible; border: 0; background: transparent; margin-top: 12px; }
+  .completed-curriculum-table,
+  .completed-curriculum-table tbody,
+  .completed-curriculum-table tr { display: block; width: 100%; }
+  .completed-curriculum-table thead { display: none; }
+  .completed-curriculum-table tbody { display: grid; gap: 10px; }
+  .completed-curriculum-table tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px;
+    padding: 11px 13px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+    background: var(--bg-primary); box-shadow: var(--shadow-xs);
+  }
+  .completed-curriculum-table td {
+    display: block; width: auto !important; min-width: 0; padding: 8px 0 !important;
+    border: 0; border-bottom: 1px solid var(--separator); font-size: .8rem; text-align: left;
+  }
+  .completed-curriculum-table td::before {
+    display: block; margin-bottom: 4px; color: var(--text-tertiary); content: attr(data-label);
+    font-size: .63rem; font-weight: 750; letter-spacing: .045em; text-transform: uppercase;
+  }
+  .completed-curriculum-table .completed-curriculum-date { grid-column: 1; grid-row: 1; }
+  .completed-curriculum-table .completed-curriculum-week { grid-column: 2; grid-row: 1; }
+  .completed-curriculum-table .completed-curriculum-subject { grid-column: 1 / -1; grid-row: 2; }
+  .completed-curriculum-table .completed-curriculum-strand { grid-column: 1 / -1; grid-row: 3; }
+  .completed-curriculum-table .completed-curriculum-actions {
+    grid-column: 1 / -1; grid-row: 4; border-bottom: 0; padding-bottom: 1px !important;
+  }
+  .completed-curriculum-action-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .completed-curriculum-action-group .btn { width: 100%; min-height: 42px; justify-content: center; padding-inline: 8px; }
+}
+@media screen and (max-width: 360px) {
+  .completed-curriculum-table tr { grid-template-columns: minmax(0, 1fr); }
+  .completed-curriculum-table .completed-curriculum-date,
+  .completed-curriculum-table .completed-curriculum-week,
+  .completed-curriculum-table .completed-curriculum-subject,
+  .completed-curriculum-table .completed-curriculum-strand,
+  .completed-curriculum-table .completed-curriculum-actions { grid-column: 1; }
+  .completed-curriculum-table .completed-curriculum-date { grid-row: 1; }
+  .completed-curriculum-table .completed-curriculum-week { grid-row: 2; }
+  .completed-curriculum-table .completed-curriculum-subject { grid-row: 3; }
+  .completed-curriculum-table .completed-curriculum-strand { grid-row: 4; }
+  .completed-curriculum-table .completed-curriculum-actions { grid-row: 5; }
+}
 .filter-bar-actions { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .toolbar .spacer { flex: 1; }
