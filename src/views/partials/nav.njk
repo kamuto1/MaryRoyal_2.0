@@ -31,7 +31,9 @@
       { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
       { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
       { href: '/lesson-plans', icon: 'lesson-plans', label: 'Lesson plans' },
-      { href: '/lesson-plans/records', icon: 'records', label: 'Records of work' }
+      { href: '/lesson-plans/records', icon: 'records', label: 'Records of work' },
+      { href: '/lesson-plans/records/submissions', icon: 'records', label: 'Weekly records', when: user.role == 'senior_teacher' },
+      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions', when: user.role == 'senior_teacher' }
     ]},
     { label: 'Assessment', items: [
       { href: '/exams', icon: 'exams', label: 'Examinations' },
@@ -85,6 +87,7 @@
     ]},
     { label: 'People', items: [
       { href: '/learners', icon: 'learners', label: 'Learners' },
+      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions' },
       { href: '/staff', icon: 'staff', label: 'Staff' },
       { href: '/classes', icon: 'classes', label: 'Classes' },
       { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' }
@@ -107,9 +110,11 @@
       { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
       { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
       { href: '/lesson-plans/records', icon: 'records', label: 'Records of work' },
+      { href: '/lesson-plans/records/submissions', icon: 'records', label: 'Weekly records' },
       { href: '/academic-calendar', icon: 'calendar-check', label: 'Term dates & progression' }
     ]},
     { label: 'Operations', items: [
+      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions' },
       { href: '/attendance/dashboard', icon: 'attendance', label: 'Attendance' },
       { href: '/diary', icon: 'chat', label: 'Parent diary' },
       { href: '/timetable', icon: 'timetable', label: 'Timetables' },
@@ -132,12 +137,14 @@
       { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
       { href: '/curriculum/archive', icon: 'records', label: 'Archived curriculum' },
       { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
+      { href: '/lesson-plans/records/submissions', icon: 'records', label: 'Weekly records' },
       { href: '/attendance', icon: 'attendance', label: 'Attendance' },
       { href: '/academic-calendar', icon: 'calendar-check', label: 'Term dates & progression' }
     ]},
     { label: 'People', items: [
       { href: '/staff', icon: 'staff', label: 'Staff' },
       { href: '/learners', icon: 'learners', label: 'Learners' },
+      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions' },
       { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' }
     ]},
     { label: 'Institution', items: [

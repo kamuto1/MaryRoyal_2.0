@@ -3,6 +3,7 @@
 const express = require('express');
 const router = express.Router();
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
+const { queryOne } = require('../db/connection');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const {
   AcademicCalendarValidationError,
@@ -13,7 +14,8 @@ const {
 } = require('../lib/academic-calendar');
 
 const CALENDAR_ROLES = ['director', 'head_teacher', 'deputy'];
-const EDIT_ROLES = ['director', 'head_teacher'];
+const EDIT_TERM_ROLES = ['director', 'head_teacher', 'deputy'];
+const EDIT_PLACEMENT_ROLES = ['director', 'head_teacher'];
 
 function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -60,7 +62,8 @@ async function renderCalendar(res, schoolYear, options = {}) {
     terms,
     configuredTerms: data.terms,
     placementOptions,
-    canEdit: EDIT_ROLES.includes(res.locals.user?.role),
+    canEdit: EDIT_TERM_ROLES.includes(res.locals.user?.role),
+    canManagePromotion: EDIT_PLACEMENT_ROLES.includes(res.locals.user?.role),
     autoPromoteValue: options.autoPromoteValue ?? Boolean(data.yearRow?.auto_promote),
     formError: options.formError || null,
     flash_success: options.flash_success || null,
@@ -83,11 +86,17 @@ router.get('/', requireAuth, requireRole(...CALENDAR_ROLES), async (req, res, ne
   }
 });
 
-router.post('/', requireAuth, requireRole(...EDIT_ROLES), async (req, res, next) => {
+router.post('/', requireAuth, requireRole(...EDIT_TERM_ROLES), async (req, res, next) => {
   try {
     const terms = formTerms(req.body);
     const schoolYear = req.body.school_year;
-    const autoPromote = req.body.auto_promote === 'on';
+    const requestedYear = Number.parseInt(schoolYear, 10);
+    const currentYearSettings = req.session.user.role === 'deputy' && Number.isInteger(requestedYear)
+      ? await queryOne(`SELECT auto_promote FROM school_academic_years WHERE school_year = $1`, [requestedYear])
+      : null;
+    const autoPromote = req.session.user.role === 'deputy'
+      ? Boolean(currentYearSettings?.auto_promote)
+      : req.body.auto_promote === 'on';
     const saved = await validateAndSaveCalendar({
       schoolYear,
       terms,
@@ -116,7 +125,7 @@ router.post('/', requireAuth, requireRole(...EDIT_ROLES), async (req, res, next)
   }
 });
 
-router.post('/placements/:id', requireAuth, requireRole(...EDIT_ROLES), async (req, res, next) => {
+router.post('/placements/:id', requireAuth, requireRole(...EDIT_PLACEMENT_ROLES), async (req, res, next) => {
   try {
     if (!isUuid(req.params.id) || !isUuid(String(req.body.class_id || ''))) {
       return res.status(400).render('error.njk', {

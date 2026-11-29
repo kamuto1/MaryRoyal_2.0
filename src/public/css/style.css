@@ -494,6 +494,17 @@ select.form-control { padding-right: 30px; }
 .filter-bar .form-group { margin-bottom: 12px; }
 @media (min-width: 700px) { .filter-bar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; } }
 @media (min-width: 1000px) { .filter-bar { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) auto; } }
+.record-filter-bar { grid-template-columns: repeat(4, minmax(120px, 1fr)) auto; gap: 12px; align-items: end; }
+.record-filter-bar .form-group, .record-filter-bar .filter-bar-actions { margin: 0; }
+.record-edit-details > summary { color: var(--accent-700); cursor: pointer; font-weight: 650; }
+.record-edit-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 12px; margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); }
+.record-edit-form label { display: grid; align-content: start; gap: 4px; color: var(--text-secondary); font-size: .8rem; font-weight: 650; }
+.record-edit-form input, .record-edit-form select, .record-edit-form textarea { width: 100%; min-width: 0; padding: .55rem .65rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: .86rem; font-weight: 400; }
+.record-edit-form textarea { resize: vertical; }
+.record-edit-form > button { justify-self: start; }
+@media (max-width: 900px) { .record-filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .record-filter-bar, .record-edit-form { grid-template-columns: 1fr; } }
+@media print { .record-edit-details, .record-filter-bar, .no-print { display: none !important; } }
 .filter-bar-actions { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .toolbar .spacer { flex: 1; }

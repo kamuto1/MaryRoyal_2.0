@@ -33,7 +33,7 @@
 <section class="card">
   <div class="card-header">
     <h2>Set term dates</h2>
-    <span class="badge badge-info">Director or Head Teacher</span>
+    <span class="badge badge-info">Director, Head Teacher or Deputy</span>
   </div>
   <p class="muted">Use the dates confirmed by school leadership. Term dates must be sequential and cannot overlap.</p>
   <form method="POST" action="/academic-calendar">
@@ -60,6 +60,7 @@
       {% endfor %}
     </div>
 
+    {% if canManagePromotion %}
     <div class="form-group academic-auto-promotion">
       <input id="auto-promote" name="auto_promote" type="checkbox" value="on"
              {% if autoPromoteValue %}checked{% endif %}
@@ -71,6 +72,7 @@
         configured Term 3 end date.
       </small>
     </div>
+    {% endif %}
 
     <button type="submit" class="btn btn-primary">Save academic calendar</button>
   </form>
@@ -78,7 +80,7 @@
 {% else %}
 <section class="card">
   <h2>Term date editing is restricted</h2>
-  <p class="muted">Only the Director and Head Teacher can change term dates or automatic promotion settings.</p>
+  <p class="muted">Only school leadership can change term dates or automatic promotion settings.</p>
 </section>
 {% endif %}
 

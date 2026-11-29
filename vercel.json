@@ -12,6 +12,10 @@
   },
   "crons": [
     {
+      "path": "/api/cron/records-of-work-weekly",
+      "schedule": "0 14 * * 5"
+    },
+    {
       "path": "/api/cron/academic-calendar",
       "schedule": "0 3 * * *"
     },

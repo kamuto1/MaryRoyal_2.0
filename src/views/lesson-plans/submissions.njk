@@ -1,0 +1,38 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/lesson-plans/records" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Records of Work</a>
+    <h1>Weekly Records of Work</h1>
+    <p class="subtitle">Teacher records are submitted automatically every Friday at 5:00 pm East Africa Time.</p>
+  </div>
+</div>
+
+<section class="card">
+  {% if submissions.length %}
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Week ending</th><th>Teacher</th><th>Class</th><th>Learning area</th><th>Term / year</th><th>Lessons</th><th></th></tr></thead>
+      <tbody>
+      {% for report in submissions %}
+        <tr>
+          <td>{{ report.week_end | date }}</td>
+          <td>{{ report.teacher_name }}</td>
+          <td>{{ report.class_name }}</td>
+          <td>{{ report.subject_name }}</td>
+          <td>Term {{ report.term }} / {{ report.school_year }}</td>
+          <td>{{ report.lesson_count }}</td>
+          <td><a class="btn btn-outline btn-sm" href="/lesson-plans/records/submissions/{{ report.id }}">Open report</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><h2>No weekly submissions yet</h2><p>Submitted records will appear here after the Friday evening run.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -329,9 +329,13 @@
 .cw-editor-heading p { margin: .2rem 0 .8rem; color: var(--text-secondary); font-size: .82rem; }
 .cw-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
 .cw-editor-grid label { display: grid; align-content: start; gap: .25rem; color: var(--text-secondary); font-size: .78rem; font-weight: 650; }
-.cw-editor-grid input, .cw-editor-grid textarea { width: 100%; min-width: 0; padding: .55rem .65rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: .86rem; font-weight: 400; }
+.cw-editor-grid input, .cw-editor-grid textarea, .cw-editor-grid select { width: 100%; min-width: 0; padding: .55rem .65rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: .86rem; font-weight: 400; }
 .cw-editor-grid textarea { min-height: 5.5rem; resize: vertical; line-height: 1.45; }
-.cw-editor-grid input:focus-visible, .cw-editor-grid textarea:focus-visible { outline: 2px solid var(--accent-600); outline-offset: 2px; }
+.cw-editor-grid input:focus-visible, .cw-editor-grid textarea:focus-visible, .cw-editor-grid select:focus-visible { outline: 2px solid var(--accent-600); outline-offset: 2px; }
+.cw-delivery-details { width: 100%; margin-top: .4rem; }
+.cw-delivery-details > summary { width: fit-content; color: var(--accent-700); font-size: .78rem; font-weight: 650; cursor: pointer; }
+.cw-delivery-form { display: grid; gap: .7rem; margin-top: .55rem; padding: .75rem; border: 1px solid var(--separator); border-radius: var(--radius-md); background: var(--bg-secondary); }
+.cw-delivery-form > .btn { justify-self: start; }
 .cw-editor-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .cw-editor-actions button:disabled { cursor: wait; opacity: .8; }
 .cw-lesson-editor .upload-progress-spinner[hidden] { display: none !important; }

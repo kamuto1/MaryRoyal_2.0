@@ -15,11 +15,12 @@ function safeText(value, fallback = '-') {
 
 function tableColumns(contentWidth) {
   return [
-    { title: 'Date', key: 'date', fraction: 0.1 },
-    { title: 'Strand & Sub-strand', key: 'strand', fraction: 0.24 },
-    { title: 'Work Done / Objectives Taught', key: 'work', fraction: 0.34 },
-    { title: 'Date Covered', key: 'covered', fraction: 0.16 },
-    { title: 'Teacher Signature', key: 'teacher', fraction: 0.16 }
+    { title: 'Date', key: 'date', fraction: 0.09 },
+    { title: 'Strand & Sub-strand', key: 'strand', fraction: 0.2 },
+    { title: 'Work Covered / Outcomes', key: 'work', fraction: 0.25 },
+    { title: 'Status / New Date', key: 'status', fraction: 0.14 },
+    { title: 'Reflection / Remarks', key: 'reflection', fraction: 0.19 },
+    { title: 'Teacher', key: 'teacher', fraction: 0.13 }
   ].map(column => ({ ...column, width: contentWidth * column.fraction }));
 }
 
@@ -76,11 +77,15 @@ function drawTableHeader(doc, columns, y) {
 
 function rowValues(record) {
   const work = record.objectives || record.activities || '-';
+  const deliveryStatus = String(record.status || '').replace(/_/g, ' ');
   return {
     date: record.plan_date || '-',
     strand: [record.strand_title, record.sub_strand_title].filter(Boolean).join('\n') || '-',
     work: record.record_source === 'curriculum_assistant' ? `Curriculum Assistant\n${work}` : work,
-    covered: record.covered_on || 'In Progress',
+    status: [deliveryStatus, record.covered_on ? `Taught: ${record.covered_on}` : '',
+      record.rescheduled_to ? `Rescheduled: ${record.rescheduled_to}` : ''].filter(Boolean).join('\n') || record.covered_on || 'In Progress',
+    reflection: [record.reflection ? `Reflection: ${record.reflection}` : '',
+      record.remarks ? `Remarks: ${record.remarks}` : ''].filter(Boolean).join('\n') || '-',
     teacher: record.teacher_name || '-'
   };
 }
@@ -170,7 +175,7 @@ function createRecordsOfWorkPdf({ className, subject, teacher, year, records = [
       strand_title: '',
       sub_strand_title: '',
       objectives: 'No saved lesson plans or coverage records found for this class and learning area.',
-      covered_on: '',
+      covered_on: '', status: '', reflection: '', rescheduled_to: '',
       teacher_name: ''
     }];
 

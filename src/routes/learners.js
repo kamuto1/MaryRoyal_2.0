@@ -15,7 +15,7 @@ const upload = multer({
 });
 
 const ALL_STAFF_ROLES = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary', 'accountant', 'teacher'];
-const ADMISSION_ROLES = ['director'];
+const ADMISSION_ROLES = ['secretary', 'deputy', 'senior_teacher', 'head_teacher', 'director'];
 
 // ---------------------------------------------------------------------------
 // GET /learners - List (search by name/admission_no, paginated 25/page, sortable by class)
@@ -128,7 +128,7 @@ router.get('/', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, n
 
 // ---------------------------------------------------------------------------
 // GET /learners/admit - Admission form (photo upload, birth cert, parent details, residence, medical)
-// Roles: secretary, head_teacher, developer
+// Roles: secretary, deputy, senior_teacher, head_teacher, director
 // NOTE: Defined BEFORE /learners/:id to prevent parameter clash
 // ---------------------------------------------------------------------------
 router.get('/admit', requireAuth, requireRole(...ADMISSION_ROLES), async (req, res, next) => {

@@ -856,7 +856,7 @@ router.get('/progress', requireAuth, requireRole(...PROGRESS_ROLES), async (req,
           JOIN curriculum_lesson_completions cmp
             ON cmp.scheme_id = cl.scheme_id AND cmp.lesson_id = cl.lesson_id
           WHERE csc.grade = cs.grade AND LOWER(csc.subject) = LOWER(cs.subject)
-            AND csc.status IN ('active', 'approved')) AS taught_lessons,
+            AND csc.status IN ('active', 'approved') AND cmp.delivery_status = 'completed') AS taught_lessons,
         (SELECT MAX(sw.taught_confirmed_at) FROM scheme_weeks sw
           JOIN schemes sc ON sc.id = sw.scheme_id
           JOIN subjects su ON su.id = sc.subject_id
@@ -1032,7 +1032,7 @@ router.get('/:sourceId/progress', requireAuth, requireRole(...PROGRESS_ROLES), a
           JOIN curriculum_lesson_completions cmp
             ON cmp.scheme_id = cl.scheme_id AND cmp.lesson_id = cl.lesson_id
           WHERE csc.grade = $1 AND LOWER(csc.subject) = LOWER($2)
-            AND csc.status IN ('active', 'approved')) AS lesson_taught
+            AND csc.status IN ('active', 'approved') AND cmp.delivery_status = 'completed') AS lesson_taught
        FROM scheme_weeks sw
        JOIN schemes sc ON sc.id = sw.scheme_id
        JOIN subjects su ON su.id = sc.subject_id
@@ -1168,7 +1168,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
   const availableTerms = await queryAll(
     `SELECT lesson.term, COUNT(*)::int AS lesson_count,
             COUNT(*) FILTER (WHERE lesson.lesson_type = 'assessment')::int AS assessment_count,
-            COUNT(completion.lesson_id)::int AS completed_count
+            COUNT(completion.lesson_id) FILTER (WHERE completion.delivery_status = 'completed')::int AS completed_count
      FROM curriculum_lessons lesson
      LEFT JOIN curriculum_lesson_completions completion
        ON completion.scheme_id = lesson.scheme_id
@@ -1208,7 +1208,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
   const weekOptionsQuery = selectedTerm ? queryAll(
     `SELECT lesson.week, COUNT(*)::int AS lesson_count,
             COUNT(*) FILTER (WHERE lesson.lesson_type = 'assessment')::int AS assessment_count,
-            COUNT(completion.lesson_id)::int AS completed_count
+            COUNT(completion.lesson_id) FILTER (WHERE completion.delivery_status = 'completed')::int AS completed_count
      FROM curriculum_lessons lesson
      LEFT JOIN curriculum_lesson_completions completion
        ON completion.scheme_id = lesson.scheme_id
@@ -1277,7 +1277,10 @@ async function getCurriculumAssistantView(req, query = req.query) {
   const requestedLessonParam = params.length + 1;
   const lessonRowsPromise = queryAll(
     `SELECT lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
-            lesson.lesson_type, lesson.sub_strand, completion.completed_at
+            lesson.lesson_type, lesson.sub_strand,
+            CASE WHEN completion.delivery_status = 'completed' THEN completion.completed_at END AS completed_at,
+            completion.delivery_status, completion.taught_on, completion.rescheduled_to,
+            completion.actual_work, completion.reflection, completion.remarks
      FROM curriculum_lessons lesson
      LEFT JOIN curriculum_lesson_completions completion
        ON completion.scheme_id = lesson.scheme_id
@@ -1292,7 +1295,10 @@ async function getCurriculumAssistantView(req, query = req.query) {
             lesson.lesson_type, lesson.strand, lesson.sub_strand, lesson.outcomes,
             lesson.key_questions, lesson.competencies, lesson.values_text,
             lesson.learning_experiences, lesson.resources, lesson.assessment,
-            lesson.source_text, completion.completed_at
+            lesson.source_text,
+            CASE WHEN completion.delivery_status = 'completed' THEN completion.completed_at END AS completed_at,
+            completion.delivery_status, completion.taught_on, completion.rescheduled_to,
+            completion.actual_work, completion.reflection, completion.remarks
      FROM curriculum_lessons lesson
      LEFT JOIN curriculum_lesson_completions completion
        ON completion.scheme_id = lesson.scheme_id
@@ -1385,11 +1391,11 @@ async function getCurriculumAssistantView(req, query = req.query) {
     weekProgress,
     currentWeekData,
     lockedWeek,
-    progressMessage: query.completed === '1'
+    progressMessage: query.deliverySaved
       ? (Number.isInteger(unlockedMessageWeek)
-        ? `Week ${unlockedMessageWeek} is now open.`
-        : 'Lesson marked complete.')
-      : null,
+        ? `Lesson status saved. Week ${unlockedMessageWeek} is now open.`
+        : `Lesson delivery saved as ${String(query.deliverySaved).replace(/_/g, ' ')}.`)
+      : (query.completed === '1' ? 'Lesson marked complete.' : null),
     search,
     selectedType,
     answer,
@@ -1448,7 +1454,7 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
     const rollup = await queryAll(
       `SELECT lesson.term, lesson.week, COUNT(*)::int AS lesson_count,
               COUNT(*) FILTER (WHERE lesson.lesson_type = 'assessment')::int AS assessment_count,
-              COUNT(completion.lesson_id)::int AS completed_count
+              COUNT(completion.lesson_id) FILTER (WHERE completion.delivery_status = 'completed')::int AS completed_count
        FROM curriculum_lessons lesson
        LEFT JOIN curriculum_lesson_completions completion
          ON completion.scheme_id = lesson.scheme_id
@@ -1502,7 +1508,10 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
               lesson.lesson_type, lesson.strand, lesson.sub_strand, lesson.outcomes,
               lesson.key_questions, lesson.competencies, lesson.values_text,
               lesson.learning_experiences, lesson.resources, lesson.assessment,
-              lesson.source_text, completion.completed_at
+              lesson.source_text,
+              CASE WHEN completion.delivery_status = 'completed' THEN completion.completed_at END AS completed_at,
+              completion.delivery_status, completion.taught_on, completion.rescheduled_to,
+              completion.actual_work, completion.reflection, completion.remarks
        FROM curriculum_lessons lesson
        LEFT JOIN curriculum_lesson_completions completion
          ON completion.scheme_id = lesson.scheme_id
@@ -1691,8 +1700,17 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
     const schemeId = req.params.schemeId;
     const lessonId = req.params.lessonId;
     const userId = req.session.user.id;
+    const status = String(req.body.delivery_status || 'completed');
+    const allowedStatuses = new Set(['completed', 'partially_covered', 'not_covered', 'rescheduled']);
+    if (!allowedStatuses.has(status)) {
+      return res.status(400).render('error.njk', {
+        title: 'Invalid lesson status', code: 400,
+        message: 'Choose Completed, Partially Covered, Not Covered or Rescheduled.'
+      });
+    }
     const lesson = await queryOne(
-      `SELECT lesson.lesson_id, lesson.term, lesson.week, scheme.status AS scheme_status
+      `SELECT lesson.lesson_id, lesson.term, lesson.week, lesson.outcomes,
+              scheme.status AS scheme_status
        FROM curriculum_lessons lesson
        JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
        WHERE lesson.scheme_id = $1 AND lesson.lesson_id = $2`,
@@ -1720,6 +1738,7 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
            WHERE completion.user_id = $3
              AND completion.scheme_id = lesson.scheme_id
              AND completion.lesson_id = lesson.lesson_id
+             AND completion.delivery_status = 'completed'
          )
        ORDER BY lesson.week, lesson.lesson_no
        LIMIT 1`,
@@ -1732,12 +1751,45 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
       });
     }
 
+    const dateValue = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : null;
+    const nairobiDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+    const taughtOn = ['completed', 'partially_covered'].includes(status)
+      ? (dateValue(req.body.taught_on) || nairobiDate) : null;
+    const rescheduledTo = status === 'rescheduled' ? dateValue(req.body.rescheduled_to) : null;
+    if (status === 'rescheduled' && !rescheduledTo) {
+      return res.status(400).render('error.njk', {
+        title: 'Choose a new lesson date', code: 400,
+        message: 'Enter the date this lesson has been rescheduled to.'
+      });
+    }
+    const actualWork = String(req.body.actual_work || lesson.outcomes || '').trim().slice(0, 12000);
+    const reflection = String(req.body.reflection || '').trim().slice(0, 6000);
+    const remarks = String(req.body.remarks || '').trim().slice(0, 4000);
     await query(
-      `INSERT INTO curriculum_lesson_completions (user_id, scheme_id, lesson_id)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (user_id, scheme_id, lesson_id) DO NOTHING`,
-      [userId, schemeId, lessonId]
+      `INSERT INTO curriculum_lesson_completions
+         (user_id, scheme_id, lesson_id, delivery_status, taught_on, rescheduled_to,
+          actual_work, reflection, remarks, completed_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, NOW(), NOW())
+       ON CONFLICT (user_id, scheme_id, lesson_id) DO UPDATE SET
+         delivery_status = EXCLUDED.delivery_status,
+         taught_on = EXCLUDED.taught_on,
+         rescheduled_to = EXCLUDED.rescheduled_to,
+         actual_work = EXCLUDED.actual_work,
+         reflection = EXCLUDED.reflection,
+         remarks = EXCLUDED.remarks,
+         completed_at = CASE WHEN EXCLUDED.delivery_status = 'completed'
+           THEN NOW() ELSE curriculum_lesson_completions.completed_at END,
+         updated_at = NOW()`,
+      [userId, schemeId, lessonId, status, taughtOn, rescheduledTo,
+        actualWork, reflection, remarks]
     );
+
+    await logAudit(userId, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', lessonId, null, {
+      scheme_id: schemeId, delivery_status: status, taught_on: taughtOn,
+      rescheduled_to: rescheduledTo, actual_work: actualWork, reflection, remarks
+    });
 
     const nextIncomplete = await queryOne(
       `SELECT lesson.lesson_id, lesson.week
@@ -1748,6 +1800,7 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
            WHERE completion.user_id = $3
              AND completion.scheme_id = lesson.scheme_id
              AND completion.lesson_id = lesson.lesson_id
+             AND completion.delivery_status = 'completed'
          )
        ORDER BY lesson.week, lesson.lesson_no
        LIMIT 1`,
@@ -1762,7 +1815,7 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
     const focusLessonId = nextIncomplete ? nextIncomplete.lesson_id : lessonId;
     res.redirect(
       `/curriculum/assistant?scheme=${encodeURIComponent(schemeId)}&term=1` +
-      `&week=all&completed=1${unlockedParam}${nextLessonParam}` +
+      `&week=all&deliverySaved=${encodeURIComponent(status)}${unlockedParam}${nextLessonParam}` +
       `#lesson-${encodeURIComponent(focusLessonId)}`
     );
   } catch (err) {
@@ -2722,6 +2775,7 @@ router.get('/dashboard', requireAuth, requireRole('head_teacher', 'developer', '
        JOIN curriculum_lessons cl ON cl.scheme_id = csc.id
        LEFT JOIN curriculum_lesson_completions cmp
          ON cmp.scheme_id = cl.scheme_id AND cmp.lesson_id = cl.lesson_id
+        AND cmp.delivery_status = 'completed'
        WHERE csc.status = 'active'
        GROUP BY csc.id, csc.grade, csc.subject, csc.year, csc.status,
                 cl.lesson_id, cl.lesson_type, cl.strand, cl.sub_strand, cl.outcomes`
@@ -2774,7 +2828,8 @@ router.get('/dashboard', requireAuth, requireRole('head_teacher', 'developer', '
        JOIN curriculum_schemes csc ON csc.id = cmp.scheme_id AND csc.status = 'active'
        JOIN curriculum_lessons cl
          ON cl.scheme_id = cmp.scheme_id AND cl.lesson_id = cmp.lesson_id
-       WHERE cl.lesson_type = 'teaching' AND COALESCE(BTRIM(cl.outcomes), '') <> ''
+       WHERE cmp.delivery_status = 'completed'
+         AND cl.lesson_type = 'teaching' AND COALESCE(BTRIM(cl.outcomes), '') <> ''
        GROUP BY cmp.user_id`
     )).rows;
     const weeksByTeacher = new Map(teacherWeeks.map(row => [String(row.teacher_id), row]));

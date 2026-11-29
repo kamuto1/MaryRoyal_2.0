@@ -236,6 +236,17 @@ app.get('/api/cron/academic-calendar', async (req, res) => {
   }
 });
 
+app.get('/api/cron/records-of-work-weekly', async (req, res) => {
+  if (!isAuthorizedCronRequest(req)) return res.sendStatus(401);
+  try {
+    const result = await require('./lib/weekly-record-submission').runWeeklyRecordSubmissions();
+    return res.json({ status: 'ok', ...result });
+  } catch (error) {
+    console.error('Weekly Record of Work submission failed', error);
+    return res.status(500).json({ status: 'error' });
+  }
+});
+
 app.get('/api/cron/database-backup', async (req, res) => {
   if (!isAuthorizedCronRequest(req)) return res.sendStatus(401);
   const kind = ['daily', 'weekly'].includes(req.query.kind) ? req.query.kind : null;

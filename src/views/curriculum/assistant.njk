@@ -120,7 +120,7 @@
       <select id="assistant-term" name="term">
         {% for term in termOptions %}
         <option value="{{ term.term }}" {% if term.term == selectedTerm %}selected{% endif %}>
-          Term {{ term.term }} · {{ term.lesson_count }} entries
+          Term {{ term.term }}
         </option>
         {% endfor %}
       </select>
@@ -287,7 +287,7 @@
     function updatePage(result) {
       setOptions(subject, result.subjects || [], function (item) { return item; }, function (item) { return item; }, result.scheme ? result.scheme.subject : '');
       setOptions(term, (result.terms || []).map(function (item) {
-        return { value: item.term, label: 'Term ' + item.term + ' · ' + item.lesson_count + ' entries' };
+        return { value: item.term, label: 'Term ' + item.term };
       }), function (item) { return item.value; }, function (item) { return item.label; }, result.selectedTerm);
       var weekItems = result.scheme ? [{ value: 'all', label: 'All available', disabled: false }].concat((result.weeks || []).map(function (item) {
         var locked = item.locked;

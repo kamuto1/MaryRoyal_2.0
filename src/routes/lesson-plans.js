@@ -647,7 +647,8 @@ function loadCurriculumLesson(req) {
        ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
      JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
      WHERE completion.user_id = $1 AND completion.scheme_id = $2
-       AND completion.lesson_id = $3 AND scheme.status IN ('active', 'archived')`,
+       AND completion.lesson_id = $3 AND completion.delivery_status = 'completed'
+       AND scheme.status IN ('active', 'archived')`,
     [req.session.user.id, req.params.schemeId, req.params.lessonId]
   );
 }
@@ -712,7 +713,8 @@ router.get('/', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teac
            JOIN curriculum_lessons lesson
              ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
            JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
-           WHERE completion.user_id = $1 AND scheme.status IN ('active', 'archived')
+           WHERE completion.user_id = $1 AND completion.delivery_status = 'completed'
+             AND scheme.status IN ('active', 'archived')
            ORDER BY completion.completed_at DESC, lesson.week, lesson.lesson_no`,
           [req.session.user.id]
         )
@@ -752,69 +754,183 @@ async function recordsOfWorkData(req) {
   const selectedSubjectId = subjects.some(subject => subject.id === req.query.subject_id)
     ? req.query.subject_id : (subjects[0] ? subjects[0].id : null);
   const targetSubject = subjects.find(subject => subject.id === selectedSubjectId) || null;
+  const requestedYear = Number.parseInt(req.query.year, 10);
+  const year = Number.isInteger(requestedYear) && requestedYear >= 2020 && requestedYear <= 2100
+    ? requestedYear : getCurrentSchoolYear();
+  const requestedTerm = Number.parseInt(req.query.term, 10);
+  const term = [1, 2, 3].includes(requestedTerm) ? requestedTerm : null;
+  const yearRows = await queryAll(
+    `SELECT DISTINCT year FROM curriculum_schemes WHERE status IN ('active', 'archived') ORDER BY year DESC LIMIT 20`
+  );
+  const yearOptions = [...new Set([year, ...yearRows.map(row => Number(row.year))])].sort((a, b) => b - a);
   let records = [];
 
   if (targetClass && targetSubject) {
+    const curriculumRecords = await queryAll(
+      `SELECT completion.scheme_id, completion.lesson_id,
+              COALESCE(completion.taught_on, completion.updated_at::date) AS plan_date,
+              lesson.term, scheme.year, lesson.lesson_no, lesson.week,
+              lesson.sub_strand AS sub_strand_title, lesson.strand AS strand_title,
+              scheme.subject AS scheme_subject,
+              COALESCE(NULLIF(completion.actual_work, ''), lesson.outcomes) AS objectives,
+              lesson.learning_experiences AS activities, completion.delivery_status AS status,
+              completion.taught_on AS covered_on, completion.rescheduled_to,
+              completion.reflection, completion.remarks, profile.full_name AS teacher_name,
+              'curriculum_assistant'::text AS record_source
+       FROM curriculum_lesson_completions completion
+       JOIN curriculum_lessons lesson
+         ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
+       JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
+       JOIN classes class ON class.id = $1 AND class.grade = scheme.grade
+       JOIN class_subjects assignment
+         ON assignment.class_id = class.id AND assignment.teacher_id = completion.user_id
+        AND assignment.subject_id = $2
+       JOIN profiles profile ON profile.id = completion.user_id
+       WHERE ($3::uuid IS NULL OR completion.user_id = $3)
+         AND scheme.year = $4 AND ($5::int IS NULL OR lesson.term = $5)
+         AND scheme.status IN ('active', 'archived')
+       ORDER BY COALESCE(completion.taught_on, completion.updated_at::date), lesson.week, lesson.lesson_no`,
+      [selectedClassId, selectedSubjectId, isTeachingStaff ? req.session.user.id : null, year, term]
+    );
+    records = curriculumRecords.filter(record => sameSubject(record.scheme_subject, targetSubject.name));
     if (!isTeachingStaff) {
-      records = await queryAll(
-        `SELECT lp.id, lp.plan_date, ci.item_text AS sub_strand_title, parent.item_text AS strand_title,
-                 lp.objectives, lp.activities, lp.status, ce.covered_on, p.full_name AS teacher_name,
-                 'lesson_plan'::text AS record_source
+      const plans = await queryAll(
+        `SELECT lp.id, lp.plan_date, ci.item_text AS sub_strand_title,
+                parent.item_text AS strand_title, lp.objectives, lp.activities, lp.status,
+                ce.covered_on, p.full_name AS teacher_name,
+                NULL::uuid AS scheme_id, NULL::text AS lesson_id, NULL::int AS term,
+                EXTRACT(YEAR FROM lp.plan_date)::int AS year, NULL::int AS lesson_no,
+                NULL::int AS week, NULL::date AS rescheduled_to,
+                NULL::text AS reflection, NULL::text AS remarks,
+                'lesson_plan'::text AS record_source
          FROM lesson_plans lp
          LEFT JOIN curriculum_items ci ON lp.sub_strand_id = ci.id
          LEFT JOIN curriculum_items parent ON ci.parent_id = parent.id
          LEFT JOIN profiles p ON lp.teacher_id = p.id
          LEFT JOIN coverage_entries ce ON ce.class_id = lp.class_id AND ce.sub_strand_id = lp.sub_strand_id
          WHERE lp.class_id = $1 AND lp.subject_id = $2 AND lp.status = 'approved'
-            AND COALESCE(lp.archived, FALSE) = FALSE
+           AND COALESCE(lp.archived, FALSE) = FALSE
+           AND EXTRACT(YEAR FROM lp.plan_date)::int = $3
+           AND ($4::int IS NULL OR CASE WHEN EXTRACT(MONTH FROM lp.plan_date) <= 4 THEN 1
+             WHEN EXTRACT(MONTH FROM lp.plan_date) <= 8 THEN 2 ELSE 3 END = $4)
          ORDER BY lp.plan_date ASC`,
-        [selectedClassId, selectedSubjectId]
+        [selectedClassId, selectedSubjectId, year, term]
       );
-    }
-    if (isTeachingStaff) {
-      const curriculumRecords = await queryAll(
-        `SELECT completion.completed_at::date AS plan_date,
-                lesson.sub_strand AS sub_strand_title, lesson.strand AS strand_title,
-                ('Lesson ID: ' || lesson.lesson_id || E'\\n' || lesson.outcomes) AS objectives,
-                lesson.learning_experiences AS activities,
-                'completed'::text AS status,
-                completion.completed_at::date AS covered_on,
-                profile.full_name AS teacher_name,
-                scheme.subject AS scheme_subject,
-                'curriculum_assistant'::text AS record_source
-         FROM curriculum_lesson_completions completion
-         JOIN curriculum_lessons lesson
-           ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
-         JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
-         JOIN classes class ON class.id = $1 AND class.grade = scheme.grade
-         JOIN class_subjects assignment
-           ON assignment.class_id = class.id AND assignment.teacher_id = completion.user_id
-          AND assignment.subject_id = $2
-         JOIN profiles profile ON profile.id = completion.user_id
-         WHERE completion.user_id = $3 AND scheme.status IN ('active', 'archived')
-         ORDER BY completion.completed_at ASC`,
-        [selectedClassId, selectedSubjectId, req.session.user.id]
-      );
-      records = curriculumRecords
-        .filter(record => sameSubject(record.scheme_subject, targetSubject.name))
-        .sort((a, b) => new Date(a.plan_date) - new Date(b.plan_date));
+      records = [...records, ...plans];
     }
   }
 
+  const role = req.session.user.role;
   return {
     title: 'Records of Work', classes, subjects, selectedClassId, selectedSubjectId,
     targetClass, targetSubject, isTeachingStaff,
-    teacherName: records.length > 0 ? records[0].teacher_name : (req.session.user.full_name || null),
-    year: getCurrentSchoolYear(), records
+    teacherName: isTeachingStaff ? (records[0]?.teacher_name || req.session.user.full_name || null)
+      : (records[0]?.teacher_name || 'School records'),
+    year, yearOptions, term, records,
+    canEditDelivery: isTeachingStaff,
+    canReviewSubmissions: ['deputy', 'senior_teacher', 'director'].includes(role),
+    saved: req.query.saved === '1'
   };
 }
 
-const RECORDS_OF_WORK_ROLES = ['teacher', 'senior_teacher', 'head_teacher', 'developer', 'deputy'];
+const RECORDS_OF_WORK_ROLES = ['teacher', 'senior_teacher', 'head_teacher', 'developer', 'deputy', 'director'];
 
 router.get('/records', requireAuth, requireRole(...RECORDS_OF_WORK_ROLES), async (req, res, next) => {
   try {
     res.render('lesson-plans/records.njk', await recordsOfWorkData(req));
   } catch (err) { next(err); }
+});
+
+router.get('/records/submissions', requireAuth, requireRole('deputy', 'senior_teacher', 'director'), async (req, res, next) => {
+  try {
+    const submissions = await queryAll(
+      `SELECT id, teacher_name, class_name, subject_name, week_start, week_end,
+              school_year, term, submitted_at, jsonb_array_length(entries)::int AS lesson_count
+       FROM record_of_work_submissions
+       ORDER BY week_start DESC, submitted_at DESC LIMIT 100`
+    );
+    return res.render('lesson-plans/submissions.njk', { title: 'Weekly Records of Work', submissions });
+  } catch (err) { return next(err); }
+});
+
+router.get('/records/submissions/:id', requireAuth, requireRole('deputy', 'senior_teacher', 'director'), async (req, res, next) => {
+  try {
+    const submission = await queryOne(`SELECT * FROM record_of_work_submissions WHERE id = $1`, [req.params.id]);
+    if (!submission) return res.status(404).render('error.njk', {
+      title: 'Submission not found', code: 404,
+      message: 'This weekly Record of Work submission is unavailable.'
+    });
+    return res.render('lesson-plans/submission.njk', { title: 'Weekly Record of Work', submission });
+  } catch (err) { return next(err); }
+});
+
+router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 'senior_teacher'), async (req, res, next) => {
+  try {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(String(req.body.class_id || '')) || !uuidPattern.test(String(req.body.subject_id || ''))) {
+      return res.status(400).render('error.njk', {
+        title: 'Invalid assignment', code: 400, message: 'Choose a valid class and learning area.'
+      });
+    }
+    if (!await hasTeachingAssignment(req.session.user.id, req.body.class_id, req.body.subject_id)) {
+      return res.status(403).render('error.njk', {
+        title: 'Access denied', code: 403, message: 'This class or learning area is not assigned to you.'
+      });
+    }
+    const lesson = await queryOne(
+      `SELECT lesson.outcomes, scheme.subject AS scheme_subject, subject.name AS selected_subject
+       FROM curriculum_lessons lesson
+       JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
+       JOIN classes class ON class.id = $3 AND class.grade = scheme.grade
+       JOIN subjects subject ON subject.id = $4
+       WHERE lesson.scheme_id = $1 AND lesson.lesson_id = $2`,
+      [req.params.schemeId, req.params.lessonId, req.body.class_id, req.body.subject_id]
+    );
+    if (!lesson || !sameSubject(lesson.scheme_subject, lesson.selected_subject)) {
+      return res.status(404).render('error.njk', {
+        title: 'Lesson not found', code: 404,
+        message: 'This lesson does not belong to the selected class and learning area.'
+      });
+    }
+    const deliveryStatus = String(req.body.delivery_status || '');
+    if (!['completed', 'partially_covered', 'not_covered', 'rescheduled'].includes(deliveryStatus)) {
+      return res.status(400).render('error.njk', {
+        title: 'Invalid lesson status', code: 400, message: 'Choose a valid lesson delivery status.'
+      });
+    }
+    const dateValue = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : null;
+    const nairobiDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+    const taughtOn = ['completed', 'partially_covered'].includes(deliveryStatus)
+      ? (dateValue(req.body.taught_on) || nairobiDate) : null;
+    const rescheduledTo = deliveryStatus === 'rescheduled' ? dateValue(req.body.rescheduled_to) : null;
+    if (deliveryStatus === 'rescheduled' && !rescheduledTo) {
+      return res.status(400).render('error.njk', {
+        title: 'Choose a new date', code: 400, message: 'Enter the rescheduled teaching date.'
+      });
+    }
+    const result = await query(
+      `UPDATE curriculum_lesson_completions
+       SET delivery_status = $1, taught_on = $2::date, rescheduled_to = $3::date,
+           actual_work = $4, reflection = $5, remarks = $6,
+           completed_at = CASE WHEN $1 = 'completed' THEN NOW() ELSE completed_at END,
+           updated_at = NOW()
+       WHERE user_id = $7 AND scheme_id = $8 AND lesson_id = $9`,
+      [deliveryStatus, taughtOn, rescheduledTo,
+        String(req.body.actual_work || lesson.outcomes || '').trim().slice(0, 12000),
+        String(req.body.reflection || '').trim().slice(0, 6000),
+        String(req.body.remarks || '').trim().slice(0, 4000),
+        req.session.user.id, req.params.schemeId, req.params.lessonId]
+    );
+    if (!result.rowCount) return res.status(404).render('error.njk', {
+      title: 'Record not found', code: 404, message: 'Save this lesson from the Curriculum Assistant first.'
+    });
+    await logAudit(req.session.user.id, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', req.params.lessonId,
+      null, { delivery_status: deliveryStatus, taught_on: taughtOn, rescheduled_to: rescheduledTo });
+    const year = Number(req.body.year) || getCurrentSchoolYear();
+    return res.redirect(`/lesson-plans/records?class_id=${encodeURIComponent(req.body.class_id)}&subject_id=${encodeURIComponent(req.body.subject_id)}&year=${year}&term=${encodeURIComponent(req.body.term || '')}&saved=1`);
+  } catch (err) { return next(err); }
 });
 
 router.get('/records.pdf', requireAuth, requireRole(...RECORDS_OF_WORK_ROLES), async (req, res, next) => {
@@ -824,7 +940,7 @@ router.get('/records.pdf', requireAuth, requireRole(...RECORDS_OF_WORK_ROLES), a
       className: data.targetClass && data.targetClass.name,
       subject: data.targetSubject && data.targetSubject.name,
       teacher: data.teacherName,
-      year: data.year,
+      year: `${data.year}${data.term ? ` · Term ${data.term}` : ''}`,
       records: data.records.map(record => ({
          ...record,
          plan_date: displayDate(record.plan_date),

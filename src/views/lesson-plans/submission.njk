@@ -1,0 +1,36 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="header-action no-print">
+  <div>
+    <a href="/lesson-plans/records/submissions" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Weekly submissions</a>
+    <h1>Weekly Record of Work</h1>
+    <p class="subtitle">{{ submission.teacher_name }} · {{ submission.class_name }} · {{ submission.subject_name }}</p>
+  </div>
+  <button type="button" data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print report</button>
+</div>
+
+<section class="card printable-card">
+  <h2>Week ending {{ submission.week_end | date }}</h2>
+  <p>Term {{ submission.term }} · Academic year {{ submission.school_year }} · Submitted {{ submission.submitted_at | date }}</p>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Lesson</th><th>Strand / sub-strand</th><th>Work covered / outcomes</th><th>Status</th><th>Date</th><th>Reflection / remarks</th></tr></thead>
+      <tbody>
+      {% for entry in submission.entries %}
+        <tr>
+          <td>Week {{ entry.week }} · Lesson {{ entry.lesson_no }}<br><code>{{ entry.lesson_id }}</code></td>
+          <td>{{ entry.strand }}<br>{{ entry.sub_strand }}</td>
+          <td>{{ entry.actual_work or entry.outcomes }}</td>
+          <td>{{ entry.delivery_status | replace('_', ' ') | title }}{% if entry.rescheduled_to %}<br>New date: {{ entry.rescheduled_to | date }}{% endif %}</td>
+          <td>{{ entry.taught_on | date if entry.taught_on else '—' }}</td>
+          <td>{% if entry.reflection %}<strong>Reflection:</strong> {{ entry.reflection }}<br>{% endif %}{% if entry.remarks %}<strong>Remarks:</strong> {{ entry.remarks }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

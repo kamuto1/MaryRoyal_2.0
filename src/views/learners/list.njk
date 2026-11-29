@@ -8,7 +8,7 @@
     <h1>Learners Directory</h1>
     <p style="color: var(--text-muted); margin-bottom: 0;">Total enrolled active learners: <strong>{{ total }}</strong></p>
   </div>
-  {% if user.role in ['secretary', 'head_teacher', 'developer'] %}
+  {% if user.role in ['secretary', 'deputy', 'senior_teacher', 'head_teacher', 'director'] %}
   <div>
     <a href="/learners/admit" class="btn btn-primary">{{ icon('user-add', 'b-icon', 15) }} Admit New Learner</a>
   </div>

@@ -71,11 +71,32 @@
       <a class="btn btn-sm btn-primary" href="{{ nextLessonUrl }}{% if nextLessonId %}#lesson-{{ nextLessonId }}{% endif %}">Next lesson</a>
       {% endif %}
       <a class="cw-plans-link" href="/lesson-plans">Open Lesson Plans</a>
-      {% else %}
-      <form method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/complete">
-        <button class="btn btn-primary" type="submit">Mark lesson complete</button>
-      </form>
-      <p>After teaching this lesson, mark it complete. The lesson plan will then be available to download.</p>
+      {% elif lesson.delivery_status %}
+      <span class="badge badge-warning" role="status">{{ lesson.delivery_status | replace('_', ' ') | title }}</span>
+      {% endif %}
+      <details class="cw-delivery-details"{% if not lesson.completed_at %} open{% endif %}>
+        <summary>{% if lesson.delivery_status %}Edit lesson delivery{% else %}Record lesson delivery{% endif %}</summary>
+        <form class="cw-delivery-form" method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/complete">
+          <div class="cw-editor-grid">
+            <label>Delivery status
+              <select name="delivery_status" required>
+                <option value="completed"{% if lesson.delivery_status == 'completed' %} selected{% endif %}>Completed</option>
+                <option value="partially_covered"{% if lesson.delivery_status == 'partially_covered' %} selected{% endif %}>Partially covered</option>
+                <option value="not_covered"{% if lesson.delivery_status == 'not_covered' or not lesson.delivery_status %} selected{% endif %}>Not covered</option>
+                <option value="rescheduled"{% if lesson.delivery_status == 'rescheduled' %} selected{% endif %}>Rescheduled</option>
+              </select>
+            </label>
+            <label>Date taught<input type="date" name="taught_on" value="{{ lesson.taught_on or '' }}"></label>
+            <label>Rescheduled teaching date<input type="date" name="rescheduled_to" value="{{ lesson.rescheduled_to or '' }}"></label>
+            <label>Actual work covered<textarea name="actual_work" rows="3" maxlength="12000">{{ lesson.actual_work or lesson.outcomes }}</textarea></label>
+            <label>Reflection<textarea name="reflection" rows="2" maxlength="6000">{{ lesson.reflection or '' }}</textarea></label>
+            <label>Remarks<textarea name="remarks" rows="2" maxlength="4000">{{ lesson.remarks or '' }}</textarea></label>
+          </div>
+          <button class="btn btn-primary" type="submit">Save lesson delivery</button>
+        </form>
+      </details>
+      {% if not lesson.delivery_status %}
+      <p>Record what happened after teaching this lesson. Completed lessons unlock the next week.</p>
       {% endif %}
     </div>
     {% endif %}
