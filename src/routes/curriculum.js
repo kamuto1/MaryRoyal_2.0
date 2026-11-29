@@ -1426,6 +1426,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
         ? `Lesson status saved. Week ${unlockedMessageWeek} is now open.`
         : `Lesson delivery saved as ${String(query.deliverySaved).replace(/_/g, ' ')}.`)
       : (query.completed === '1' ? 'Lesson marked complete.' : null),
+    collapseDelivery: Boolean(query.deliverySaved || query.completed === '1'),
     search,
     selectedType,
     answer,

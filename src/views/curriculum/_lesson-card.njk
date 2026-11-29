@@ -74,7 +74,7 @@
       {% elif lesson.delivery_status %}
       <span class="badge badge-warning" role="status">{{ lesson.delivery_status | replace('_', ' ') | title }}</span>
       {% endif %}
-      <details class="cw-delivery-details"{% if not lesson.completed_at %} open{% endif %}>
+      <details class="cw-delivery-details"{% if not lesson.completed_at and not collapseDelivery %} open{% endif %}>
         <summary>{% if lesson.delivery_status %}Edit lesson delivery{% else %}Record lesson delivery{% endif %}</summary>
         <p class="cw-delivery-help">Choose a status and record what was taught. The date is set to today automatically.</p>
         <form class="cw-delivery-form" method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/complete">

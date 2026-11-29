@@ -237,6 +237,23 @@
   </section>
   {% endif %}
 </main>
+{% if progressMessage %}
+<script>
+  (function () {
+    var toast = document.querySelector('.curriculum-workspace .mrs-toast--side');
+    if (!toast) return;
+    var currentUrl = new URL(window.location.href);
+    ['deliverySaved', 'unlockedWeek', 'completed'].forEach(function (key) {
+      currentUrl.searchParams.delete(key);
+    });
+    window.history.replaceState(window.history.state, '', currentUrl.pathname + currentUrl.search + currentUrl.hash);
+    window.setTimeout(function () {
+      toast.classList.remove('mrs-toast--show');
+      window.setTimeout(function () { toast.remove(); }, 250);
+    }, 4500);
+  })();
+</script>
+{% endif %}
 <script>
   (function () {
     var form = document.getElementById('assistant-picker');
