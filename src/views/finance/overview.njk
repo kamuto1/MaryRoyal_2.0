@@ -245,7 +245,8 @@
 <div {% if canManageFeeSchedules %}class="grid grid-2"{% endif %} style="margin-bottom: 24px;">
   {% if canManageFeeSchedules %}
   <div class="card">
-    <div class="card-title">Set Fee Structure</div>
+    <div class="card-title">Quick term fee entry</div>
+    <p class="fee-quick-entry-note">Use this for a single class and term amount. For the complete annual sheet shown on the PDF, edit a grade schedule below.</p>
     <form method="POST" action="/finance/structure">
       <div class="form-group">
         <label class="form-label">Target Class</label>
@@ -321,8 +322,8 @@
   <div class="card">
     <div class="flex-between flex-wrap gap-2" style="margin-bottom: 12px;">
       <div>
-        <div class="card-title" style="margin-bottom: 4px;">Grade Fee Schedules &amp; Requirements</div>
-        <p style="color: var(--text-muted); margin: 0;">View or download published grade fee and requirements sheets.</p>
+        <div class="card-title" style="margin-bottom: 4px;">Complete annual grade schedules</div>
+        <p style="color: var(--text-muted); margin: 0;">Manage term-by-term fees, uniforms, new-learner charges, payment details and learning requirements.</p>
       </div>
     </div>
     <div class="table-responsive">
@@ -345,8 +346,12 @@
             <td>{{ schedule.updated_at | date('short') }}</td>
             <td>
               <div class="flex gap-2 flex-wrap">
-                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="btn btn-secondary btn-sm">View</a>
-                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="btn btn-primary btn-sm">Download PDF</a>
+                {% if canManageFeeSchedules %}
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="btn btn-primary btn-sm">Edit schedule</a>
+                {% else %}
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="btn btn-secondary btn-sm">View schedule</a>
+                {% endif %}
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="btn btn-secondary btn-sm">Download PDF</a>
               </div>
             </td>
           </tr>

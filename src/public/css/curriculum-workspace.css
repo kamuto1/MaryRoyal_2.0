@@ -334,12 +334,22 @@
 .cw-editor-grid input:focus-visible, .cw-editor-grid textarea:focus-visible, .cw-editor-grid select:focus-visible { outline: 2px solid var(--accent-600); outline-offset: 2px; }
 .cw-delivery-details { width: 100%; margin-top: .4rem; }
 .cw-delivery-details > summary { width: fit-content; color: var(--accent-700); font-size: .78rem; font-weight: 650; cursor: pointer; }
-.cw-delivery-form { display: grid; gap: .7rem; margin-top: .55rem; padding: .75rem; border: 1px solid var(--separator); border-radius: var(--radius-md); background: var(--bg-secondary); }
+.cw-delivery-help { margin: .35rem 0 0; color: var(--text-secondary); font-size: .8rem; }
+.cw-delivery-form { display: grid; gap: .7rem; margin-top: .55rem; padding: .85rem; border: 1px solid var(--separator); border-radius: var(--radius-md); background: var(--bg-secondary); }
+.cw-delivery-main, .cw-delivery-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.cw-delivery-main label, .cw-delivery-work, .cw-delivery-notes label { display: grid; align-content: start; gap: .25rem; color: var(--text-secondary); font-size: .78rem; font-weight: 650; }
+.cw-delivery-main label[hidden] { display: none !important; }
+.cw-delivery-form input, .cw-delivery-form textarea, .cw-delivery-form select { width: 100%; min-width: 0; padding: .55rem .65rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); font: inherit; font-size: .86rem; font-weight: 400; }
+.cw-delivery-form textarea { min-height: 4rem; resize: vertical; line-height: 1.45; }
+.cw-delivery-form input:focus-visible, .cw-delivery-form textarea:focus-visible, .cw-delivery-form select:focus-visible { outline: 2px solid var(--accent-600); outline-offset: 2px; }
+.cw-delivery-extra > summary { width: fit-content; color: var(--accent-700); font-size: .78rem; font-weight: 650; cursor: pointer; }
+.cw-delivery-extra > summary span { color: var(--text-tertiary); font-weight: 400; }
+.cw-delivery-notes { margin-top: .6rem; }
 .cw-delivery-form > .btn { justify-self: start; }
 .cw-editor-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .cw-editor-actions button:disabled { cursor: wait; opacity: .8; }
 .cw-lesson-editor .upload-progress-spinner[hidden] { display: none !important; }
-@media (max-width: 600px) { .cw-editor-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .cw-editor-grid, .cw-delivery-main, .cw-delivery-notes { grid-template-columns: 1fr; } }
 
 .upload-progress-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; }
 .upload-progress-button:disabled { cursor: wait; opacity: .82; }

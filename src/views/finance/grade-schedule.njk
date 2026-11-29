@@ -3,16 +3,17 @@
 {% block title %}{{ title }} - Mary Royal School{% endblock %}
 
 {% block content %}
-<div class="flex-between flex-wrap gap-2" style="margin-bottom:20px;">
-  <div>
+<header class="fee-schedule-heading">
+  <div class="fee-schedule-heading-copy">
+    <div class="fee-schedule-eyebrow">Annual fee schedule · Grade {{ schedule.grade }} · {{ schedule.year }}</div>
     <h1>{{ title }}</h1>
-    <p style="color:var(--text-muted);margin-bottom:0;">Fee schedule, uniform prices, payment details and learner requirements.</p>
+    <p>Set the three term charges first, then add uniform prices, admission fees, payment details and learning requirements.</p>
   </div>
-  <div class="flex gap-2 flex-wrap">
+  <div class="fee-schedule-actions">
     <a href="/finance/structure" class="btn btn-secondary">Back to fee structures</a>
-    <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="btn btn-primary">Download PDF</a>
+    <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="btn btn-primary">Preview / download PDF</a>
   </div>
-</div>
+</header>
 
 {% if flash_success %}
 <div class="alert alert-success" role="status">{{ flash_success }}</div>
@@ -21,29 +22,29 @@
 <div class="alert alert-error" role="alert">{{ flash_error }}</div>
 {% endif %}
 
-<div class="grid grid-3" style="margin-bottom:20px;">
-  <div class="card">
-    <div class="text-caption">Term 1 total</div>
-    <div style="font-size:22px;font-weight:700;">{{ totals.termTotals[0] | currency }}</div>
+<section class="fee-summary-grid" aria-label="Calculated fee totals" aria-live="polite">
+  <div class="fee-summary-card">
+    <span class="fee-summary-label">Term 1</span>
+    <strong data-term-total="1">{{ totals.termTotals[0] | currency }}</strong>
+    <span class="fee-summary-note">Total due in Term 1</span>
   </div>
-  <div class="card">
-    <div class="text-caption">Term 2 total</div>
-    <div style="font-size:22px;font-weight:700;">{{ totals.termTotals[1] | currency }}</div>
+  <div class="fee-summary-card">
+    <span class="fee-summary-label">Term 2</span>
+    <strong data-term-total="2">{{ totals.termTotals[1] | currency }}</strong>
+    <span class="fee-summary-note">Total due in Term 2</span>
   </div>
-  <div class="card">
-    <div class="text-caption">Term 3 total</div>
-    <div style="font-size:22px;font-weight:700;">{{ totals.termTotals[2] | currency }}</div>
+  <div class="fee-summary-card">
+    <span class="fee-summary-label">Term 3</span>
+    <strong data-term-total="3">{{ totals.termTotals[2] | currency }}</strong>
+    <span class="fee-summary-note">Total due in Term 3</span>
   </div>
-</div>
-<div class="card" style="margin-bottom:20px;">
-  <div class="flex-between flex-wrap gap-2">
-    <div>
-      <div class="text-caption">Annual total</div>
-      <div style="font-size:24px;font-weight:750;color:var(--royal-blue);">{{ totals.yearTotal | currency }}</div>
-    </div>
-    <div class="text-caption">Version {{ schedule.version }}{% if schedule.updated_by_name %} · Updated by {{ schedule.updated_by_name }}{% endif %}</div>
+  <div class="fee-summary-card fee-summary-card--annual">
+    <span class="fee-summary-label">Annual total</span>
+    <strong data-year-total>{{ totals.yearTotal | currency }}</strong>
+    <span class="fee-summary-note">All three terms combined</span>
   </div>
-</div>
+</section>
+<p class="fee-schedule-meta">Version {{ schedule.version }}{% if schedule.updated_by_name %} · Last updated by {{ schedule.updated_by_name }}{% endif %}. Totals recalculate as you edit term fees.</p>
 
 {% if canEditSchedule %}
 <form method="POST" action="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" data-grade-fee-form>
@@ -56,16 +57,17 @@
 
   <details class="card fee-editor-section" open>
     <summary class="fee-section-summary">
-      <span class="fee-section-title" role="heading" aria-level="2">Term fees</span>
-      <span class="fee-section-count">{{ schedule.fee_items.length }} items</span>
+      <span class="fee-section-index" aria-hidden="true">01</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Term fees</span><span class="fee-section-hint">Enter each charge once and set its amount for all three terms.</span></span>
+      <span class="fee-section-count">{{ schedule.fee_items.length }} line items</span>
     </summary>
     <div class="fee-section-content">
       <div class="fee-section-toolbar">
-        <p class="text-caption">Totals are calculated from the line items when this schedule is saved.</p>
+        <p class="text-caption">Leave a term at 0 when the charge does not apply. The totals above update as you type.</p>
         <button type="button" class="btn btn-secondary btn-sm" data-add-row="fee_items">Add fee</button>
       </div>
       <div class="table-responsive">
-      <table>
+      <table class="fee-term-table">
         <thead><tr><th>Fee item</th><th>Condition</th><th>Term 1</th><th>Term 2</th><th>Term 3</th><th></th></tr></thead>
         <tbody data-row-list="fee_items">
           {% for item in schedule.fee_items %}
@@ -79,15 +81,24 @@
           </tr>
           {% endfor %}
         </tbody>
+        <tfoot>
+          <tr class="fee-table-total">
+            <th colspan="2" scope="row">Term total</th>
+            <td data-table-term-total="1">{{ totals.termTotals[0] | currency }}</td>
+            <td data-table-term-total="2">{{ totals.termTotals[1] | currency }}</td>
+            <td data-table-term-total="3">{{ totals.termTotals[2] | currency }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
       </table>
       </div>
-      <div class="text-caption" style="margin-top:10px;">Annual total: {{ totals.yearTotal | currency }}</div>
     </div>
   </details>
 
   <details class="card fee-editor-section">
     <summary class="fee-section-summary">
-      <span class="fee-section-title" role="heading" aria-level="2">Uniform</span>
+      <span class="fee-section-index" aria-hidden="true">02</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Uniform prices</span><span class="fee-section-hint">One price per item, as shown on the published sheet.</span></span>
       <span class="fee-section-count">{{ schedule.uniform_items.length }} items · {{ uniformTotal | currency }}</span>
     </summary>
     <div class="fee-section-content">
@@ -112,7 +123,8 @@
 
   <details class="card fee-editor-section">
     <summary class="fee-section-summary">
-      <span class="fee-section-title" role="heading" aria-level="2">New-learner fees</span>
+      <span class="fee-section-index" aria-hidden="true">03</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">New-learner fees</span><span class="fee-section-hint">One-time admission and caution charges.</span></span>
       <span class="fee-section-count">{{ schedule.new_learner_fees.length }} items</span>
     </summary>
     <div class="fee-section-content">
@@ -137,7 +149,8 @@
 
   <details class="card fee-editor-section">
     <summary class="fee-section-summary">
-      <span class="fee-section-title" role="heading" aria-level="2">Optional items</span>
+      <span class="fee-section-index" aria-hidden="true">04</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Optional and recurring items</span><span class="fee-section-hint">Add items charged by month, term or when selected.</span></span>
       <span class="fee-section-count">{{ schedule.optional_items.length }} items</span>
     </summary>
     <div class="fee-section-content">
@@ -163,7 +176,8 @@
 
   <details class="card fee-editor-section">
     <summary class="fee-section-summary">
-      <span class="fee-section-title" role="heading" aria-level="2">Payment details</span>
+      <span class="fee-section-index" aria-hidden="true">05</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Payment details</span><span class="fee-section-hint">List current paybills, account numbers and payment instructions.</span></span>
       <span class="fee-section-count">{{ schedule.payment_methods.length }} methods</span>
     </summary>
     <div class="fee-section-content">
@@ -199,11 +213,12 @@
 
   <details class="card fee-editor-section">
     <summary class="fee-section-summary">
-      <span class="fee-section-title" role="heading" aria-level="2">Requirements</span>
+      <span class="fee-section-index" aria-hidden="true">06</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Books and learning requirements</span><span class="fee-section-hint">Add textbook, publisher, quantity and learner-supply details.</span></span>
       <span class="fee-section-count">{{ schedule.requirements.length }} items</span>
     </summary>
     <div class="fee-section-content">
-      <p class="text-caption">Open a requirement to edit it. Closing sections does not discard changes.</p>
+      <p class="text-caption">For books, choose Textbooks, enter the subject in “Subject / specification”, then add the title and publisher. Closing this section does not discard changes.</p>
       <div class="fee-catalog-guidance" id="fee-catalog-guidance">
         Publisher suggestions are editable starting points, not school-approved requirements. Confirm the title, edition and quantities with the school list and the
         <a href="https://kicd.ac.ke/cbc-materials/approved-cbc-course-materials/" target="_blank" rel="noopener">KICD approved course materials</a>.
@@ -248,7 +263,7 @@
             <label class="fee-requirement-field fee-requirement-field-wide">Item
               <input class="form-control" data-field="item" value="{{ item.item }}" required maxlength="120">
             </label>
-            <label class="fee-requirement-field fee-requirement-field-wide">Specification
+            <label class="fee-requirement-field fee-requirement-field-wide">Subject / specification
               <input class="form-control" data-field="specification" value="{{ item.specification }}" maxlength="180">
             </label>
             <label class="fee-requirement-field">Publisher
@@ -275,9 +290,12 @@
     </div>
   </details>
 
-  <div class="flex-between flex-wrap gap-2" style="margin:20px 0;">
-    <span class="text-caption">Only the Director and Head Teacher can save changes. Each save is recorded in the audit log.</span>
-    <button type="submit" class="btn btn-primary">Save fee structure and requirements</button>
+  <div class="fee-save-panel">
+    <div>
+      <strong>Ready to publish this schedule?</strong>
+      <p>Save your changes before downloading the updated PDF. Each save is recorded in the audit log.</p>
+    </div>
+    <button type="submit" class="btn btn-primary">Save grade fee schedule</button>
   </div>
 </form>
 
@@ -312,7 +330,7 @@
       <label class="fee-requirement-field fee-requirement-field-wide">Item
         <input class="form-control" data-field="item" required maxlength="120">
       </label>
-      <label class="fee-requirement-field fee-requirement-field-wide">Specification
+      <label class="fee-requirement-field fee-requirement-field-wide">Subject / specification
         <input class="form-control" data-field="specification" maxlength="180">
       </label>
       <label class="fee-requirement-field">Publisher
@@ -389,6 +407,34 @@
       return body.lastElementChild;
     }
 
+    function formatKes(amount) {
+      return 'KES ' + new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+    }
+
+    function refreshTermTotals() {
+      var totals = [1, 2, 3].map(function (term) {
+        return Array.from(form.querySelectorAll('[data-field="term' + term + '"]')).reduce(function (sum, field) {
+          var amount = Number(field.value);
+          return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+        }, 0);
+      });
+
+      totals.forEach(function (total, index) {
+        var term = index + 1;
+        var summary = document.querySelector('[data-term-total="' + term + '"]');
+        var tableTotal = form.querySelector('[data-table-term-total="' + term + '"]');
+        if (summary) summary.textContent = formatKes(total);
+        if (tableTotal) tableTotal.textContent = formatKes(total);
+      });
+
+      var annualTotal = document.querySelector('[data-year-total]');
+      if (annualTotal) annualTotal.textContent = formatKes(totals.reduce(function (sum, value) { return sum + value; }, 0));
+    }
+
+    form.addEventListener('input', function (event) {
+      if (event.target.matches('[data-field="term1"], [data-field="term2"], [data-field="term3"]')) refreshTermTotals();
+    });
+
     if (catalogSelect && addCatalogButton) {
       catalogSelect.addEventListener('change', function () {
         addCatalogButton.disabled = !catalogSelect.value;
@@ -436,6 +482,7 @@
       var addButton = event.target.closest('[data-add-row]');
       if (addButton) {
         var row = appendRow(addButton.dataset.addRow);
+        if (addButton.dataset.addRow === 'fee_items') refreshTermTotals();
         if (row && addButton.dataset.addRow === 'requirements') {
           if (catalogSelect && addCatalogButton) {
             catalogSelect.value = '';
@@ -449,7 +496,12 @@
       var removeButton = event.target.closest('[data-remove-row]');
       if (removeButton) {
         var row = removeButton.closest('[data-fee-row]');
-        if (row) row.remove();
+        if (row) {
+          var list = row.closest('[data-row-list]');
+          var listName = list && list.dataset.rowList;
+          row.remove();
+          if (listName === 'fee_items') refreshTermTotals();
+        }
       }
     });
 
@@ -466,6 +518,8 @@
         hiddenField.value = JSON.stringify(rows);
       });
     });
+
+    refreshTermTotals();
   })();
 </script>
 {% endif %}

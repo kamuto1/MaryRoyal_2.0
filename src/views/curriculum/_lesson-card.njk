@@ -76,23 +76,30 @@
       {% endif %}
       <details class="cw-delivery-details"{% if not lesson.completed_at %} open{% endif %}>
         <summary>{% if lesson.delivery_status %}Edit lesson delivery{% else %}Record lesson delivery{% endif %}</summary>
+        <p class="cw-delivery-help">Choose a status and record what was taught. The date is set to today automatically.</p>
         <form class="cw-delivery-form" method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/complete">
-          <div class="cw-editor-grid">
-            <label>Delivery status
-              <select name="delivery_status" required>
+          <div class="cw-delivery-main">
+            <label>Status
+              <select name="delivery_status" data-delivery-status required>
+                {% if not lesson.delivery_status %}<option value="" selected disabled>Choose status</option>{% endif %}
                 <option value="completed"{% if lesson.delivery_status == 'completed' %} selected{% endif %}>Completed</option>
                 <option value="partially_covered"{% if lesson.delivery_status == 'partially_covered' %} selected{% endif %}>Partially covered</option>
-                <option value="not_covered"{% if lesson.delivery_status == 'not_covered' or not lesson.delivery_status %} selected{% endif %}>Not covered</option>
+                <option value="not_covered"{% if lesson.delivery_status == 'not_covered' %} selected{% endif %}>Not covered</option>
                 <option value="rescheduled"{% if lesson.delivery_status == 'rescheduled' %} selected{% endif %}>Rescheduled</option>
               </select>
             </label>
-            <label>Date taught<input type="date" name="taught_on" value="{{ lesson.taught_on or '' }}"></label>
-            <label>Rescheduled teaching date<input type="date" name="rescheduled_to" value="{{ lesson.rescheduled_to or '' }}"></label>
-            <label>Actual work covered<textarea name="actual_work" rows="3" maxlength="12000">{{ lesson.actual_work or lesson.outcomes }}</textarea></label>
-            <label>Reflection<textarea name="reflection" rows="2" maxlength="6000">{{ lesson.reflection or '' }}</textarea></label>
-            <label>Remarks<textarea name="remarks" rows="2" maxlength="4000">{{ lesson.remarks or '' }}</textarea></label>
+            <label data-taught-date>Date taught<input type="date" name="taught_on" value="{{ lesson.taught_on or todayNairobiDate }}"></label>
+            <label data-rescheduled-date hidden>New teaching date<input type="date" name="rescheduled_to" value="{{ lesson.rescheduled_to or '' }}"></label>
           </div>
-          <button class="btn btn-primary" type="submit">Save lesson delivery</button>
+          <label class="cw-delivery-work">Work covered<textarea name="actual_work" rows="3" maxlength="12000" placeholder="Briefly note the work completed">{{ lesson.actual_work or lesson.outcomes }}</textarea></label>
+          <details class="cw-delivery-extra"{% if lesson.reflection or lesson.remarks %} open{% endif %}>
+            <summary>Reflection and remarks <span>(optional)</span></summary>
+            <div class="cw-delivery-notes">
+              <label>Reflection<textarea name="reflection" rows="2" maxlength="6000" placeholder="What went well? What needs follow-up?">{{ lesson.reflection or '' }}</textarea></label>
+              <label>Remarks<textarea name="remarks" rows="2" maxlength="4000" placeholder="Add any other note">{{ lesson.remarks or '' }}</textarea></label>
+            </div>
+          </details>
+          <button class="btn btn-primary" type="submit">Save delivery</button>
         </form>
       </details>
       {% if not lesson.delivery_status %}

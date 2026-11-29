@@ -60,12 +60,19 @@ function highlightFor(pages, item) {
 const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
 const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const CSV_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'director'];
-const LESSON_EDIT_ROLES = ['developer', 'deputy', 'senior_teacher'];
+const LESSON_EDIT_ROLES = ['developer', 'deputy', 'senior_teacher', 'teacher'];
 const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const VERIFY_ROLES = ['head_teacher', 'senior_teacher', 'deputy'];
 const APPROVE_ROLES = ['developer', 'head_teacher'];
 const PROGRESS_ROLES = ['developer', 'head_teacher', 'deputy', 'director', 'teacher', 'senior_teacher'];
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
+const CURRICULUM_DOWNLOAD_ROLES = [...new Set([...CSV_UPLOAD_ROLES, ...TEACHING_ROLES])];
+
+function todayInNairobi() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+}
 
 function storedUploadName(originalName) {
   const safeName = path.basename(String(originalName || 'file')).replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'file';
@@ -591,7 +598,7 @@ router.get('/csv-template', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (req,
   res.send(serializeCurriculumCsv());
 });
 
-router.get('/grade-csv', requireAuth, requireRole(...CSV_UPLOAD_ROLES), async (req, res, next) => {
+router.get('/grade-csv', requireAuth, requireRole(...CURRICULUM_DOWNLOAD_ROLES), async (req, res, next) => {
   try {
     const gradeYear = String(req.query.grade_year || '');
     const [selectedGrade, selectedYear] = gradeYear ? gradeYear.split(':') : [];
@@ -1158,6 +1165,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
       canManageApproval: false,
       subjectApproval: null,
       isProgressTracked,
+      todayNairobiDate: todayInNairobi(),
       weekProgress: null,
       currentWeekData: null,
       lockedWeek: null,
@@ -1388,6 +1396,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
     lessonUrl: lessonHref,
     weekGroups,
     isProgressTracked,
+    todayNairobiDate: todayInNairobi(),
     weekProgress,
     currentWeekData,
     lockedWeek,
@@ -1573,6 +1582,7 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
         nextLessonId: lessonIndex >= 0 ? lessons[lessonIndex + 1]?.lesson_id || null : null,
         canEditLesson: LESSON_EDIT_ROLES.includes(role),
         isProgressTracked: isTeachingRole,
+        todayNairobiDate: todayInNairobi(),
         sourceUrl
       }, (error, html) => error ? reject(error) : resolve(html));
     });

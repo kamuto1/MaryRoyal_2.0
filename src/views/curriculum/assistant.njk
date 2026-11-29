@@ -354,6 +354,7 @@
         if (fragment) {
           lessonSection.replaceWith(fragment);
           if (window.bindCurriculumLessonEditors) window.bindCurriculumLessonEditors(fragment);
+          if (window.bindCurriculumDeliveryForms) window.bindCurriculumDeliveryForms(fragment);
         }
       }
     }
@@ -483,6 +484,26 @@
       });
     });
   };
+  window.bindCurriculumDeliveryForms = function (root) {
+    (root || document).querySelectorAll('.cw-delivery-form').forEach(function (form) {
+      if (form.dataset.deliveryBound) return;
+      form.dataset.deliveryBound = 'true';
+      var status = form.querySelector('[data-delivery-status]');
+      var taught = form.querySelector('[data-taught-date]');
+      var rescheduled = form.querySelector('[data-rescheduled-date]');
+      var rescheduledInput = rescheduled && rescheduled.querySelector('input');
+      function updateDates() {
+        var selected = status && status.value;
+        var hasTaughtDate = selected === 'completed' || selected === 'partially_covered';
+        if (taught) taught.hidden = !hasTaughtDate;
+        if (rescheduled) rescheduled.hidden = selected !== 'rescheduled';
+        if (rescheduledInput) rescheduledInput.required = selected === 'rescheduled';
+      }
+      if (status) status.addEventListener('change', updateDates);
+      updateDates();
+    });
+  };
   window.bindCurriculumLessonEditors(document);
+  window.bindCurriculumDeliveryForms(document);
 </script>
 {% endblock %}
