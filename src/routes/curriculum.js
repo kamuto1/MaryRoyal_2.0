@@ -16,7 +16,7 @@ const { HEADERS, parseCurriculumCsv, serializeCurriculumCsv } = require('../lib/
 const { importCurriculumScheme, approveImportedCurriculumScheme } = require('../lib/curriculum-import');
 const { resolveWeekProgress, isWeekUnlocked } = require('../lib/curriculum-progress');
 const { buildCoverageStats, groupCoverageByGrade } = require('../lib/curriculum-dashboard');
-const { ALL_LEARNING_AREAS } = require('../lib/school-sections');
+const { ALL_LEARNING_AREAS, SECTIONS } = require('../lib/school-sections');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const { sameSubject } = require('../lib/subject-aliases');
 const { gradeLabel } = require('../lib/grade-label');
@@ -67,6 +67,25 @@ const APPROVE_ROLES = ['developer', 'head_teacher'];
 const PROGRESS_ROLES = ['developer', 'head_teacher', 'deputy', 'director', 'teacher', 'senior_teacher'];
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
 const CURRICULUM_DOWNLOAD_ROLES = [...new Set([...CSV_UPLOAD_ROLES, ...TEACHING_ROLES])];
+
+function curriculumGradesForUser(user) {
+  if (!user || !TEACHING_ROLES.includes(user.role)) {
+    return Array.from({ length: 10 }, (_, grade) => grade);
+  }
+  if (!SECTIONS[user.section]) return [];
+  if (user.section === 'upper') return [...SECTIONS.upper.grades, ...SECTIONS.jss.grades];
+  return [...SECTIONS[user.section].grades];
+}
+
+function canAccessCurriculumGrade(user, grade) {
+  return curriculumGradesForUser(user).includes(Number(grade));
+}
+
+function denyCurriculumGrade(res, asJson = false) {
+  const message = 'This curriculum grade is outside your school section.';
+  if (asJson) return res.status(403).json({ error: message });
+  return res.status(403).render('error.njk', { title: 'Access Denied', code: 403, message });
+}
 
 function todayInNairobi() {
   return new Intl.DateTimeFormat('en-CA', {
@@ -610,6 +629,7 @@ router.get('/grade-csv', requireAuth, requireRole(...CURRICULUM_DOWNLOAD_ROLES),
         || !/^\d{4}$/.test(yearText) || !Number.isInteger(year) || year < 2000 || year > 2100) {
       return res.status(400).type('text').send('Choose a valid grade and academic year.');
     }
+    if (!canAccessCurriculumGrade(req.session.user, grade)) return denyCurriculumGrade(res);
 
     const schemes = await queryAll(
       `SELECT DISTINCT ON (LOWER(subject)) id, subject, version, updated_at, created_at
@@ -1103,13 +1123,14 @@ async function getCurriculumAssistantView(req, query = req.query) {
   const role = req.session.user.role;
   const isProgressTracked = TEACHING_ROLES.includes(role);
   const canReviewPending = REVIEW_ROLES.includes(role);
+  const allowedGrades = curriculumGradesForUser(req.session.user);
   const schemes = await queryAll(
     `SELECT id, source_id, grade, subject, year, title, file_name, version, status, created_at
      FROM curriculum_schemes
-     WHERE status = 'active'
-        OR ($1::boolean AND status = 'pending_approval')
+     WHERE (status = 'active' OR ($1::boolean AND status = 'pending_approval'))
+       AND ($2::boolean = FALSE OR grade = ANY($3::int[]))
      ORDER BY grade, subject, year DESC, created_at DESC`,
-    [canReviewPending]
+    [canReviewPending, isProgressTracked, allowedGrades]
   );
   const subjectOptions = [];
   const seenSubjectOptions = new Set();
@@ -1440,6 +1461,7 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
     }
     const role = req.session.user.role;
     const isTeachingRole = TEACHING_ROLES.includes(role);
+    if (!canAccessCurriculumGrade(req.session.user, grade)) return denyCurriculumGrade(res, true);
     const schemes = await queryAll(
       `SELECT id, source_id, grade, subject, year, status
        FROM curriculum_schemes
@@ -1653,6 +1675,11 @@ router.post('/assistant/:schemeId/lessons/:lessonId/edit', requireAuth, requireR
       );
       if (!existing.rows.length) return null;
       const before = existing.rows[0];
+      if (!canAccessCurriculumGrade(req.session.user, before.scheme_grade)) {
+        const error = new Error('This curriculum grade is outside your school section.');
+        error.status = 403;
+        throw error;
+      }
       if (before.scheme_status === 'archived') {
         const error = new Error('Archived curriculum versions cannot be edited.');
         error.status = 409;
@@ -1702,6 +1729,7 @@ router.post('/assistant/:schemeId/lessons/:lessonId/edit', requireAuth, requireR
     const search = new URLSearchParams({ scheme: req.params.schemeId, term: String(saved.after.term), week: 'all', lesson: req.params.lessonId, updated: '1' });
     return res.redirect(`/curriculum/assistant?${search.toString()}`);
   } catch (err) {
+    if (err.status === 403) return denyCurriculumGrade(res);
     if (err.status === 409) return res.status(409).render('error.njk', {
       title: 'Archived curriculum', code: 409, message: err.message
     });
@@ -1724,6 +1752,7 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
     }
     const lesson = await queryOne(
       `SELECT lesson.lesson_id, lesson.term, lesson.week, lesson.outcomes,
+              scheme.grade AS scheme_grade,
               scheme.status AS scheme_status
        FROM curriculum_lessons lesson
        JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
@@ -1736,6 +1765,7 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
         message: 'This lesson is not available in the active curriculum.'
       });
     }
+    if (!canAccessCurriculumGrade(req.session.user, lesson.scheme_grade)) return denyCurriculumGrade(res);
     if (lesson.term !== 1) {
       return res.status(403).render('error.njk', {
         title: 'Term not open', code: 403,
