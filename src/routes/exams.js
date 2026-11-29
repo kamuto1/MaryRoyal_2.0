@@ -69,7 +69,7 @@ const upload = multer({
   }
 });
 
-const { calculateGrade } = require('../lib/grading');
+const { calculateGrade, commentForGrade } = require('../lib/grading');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 
 /**
@@ -126,6 +126,7 @@ router.get('/', requireAuth, requireRole('developer', 'director', 'head_teacher'
       classes,
       subjects,
       markTargetGroups: groupMarkTargets(assignedTargets),
+      quickTarget: assignedTargets[0] || null,
       flash_success: req.query.success,
       flash_error: req.query.error
     });
@@ -555,17 +556,21 @@ async function markSelection(req, classId) {
            AND ($2::text IS NULL OR c.section = $2)
          ORDER BY c.grade ASC, c.name ASC`, [user.id, user.section || null])
     : await queryAll(`SELECT * FROM classes ORDER BY grade ASC, name ASC`);
-  const classSubjects = await queryAll(
-    `SELECT DISTINCT s.*
-     FROM subjects s
-     JOIN class_subjects cs ON cs.subject_id = s.id
-     JOIN classes c ON c.id = cs.class_id
-     WHERE cs.class_id = $1
+  const targets = classes.length ? await queryAll(
+    `SELECT DISTINCT c.id AS class_id, c.name AS class_name,
+            s.id AS subject_id, s.name AS subject_name
+     FROM classes c
+     JOIN class_subjects cs ON cs.class_id = c.id
+     JOIN subjects s ON s.id = cs.subject_id
+     WHERE c.id = ANY($1::uuid[])
        AND ($2::boolean = FALSE OR cs.teacher_id = $3 OR c.class_teacher_id = $3)
-     ORDER BY s.name ASC`,
-    [classId, isTeacher, user.id]
-  );
-  return { classes, subjects: classSubjects };
+     ORDER BY c.name, s.name`,
+    [classes.map(item => item.id), isTeacher, user.id]
+  ) : [];
+  const classSubjects = targets
+    .filter(item => item.class_id === classId)
+    .map(item => ({ id: item.subject_id, name: item.subject_name }));
+  return { classes, subjects: classSubjects, markTargets: targets };
 }
 
 router.get('/:examId/marks/:classId/:subjectId', requireAuth, requireRole('teacher', 'senior_teacher', 'deputy', 'developer', 'head_teacher', 'director'), async (req, res, next) => {
@@ -611,12 +616,7 @@ router.get('/:examId/marks/:classId/:subjectId', requireAuth, requireRole('teach
       const grading = calculateGrade(m.score, exam.max_marks);
       marksMap[m.learner_id] = {
         ...m,
-        auto_comment: m.score === null || m.score === undefined
-          ? 'No score recorded yet.'
-          : `${grading.label}. ${grading.grade.startsWith('EE') ? 'Demonstrates excellent mastery.'
-              : grading.grade.startsWith('ME') ? 'Meets the expected standard with confidence.'
-              : grading.grade.startsWith('AE') ? 'Approaching expectation; needs targeted practice.'
-              : 'Requires additional support and encouragement.'}`
+        auto_comment: commentForGrade(grading.grade)
       };
     });
 
@@ -1142,7 +1142,7 @@ router.get('/:examId/results/:classId', requireAuth, requireRole('developer', 'd
         total,
         count,
         average: Math.round(avg * 10) / 10,
-        grade: calculateGrade(avg, exam.max_marks).grade
+        grade: count ? calculateGrade(avg, exam.max_marks).grade : '-'
       };
     });
 
@@ -1250,10 +1250,12 @@ router.get('/:examId/report-card/:learnerId', requireAuth, async (req, res, next
       `SELECT m.*, s.name as subject_name, s.code as subject_code, p.full_name as teacher_name
        FROM marks m
        JOIN subjects s ON m.subject_id = s.id
+       JOIN class_subjects assignment
+         ON assignment.class_id = $3 AND assignment.subject_id = m.subject_id
        LEFT JOIN profiles p ON m.entered_by = p.id
        WHERE m.exam_id = $1 AND m.learner_id = $2
        ORDER BY s.name ASC`,
-      [examId, learnerId]
+      [examId, learnerId, learner.class_id]
     );
 
     // Get class position / ranking
@@ -1288,7 +1290,8 @@ router.get('/:examId/report-card/:learnerId', requireAuth, async (req, res, next
         score: numScore,
         percentage: Math.round((numScore / exam.max_marks) * 100),
         cbeGrade: grading.grade,
-        cbeLabel: grading.label
+        cbeLabel: grading.label,
+        autoComment: commentForGrade(grading.grade)
       };
     });
 
@@ -1317,6 +1320,7 @@ router.get('/:examId/report-card/:learnerId', requireAuth, async (req, res, next
       totalScore,
       averageScore,
       overallGrading,
+      overallComment: commentForGrade(overallGrading.grade),
       position,
       totalLearnersInClass,
       attendanceStats

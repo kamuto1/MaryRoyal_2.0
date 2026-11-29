@@ -2,8 +2,13 @@
 
 {% block title %}{{ title }} - Mary Royal School{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="/static/css/finance-documents.min.css?v={{ assetVersion }}">
+{% endblock %}
+
 {% block content %}
-<div class="flex-between flex-wrap gap-2" style="margin-bottom: 20px;">
+<main class="finance-page">
+<div class="flex-between flex-wrap gap-2 finance-heading" style="margin-bottom: 20px;">
   <div>
     <h1>Fee Management & Finance</h1>
     <p style="color: var(--text-muted); margin-bottom: 0;">Academic Year {{ currentYear }} Financial Summary & Tracking</p>
@@ -15,7 +20,7 @@
 </div>
 
 <!-- Navigation Tabs (Board UI) -->
-<div class="flex gap-2" style="border-bottom: 1px solid var(--border-color); margin-bottom: 24px; overflow-x: auto; padding-bottom: 8px; max-width: 100%; min-width: 0;">
+<div class="flex gap-2 finance-nav" style="border-bottom: 1px solid var(--border-color); margin-bottom: 24px; overflow-x: auto; padding-bottom: 8px; max-width: 100%; min-width: 0;">
   <a href="/finance" class="btn btn-sm {% if not viewTab or viewTab == 'overview' %}btn-primary{% else %}btn-secondary{% endif %}">
     {{ icon('dashboard', 'b-icon', 14) }} Overview
   </a>
@@ -459,4 +464,5 @@
 </div>
 
 {% endif %}
+</main>
 {% endblock %}

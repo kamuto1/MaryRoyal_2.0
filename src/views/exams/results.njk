@@ -1,9 +1,11 @@
 {% extends "layouts/base.njk" %}
 
 {% block title %}{{ title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/exams.min.css?v={{ assetVersion }}">{% endblock %}
 
 {% block content %}
-<div class="header-action">
+<main class="exam-workspace exam-results-page">
+<div class="exam-page-heading exam-results-heading">
   <div>
     {% if user.role in ['director', 'head_teacher', 'deputy', 'senior_teacher'] %}
     <a href="/exams/{{ exam.id }}/overview" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Whole-school exam overview</a>
@@ -13,14 +15,19 @@
     <h1>Results Sheet: {{ exam.name }}</h1>
     <p class="subtitle">{{ targetClass.name }} &bull; Class Mean Score: <strong>{{ classMean }}</strong> &bull; Total Learners: {{ totalLearners }}</p>
   </div>
-  <div class="btn-group">
-    <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print Results Sheet</button>
-    <button type="button" data-print class="btn btn-secondary">{{ icon('file-copy', 'b-icon', 15) }} Print bulk report cards</button>
+  <div class="exam-heading-actions">
+    <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print results</button>
+    <button type="button" data-print class="btn btn-outline">{{ icon('file-copy', 'b-icon', 15) }} Print report cards</button>
   </div>
 </div>
 
+<nav class="exam-subject-jump no-print" aria-label="Enter marks for a learning area">
+  <strong>Enter or change marks</strong>
+  {% for s in subjects %}<a class="btn btn-sm btn-outline" href="/exams/{{ exam.id }}/marks/{{ targetClass.id }}/{{ s.id }}">{{ s.name }}</a>{% endfor %}
+</nav>
+
 <div class="table-container">
-  <table class="data-table">
+  <table class="data-table exam-results-table">
     <thead>
       <tr>
         <th>Adm No</th>
@@ -52,7 +59,7 @@
           {% endfor %}
           <td style="text-align: center; font-weight: bold; color: var(--color-primary);">{{ lr.total }}</td>
           <td style="text-align: center; font-weight: bold;">{{ lr.average }}</td>
-          <td style="text-align: center;"><span class="badge badge-info">{{ lr.grade }}</span></td>
+          <td style="text-align: center;">{% if lr.grade != '-' %}<span class="badge badge-info">{{ lr.grade }}</span>{% else %}—{% endif %}</td>
           <td style="text-align: center;">
             <a href="/exams/{{ exam.id }}/report-card/{{ lr.id }}" class="btn btn-sm btn-outline" style="min-height: 28px; padding: 0.15rem 0.5rem;" target="_blank">Card</a>
           </td>
@@ -70,4 +77,5 @@
     </tfoot>
   </table>
 </div>
+</main>
 {% endblock %}

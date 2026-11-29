@@ -44,7 +44,7 @@ function createClassTimetablePdf({ classInfo, sectionLabel, periods, days, slots
   doc.font('Helvetica-Bold').fontSize(17).fillColor(BLUE)
     .text('MARY ROYAL SCHOOL', left + 66, 27);
   doc.font('Helvetica').fontSize(9).fillColor(MUTED)
-    .text('P.O. Box 7774-40100 Kisumu', left + 66, 50)
+    .text('P.O. Box 7774 - 40100, Kisumu - Kenya', left + 66, 50)
     .text('maryroyalschool81@gmail.com  |  0718216374 / 0751700264', left + 66, 64);
   doc.font('Helvetica-Bold').fontSize(12).fillColor(TEXT)
     .text('WEEKLY CLASS TIMETABLE', left, 88, { width: tableWidth, align: 'center' });

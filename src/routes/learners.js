@@ -139,7 +139,7 @@ router.get('/admit', requireAuth, requireRole(...ADMISSION_ROLES), async (req, r
       classes,
       errors: [],
       data: {},
-      poBox: process.env.MRS_PO_BOX || '2445'
+      poBox: '7774 - 40100'
     });
   } catch (err) {
     next(err);
@@ -243,7 +243,7 @@ router.post(
           classes,
           errors,
           data: req.body,
-          poBox: process.env.MRS_PO_BOX || '2445'
+          poBox: '7774 - 40100'
         });
       }
 
@@ -558,7 +558,7 @@ router.get('/admissions/:id/edit', requireAuth, requireRole(...ADMISSION_ROLES),
       title: 'Edit Admission Draft',
       classes,
       errors: [],
-      poBox: process.env.MRS_PO_BOX || '2445',
+      poBox: '7774 - 40100',
       data: {
         id: admission.id,
         full_name: admission.learner_data?.full_name,
@@ -737,7 +737,7 @@ router.get('/:id/print-slip', requireAuth, async (req, res, next) => {
       title: `Admission Slip - ${learner.full_name} (${learner.admission_no})`,
       learner,
       primaryGuardian: guardians[0] || null,
-      poBox: process.env.MRS_PO_BOX || '2445'
+      poBox: '7774 - 40100'
     });
   } catch (err) {
     next(err);
@@ -796,7 +796,7 @@ router.get('/:id/print-form', requireAuth, requireRole(...ADMISSION_ROLES), asyn
       learner,
       primaryGuardian: recordedGuardians[0] || null,
       guardians: recordedGuardians,
-      poBox: process.env.MRS_PO_BOX || '2445',
+      poBox: '7774 - 40100',
       isFullForm: true
     });
   } catch (err) {

@@ -11,7 +11,7 @@
 const { DAILY_PLAN_LIMIT } = require('./kicd-assistant');
 
 const SCHOOL_NAME = 'Mary Royal School';
-const SCHOOL_ADDRESS = 'P.O. Box 2445, Obunga, Kisumu, Kenya';
+const SCHOOL_ADDRESS = 'P.O. Box 7774 - 40100, Kisumu - Kenya';
 const SCHOOL_MOTTO = 'Hard Works Pays';
 const SCHOOL_PHONE = '0718216374';
 // Served from src/public by express.static('/static'). The PNG twin of the

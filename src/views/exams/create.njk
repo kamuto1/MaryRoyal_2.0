@@ -1,9 +1,11 @@
 {% extends "layouts/base.njk" %}
 
 {% block title %}Create New Examination — Mary Royal School{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/exams.min.css?v={{ assetVersion }}">{% endblock %}
 
 {% block content %}
-<div class="header-action" style="margin-bottom: 1.5rem;">
+<main class="exam-workspace exam-create-page">
+<div class="exam-page-heading">
   <div>
     <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} &larr; Back to Examinations</a>
     <h1>Create New Examination</h1>
@@ -25,22 +27,22 @@
 </div>
 {% endif %}
 
-<div class="card" style="max-width: 680px; padding: 2rem; border-top: 4px solid var(--royal-blue, #002EA8);">
+<div class="card exam-create-card">
   <form method="POST" action="/exams">
-    <div class="form-group" style="margin-bottom: 1.25rem;">
-      <label for="name" style="display: block; font-weight: 700; margin-bottom: 0.4rem;">
+    <div class="form-group">
+      <label for="name">
         Exam Title <span style="color: #D32F2F;">*</span>
       </label>
-      <input type="text" id="name" name="name" class="form-control" style="width: 100%; padding: 0.6rem 0.8rem; border: 1px solid #cdd4e0; border-radius: 6px;"
+      <input type="text" id="name" name="name" class="form-control"
              placeholder="e.g. Term 1 2027 Mid-Term Assessment" value="{{ data.name or '' }}" required>
     </div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <div class="exam-create-grid">
       <div class="form-group">
-        <label for="term" style="display: block; font-weight: 700; margin-bottom: 0.4rem;">
+        <label for="term">
           Term <span style="color: #D32F2F;">*</span>
         </label>
-        <select id="term" name="term" class="form-control" style="width: 100%; padding: 0.6rem 0.8rem; border: 1px solid #cdd4e0; border-radius: 6px;" required>
+        <select id="term" name="term" class="form-control" required>
           <option value="1" {% if data.term == 1 or not data.term %}selected{% endif %}>Term 1</option>
           <option value="2" {% if data.term == 2 %}selected{% endif %}>Term 2</option>
           <option value="3" {% if data.term == 3 %}selected{% endif %}>Term 3</option>
@@ -48,26 +50,27 @@
       </div>
 
       <div class="form-group">
-        <label for="year" style="display: block; font-weight: 700; margin-bottom: 0.4rem;">
+        <label for="year">
           Academic Year <span style="color: #D32F2F;">*</span>
         </label>
-        <input type="number" id="year" name="year" class="form-control" style="width: 100%; padding: 0.6rem 0.8rem; border: 1px solid #cdd4e0; border-radius: 6px;"
+        <input type="number" id="year" name="year" class="form-control"
                value="{{ data.year or currentYear or 2027 }}" required>
       </div>
 
       <div class="form-group">
-        <label for="max_marks" style="display: block; font-weight: 700; margin-bottom: 0.4rem;">
+        <label for="max_marks">
           Maximum Marks <span style="color: #D32F2F;">*</span>
         </label>
-        <input type="number" id="max_marks" name="max_marks" class="form-control" style="width: 100%; padding: 0.6rem 0.8rem; border: 1px solid #cdd4e0; border-radius: 6px;"
+        <input type="number" id="max_marks" name="max_marks" class="form-control"
                value="{{ data.max_marks or 100 }}" min="1" max="500" required>
       </div>
     </div>
 
-    <div style="display: flex; gap: 0.75rem; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 1.25rem;">
+    <div class="exam-create-actions">
       <button type="submit" class="btn btn-primary" id="saveExamBtn">Create Examination</button>
       <a href="/exams" class="btn btn-outline">Cancel</a>
     </div>
   </form>
 </div>
+</main>
 {% endblock %}

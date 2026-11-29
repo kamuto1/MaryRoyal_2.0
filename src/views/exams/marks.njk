@@ -1,128 +1,120 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}{{ title }}{% endblock %}
+{% block title %}Enter marks · {{ exam.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/exams.min.css?v={{ assetVersion }}">{% endblock %}
 
 {% block content %}
-<div class="header-action">
-  <div>
-    <a href="{% if canManageExam %}/exams/{{ exam.id }}/edit{% else %}/exams{% endif %}" class="back-link">
-      {{ icon('arrow-left', 'b-icon', 13) }} {% if canManageExam %}Back to exam settings{% else %}Back to Exams{% endif %}
-    </a>
-    <h1>Enter Marks: {{ exam.name }}</h1>
-    <p class="subtitle">{{ targetClass.name }} &bull; {{ targetSubject.name }} &bull; Maximum Score: {{ exam.max_marks }}</p>
-  </div>
-  <div>
-    <a href="/exams/{{ exam.id }}/import?class_id={{ targetClass.id }}&subject_id={{ targetSubject.id }}" class="btn btn-outline">Upload Excel File</a>
-    <a href="/exams/{{ exam.id }}/results/{{ targetClass.id }}" class="btn btn-outline" style="margin-left: 0.5rem;">View Results Sheet</a>
-  </div>
-</div>
-
-<section class="stat-grid" aria-label="Class subject performance">
-  <article class="stat"><span class="stat-label">Learners</span><strong class="stat-value">{{ performance.learnerCount }}</strong></article>
-  <article class="stat"><span class="stat-label">Scores entered</span><strong class="stat-value">{{ performance.markedCount }} / {{ performance.learnerCount }}</strong></article>
-  <article class="stat"><span class="stat-label">Class average</span><strong class="stat-value">{% if performance.average == null %}—{% else %}{{ performance.average }}{% endif %}</strong></article>
-  <article class="stat"><span class="stat-label">Highest / lowest</span><strong class="stat-value">{% if performance.highest == null %}—{% else %}{{ performance.highest }} / {{ performance.lowest }}{% endif %}</strong></article>
-</section>
-
-<section class="card no-print" aria-label="CBE grading scale">
-  <div class="card-header">
-    <h2>CBE grade boundaries</h2>
-    <span class="muted">Scores are normalized to 100 before assigning a grade.</span>
-  </div>
-  <p class="form-hint">EE1 ≥ 90 · EE2 ≥ 75 · ME1 ≥ 58 · ME2 ≥ 41 · AE1 ≥ 31 · AE2 ≥ 21 · BE1 ≥ 10 · BE2 &lt; 10</p>
-</section>
-
-<section class="card no-print exam-editor-tools" aria-label="Marks editor status">
-  <div class="form-row">
-    <div class="form-group">
-      <label for="learner-filter">Find a learner</label>
-      <input id="learner-filter" class="form-control" type="search" placeholder="Admission number or learner name">
+<main class="exam-workspace exam-marks-page">
+  <header class="exam-page-heading exam-mark-heading">
+    <div>
+      <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Examinations</a>
+      <p class="exam-eyebrow">{{ exam.name }} · Term {{ exam.term }} · {{ exam.year }}</p>
+      <h1>Enter marks</h1>
+      <p class="subtitle">{{ targetClass.name }} · {{ targetSubject.name }} · Out of {{ exam.max_marks }}</p>
     </div>
-    <p id="mark-editor-status" role="status" aria-live="polite">
-      <strong id="marks-entered-count">0</strong> scores entered · No unsaved changes
-    </p>
-  </div>
-</section>
+    <div class="exam-heading-actions">
+      <a href="/exams/{{ exam.id }}/import?class_id={{ targetClass.id }}&subject_id={{ targetSubject.id }}" class="btn btn-outline">Upload Excel</a>
+      <a href="/exams/{{ exam.id }}/results/{{ targetClass.id }}" class="btn btn-outline">View results</a>
+    </div>
+  </header>
 
-<div class="card no-print" style="margin-bottom: 1rem;">
-  <form method="GET" action="/exams/marks" class="filter-bar" id="marksSelectionForm">
+  {% if flash_success %}<div class="alert alert-success" role="status">{{ flash_success }}</div>{% endif %}
+  {% if flash_error %}<div class="alert alert-error" role="alert">{{ flash_error }}</div>{% endif %}
+
+  <form method="GET" action="/exams/marks" class="exam-switcher" id="marksSelectionForm" aria-label="Change class or subject">
     <input type="hidden" name="exam_id" value="{{ exam.id }}">
-    <div class="form-group" style="margin-bottom:0;">
+    <div class="exam-field">
       <label for="marks_class_id">Class</label>
       <select id="marks_class_id" name="class_id" class="form-control" required>
-        {% for c in classes or [] %}
-        <option value="{{ c.id }}" {% if c.id == targetClass.id %}selected{% endif %}>{{ c.name }}</option>
-        {% endfor %}
+        {% for c in classes or [] %}<option value="{{ c.id }}"{% if c.id == targetClass.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
       </select>
     </div>
-    <div class="form-group" style="margin-bottom:0;">
-      <label for="marks_subject_id">Subject</label>
+    <div class="exam-field">
+      <label for="marks_subject_id">Learning area</label>
       <select id="marks_subject_id" name="subject_id" class="form-control" required>
-        {% for s in subjects or [] %}
-        <option value="{{ s.id }}" {% if s.id == targetSubject.id %}selected{% endif %}>{{ s.name }}</option>
+        {% for target in markTargets or [] %}
+        <option value="{{ target.subject_id }}" data-class-id="{{ target.class_id }}"{% if target.class_id == targetClass.id and target.subject_id == targetSubject.id %} selected{% endif %}>{{ target.subject_name }}</option>
         {% endfor %}
       </select>
     </div>
-    <div class="filter-bar-actions" style="margin-bottom:0;">
-      <button type="submit" class="btn btn-primary">Open marks sheet</button>
-    </div>
+    <button type="submit" class="btn btn-outline">Open selection</button>
+    <span class="exam-switcher-hint">Changing class or learning area opens its marks sheet.</span>
   </form>
-</div>
 
-<form method="POST" action="/exams/{{ exam.id }}/marks" id="mark-editor-form">
-  <input type="hidden" name="class_id" value="{{ targetClass.id }}">
-  <input type="hidden" name="subject_id" value="{{ targetSubject.id }}">
+  <section class="exam-stat-grid" aria-label="Marks progress">
+    <article><span>Learners</span><strong>{{ performance.learnerCount }}</strong></article>
+    <article><span>Scores entered</span><strong>{{ performance.markedCount }} <small>of {{ performance.learnerCount }}</small></strong></article>
+    <article><span>Class average</span><strong>{% if performance.average == null %}—{% else %}{{ performance.average }}{% endif %}</strong></article>
+    <article><span>Highest · lowest</span><strong>{% if performance.highest == null %}—{% else %}{{ performance.highest }} · {{ performance.lowest }}{% endif %}</strong></article>
+  </section>
 
-  <div class="table-container">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th class="hide-mobile-col">Admission No</th>
-          <th>Learner Name</th>
-          <th style="width: 140px;">Score (Max {{ exam.max_marks }})</th>
-          <th>Current CBE Grade</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for learner in learners %}
+  <form method="POST" action="/exams/{{ exam.id }}/marks" id="mark-editor-form">
+    <input type="hidden" name="class_id" value="{{ targetClass.id }}">
+    <input type="hidden" name="subject_id" value="{{ targetSubject.id }}">
+
+    <div class="exam-mark-tools">
+      <label for="learner-filter">Find a learner</label>
+      <input id="learner-filter" class="form-control" type="search" placeholder="Name or admission number" autocomplete="off">
+      <p id="mark-editor-status" role="status" aria-live="polite"><strong id="marks-entered-count">{{ performance.markedCount }}</strong> scores entered · No unsaved changes</p>
+    </div>
+
+    <div class="exam-mark-table-wrap">
+      <table class="data-table exam-mark-table">
+        <thead><tr><th>Admission no.</th><th>Learner</th><th>Score / {{ exam.max_marks }}</th><th>Grade</th><th>Automatic comment</th></tr></thead>
+        <tbody>
+          {% for learner in learners %}
           {% set currentMark = marksMap[learner.id] %}
           <tr data-mark-row data-search="{{ learner.admission_no }} {{ learner.full_name | lower }}">
-            <td class="hide-mobile-col"><strong>{{ learner.admission_no }}</strong></td>
-            <td>
-              <a href="/learners/{{ learner.id }}">{{ learner.full_name }}</a>
-              {% if currentMark and currentMark.auto_comment %}
-              <div class="text-caption auto-comment">{{ icon('sparkle', 'b-icon', 11) }} {{ currentMark.auto_comment }}</div>
-              {% endif %}
+            <td data-label="Admission no."><strong>{{ learner.admission_no }}</strong></td>
+            <td data-label="Learner"><a href="/learners/{{ learner.id }}">{{ learner.full_name }}</a></td>
+            <td data-label="Score">
+              <input type="number" name="score_{{ learner.id }}" value="{% if currentMark and currentMark.score is not none %}{{ currentMark.score }}{% endif %}"
+                min="0" max="{{ exam.max_marks }}" step="0.5" class="form-control exam-score-input"
+                data-live-score data-original-value="{% if currentMark and currentMark.score is not none %}{{ currentMark.score }}{% endif %}"
+                inputmode="decimal" aria-label="Score for {{ learner.full_name }}" placeholder="0–{{ exam.max_marks }}">
             </td>
-            <td>
-              <input type="number"
-                     name="score_{{ learner.id }}" 
-                     value="{% if currentMark %}{{ currentMark.score }}{% endif %}" 
-                     min="0" 
-                     max="{{ exam.max_marks }}" 
-                     step="0.5" 
-                     class="form-control"
-                     data-live-score
-                     data-original-value="{% if currentMark %}{{ currentMark.score }}{% endif %}"
-                     style="height: 44px; font-size: 1.1rem; font-weight: bold; width: 120px;" 
-                     placeholder="0 - {{ exam.max_marks }}">
-            </td>
-            <td>
-              <span data-live-grade class="badge {% if currentMark and currentMark.grade in ['EE1', 'EE2'] %}badge-success{% elif currentMark and currentMark.grade in ['ME1', 'ME2'] %}badge-primary{% elif currentMark and currentMark.grade in ['AE1', 'AE2'] %}badge-info{% elif currentMark %}badge-warning{% endif %}">{% if currentMark %}{{ currentMark.grade }}{% else %}-{% endif %}</span>
-            </td>
+            <td data-label="Grade"><span data-live-grade class="badge {% if currentMark and currentMark.grade in ['EE1', 'EE2'] %}badge-success{% elif currentMark and currentMark.grade in ['ME1', 'ME2'] %}badge-primary{% elif currentMark and currentMark.grade in ['AE1', 'AE2'] %}badge-info{% elif currentMark %}badge-warning{% endif %}">{% if currentMark %}{{ currentMark.grade }}{% else %}—{% endif %}</span></td>
+            <td data-label="Automatic comment"><p class="exam-auto-comment" data-auto-comment>{% if currentMark %}{{ currentMark.auto_comment }}{% else %}No score entered.{% endif %}</p></td>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+          {% else %}
+          <tr><td colspan="5" class="exam-table-empty">No active learners are assigned to this class.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
 
-  <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
-    <button type="submit" class="btn btn-primary" style="min-width: 200px;">Save All Marks</button>
-    <a href="{% if canManageExam %}/exams/{{ exam.id }}/edit{% else %}/exams{% endif %}" class="btn btn-outline">Cancel</a>
-  </div>
-</form>
+    <div class="exam-savebar">
+      <span id="exam-save-feedback">Scores are saved when you choose Save marks.</span>
+      <button type="submit" class="btn btn-primary" id="save-marks-button">Save marks</button>
+    </div>
+  </form>
+</main>
+
 <script>
   (function () {
+    var switcher = document.getElementById('marksSelectionForm');
+    var classSelect = document.getElementById('marks_class_id');
+    var subjectSelect = document.getElementById('marks_subject_id');
+    if (switcher && classSelect && subjectSelect) {
+      function syncSubjects() {
+        var available = [];
+        Array.prototype.forEach.call(subjectSelect.options, function (option) {
+          option.hidden = option.dataset.classId !== classSelect.value;
+          option.disabled = option.hidden;
+          if (!option.hidden) available.push(option);
+        });
+        if (!available.some(function (option) { return option.value === subjectSelect.value; })) {
+          subjectSelect.value = available.length ? available[0].value : '';
+        }
+        return available.length > 0;
+      }
+      syncSubjects();
+      classSelect.addEventListener('change', function () {
+        if (syncSubjects()) switcher.requestSubmit();
+      });
+      subjectSelect.addEventListener('change', function () { switcher.requestSubmit(); });
+    }
+
     var form = document.getElementById('mark-editor-form');
     if (!form) return;
     var inputs = Array.prototype.slice.call(form.querySelectorAll('[data-live-score]'));
@@ -130,10 +122,13 @@
     var status = document.getElementById('mark-editor-status');
     var filter = document.getElementById('learner-filter');
     var rows = Array.prototype.slice.call(form.querySelectorAll('[data-mark-row]'));
+    var submit = document.getElementById('save-marks-button');
+    var feedback = document.getElementById('exam-save-feedback');
+    var maxScore = Number(inputs[0] && inputs[0].max || 100);
 
-    function gradeFor(value, max) {
-      if (value === '') return '-';
-      var percentage = Number(value) / max * 100;
+    function gradeFor(value) {
+      if (value === '') return '—';
+      var percentage = Number(value) / maxScore * 100;
       if (percentage >= 90) return 'EE1';
       if (percentage >= 75) return 'EE2';
       if (percentage >= 58) return 'ME1';
@@ -143,7 +138,13 @@
       if (percentage >= 10) return 'BE1';
       return 'BE2';
     }
-
+    function commentFor(grade) {
+      if (grade.indexOf('EE') === 0) return 'Outstanding achievement. Keep building on this success.';
+      if (grade.indexOf('ME') === 0) return 'Good progress. Continue practising to strengthen understanding.';
+      if (grade.indexOf('AE') === 0) return 'Making progress. Regular practice will build confidence.';
+      if (grade.indexOf('BE') === 0) return 'Needs more practice and guidance to build understanding.';
+      return 'No score entered.';
+    }
     function refresh() {
       var entered = 0;
       var changed = 0;
@@ -152,28 +153,38 @@
         if (value !== '') entered++;
         var original = input.dataset.originalValue;
         if ((value === '' && original !== '') || (value !== '' && Number(value) !== Number(original))) changed++;
-        var grade = gradeFor(value, Number(input.max));
-        var badge = input.closest('tr').querySelector('[data-live-grade]');
-        badge.textContent = grade;
+        var row = input.closest('tr');
+        var grade = gradeFor(value);
+        row.querySelector('[data-live-grade]').textContent = grade;
+        row.querySelector('[data-auto-comment]').textContent = commentFor(grade);
         input.setCustomValidity(value !== '' && (Number(value) < 0 || Number(value) > Number(input.max))
-          ? 'Enter a score between 0 and ' + input.max + '.'
-          : '');
+          ? 'Enter a score between 0 and ' + input.max + '.' : '');
       });
       count.textContent = entered;
       status.lastChild.textContent = changed
         ? ' scores entered · ' + changed + ' unsaved change' + (changed === 1 ? '' : 's')
         : ' scores entered · No unsaved changes';
+      feedback.textContent = changed ? 'You have unsaved marks.' : 'Scores are saved when you choose Save marks.';
+      submit.disabled = changed === 0;
     }
-
-    inputs.forEach(function (input) { input.addEventListener('input', refresh); });
-    if (filter) {
-      filter.addEventListener('input', function () {
-        var query = filter.value.trim().toLowerCase();
-        rows.forEach(function (row) {
-          row.hidden = query && !row.dataset.search.includes(query);
-        });
+    inputs.forEach(function (input, index) {
+      input.addEventListener('input', refresh);
+      input.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        if (inputs[index + 1]) inputs[index + 1].focus();
+        else submit.focus();
       });
-    }
+    });
+    if (filter) filter.addEventListener('input', function () {
+      var query = filter.value.trim().toLowerCase();
+      rows.forEach(function (row) { row.hidden = query && !row.dataset.search.includes(query); });
+    });
+    form.addEventListener('submit', function () {
+      submit.disabled = true;
+      submit.textContent = 'Saving marks…';
+      feedback.textContent = 'Saving marks';
+    });
     refresh();
   })();
 </script>

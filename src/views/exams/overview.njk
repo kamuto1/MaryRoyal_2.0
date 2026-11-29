@@ -1,8 +1,10 @@
 {% extends "layouts/base.njk" %}
 
 {% block title %}{{ title }} - Mary Royal School{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/exams.min.css?v={{ assetVersion }}">{% endblock %}
 
 {% block content %}
+<main class="exam-workspace exam-overview-page">
 <header class="page-header">
   <div>
     <a href="/exams" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Examinations</a>
@@ -84,4 +86,5 @@
     </table>
   </div>
 </section>
+</main>
 {% endblock %}

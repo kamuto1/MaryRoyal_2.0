@@ -1,10 +1,12 @@
 {% extends "layouts/base.njk" %}
 
 {% block title %}Record Fee Payment - Mary Royal School{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/finance-documents.min.css?v={{ assetVersion }}">{% endblock %}
 
 {% block content %}
-<div style="max-width: 680px; margin: 0 auto;">
-  <div class="flex-between" style="margin-bottom: 20px;">
+<main class="finance-page finance-payment-page">
+<div class="finance-payment-wrap">
+  <div class="flex-between flex-wrap gap-2 finance-payment-heading">
     <div>
       <h1>Record Fee Payment</h1>
       <p style="color: var(--text-muted); margin-bottom: 0;">Issue official school fee payment and receipt</p>
@@ -12,11 +14,11 @@
     <a href="/finance" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Finance</a>
   </div>
 
-  <div class="card" style="padding: 24px;">
+  <div class="card finance-payment-card">
     <form method="POST" action="/finance/payments/record">
       <!-- Learner Selection -->
       <div class="form-group">
-        <label class="form-label" for="learner_id">Select Learner <span style="color: var(--danger);">*</span></label>
+        <label class="form-label" for="learner_id">Select learner <span style="color: var(--danger);">*</span></label>
         <select name="learner_id" id="learner_id" class="form-control" required autofocus>
           <option value="">-- Choose Learner by Name or Admission No --</option>
           {% for l in learners %}
@@ -26,7 +28,7 @@
           </option>
           {% endfor %}
         </select>
-        <small style="color: var(--text-muted);">Only currently active learners are listed.</small>
+        <small style="color: var(--text-muted);">Search by admission number or learner name. Only active learners are listed.</small>
       </div>
 
       <!-- Fee section -->
@@ -98,11 +100,12 @@
       </div>
 
       <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color);">
-        <button type="submit" class="btn btn-primary btn-block" style="font-size: 16px;">
+        <button type="submit" class="btn btn-primary btn-block finance-payment-submit">
           {{ icon('check', 'b-icon', 16) }} Record Payment & Generate Receipt
         </button>
       </div>
     </form>
   </div>
 </div>
+</main>
 {% endblock %}

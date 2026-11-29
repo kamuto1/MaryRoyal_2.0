@@ -48,6 +48,15 @@ function calculateGrade(score, maxMarks = 100) {
   return { grade, label };
 }
 
+function commentForGrade(grade) {
+  if (['EE1', 'EE2'].includes(grade)) return 'Outstanding achievement. Keep building on this success.';
+  if (['ME1', 'ME2'].includes(grade)) return 'Good progress. Continue practising to strengthen understanding.';
+  if (['AE1', 'AE2'].includes(grade)) return 'Making progress. Regular practice will build confidence.';
+  if (['BE1', 'BE2'].includes(grade)) return 'Needs more practice and guidance to build understanding.';
+  return 'No score entered.';
+}
+
 module.exports = {
-  calculateGrade
+  calculateGrade,
+  commentForGrade
 };

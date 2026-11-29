@@ -28,7 +28,7 @@ const DEFAULT_ROWS = 74;
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F'];
 const BLUE = '002EA8';
 const LIGHT_BLUE = 'E8EEFB';
-const PO_BOX = process.env.MRS_PO_BOX || '2445';
+const PO_BOX = '7774 - 40100';
 const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 const DOCX_PAGE_WIDTH = 11906;
 const DOCX_PAGE_HEIGHT = 16838;
@@ -246,7 +246,7 @@ function addPdfHeader(doc, register) {
       lineBreak: false
     });
   doc.font('Helvetica').fontSize(8.5)
-    .text(`P.O. Box ${PO_BOX}, Obunga, Kisumu`, margin + logoSize + 10, headerY + 22, {
+    .text(`P.O. Box ${PO_BOX}, Kisumu - Kenya`, margin + logoSize + 10, headerY + 22, {
       width: pageWidth - (margin * 2) - logoSize - 130,
       align: 'center',
       lineBreak: false
@@ -481,7 +481,7 @@ function createDocxHeader(register, logo) {
           new Paragraph({
             alignment: AlignmentType.CENTER,
             spacing: { before: 0, after: 0 },
-            children: [new TextRun({ text: `P.O. Box ${PO_BOX}, Obunga, Kisumu`, size: 17 })]
+            children: [new TextRun({ text: `P.O. Box ${PO_BOX}, Kisumu - Kenya`, size: 17 })]
           })
         ],
         margins: { top: 20, bottom: 20, left: 40, right: 40 },
@@ -675,7 +675,7 @@ async function generateRegisterXlsx(registers) {
     if (workbook.getWorksheet(sheetName)) sheetName = `${sheetName.slice(0, 27)}-${workbook.worksheets.length + 1}`;
     const sheet = workbook.addWorksheet(sheetName);
     sheet.addRow(['MARY ROYAL SCHOOL']);
-    sheet.addRow([`P.O. Box ${PO_BOX}, Obunga, Kisumu`]);
+    sheet.addRow([`P.O. Box ${PO_BOX}, Kisumu - Kenya`]);
     sheet.addRow(['CLASS ATTENDANCE REGISTER']);
     sheet.addRow([
       `CLASS ${register.className}`,

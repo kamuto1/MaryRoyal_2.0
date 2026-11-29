@@ -3,7 +3,7 @@
 const PDFDocument = require('pdfkit');
 
 const SCHOOL_NAME = 'MARY ROYAL SCHOOL';
-const SCHOOL_ADDRESS = 'P.O. Box 2445, Obunga, Kisumu, Kenya';
+const SCHOOL_ADDRESS = 'P.O. Box 7774 - 40100, Kisumu - Kenya';
 const SCHOOL_BLUE = '#002EA8';
 const PAGE_MARGIN = 34;
 const CELL_PADDING = 5;

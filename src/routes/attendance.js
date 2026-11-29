@@ -497,7 +497,7 @@ router.get('/class-register', requireAuth, requireRole(...REGISTER_ACCESS_ROLES)
       selectedRegister,
       exportLinks,
       queryForClass,
-      poBox: process.env.MRS_PO_BOX || '2445',
+      poBox: '7774 - 40100',
       streams: streamRows.map(row => row.stream),
       canExport,
       exportNotice: !filters.term

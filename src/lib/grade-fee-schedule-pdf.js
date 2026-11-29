@@ -34,7 +34,7 @@ function drawHeader(doc, schedule, subtitle) {
   doc.font('Helvetica-Bold').fontSize(16).fillColor(BLUE)
     .text('MARY ROYAL SCHOOL', left + 66, 30, { width: doc.page.width - 150 });
   doc.font('Helvetica').fontSize(8.5).fillColor(MUTED)
-    .text('P.O. Box 7774-40100 Kisumu', left + 66, 53)
+    .text('P.O. Box 7774 - 40100, Kisumu - Kenya', left + 66, 53)
     .text('maryroyalschool81@gmail.com', left + 66, 66)
     .text('Tel. 0718216374 / 0751700264', left + 66, 79);
   doc.save().lineWidth(1.2).strokeColor(BLUE)

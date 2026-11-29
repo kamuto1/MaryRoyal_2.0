@@ -8,6 +8,8 @@ const root = path.resolve(__dirname, '..');
 const assets = [
   ['public/css/style.css', 'css'],
   ['public/css/curriculum-workspace.css', 'css'],
+  ['public/css/exams.css', 'css'],
+  ['public/css/finance-documents.css', 'css'],
   ['public/css/scheme-review.css', 'css'],
   ['public/css/leave-mobile.css', 'css'],
   ['public/js/app.js', 'js'],

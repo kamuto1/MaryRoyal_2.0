@@ -1,8 +1,5 @@
-const fs = require('node:fs');
-const path = require('node:path');
 const PDFDocument = require('pdfkit');
 
-const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 const ROYAL_BLUE = '#002EA8';
 const MUTED = '#46506A';
 const TEXT = '#1A1A1A';
@@ -43,8 +40,6 @@ function writeField(doc, label, value, x, y, width) {
 }
 
 function generateReceiptPdf(receipt, totals) {
-  if (!fs.existsSync(LOGO_PATH)) throw new Error('The Mary Royal School logo asset is missing.');
-
   const doc = new PDFDocument({
     size: 'A4',
     margin: 0,
@@ -64,41 +59,39 @@ function generateReceiptPdf(receipt, totals) {
   const left = 42;
   const right = doc.page.width - left;
   const contentWidth = right - left;
-  const receiptBoxWidth = 156;
+  const receiptBoxWidth = 180;
   const receiptBoxX = right - receiptBoxWidth;
 
-  doc.image(LOGO_PATH, left, 38, { fit: [58, 58] });
   doc.font('Helvetica-Bold').fontSize(18).fillColor(ROYAL_BLUE)
-    .text('MARY ROYAL SCHOOL', left + 70, 38, { width: 270 });
-  doc.font('Helvetica-Oblique').fontSize(9).fillColor(ROYAL_BLUE)
-    .text('"Hard Works Pays"', left + 70, 61);
+    .text('MARY ROYAL SCHOOL', left, 38, { width: contentWidth, align: 'center' });
   doc.font('Helvetica').fontSize(8.5).fillColor(MUTED)
-    .text('P.O. Box 2445, Obunga, Kisumu, Kenya', left + 70, 78);
-  doc.text('Tel: 0718216374  |  maryroyalschool@gmail.com', left + 70, 91);
+    .text('P.O. Box 7774 · 40100 Kisumu · Kenya', left, 62, { width: contentWidth, align: 'center' });
+  doc.text('Tel: 0718 216374 / 0765 216374  |  maryroyalschool81@gmail.com', left, 76, {
+    width: contentWidth, align: 'center'
+  });
 
-  drawCard(doc, receiptBoxX, 34, receiptBoxWidth, 78);
+  drawCard(doc, receiptBoxX, 100, receiptBoxWidth, 58);
   doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED)
-    .text('OFFICIAL FEE RECEIPT', receiptBoxX + 8, 44, { width: receiptBoxWidth - 16, align: 'center' });
-  doc.font('Helvetica-Bold').fontSize(13).fillColor(ROYAL_BLUE)
-    .text(receipt.receipt_no, receiptBoxX + 8, 59, { width: receiptBoxWidth - 16, align: 'center' });
+    .text('OFFICIAL FEE RECEIPT', receiptBoxX + 8, 108, { width: receiptBoxWidth - 16, align: 'center' });
+  doc.font('Helvetica-Bold').fontSize(12).fillColor(ROYAL_BLUE)
+    .text(receipt.receipt_no, receiptBoxX + 8, 122, { width: receiptBoxWidth - 16, align: 'center' });
   doc.font('Helvetica').fontSize(8.5).fillColor(TEXT)
-    .text(`Issued: ${formatDate(receipt.receipt_date)}`, receiptBoxX + 8, 83, {
-      width: receiptBoxWidth - 16,
-      align: 'center'
+    .text(`Issued: ${formatDate(receipt.receipt_date)}`, receiptBoxX + 8, 140, {
+      width: receiptBoxWidth - 16, align: 'center'
     });
 
   doc.save().lineWidth(1.4).strokeColor(ROYAL_BLUE)
-    .moveTo(left, 126).lineTo(right, 126).stroke().restore();
+    .moveTo(left, 174).lineTo(right, 174).stroke().restore();
   doc.font('Helvetica-Bold').fontSize(12).fillColor(ROYAL_BLUE)
-    .text('PAYMENT RECEIPT', left, 140);
+    .text('PAYMENT RECEIPT', left, 186);
   doc.font('Helvetica').fontSize(9).fillColor(MUTED)
-    .text('Official confirmation of the school fee payment recorded below.', left, 157);
+    .text('Official confirmation of the school fee payment recorded below.', left, 203);
 
   const gap = 16;
   const columnWidth = (contentWidth - gap) / 2;
   const leftX = left;
   const rightX = left + columnWidth + gap;
-  const cardsY = 178;
+  const cardsY = 224;
   const cardsHeight = 178;
   drawCard(doc, leftX, cardsY, columnWidth, cardsHeight);
   drawCard(doc, rightX, cardsY, columnWidth, cardsHeight);
@@ -119,7 +112,7 @@ function generateReceiptPdf(receipt, totals) {
 
   const rawYear = new Date(receipt.payment_date).getFullYear();
   const payYear = totals.payYear || (Number.isFinite(rawYear) ? rawYear : 'Not specified');
-  const tableY = 378;
+  const tableY = 424;
   const tableHeaderHeight = 25;
   const tableRowHeight = 54;
   const descriptionWidth = contentWidth * 0.53;
@@ -158,7 +151,7 @@ function generateReceiptPdf(receipt, totals) {
       align: 'right'
     });
 
-  const amountY = 475;
+  const amountY = 521;
   doc.save().roundedRect(left, amountY, contentWidth, 54, 6).fillAndStroke('#E8EEFB', BORDER).restore();
   doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED)
     .text('TOTAL AMOUNT RECEIVED', left + 14, amountY + 20);
@@ -168,7 +161,7 @@ function generateReceiptPdf(receipt, totals) {
       align: 'right'
     });
 
-  const summaryY = 553;
+  const summaryY = 595;
   doc.font('Helvetica-Bold').fontSize(10).fillColor(TEXT).text(`Account summary - ${payYear}`, left, summaryY);
   const summaryRows = [
     [`Expected school fees (${payYear})`, formatAmount(totals.totalFee)],
@@ -187,7 +180,7 @@ function generateReceiptPdf(receipt, totals) {
     }
   });
 
-  const issuedY = 660;
+  const issuedY = 700;
   doc.save().lineWidth(0.7).strokeColor(BORDER)
     .moveTo(left, issuedY).lineTo(right, issuedY).stroke().restore();
   doc.font('Helvetica-Bold').fontSize(8).fillColor(MUTED)
