@@ -18,7 +18,7 @@
 
 
 <div class="table-container">
-  <table class="data-table">
+  <table class="data-table stack-cards">
     <thead>
       <tr>
         <th>Date</th>
@@ -45,22 +45,22 @@
 
       {% for item in complaints %}
         <tr>
-          <td style="white-space: nowrap;">{{ item.created_at | date('short') }}</td>
+          <td data-label="Date" style="white-space: nowrap;">{{ item.created_at | date('short') }}</td>
           {% if isManager %}
-            <td><strong>{{ item.complainant_name }}</strong></td>
-            <td><span class="badge badge-info">{{ item.complainant_role | capitalize }}</span></td>
-            <td>{{ item.phone or item.email or '-' }}</td>
+            <td data-label="From"><strong>{{ item.complainant_name }}</strong></td>
+            <td data-label="Role"><span class="badge badge-info">{{ item.complainant_role | capitalize }}</span></td>
+            <td data-label="Contact">{{ item.phone or item.email or '-' }}</td>
           {% endif %}
-          <td style="max-width: 350px;">
+          <td data-label="Message details" style="max-width: 350px;">
             <div style="white-space: pre-wrap; line-height: 1.5;">{{ item.body }}</div>
           </td>
-          <td>
+          <td data-label="Status">
             <span class="badge {% if item.status == 'pending' %}badge-warning{% elif item.status == 'reviewed' %}badge-primary{% else %}badge-success{% endif %}">
               {{ item.status | capitalize }}
             </span>
           </td>
           {% if isManager %}
-            <td>
+            <td data-label="Action">
               <form method="POST" action="/complaints/{{ item.id }}/status" style="display: flex; gap: 0.5rem; align-items: center;">
                 <select name="status" class="form-control" style="font-size: 0.85rem; height: 36px; padding: 0.25rem 0.5rem;">
                   <option value="pending" {% if item.status == 'pending' %}selected{% endif %}>Pending</option>

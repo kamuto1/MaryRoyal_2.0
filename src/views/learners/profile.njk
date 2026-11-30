@@ -174,7 +174,7 @@
   </div>
   {% if payments.length %}
   <div class="table-responsive" style="margin-bottom: 0;">
-    <table class="data-table">
+    <table class="data-table stack-cards">
       <thead>
         <tr>
           <th>Payment date</th>
@@ -188,12 +188,12 @@
       <tbody>
         {% for payment in payments %}
         <tr>
-          <td>{{ payment.payment_date | date('short') }}</td>
-          <td><strong>{{ payment.receipt_no or 'Receipt not issued' }}</strong></td>
-          <td>{{ payment.fee_section | replace('_', ' ') | capitalize if payment.fee_section else 'Tuition' }}</td>
-          <td>{{ payment.method | capitalize }}{% if payment.reference %}<br><span class="muted">{{ payment.reference }}</span>{% endif %}</td>
-          <td><strong>{{ payment.amount | currency }}</strong></td>
-          <td>
+          <td data-label="Payment date">{{ payment.payment_date | date('short') }}</td>
+          <td data-label="Receipt number"><strong>{{ payment.receipt_no or 'Receipt not issued' }}</strong></td>
+          <td data-label="Fee category">{{ payment.fee_section | replace('_', ' ') | capitalize if payment.fee_section else 'Tuition' }}</td>
+          <td data-label="Method / reference">{{ payment.method | capitalize }}{% if payment.reference %}<br><span class="muted">{{ payment.reference }}</span>{% endif %}</td>
+          <td data-label="Amount"><strong>{{ payment.amount | currency }}</strong></td>
+          <td data-label="Receipt actions">
             {% if payment.receipt_no %}
             <div class="table-actions">
               <a class="btn btn-secondary btn-sm" href="/finance/receipts/{{ payment.receipt_no }}">View receipt</a>
@@ -251,7 +251,7 @@
   </div>
   {% if reportCards.length %}
   <div class="table-responsive" style="margin-bottom: 0;">
-    <table class="data-table">
+    <table class="data-table stack-cards">
       <thead>
         <tr>
           <th>Exam / assessment</th>
@@ -264,11 +264,11 @@
       <tbody>
         {% for report in reportCards %}
         <tr>
-          <td><strong>{{ report.exam_name }}</strong></td>
-          <td>Term {{ report.term }}, {{ report.year }}</td>
-          <td>{{ report.learning_area_count }}</td>
-          <td>{% if report.average_percentage == null %}—{% else %}{{ report.average_percentage }}%{% endif %}</td>
-          <td>
+          <td data-label="Exam / assessment"><strong>{{ report.exam_name }}</strong></td>
+          <td data-label="Term">Term {{ report.term }}, {{ report.year }}</td>
+          <td data-label="Learning areas reported">{{ report.learning_area_count }}</td>
+          <td data-label="Overall average">{% if report.average_percentage == null %}—{% else %}{{ report.average_percentage }}%{% endif %}</td>
+          <td data-label="Report card">
             <div class="table-actions">
               <a class="btn btn-secondary btn-sm" href="/exams/{{ report.exam_id }}/report-card/{{ learner.id }}" target="_blank" rel="noopener">View report card</a>
               {% if user.role != 'teacher' %}

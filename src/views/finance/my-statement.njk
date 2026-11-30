@@ -24,17 +24,17 @@
       </div>
     </div>
     <div class="table-container">
-      <table class="data-table">
+      <table class="data-table stack-cards">
         <thead><tr><th>Payment date</th><th>Method</th><th>Reference</th><th>Receipt</th><th>Amount</th></tr></thead>
         <tbody>
           {% if learner.payments.length %}
             {% for payment in learner.payments %}
             <tr>
-              <td>{{ payment.payment_date | date('short') }}</td>
-              <td>{{ payment.method | capitalize }}</td>
-              <td>{{ payment.reference or '—' }}</td>
-              <td>{% if payment.receipt_no %}{{ payment.receipt_no }}{% else %}—{% endif %}</td>
-              <td>{{ payment.amount | currency }}</td>
+              <td data-label="Payment date">{{ payment.payment_date | date('short') }}</td>
+              <td data-label="Method">{{ payment.method | capitalize }}</td>
+              <td data-label="Reference">{{ payment.reference or '—' }}</td>
+              <td data-label="Receipt">{% if payment.receipt_no %}{{ payment.receipt_no }}{% else %}—{% endif %}</td>
+              <td data-label="Amount">{{ payment.amount | currency }}</td>
             </tr>
             {% endfor %}
           {% else %}
