@@ -59,14 +59,27 @@ function highlightFor(pages, item) {
 
 const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
 const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
-const CSV_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'director'];
-const LESSON_EDIT_ROLES = ['developer', 'deputy', 'senior_teacher', 'teacher'];
+const CSV_UPLOAD_ROLES = ['developer', 'deputy'];
+const LESSON_EDIT_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'teacher'];
 const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
-const VERIFY_ROLES = ['head_teacher', 'senior_teacher', 'deputy'];
+const VERIFY_ROLES = ['developer', 'head_teacher', 'deputy'];
 const APPROVE_ROLES = ['developer', 'head_teacher'];
 const PROGRESS_ROLES = ['developer', 'head_teacher', 'deputy', 'director', 'teacher', 'senior_teacher'];
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
+const DELIVERY_ROLES = [...TEACHING_ROLES, 'head_teacher', 'deputy', 'director', 'developer'];
 const CURRICULUM_DOWNLOAD_ROLES = [...new Set([...CSV_UPLOAD_ROLES, ...TEACHING_ROLES])];
+
+function canApproveCurriculumSource(source, user) {
+  if (!source || !user || !VERIFY_ROLES.includes(user.role) || source.status !== 'pending') return false;
+  const uploaderRole = source.uploaded_by_role || '';
+  if (uploaderRole === 'senior_teacher') return user.role === 'deputy';
+  if (uploaderRole === 'deputy') return user.role === 'head_teacher';
+  if (uploaderRole === 'head_teacher') {
+    return user.role === 'deputy' || (source.source_type === 'school_design' && user.role === 'head_teacher');
+  }
+  return ['developer', 'head_teacher', 'deputy'].includes(user.role)
+    && (source.uploaded_by !== user.id || (source.source_type === 'school_design' && user.role === 'head_teacher'));
+}
 
 function curriculumGradesForUser(user) {
   if (!user || !TEACHING_ROLES.includes(user.role)) {
@@ -442,6 +455,7 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
       ? null : Number.parseInt(req.query.grade, 10);
     const role = req.session.user.role;
     const isTeachingRole = TEACHING_ROLES.includes(role);
+    const isProgressTracked = DELIVERY_ROLES.includes(role);
 
     if (role === 'teacher') {
       params.push(req.session.user.id);
@@ -479,6 +493,9 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
        ORDER BY cs.created_at DESC`,
       params
     );
+    for (const source of sources) {
+      source.can_approve = canApproveCurriculumSource(source, req.session.user);
+    }
 
     const subjects = await queryAll(`SELECT id, name FROM subjects ORDER BY name ASC`);
     const gradeParams = isTeachingRole ? [curriculumGradesForUser(req.session.user)] : [];
@@ -931,7 +948,7 @@ router.get('/:sourceId/document', requireAuth, requireRole(...PROGRESS_ROLES), a
   try {
     const source = await queryOne(
       `SELECT cs.id, cs.grade, cs.subject, cs.term, cs.year, cs.pdf_path, cs.source_type,
-              cs.status, cs.uploaded_by, cs.created_at, uploader.full_name AS uploader_name
+              cs.status, cs.uploaded_by, cs.uploaded_by_role, cs.created_at, uploader.full_name AS uploader_name
        FROM curriculum_sources cs
        LEFT JOIN profiles uploader ON uploader.id = cs.uploaded_by
        WHERE cs.id = $1`,
@@ -948,8 +965,7 @@ router.get('/:sourceId/document', requireAuth, requireRole(...PROGRESS_ROLES), a
     res.render('curriculum/document.njk', {
       title: `${source.subject} — ${gradeLabel(source.grade)}`,
       source,
-      canApproveSource: VERIFY_ROLES.includes(req.session.user.role)
-        && source.uploaded_by !== req.session.user.id && source.status === 'pending',
+      canApproveSource: canApproveCurriculumSource(source, req.session.user),
       canDownloadPdf: !['teacher', 'senior_teacher'].includes(req.session.user.role),
       flash_success: req.query.success,
       flash_error: req.query.error
@@ -1179,7 +1195,7 @@ router.post('/:sourceId/extract', requireAuth, requireRole(...UPLOAD_ROLES), asy
 
 async function getCurriculumAssistantView(req, query = req.query) {
   const role = req.session.user.role;
-  const isProgressTracked = TEACHING_ROLES.includes(role);
+  const isProgressTracked = DELIVERY_ROLES.includes(role);
   const canReviewPending = REVIEW_ROLES.includes(role);
   const allowedGrades = curriculumGradesForUser(req.session.user);
   const schemes = await queryAll(
@@ -1565,11 +1581,11 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
       };
     });
     const requestedTerm = Number.parseInt(req.query.term, 10);
-    const selectedTerm = isTeachingRole
+    const selectedTerm = isProgressTracked
       ? (terms[0]?.term ?? null)
       : (terms.find(term => term.term === requestedTerm)?.term ?? terms[0]?.term ?? null);
     const weekRows = rollup.filter(item => Number(item.term) === Number(selectedTerm));
-    const progress = resolveWeekProgress(weekRows, isTeachingRole);
+    const progress = resolveWeekProgress(weekRows, isProgressTracked);
     const accessibleWeeks = new Set(progress.weeks.map(item => Number(item.week)));
     const requestedWeek = String(req.query.week || 'all');
     const weekNumber = Number.parseInt(requestedWeek, 10);
@@ -1796,7 +1812,7 @@ router.post('/assistant/:schemeId/lessons/:lessonId/edit', requireAuth, requireR
   }
 });
 
-router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requireRole(...DELIVERY_ROLES), async (req, res, next) => {
   try {
     const schemeId = req.params.schemeId;
     const lessonId = req.params.lessonId;
@@ -1873,8 +1889,8 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
     await query(
       `INSERT INTO curriculum_lesson_completions
          (user_id, scheme_id, lesson_id, delivery_status, taught_on, rescheduled_to,
-          actual_work, reflection, remarks, completed_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, NOW(), NOW())
+          actual_work, reflection, remarks, completed_at, updated_at, recorded_by)
+       VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, NOW(), NOW(), $10)
        ON CONFLICT (user_id, scheme_id, lesson_id) DO UPDATE SET
          delivery_status = EXCLUDED.delivery_status,
          taught_on = EXCLUDED.taught_on,
@@ -1882,11 +1898,12 @@ router.post('/assistant/:schemeId/lessons/:lessonId/complete', requireAuth, requ
          actual_work = EXCLUDED.actual_work,
          reflection = EXCLUDED.reflection,
          remarks = EXCLUDED.remarks,
+         recorded_by = EXCLUDED.recorded_by,
          completed_at = CASE WHEN EXCLUDED.delivery_status = 'completed'
            THEN NOW() ELSE curriculum_lesson_completions.completed_at END,
          updated_at = NOW()`,
       [userId, schemeId, lessonId, status, taughtOn, rescheduledTo,
-        actualWork, reflection, remarks]
+        actualWork, reflection, remarks, req.session.user.id]
     );
 
     await logAudit(userId, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', null, null, {
@@ -2116,8 +2133,7 @@ router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async
       totalCandidates: totalRow?.total || 0,
       sourceLink,
       canReview: APPROVE_ROLES.includes(req.session.user.role),
-      canApproveSource: VERIFY_ROLES.includes(req.session.user.role)
-        && source.uploaded_by !== req.session.user.id && source.status === 'pending',
+      canApproveSource: canApproveCurriculumSource(source, req.session.user),
       flash_success: req.query.extracted ? `Extracted ${req.query.extracted} candidates.` : req.query.success,
       flash_error: req.query.error
     });
@@ -2133,7 +2149,7 @@ router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async
  */
 router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLES), async (req, res, next) => {
   try {
-    const existing = await queryOne(`SELECT id, uploaded_by, grade, subject, source_type FROM curriculum_sources WHERE id = $1`,
+    const existing = await queryOne(`SELECT id, uploaded_by, uploaded_by_role, grade, subject, year, status, source_type FROM curriculum_sources WHERE id = $1`,
       [req.params.sourceId]);
     if (!existing) {
       return res.status(404).render('error.njk', { title: 'Not Found', code: 404,
@@ -2145,11 +2161,10 @@ router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLE
         title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
       });
     }
-    // DEC-049: the verifier can never be the author/uploader.
-    if (existing.uploaded_by === req.session.user.id) {
+    if (!canApproveCurriculumSource(existing, req.session.user)) {
       return res.status(403).render('error.njk', {
         title: 'Access Denied', code: 403,
-        message: 'You cannot verify your own upload. Another Head Teacher, Senior Teacher or Deputy must verify it.'
+        message: 'This curriculum upload must be approved by the designated reviewer for the uploader’s role.'
       });
     }
     const source = await transaction(async client => {
@@ -2158,7 +2173,7 @@ router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLE
          SET status = 'approved', approved_by = $2, approved_at = NOW(),
              verified_by = $2, verified_at = NOW(), updated_at = NOW(), approval_origin = $3
          WHERE id = $1 AND status = 'pending'
-         RETURNING id, grade, subject, status, source_type, approval_origin`,
+         RETURNING id, grade, subject, year, status, source_type, approval_origin`,
         [req.params.sourceId, req.session.user.id, approvalOriginFor(req.session.user)]
       );
       if (!updated.rows.length) return null;
@@ -2168,6 +2183,19 @@ router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLE
           client, approvedSource.id, req.session.user.id, approvalOriginFor(req.session.user)
         );
         if (!approvedScheme) throw new Error('The pending curriculum scheme could not be activated.');
+      }
+      if (approvedSource.source_type === 'school_design') {
+        await client.query(
+          `UPDATE curriculum_sources
+           SET archived = TRUE, archived_at = NOW(),
+               archived_reason = 'Replaced by an approved curriculum design',
+               file_purge_after = NOW() + INTERVAL '30 days', updated_at = NOW()
+           WHERE source_type = 'school_design' AND grade = $1
+             AND LOWER(subject) = LOWER($2) AND year = $3
+             AND id <> $4 AND status = 'approved'
+             AND COALESCE(archived, FALSE) = FALSE AND pdf_path IS NOT NULL`,
+          [approvedSource.grade, approvedSource.subject, approvedSource.year, approvedSource.id]
+        );
       }
       return approvedSource;
     });
@@ -2200,7 +2228,7 @@ router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLE
 router.post('/:sourceId/reject-source', requireAuth, requireRole(...VERIFY_ROLES), async (req, res, next) => {
   try {
     const existing = await queryOne(
-      `SELECT id, uploaded_by, grade, subject, status FROM curriculum_sources WHERE id = $1`,
+      `SELECT id, uploaded_by, uploaded_by_role, grade, subject, status, source_type FROM curriculum_sources WHERE id = $1`,
       [req.params.sourceId]
     );
     if (!existing) {
@@ -2214,10 +2242,10 @@ router.post('/:sourceId/reject-source', requireAuth, requireRole(...VERIFY_ROLES
         title: 'Design not found', code: 404, message: 'This curriculum design is not available.'
       });
     }
-    if (existing.uploaded_by === req.session.user.id) {
+    if (!canApproveCurriculumSource(existing, req.session.user)) {
       return res.status(403).render('error.njk', {
         title: 'Access Denied', code: 403,
-        message: 'You cannot reject your own upload. Another verifier must decide on it.'
+        message: 'This curriculum upload must be reviewed by the designated reviewer for the uploader’s role.'
       });
     }
     const source = await queryOne(

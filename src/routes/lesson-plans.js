@@ -804,22 +804,24 @@ async function recordsOfWorkData(req) {
               COALESCE(NULLIF(completion.actual_work, ''), lesson.outcomes) AS objectives,
               lesson.learning_experiences AS activities, completion.delivery_status AS status,
               completion.taught_on AS covered_on, completion.rescheduled_to,
-              completion.reflection, completion.remarks, profile.full_name AS teacher_name,
+              completion.reflection, completion.remarks, completion.user_id AS teacher_id,
+              profile.full_name AS teacher_name,
               'curriculum_assistant'::text AS record_source
        FROM curriculum_lesson_completions completion
        JOIN curriculum_lessons lesson
          ON lesson.scheme_id = completion.scheme_id AND lesson.lesson_id = completion.lesson_id
        JOIN curriculum_schemes scheme ON scheme.id = lesson.scheme_id
        JOIN classes class ON class.id = $1 AND class.grade = scheme.grade
-       JOIN class_subjects assignment
+       LEFT JOIN class_subjects assignment
          ON assignment.class_id = class.id AND assignment.teacher_id = completion.user_id
         AND assignment.subject_id = $2
        JOIN profiles profile ON profile.id = completion.user_id
        WHERE ($3::uuid IS NULL OR completion.user_id = $3)
          AND scheme.year = $4 AND ($5::int IS NULL OR lesson.term = $5)
          AND scheme.status IN ('active', 'archived')
+         AND (assignment.teacher_id IS NOT NULL OR completion.user_id = $6)
        ORDER BY COALESCE(completion.taught_on, completion.updated_at::date), lesson.week, lesson.lesson_no`,
-      [selectedClassId, selectedSubjectId, isTeachingStaff ? req.session.user.id : null, year, term]
+      [selectedClassId, selectedSubjectId, isTeachingStaff ? req.session.user.id : null, year, term, req.session.user.id]
     );
     records = curriculumRecords.filter(record => sameSubject(record.scheme_subject, targetSubject.name));
     if (!isTeachingStaff) {
@@ -856,8 +858,8 @@ async function recordsOfWorkData(req) {
     teacherName: isTeachingStaff ? (records[0]?.teacher_name || req.session.user.full_name || null)
       : (records[0]?.teacher_name || 'School records'),
     year, yearOptions, term, records,
-    canEditDelivery: isTeachingStaff,
-    canReviewSubmissions: ['deputy', 'senior_teacher', 'director'].includes(role),
+    canEditDelivery: ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'].includes(role),
+    canReviewSubmissions: ['deputy', 'senior_teacher', 'head_teacher', 'director', 'developer'].includes(role),
     saved: req.query.saved === '1'
   };
 }
@@ -870,30 +872,105 @@ router.get('/records', requireAuth, requireRole(...RECORDS_OF_WORK_ROLES), async
   } catch (err) { next(err); }
 });
 
-router.get('/records/submissions', requireAuth, requireRole('deputy', 'senior_teacher', 'director'), async (req, res, next) => {
+router.get('/records/submissions', requireAuth, requireRole('deputy', 'senior_teacher', 'head_teacher', 'director', 'developer'), async (req, res, next) => {
   try {
     const submissions = await queryAll(
-      `SELECT id, teacher_name, class_name, subject_name, week_start, week_end,
-              school_year, term, submitted_at, jsonb_array_length(entries)::int AS lesson_count
-       FROM record_of_work_submissions
+      `SELECT submission.id, submission.teacher_id, submission.teacher_name, submission.class_name,
+              submission.subject_name, submission.week_start, submission.week_end,
+              submission.school_year, submission.term, submission.submitted_at,
+              submission.approval_status, jsonb_array_length(submission.entries)::int AS lesson_count,
+              profile.role AS teacher_role
+       FROM record_of_work_submissions submission
+       JOIN profiles profile ON profile.id = submission.teacher_id
        ORDER BY week_start DESC, submitted_at DESC LIMIT 100`
     );
-    return res.render('lesson-plans/submissions.njk', { title: 'Weekly Records of Work', submissions });
+    for (const submission of submissions) {
+      submission.can_approve = submission.approval_status === 'pending'
+        && canApproveWeeklyRecord(req.session.user.role, submission.teacher_role);
+    }
+    return res.render('lesson-plans/submissions.njk', { title: 'Weekly Records of Work', submissions,
+      userRole: req.session.user.role });
   } catch (err) { return next(err); }
 });
 
-router.get('/records/submissions/:id', requireAuth, requireRole('deputy', 'senior_teacher', 'director'), async (req, res, next) => {
+router.get('/records/submissions/:id', requireAuth, requireRole('deputy', 'senior_teacher', 'head_teacher', 'director', 'developer'), async (req, res, next) => {
   try {
     const submission = await queryOne(`SELECT * FROM record_of_work_submissions WHERE id = $1`, [req.params.id]);
     if (!submission) return res.status(404).render('error.njk', {
       title: 'Submission not found', code: 404,
       message: 'This weekly Record of Work submission is unavailable.'
     });
-    return res.render('lesson-plans/submission.njk', { title: 'Weekly Record of Work', submission });
+    const teacher = await queryOne(`SELECT role FROM profiles WHERE id = $1`, [submission.teacher_id]);
+    return res.render('lesson-plans/submission.njk', { title: 'Weekly Record of Work', submission,
+      teacherRole: teacher?.role || '', userRole: req.session.user.role,
+      canApprove: canApproveWeeklyRecord(req.session.user.role, teacher?.role || '') && submission.approval_status === 'pending' });
   } catch (err) { return next(err); }
 });
 
-router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 'senior_teacher'), async (req, res, next) => {
+function canApproveWeeklyRecord(reviewerRole, teacherRole) {
+  const reviewersByOwner = {
+    teacher: ['deputy', 'senior_teacher'],
+    senior_teacher: ['deputy'],
+    deputy: ['head_teacher'],
+    head_teacher: ['director'],
+    director: ['developer'],
+    developer: []
+  };
+  return (reviewersByOwner[teacherRole] || ['deputy', 'head_teacher', 'director', 'developer']).includes(reviewerRole);
+}
+
+router.post('/records/submissions/:id/decision', requireAuth,
+  requireRole('deputy', 'senior_teacher', 'head_teacher', 'director', 'developer'), async (req, res, next) => {
+    try {
+      const submission = await queryOne(
+        `SELECT submission.id, submission.teacher_id, submission.approval_status, profile.role AS teacher_role
+         FROM record_of_work_submissions submission
+         JOIN profiles profile ON profile.id = submission.teacher_id
+         WHERE submission.id = $1`, [req.params.id]
+      );
+      if (!submission) return res.status(404).render('error.njk', {
+        title: 'Submission not found', code: 404, message: 'This weekly Record of Work submission is unavailable.'
+      });
+      if (!canApproveWeeklyRecord(req.session.user.role, submission.teacher_role)) {
+        return res.status(403).render('error.njk', {
+          title: 'Approval not allowed', code: 403,
+          message: 'Your role is not the designated reviewer for this staff member’s weekly Record of Work.'
+        });
+      }
+      const decision = String(req.body.decision || '');
+      if (!['approved', 'changes_requested'].includes(decision)) {
+        return res.status(400).render('error.njk', {
+          title: 'Choose a decision', code: 400, message: 'Choose approve or request changes.'
+        });
+      }
+      const reviewerComment = String(req.body.reviewer_comment || '').trim().slice(0, 2000);
+      if (decision === 'changes_requested' && !reviewerComment) {
+        return res.status(400).render('error.njk', {
+          title: 'Add a review comment', code: 400,
+          message: 'Explain what needs to be corrected before requesting changes.'
+        });
+      }
+      const updated = await queryOne(
+        `UPDATE record_of_work_submissions
+         SET approval_status = $2, reviewed_by = $3, reviewed_at = NOW(),
+             reviewer_comment = $4
+         WHERE id = $1 AND approval_status = 'pending'
+         RETURNING id`,
+        [req.params.id, decision, req.session.user.id, reviewerComment]
+      );
+      if (!updated) return res.status(409).render('error.njk', {
+        title: 'Already reviewed', code: 409, message: 'This weekly Record of Work has already been reviewed.'
+      });
+      await logAudit(req.session.user.id, 'REVIEW_WEEKLY_RECORD_OF_WORK', 'record_of_work_submissions', updated.id,
+        { approval_status: 'pending' }, { approval_status: decision, teacher_id: submission.teacher_id });
+      await createNotification(submission.teacher_id, 'lesson-plans', decision === 'approved'
+        ? 'Your weekly Record of Work has been approved.'
+        : `Changes were requested for your weekly Record of Work: ${reviewerComment}`);
+      return res.redirect(`/lesson-plans/records/submissions/${updated.id}`);
+    } catch (err) { return next(err); }
+  });
+
+router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'), async (req, res, next) => {
   try {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidPattern.test(String(req.body.class_id || '')) || !uuidPattern.test(String(req.body.subject_id || ''))) {
@@ -901,9 +978,26 @@ router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 
         title: 'Invalid assignment', code: 400, message: 'Choose a valid class and learning area.'
       });
     }
-    if (!await hasTeachingAssignment(req.session.user.id, req.body.class_id, req.body.subject_id)) {
+    const actorRole = req.session.user.role;
+    const canManageDelivery = ['head_teacher', 'deputy', 'director', 'developer'].includes(actorRole);
+    const teacherId = ['teacher', 'senior_teacher'].includes(actorRole)
+      ? req.session.user.id : String(req.body.teacher_id || '');
+    const assignedTeacher = canManageDelivery && teacherId === req.session.user.id
+      ? { id: teacherId }
+      : canManageDelivery
+        ? await queryOne(
+        `SELECT profile.id FROM profiles profile
+         JOIN class_subjects assignment ON assignment.teacher_id = profile.id
+         WHERE profile.id = $1 AND profile.role IN ('teacher', 'senior_teacher')
+           AND assignment.class_id = $2 AND assignment.subject_id = $3`,
+        [teacherId, req.body.class_id, req.body.subject_id]
+      )
+      : (await hasTeachingAssignment(req.session.user.id, req.body.class_id, req.body.subject_id) ? { id: req.session.user.id } : null);
+    if (!assignedTeacher) {
       return res.status(403).render('error.njk', {
-        title: 'Access denied', code: 403, message: 'This class or learning area is not assigned to you.'
+        title: 'Access denied', code: 403, message: canManageDelivery
+          ? 'Choose a teacher assigned to this class and learning area.'
+          : 'This class or learning area is not assigned to you.'
       });
     }
     const lesson = await queryOne(
@@ -942,15 +1036,15 @@ router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 
     const result = await query(
       `UPDATE curriculum_lesson_completions
        SET delivery_status = $1, taught_on = $2::date, rescheduled_to = $3::date,
-           actual_work = $4, reflection = $5, remarks = $6,
+           actual_work = $4, reflection = $5, remarks = $6, recorded_by = $7,
            completed_at = CASE WHEN $1 = 'completed' THEN NOW() ELSE completed_at END,
            updated_at = NOW()
-       WHERE user_id = $7 AND scheme_id = $8 AND lesson_id = $9`,
+       WHERE user_id = $8 AND scheme_id = $9 AND lesson_id = $10`,
       [deliveryStatus, taughtOn, rescheduledTo,
         String(req.body.actual_work || lesson.outcomes || '').trim().slice(0, 12000),
         String(req.body.reflection || '').trim().slice(0, 6000),
         String(req.body.remarks || '').trim().slice(0, 4000),
-        req.session.user.id, req.params.schemeId, req.params.lessonId]
+        req.session.user.id, teacherId, req.params.schemeId, req.params.lessonId]
     );
     if (!result.rowCount) return res.status(404).render('error.njk', {
       title: 'Record not found', code: 404, message: 'Save this lesson from the Curriculum Assistant first.'
@@ -958,7 +1052,8 @@ router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 
     await logAudit(req.session.user.id, 'UPDATE_LESSON_DELIVERY', 'curriculum_lesson_completions', null,
       null, {
         scheme_id: req.params.schemeId, lesson_id: req.params.lessonId,
-        delivery_status: deliveryStatus, taught_on: taughtOn, rescheduled_to: rescheduledTo
+        delivery_status: deliveryStatus, taught_on: taughtOn, rescheduled_to: rescheduledTo,
+        teacher_id: teacherId, edited_by_role: actorRole
       });
     const year = Number(req.body.year) || getCurrentSchoolYear();
     return res.redirect(`/lesson-plans/records?class_id=${encodeURIComponent(req.body.class_id)}&subject_id=${encodeURIComponent(req.body.subject_id)}&year=${year}&term=${encodeURIComponent(req.body.term || '')}&saved=1`);

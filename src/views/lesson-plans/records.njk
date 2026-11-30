@@ -132,6 +132,7 @@
                 <form method="POST" action="/lesson-plans/records/{{ rec.scheme_id }}/{{ rec.lesson_id }}" class="record-edit-form">
                   <input type="hidden" name="class_id" value="{{ selectedClassId }}">
                   <input type="hidden" name="subject_id" value="{{ selectedSubjectId }}">
+                  {% if rec.teacher_id %}<input type="hidden" name="teacher_id" value="{{ rec.teacher_id }}">{% endif %}
                   <input type="hidden" name="year" value="{{ year }}">
                   <input type="hidden" name="term" value="{{ term or '' }}">
                   <label>Status

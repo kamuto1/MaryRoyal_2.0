@@ -83,7 +83,8 @@
           </td>
           <td>
             <div>
-              {% if s.status == 'approved' %}<span class="badge badge-success">Approved</span>
+              {% if s.archived %}<span class="badge badge-warning">Replaced · removal scheduled</span>
+              {% elif s.status == 'approved' %}<span class="badge badge-success">Approved</span>
               {% elif s.status == 'rejected' %}<span class="badge badge-danger">Rejected</span>
               {% else %}<span class="badge badge-warning">Pending approval</span>{% endif %}
             </div>
@@ -92,9 +93,11 @@
               <span class="badge badge-success">{{ s.scheme_status | capitalize }} scheme</span>
               <div class="list-row-meta">{{ s.lesson_count }} lesson entries</div>
               {% else %}
+              {% if s.source_type not in ['school_design', 'official_kicd'] %}
               {% if s.pending_count > 0 %}<span class="badge badge-info">{{ s.pending_count }} pending</span>{% endif %}
               {% if s.accepted_count > 0 %}<span class="badge badge-success">{{ s.accepted_count }} accepted</span>{% endif %}
               {% if s.pending_count == 0 and s.accepted_count == 0 %}<span class="list-row-meta">Not extracted</span>{% endif %}
+              {% endif %}
               {% if s.source_type == 'official_kicd' %}<div class="list-row-meta">Available to teachers</div>{% endif %}
               {% endif %}
             </div>
@@ -113,11 +116,11 @@
               {% else %}
               {% if s.source_type in ['official_kicd', 'school_design'] %}
               <a href="/curriculum/{{ s.id }}/document" class="btn btn-sm btn-primary">Open design</a>
-              {% if canApproveSource and s.status == 'pending' and s.uploaded_by != user.id %}
+              {% if s.can_approve %}
               <span class="list-row-meta">Approval is available in the PDF viewer</span>
               {% endif %}
               {% else %}
-              {% if canApproveSource and s.status == 'pending' and s.uploaded_by != user.id %}
+              {% if s.can_approve %}
               <form action="/curriculum/{{ s.id }}/approve-source" method="POST" class="inline-form">
                 <input type="hidden" name="from" value="list">
                 <button type="submit" class="btn btn-sm btn-success">Approve</button>

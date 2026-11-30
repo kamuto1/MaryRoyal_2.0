@@ -15,6 +15,9 @@
 <section class="card printable-card">
   <h2>Week ending {{ submission.week_end | date }}</h2>
   <p>Term {{ submission.term }} · Academic year {{ submission.school_year }} · Submitted {{ submission.submitted_at | date }}</p>
+  <p><strong>Review status:</strong> {{ submission.approval_status | replace('_', ' ') | title }}
+    {% if submission.reviewed_at %} · Reviewed {{ submission.reviewed_at | date }}{% endif %}</p>
+  {% if submission.reviewer_comment %}<p><strong>Reviewer comment:</strong> {{ submission.reviewer_comment }}</p>{% endif %}
   <div class="table-responsive">
     <table class="data-table">
       <thead><tr><th>Lesson</th><th>Strand / sub-strand</th><th>Work covered / outcomes</th><th>Status</th><th>Date</th><th>Reflection / remarks</th></tr></thead>
@@ -33,4 +36,18 @@
     </table>
   </div>
 </section>
+{% if canApprove %}
+<section class="card no-print" aria-labelledby="record-review-title">
+  <h2 id="record-review-title">Review weekly submission</h2>
+  <p>The designated reviewer is {{ userRole | replace('_', ' ') | title }}.</p>
+  <form method="POST" action="/lesson-plans/records/submissions/{{ submission.id }}/decision" class="form-grid">
+    <label for="reviewer_comment">Comment (optional)</label>
+    <textarea id="reviewer_comment" name="reviewer_comment" rows="3" maxlength="2000"></textarea>
+    <div class="btn-group">
+      <button class="btn btn-success" type="submit" name="decision" value="approved">Approve record</button>
+      <button class="btn btn-outline" type="submit" name="decision" value="changes_requested">Request changes</button>
+    </div>
+  </form>
+</section>
+{% endif %}
 {% endblock %}

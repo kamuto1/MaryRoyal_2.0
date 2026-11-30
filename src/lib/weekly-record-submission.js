@@ -4,7 +4,7 @@ const { authQuery, authQueryOne } = require('../db/connection');
 const { notifyRoles } = require('./notifications');
 const { sameSubject } = require('./subject-aliases');
 
-const RECIPIENT_ROLES = ['deputy', 'senior_teacher', 'director'];
+const RECIPIENT_ROLES = ['deputy', 'senior_teacher', 'head_teacher', 'director'];
 
 function datePlusDays(dateText, days) {
   const date = new Date(`${dateText}T00:00:00Z`);

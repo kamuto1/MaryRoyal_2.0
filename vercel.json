@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "express",
-  "installCommand": "for key in $(env | sed 's/=.*//' | grep -i '^npm_config_.*cache.*dir$'); do unset \"$key\"; done; npm install",
-  "buildCommand": "for key in $(env | sed 's/=.*//' | grep -i '^npm_config_.*cache.*dir$'); do unset \"$key\"; done; npm run build",
+  "installCommand": "env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR npm install",
+  "buildCommand": "env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR npm run build",
   "fluid": true,
   "regions": [
     "dub1"

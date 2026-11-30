@@ -7,7 +7,7 @@ async function purgeSupersededCurriculumCsvs(limit = 50) {
   const { rows } = await pool.query(
     `SELECT source.pdf_path AS file_path, MIN(source.file_purge_after) AS purge_after
      FROM curriculum_sources source
-     WHERE source.source_type = 'school_scheme'
+     WHERE source.source_type IN ('school_scheme', 'school_design')
        AND source.archived IS TRUE
        AND source.file_purge_after <= NOW()
        AND source.file_purged_at IS NULL
@@ -17,7 +17,7 @@ async function purgeSupersededCurriculumCsvs(limit = 50) {
          FROM curriculum_sources keeper
          WHERE keeper.pdf_path = source.pdf_path
            AND NOT (
-             keeper.source_type = 'school_scheme'
+             keeper.source_type IN ('school_scheme', 'school_design')
              AND keeper.archived IS TRUE
              AND keeper.file_purge_after <= NOW()
            )
@@ -42,7 +42,7 @@ async function purgeSupersededCurriculumCsvs(limit = 50) {
       const result = await pool.query(
         `UPDATE curriculum_sources
          SET file_purged_at = NOW(), updated_at = NOW()
-         WHERE pdf_path = $1 AND source_type = 'school_scheme'
+        WHERE pdf_path = $1 AND source_type IN ('school_scheme', 'school_design')
            AND archived IS TRUE AND file_purge_after <= NOW()
            AND file_purged_at IS NULL`,
         [row.file_path]
