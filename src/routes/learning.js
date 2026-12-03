@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 const { query, queryAll, queryOne, authQuery, transaction } = require('../db/connection');
@@ -153,7 +154,51 @@ async function renderAssignmentForm(res, user, values = {}, errors = [], status 
   });
 }
 
+const LEARNING_UPLOAD_TYPES = new Map([
+  ['.pdf', 'application/pdf'],
+  ['.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  ['.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.png', 'image/png'], ['.webp', 'image/webp']
+]);
+
 router.use(requireAuth);
+
+router.post('/assignments/resource-upload-token', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    let files;
+    try { files = JSON.parse(String(req.body.files_json || '[]')); } catch { files = null; }
+    if (!Array.isArray(files) || !files.length || files.length > 5) return res.status(400).json({ error: 'Choose up to 5 learning resource files.' });
+    const prepared = [];
+    for (const item of files) {
+      const fileName = safeFileName(item.name);
+      const extension = require('path').extname(fileName).toLowerCase();
+      const contentType = LEARNING_UPLOAD_TYPES.get(extension);
+      const size = Number(item.size);
+      if (!contentType || !Number.isInteger(size) || size < 1 || size > 8 * 1024 * 1024) {
+        return res.status(422).json({ error: `“${fileName}” must be a PDF, DOCX, XLSX or image file no larger than 8 MB.` });
+      }
+      if (item.type && item.type !== contentType) return res.status(422).json({ error: `The file type for “${fileName}” does not match its extension.` });
+      const storagePath = `uploads/learning/resources/${crypto.randomUUID()}${extension}`;
+      const signed = await fileStorage.createSignedUploadUrl(storagePath);
+      const record = { storage_path: storagePath, file_name: fileName, content_type: contentType, size_bytes: size, created_at: new Date().toISOString() };
+      prepared.push({ ...record, signed_url: signed.signedUrl });
+      req.session.learningResourceUploads = req.session.learningResourceUploads || [];
+      req.session.learningResourceUploads.push(record);
+    }
+    return res.json({ uploads: prepared });
+  } catch (error) { next(error); }
+});
+
+function assignmentFlash(code) {
+  return ({
+    published: 'Assignment published and shared with the class and linked parents.',
+    draft: 'Assignment draft saved.',
+    'draft-saved': 'Your work was saved as a draft.',
+    submitted: 'Your work was submitted successfully.',
+    marked: 'The mark and feedback were saved to the learner’s academic profile.',
+    returned: 'The work was returned to the learner for improvement.'
+  })[String(code || '')] || null;
+}
 
 router.get('/', (req, res) => res.redirect('/learning/assignments'));
 
@@ -181,7 +226,7 @@ router.get('/assignments', async (req, res, next) => {
       );
       return res.render('learning/assignments.njk', {
         title: 'Assignments and homework', assignments, role,
-        canCreate: true, flash_success: req.query.success, flash_error: req.query.error
+        canCreate: true, flash_success: assignmentFlash(req.query.success), flash_error: req.query.error
       });
     }
 
@@ -215,7 +260,7 @@ router.get('/assignments', async (req, res, next) => {
       );
       return res.render('learning/assignments.njk', {
         title: 'My assignments', assignments, role, learner,
-        canCreate: false, flash_success: req.query.success, flash_error: req.query.error
+        canCreate: false, flash_success: assignmentFlash(req.query.success), flash_error: req.query.error
       });
     }
 
@@ -244,7 +289,7 @@ router.get('/assignments', async (req, res, next) => {
       );
       return res.render('learning/assignments.njk', {
         title: 'My child’s assignments', assignments, role,
-        canCreate: false, flash_success: req.query.success, flash_error: req.query.error
+        canCreate: false, flash_success: assignmentFlash(req.query.success), flash_error: req.query.error
       });
     }
 
@@ -459,8 +504,8 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
     const subjectId = text(req.body.subject_id, 40);
     const type = ['homework', 'classwork', 'project', 'revision', 'assessment'].includes(req.body.assignment_type)
       ? req.body.assignment_type : 'homework';
-    const academicYear = Number(req.body.academic_year);
-    const term = Number(req.body.term);
+    const academicYear = getCurrentSchoolYear();
+    const term = await getCurrentTerm();
     const maxMarks = Number(req.body.max_marks);
     const curriculumItemId = text(req.body.curriculum_item_id, 40) || null;
     const youtubeVideoId = req.body.youtube_url ? parseYoutubeVideoId(req.body.youtube_url) : null;
@@ -470,12 +515,18 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
     const dueInput = text(req.body.due_at, 40);
     const dueAt = dueInput ? new Date(dueInput) : null;
     const errors = [];
+    let resourcePaths = [];
+    let directResources = [];
+    try { resourcePaths = JSON.parse(String(req.body.resource_upload_paths || '[]')); }
+    catch { errors.push('The uploaded resource list is invalid. Please select the files again.'); }
+    if (!Array.isArray(resourcePaths) || resourcePaths.length > 5) {
+      resourcePaths = [];
+      errors.push('Attach up to 5 resource files.');
+    }
 
     if (title.length < 3) errors.push('Use a title of at least 3 characters.');
     if (!instructions) errors.push('Add instructions for the learners.');
     if (!classId || !subjectId) errors.push('Choose a class and subject you teach.');
-    if (!Number.isInteger(academicYear) || academicYear < 2020 || academicYear > 2100) errors.push('Choose a valid academic year.');
-    if (!Number.isInteger(term) || term < 1 || term > 3) errors.push('Choose Term 1, 2, or 3.');
     if (!Number.isFinite(maxMarks) || maxMarks <= 0 || maxMarks > 100000) errors.push('Enter a positive maximum mark.');
     if (dueInput && (!dueAt || Number.isNaN(dueAt.getTime()))) errors.push('Enter a valid due date and time.');
     if (req.body.youtube_url && !youtubeVideoId) errors.push('Use a valid YouTube watch, Shorts, or short link.');
@@ -484,9 +535,7 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
     let questions = [];
     try { questions = parseQuestions(req.body.questions_json); }
     catch (error) { errors.push(error.message); }
-    let rubric = [];
-    try { rubric = parseRubric(req.body.rubric_json); }
-    catch (error) { errors.push(error.message); }
+    const rubric = [];
     const totalQuestionMarks = questions.reduce((sum, item) => sum + item.marks, 0);
     const totalRubricMarks = rubric.reduce((sum, item) => sum + item.marks, 0);
     const autoMark = req.body.auto_mark === 'on';
@@ -503,6 +552,37 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
       errors.push(`Rubric criteria total ${totalRubricMarks}; set maximum marks to the same total.`);
     }
     if (autoMark && rubric.length) errors.push('Choose either automatic marking or a teacher rubric for this assignment.');
+
+    const issuedUploads = req.session.learningResourceUploads || [];
+    const discardResourcePaths = new Set();
+    if (new Set(resourcePaths).size !== resourcePaths.length) errors.push('The uploaded resource list contains a duplicate file.');
+    for (const storagePath of resourcePaths) {
+      const uploaded = issuedUploads.find(item => item.storage_path === storagePath);
+      if (!uploaded) { discardResourcePaths.add(storagePath); errors.push('One of the selected resources has expired. Select it again and retry.'); continue; }
+      try {
+        const object = await fileStorage.downloadPath(storagePath);
+        if (!object) { discardResourcePaths.add(storagePath); errors.push(`The upload for “${uploaded.file_name}” did not finish. Select it again and retry.`); continue; }
+        const detectedType = await require('../lib/learning-files').detectContentType({
+          originalname: uploaded.file_name, size: uploaded.size_bytes, buffer: object.buffer
+        });
+        if (detectedType !== uploaded.content_type || object.contentType !== uploaded.content_type) {
+          errors.push(`The file “${uploaded.file_name}” does not match its declared file type.`);
+          discardResourcePaths.add(storagePath);
+          await fileStorage.remove(storagePath);
+          continue;
+        }
+        directResources.push({ ...uploaded, uploaded_by: req.session.user.id, file_role: 'assignment_resource' });
+      } catch (error) {
+        discardResourcePaths.add(storagePath);
+        errors.push(error.message || `Could not verify “${uploaded.file_name}”.`);
+        await fileStorage.remove(storagePath).catch(() => {});
+      }
+    }
+    if (discardResourcePaths.size) {
+      resourcePaths = resourcePaths.filter(path => !discardResourcePaths.has(path));
+      req.session.learningResourceUploads = issuedUploads.filter(item => !discardResourcePaths.has(item.storage_path));
+    }
+    if (directResources.length + (req.files || []).length > 5) errors.push('Attach up to 5 resource files in total.');
 
     const target = classId && subjectId
       ? await queryOne(
@@ -532,7 +612,7 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
       ...req.body, title, instructions, class_id: classId, subject_id: subjectId,
       assignment_type: type, academic_year: academicYear, term, max_marks: maxMarks,
       curriculum_item_id: curriculumItemId, youtube_url: text(req.body.youtube_url, 500),
-      due_at: dueInput, auto_mark: autoMark, rubric_json: text(req.body.rubric_json, 30000)
+      due_at: dueInput, auto_mark: autoMark, resource_upload_paths: JSON.stringify(resourcePaths)
     };
     if (errors.length) return renderAssignmentForm(res, req.session.user, values, errors, 422);
 
@@ -551,17 +631,19 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
       );
       const assignmentId = inserted.rows[0].id;
 
-      const resources = await storeLearningFiles(req.files, {
+      const resources = directResources.map(file => ({ ...file, assignment_id: assignmentId }));
+      const multipartResources = await storeLearningFiles(req.files, {
         assignmentId, userId: req.session.user.id, role: 'assignment_resource'
       });
+      resources.push(...multipartResources);
       uploadedFiles.push(...resources);
       for (const file of resources) {
         await client.query(
           `INSERT INTO learning_files
-            (assignment_id, uploaded_by, file_role, storage_path, file_name, content_type, size_bytes)
-           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+            (assignment_id, uploaded_by, file_role, storage_path, file_name, content_type, size_bytes, expires_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8 THEN NOW() + INTERVAL '7 days' ELSE NULL END)`,
           [file.assignment_id, file.uploaded_by, file.file_role, file.storage_path,
-            file.file_name, file.content_type, file.size_bytes]
+            file.file_name, file.content_type, file.size_bytes, file.content_type.startsWith('image/')]
         );
       }
 
@@ -642,11 +724,15 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
       return assignmentId;
     });
 
-    await logAudit(req.session.user.id, publish ? 'PUBLISH_LEARNING_ASSIGNMENT' : 'CREATE_LEARNING_ASSIGNMENT',
-      'learning_assignments', result, null, { class_id: classId, subject_id: subjectId, title, status: publish ? 'published' : 'draft' });
+    try { await logAudit(req.session.user.id, publish ? 'PUBLISH_LEARNING_ASSIGNMENT' : 'CREATE_LEARNING_ASSIGNMENT',
+      'learning_assignments', result, null, { class_id: classId, subject_id: subjectId, title, status: publish ? 'published' : 'draft' }); }
+    catch (error) { console.warn('Assignment saved but audit logging failed:', error.message); }
+    req.session.learningResourceUploads = issuedUploads.filter(item => !resourcePaths.includes(item.storage_path));
     return res.redirect(`/learning/assignments/${result}?success=${publish ? 'published' : 'draft'}`);
   } catch (error) {
     await removeLearningFiles(uploadedFiles);
+    const removedPaths = new Set(uploadedFiles.map(file => file.storage_path));
+    req.session.learningResourceUploads = (req.session.learningResourceUploads || []).filter(item => !removedPaths.has(item.storage_path));
     next(error);
   }
 });
@@ -700,7 +786,8 @@ router.get('/assignments/:id', async (req, res, next) => {
     const isStaffReviewer = STAFF_REVIEW_ROLES.includes(role);
     const assignmentFiles = await queryAll(
       `SELECT id, file_name, content_type, size_bytes FROM learning_files
-       WHERE assignment_id = $1 AND file_role = 'assignment_resource' ORDER BY created_at`, [assignment.id]
+       WHERE assignment_id = $1 AND file_role = 'assignment_resource'
+         AND (expires_at IS NULL OR expires_at > NOW()) ORDER BY created_at`, [assignment.id]
     );
     for (const file of assignmentFiles) file.is_image = file.content_type.startsWith('image/');
 
@@ -790,7 +877,7 @@ router.get('/assignments/:id', async (req, res, next) => {
       for (const question of questions) question.answer_key = keyMap.get(question.id) || null;
       return res.render('learning/assignment-detail.njk', {
         title: assignment.title, assignment, assignmentFiles, questions, submissions, rubric,
-        isTeacher, isStaffReviewer, flash_success: req.query.success, flash_error: req.query.error
+        isTeacher, isStaffReviewer, flash_success: assignmentFlash(req.query.success), flash_error: assignmentFlash(req.query.error) || req.query.error
       });
     }
 
@@ -1053,7 +1140,7 @@ router.get('/files/:id', async (req, res, next) => {
   try {
     const file = await queryOne(
       `SELECT storage_path, file_name, content_type
-       FROM learning_files WHERE id = $1`, [req.params.id]
+       FROM learning_files WHERE id = $1 AND (expires_at IS NULL OR expires_at > NOW())`, [req.params.id]
     );
     if (!file) return res.sendStatus(404);
     const object = await fileStorage.downloadPath(file.storage_path);

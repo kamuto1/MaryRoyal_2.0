@@ -242,6 +242,8 @@ router.get('/', requireAuth, async (req, res, next) => {
       Object.assign(extraData, await getTeacherDashboardData(user.id));
     } else if (role === 'learner') {
       quickLinks = [
+        { title: 'Assignments & Homework', desc: 'View and submit work from your teachers', url: '/learning/assignments', icon: 'book' },
+        { title: 'Free Courses', desc: 'Explore independent learning and practice', url: '/learning/courses', icon: 'curriculum' },
         { title: 'My Exam Results', desc: 'View end of term marks and progress', url: '/exams/my-results', icon: 'results' },
         { title: 'My Attendance', desc: 'Personal attendance record this term', url: '/attendance/learner/me', icon: 'calendar' },
         { title: 'Class Timetable', desc: 'Weekly schedule of subjects & lessons', url: '/timetable', icon: 'clock' },

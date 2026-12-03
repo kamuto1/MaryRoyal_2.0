@@ -19,6 +19,43 @@ const COURSE_CATEGORIES = [
 
 function clean(value, max = 4000) { return String(value ?? '').trim().slice(0, max); }
 
+const CURRICULUM_SUBJECT_ALIASES = {
+  mathematics: ['mathematics', 'mathematical activities'],
+  english: ['english', 'english language activities'],
+  kiswahili: ['kiswahili', 'kiswahili language activities'],
+  'science and technology': ['science and technology', 'science and technology activities', 'environmental activities', 'integrated science'],
+  'computer studies': ['computer studies', 'digital literacy'],
+  'digital literacy': ['digital literacy', 'computer studies']
+};
+
+async function getCourseAuthoringOptions(user) {
+  const allSubjects = await queryAll('SELECT id, name FROM subjects ORDER BY name');
+  const teacherScoped = ['teacher', 'senior_teacher'].includes(user.role);
+  if (!teacherScoped) return { subjects: allSubjects.map(subject => ({ ...subject, grades: [1,2,3,4,5,6,7,8,9] })), gradeOptions: [1,2,3,4,5,6,7,8,9], noTeachingAssignments: false };
+  const allocations = await queryAll(
+    `SELECT DISTINCT class.grade, subject.id AS subject_id
+     FROM class_subjects assignment
+     JOIN classes class ON class.id = assignment.class_id
+     JOIN subjects subject ON subject.id = assignment.subject_id
+     WHERE assignment.teacher_id = $1 OR class.class_teacher_id = $1
+     ORDER BY class.grade, subject.id`, [user.id]
+  );
+  const subjectGrades = new Map();
+  allocations.forEach(row => {
+    const grades = subjectGrades.get(row.subject_id) || [];
+    grades.push(Number(row.grade));
+    subjectGrades.set(row.subject_id, grades);
+  });
+  const subjects = allSubjects.filter(subject => subjectGrades.has(subject.id))
+    .map(subject => ({ ...subject, grades: subjectGrades.get(subject.id) }));
+  return { subjects, gradeOptions: [...new Set(allocations.map(row => Number(row.grade)))].sort((a, b) => a - b), noTeachingAssignments: !subjects.length };
+}
+
+function curriculumSubjectNames(subjectName) {
+  const key = String(subjectName || '').trim().toLowerCase();
+  return CURRICULUM_SUBJECT_ALIASES[key] || [key];
+}
+
 function learnerBand(grade) {
   const value = Number(grade);
   if (value >= 1 && value <= 3) return { key: 'lower_primary', label: 'Lower Primary', min: 1, max: 3 };
@@ -157,26 +194,34 @@ router.get('/courses', async (req, res, next) => {
 
 router.get('/courses/manage', requireRole(...AUTHOR_ROLES), async (req, res, next) => {
   try {
-    const courses = await queryAll(
+    const reviewer = REVIEW_ROLES.includes(req.session.user.role);
+    const [ownCourses, pendingCourses] = await Promise.all([queryAll(
       `SELECT course.id, course.author_id, course.title, course.category, course.status, course.grade_min, course.grade_max,
               course.created_at, subject.name AS subject_name,
               (SELECT COUNT(*)::int FROM learning_course_lessons lesson WHERE lesson.course_id = course.id) AS lesson_count
        FROM learning_courses course LEFT JOIN subjects subject ON subject.id = course.subject_id
-       WHERE course.author_id = $1 OR app_user_role() IN ('developer', 'director', 'head_teacher', 'deputy', 'senior_teacher')
-       ORDER BY (course.status = 'pending_review') DESC, course.updated_at DESC LIMIT 200`, [req.session.user.id]
-    );
+       WHERE course.author_id = $1
+       ORDER BY course.updated_at DESC LIMIT 200`, [req.session.user.id]
+    ), reviewer ? queryAll(
+      `SELECT course.id, course.author_id, course.title, course.category, course.status, course.grade_min, course.grade_max,
+              course.created_at, subject.name AS subject_name,
+              (SELECT COUNT(*)::int FROM learning_course_lessons lesson WHERE lesson.course_id = course.id) AS lesson_count
+       FROM learning_courses course LEFT JOIN subjects subject ON subject.id = course.subject_id
+       WHERE course.status = 'pending_review' AND course.author_id <> $1
+       ORDER BY course.created_at ASC LIMIT 200`, [req.session.user.id]
+    ) : Promise.resolve([])]);
     const flash_success = req.query.success === 'updated' ? 'Course changes were sent for review.'
       : req.query.success === 'submitted' ? 'Course was submitted for review.'
         : req.query.success === 'published' ? 'Course approved and published for learners.' : null;
-    const pendingCount = courses.filter(course => course.status === 'pending_review').length;
-    return res.render('learning/course-manage.njk', { title: 'Manage free courses', courses, canCreate: true, flash_success, pendingCount });
+    return res.render('learning/course-manage.njk', { title: 'Manage free courses', courses: ownCourses, pendingCourses, canCreate: true, flash_success, pendingCount: pendingCourses.length, reviewer });
   } catch (error) { next(error); }
 });
 
 router.get('/courses/new', requireRole(...AUTHOR_ROLES), async (req, res, next) => {
   try {
-    const subjects = await queryAll('SELECT id, name FROM subjects ORDER BY name');
-    return res.render('learning/course-form.njk', { title: 'Create a free course', subjects, categories: COURSE_CATEGORIES, values: {}, errors: [] });
+    const authoring = await getCourseAuthoringOptions(req.session.user);
+    const defaultGrade = authoring.gradeOptions[0] || 3;
+    return res.render('learning/course-form.njk', { title: 'Create a free course', ...authoring, categories: COURSE_CATEGORIES, values: { grade_min: defaultGrade, grade_max: defaultGrade }, errors: [] });
   } catch (error) { next(error); }
 });
 
@@ -192,20 +237,22 @@ router.get('/courses/curriculum-options', requireRole(...AUTHOR_ROLES), async (r
             AND (assignment.teacher_id = $3 OR class.class_teacher_id = $3)) AS allowed`,
         [grade, subjectId, req.session.user.id]
       );
-      if (!taught?.allowed) return res.status(403).json({ error: 'Choose a learning area and grade from your teaching assignments.' });
+      if (!taught?.allowed) return res.status(403).json({ error: 'That grade and learning area are not in your teaching assignments. Choose one of your assigned classes and subjects.' });
     }
+    const subject = await queryOne('SELECT name FROM subjects WHERE id = $1', [subjectId]);
+    if (!subject) return res.status(404).json({ error: 'The selected learning area is no longer available.' });
+    const curriculumNames = curriculumSubjectNames(subject.name);
     const outcomes = await queryAll(
       `SELECT outcome.id, outcome.item_text AS outcome,
               sub.item_text AS sub_strand, strand.item_text AS strand
        FROM curriculum_items outcome
        JOIN curriculum_items sub ON sub.id = outcome.parent_id AND sub.item_type = 'sub_strand'
        JOIN curriculum_items strand ON strand.id = sub.parent_id AND strand.item_type = 'strand'
-       JOIN subjects subject ON lower(subject.name) = lower(outcome.subject)
-       WHERE outcome.grade = $1 AND subject.id = $2 AND outcome.item_type = 'outcome'
+       WHERE outcome.grade = $1 AND lower(outcome.subject) = ANY($2::text[]) AND outcome.item_type = 'outcome'
          AND outcome.approved_at IS NOT NULL AND outcome.superseded_at IS NULL
          AND sub.approved_at IS NOT NULL AND sub.superseded_at IS NULL
          AND strand.approved_at IS NOT NULL AND strand.superseded_at IS NULL
-       ORDER BY strand.item_text, sub.item_text, outcome.item_text`, [grade, subjectId]
+       ORDER BY strand.item_text, sub.item_text, outcome.item_text`, [grade, curriculumNames]
     );
     res.set('Cache-Control', 'private, max-age=60');
     return res.json({ outcomes });
@@ -230,12 +277,13 @@ router.get('/courses/curriculum-draft', requireRole(...AUTHOR_ROLES), async (req
     );
     if (!outcome) return res.status(404).json({ error: 'That approved curriculum outcome is no longer available.' });
     if (['teacher', 'senior_teacher'].includes(req.session.user.role)) {
+      const curriculumNames = curriculumSubjectNames(outcome.subject);
       const taught = await queryOne(
         `SELECT EXISTS (SELECT 1 FROM class_subjects assignment JOIN classes class ON class.id = assignment.class_id
           JOIN subjects subject ON subject.id = assignment.subject_id
-          WHERE class.grade = $1 AND lower(subject.name) = lower($2)
-            AND (assignment.teacher_id = $3 OR class.class_teacher_id = $3)) AS allowed`,
-        [grade, outcome.subject, req.session.user.id]
+          WHERE class.grade = $1 AND (lower(subject.name) = ANY($2::text[]) OR lower(subject.name) = lower($3))
+            AND (assignment.teacher_id = $4 OR class.class_teacher_id = $4)) AS allowed`,
+        [grade, curriculumNames, outcome.subject, req.session.user.id]
       );
       if (!taught?.allowed) return res.status(403).json({ error: 'That curriculum outcome is outside your teaching assignments.' });
     }
@@ -302,8 +350,8 @@ router.get('/courses/:id/edit', requireRole(...AUTHOR_ROLES), async (req, res, n
     if (!course) return res.status(404).render('error.njk', { title: 'Course unavailable', code: 404, message: 'Only your courses awaiting review can be edited.' });
     const enrolled = await queryOne('SELECT EXISTS (SELECT 1 FROM learning_course_enrollments WHERE course_id = $1) AS enrolled', [course.id]);
     if (enrolled.enrolled) return res.status(409).render('error.njk', { title: 'Course already in use', code: 409, message: 'This course has learner progress and cannot be edited in its current review state.' });
-    const [subjects, lessons, exercises] = await Promise.all([
-      queryAll('SELECT id, name FROM subjects ORDER BY name'),
+    const [authoring, lessons, exercises] = await Promise.all([
+      getCourseAuthoringOptions(req.session.user),
       queryAll('SELECT * FROM learning_course_lessons WHERE course_id = $1 ORDER BY position', [course.id]),
       queryAll(
         `SELECT exercise.lesson_id, exercise.prompt, exercise.question_type AS type, exercise.options, exercise.marks,
@@ -328,7 +376,7 @@ router.get('/courses/:id/edit', requireRole(...AUTHOR_ROLES), async (req, res, n
       lessons_json: JSON.stringify(lessonsJson, null, 2), youtube_reviewed: lessons.every(lesson => !lesson.youtube_video_id || lesson.youtube_reviewed_by)
     };
     return res.render('learning/course-form.njk', {
-      title: 'Edit course', subjects, categories: COURSE_CATEGORIES, values, errors: [],
+      title: 'Edit course', ...authoring, categories: COURSE_CATEGORIES, values, errors: [],
       editingCourseId: course.id
     });
   } catch (error) { next(error); }
@@ -353,14 +401,14 @@ async function saveCourse(req, res, next, editingId = null) {
     const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subjectRaw) ? subjectRaw : null;
     const curriculumItemId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(curriculumRaw) ? curriculumRaw : null;
     const gradeMin = Number(req.body.grade_min || 3);
-    const gradeMax = Number(req.body.grade_max || 9);
+    const gradeMax = Number(req.body.grade_max || gradeMin);
     const difficulty = ['beginner', 'intermediate', 'advanced'].includes(req.body.difficulty) ? req.body.difficulty : 'beginner';
     const duration = Number(req.body.duration_minutes || 60);
     const minPercent = Number(req.body.certificate_min_percent || 60);
     const values = { ...req.body, title, description, category, subject_id: subjectId, certificate_enabled: req.body.certificate_enabled === 'on' };
     const errors = [];
     if (title.length < 3 || !description || !category) errors.push('Add a course title, description and category.');
-    if (subjectRaw && !subjectId) errors.push('Choose a valid learning area.');
+    if (!subjectId) errors.push('Choose a learning area from your teaching assignments.');
     if (curriculumRaw && !curriculumItemId) errors.push('Choose an approved learning outcome from the list.');
     const minBand = learnerBand(gradeMin);
     const maxBand = learnerBand(gradeMax);
@@ -374,8 +422,8 @@ async function saveCourse(req, res, next, editingId = null) {
         `SELECT id FROM curriculum_items
          WHERE id = $1 AND grade BETWEEN $2 AND $3 AND item_type = 'outcome'
            AND approved_at IS NOT NULL AND superseded_at IS NULL
-           AND ($4::uuid IS NULL OR lower(subject) = (SELECT lower(name) FROM subjects WHERE id = $4))`,
-        [curriculumItemId, gradeMin, gradeMax, subjectId]
+           AND ($4::text[] IS NULL OR lower(subject) = ANY($4::text[]))`,
+        [curriculumItemId, gradeMin, gradeMax, curriculumSubjectNames((await queryOne('SELECT name FROM subjects WHERE id = $1', [subjectId]))?.name)]
       );
       if (!outcome) errors.push('Choose an approved curriculum outcome within this course’s grade range and subject.');
     }
@@ -384,12 +432,12 @@ async function saveCourse(req, res, next, editingId = null) {
     const youtubeReviewed = req.body.youtube_reviewed === 'on';
     if (!Array.isArray(lessons) || lessons.length < 1 || lessons.length > 100) errors.push('Add between 1 and 100 lessons.');
     if (!errors.length && subjectId && ['teacher', 'senior_teacher'].includes(req.session.user.role)) {
-      const canTeach = await queryOne(
-        `SELECT EXISTS (SELECT 1 FROM class_subjects assignment WHERE assignment.subject_id = $1 AND assignment.teacher_id = $2
-          UNION SELECT 1 FROM classes class JOIN class_subjects assignment ON assignment.class_id = class.id
-          WHERE assignment.subject_id = $1 AND class.class_teacher_id = $2) AS allowed`, [subjectId, req.session.user.id]
+      const allowedGrades = await queryAll(
+        `SELECT DISTINCT class.grade FROM class_subjects assignment JOIN classes class ON class.id = assignment.class_id
+         WHERE assignment.subject_id = $1 AND class.grade BETWEEN $2 AND $3
+           AND (assignment.teacher_id = $4 OR class.class_teacher_id = $4)`, [subjectId, gradeMin, gradeMax, req.session.user.id]
       );
-      if (!canTeach.allowed) errors.push('That subject is outside your teaching assignments.');
+      if (allowedGrades.length !== gradeMax - gradeMin + 1) errors.push('Choose only grades assigned to you for this learning area.');
     }
     const lessonRecords = [];
     if (Array.isArray(lessons)) lessons.forEach((lesson, index) => {
@@ -415,8 +463,8 @@ async function saveCourse(req, res, next, editingId = null) {
       lessonRecords.push({ title: lessonTitle, content, youtubeVideoId, youtubeReviewed, estimated, required: lesson.required !== false, exercises: parsedExercises });
     });
     if (errors.length) {
-      const subjects = await queryAll('SELECT id, name FROM subjects ORDER BY name');
-      return res.status(422).render('learning/course-form.njk', { title: editingId ? 'Edit course' : 'Create a free course', subjects, categories: COURSE_CATEGORIES, values, errors, editingCourseId: editingId });
+      const authoring = await getCourseAuthoringOptions(req.session.user);
+      return res.status(422).render('learning/course-form.njk', { title: editingId ? 'Edit course' : 'Create a free course', ...authoring, categories: COURSE_CATEGORIES, values, errors, editingCourseId: editingId });
     }
 
     const courseId = await transaction(async client => {
@@ -473,9 +521,12 @@ async function saveCourse(req, res, next, editingId = null) {
       }
       return id;
     });
-    await notifyRoles(REVIEW_ROLES, 'learning', `${editingId ? 'Course updated and resubmitted for review' : 'Course submitted for review'}: ${title}`, req.session.user.id);
-    await logAudit(req.session.user.id, editingId ? 'UPDATE_LEARNING_COURSE' : 'SUBMIT_LEARNING_COURSE', 'learning_courses', courseId,
-      editingId ? { status: 'pending_review' } : null, { title, status: 'pending_review' });
+    try { await notifyRoles(REVIEW_ROLES, 'learning', `${editingId ? 'Course updated and resubmitted for review' : 'Course submitted for review'}: ${title}`, req.session.user.id); }
+    catch (error) { console.warn('Course saved but reviewer notification failed:', error.message); }
+    try {
+      await logAudit(req.session.user.id, editingId ? 'UPDATE_LEARNING_COURSE' : 'SUBMIT_LEARNING_COURSE', 'learning_courses', courseId,
+        editingId ? { status: 'pending_review' } : null, { title, status: 'pending_review' });
+    } catch (error) { console.warn('Course saved but audit logging failed:', error.message); }
     return res.redirect(`/learning/courses/manage?success=${editingId ? 'updated' : 'submitted'}`);
   } catch (error) { next(error); }
 }
@@ -485,12 +536,13 @@ router.post('/courses/:id/edit', requireRole(...AUTHOR_ROLES), (req, res, next) 
 
 router.post('/courses/:id/approve', requireRole(...REVIEW_ROLES), async (req, res, next) => {
   try {
-    const course = await queryOne('SELECT id, title FROM learning_courses WHERE id = $1 AND status = \'pending_review\'', [req.params.id]);
+    const course = await queryOne('SELECT id, title, author_id FROM learning_courses WHERE id = $1 AND status = \'pending_review\' AND author_id <> $2', [req.params.id, req.session.user.id]);
     if (!course) return res.status(404).render('error.njk', { title: 'Course not found', code: 404, message: 'This course is not awaiting review.' });
     await query("UPDATE learning_courses SET status = 'published', published_at = NOW(), updated_at = NOW() WHERE id = $1", [course.id]);
-    await createNotification((await queryOne('SELECT author_id FROM learning_courses WHERE id = $1', [course.id])).author_id,
-      'learning', `Your course is approved and published: ${course.title}`);
-    await logAudit(req.session.user.id, 'APPROVE_LEARNING_COURSE', 'learning_courses', course.id, { status: 'pending_review' }, { status: 'published' });
+    try { await createNotification(course.author_id, 'learning', `Your course is approved and published: ${course.title}`); }
+    catch (error) { console.warn('Course published but author notification failed:', error.message); }
+    try { await logAudit(req.session.user.id, 'APPROVE_LEARNING_COURSE', 'learning_courses', course.id, { status: 'pending_review' }, { status: 'published' }); }
+    catch (error) { console.warn('Course published but audit logging failed:', error.message); }
     return res.redirect('/learning/courses/manage?success=published');
   } catch (error) { next(error); }
 });

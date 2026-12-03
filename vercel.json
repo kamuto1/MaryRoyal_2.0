@@ -37,6 +37,10 @@
     {
       "path": "/api/cron/curriculum-csv-retention",
       "schedule": "37 4 * * *"
+    },
+    {
+      "path": "/api/cron/learning-resource-retention",
+      "schedule": "47 4 * * *"
     }
   ]
 }

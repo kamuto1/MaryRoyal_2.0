@@ -12,6 +12,7 @@
     var builder = document.querySelector('[data-course-builder]');
     if (!builder) return;
     var json = builder.querySelector('[data-course-json]');
+    var jsonPanel = builder.querySelector('[data-course-json-panel]');
     var list = builder.querySelector('[data-course-lessons]');
     var form = builder.closest('form');
     if (!json || !list || !form) return;
@@ -147,7 +148,7 @@
           } else {
             var note = document.createElement('span');
             note.className = 'text-muted';
-            note.textContent = 'School YouTube search is not configured. Open YouTube results and paste a video link here.';
+            note.textContent = 'Search YouTube for “' + query + '”, choose a suitable video, then copy its link into the field above.';
             searchResults.appendChild(note);
             if (result.searchUrl) {
               var external = document.createElement('a');
@@ -212,14 +213,16 @@
       videoInput.addEventListener('input', updatePreview);
       updatePreview();
       var notes = document.createElement('details');
+      notes.className = 'learning-lesson-disclosure learning-lesson-notes';
       var notesSummary = document.createElement('summary');
-      notesSummary.textContent = 'Add written notes (optional)';
+      notesSummary.textContent = 'Written notes';
       notes.appendChild(notesSummary);
       notes.appendChild(field('Learning notes', 'content', data.content, 'textarea'));
       card.appendChild(notes);
       var options = document.createElement('details');
+      options.className = 'learning-lesson-disclosure learning-lesson-options';
       var optionsSummary = document.createElement('summary');
-      optionsSummary.textContent = 'Lesson options (optional)';
+      optionsSummary.textContent = 'Lesson settings';
       options.appendChild(optionsSummary);
       options.appendChild(field('Estimated minutes', 'estimated_minutes', data.estimated_minutes || 15, 'number'));
       options.appendChild(field('Required for course completion', 'required', data.required !== false, 'checkbox'));
@@ -227,8 +230,9 @@
       var exercises = document.createElement('div');
       exercises.dataset.courseExercises = '';
       var practice = document.createElement('details');
+      practice.className = 'learning-lesson-disclosure learning-lesson-practice';
       var practiceSummary = document.createElement('summary');
-      practiceSummary.textContent = 'Practice questions (optional)';
+      practiceSummary.textContent = 'Practice questions';
       practice.appendChild(practiceSummary);
       var exerciseTitle = document.createElement('p');
       exerciseTitle.className = 'text-muted';
@@ -248,6 +252,7 @@
       (data.exercises || []).forEach(function (exercise) { addExercise(card, exercise); });
       practice.open = Boolean((data.exercises || []).length);
       renumber();
+      syncVideoReviewRequirement();
     }
 
     function renumber() {
@@ -285,6 +290,14 @@
       return lessons;
     }
 
+    var videoReviewCheck = form.querySelector('[data-video-review-check]');
+    function syncVideoReviewRequirement() {
+      if (!videoReviewCheck) return;
+      var hasVideo = Array.prototype.some.call(list.querySelectorAll('[data-course-field="youtube_url"]'), function (field) { return Boolean(field.value.trim()); });
+      videoReviewCheck.required = hasVideo;
+    }
+    list.addEventListener('input', function (event) { if (event.target.matches('[data-course-field="youtube_url"]')) syncVideoReviewRequirement(); });
+
     var advanced = false;
     var initial = [];
     try { initial = JSON.parse(json.value || '[]'); } catch (_error) { initial = null; }
@@ -292,6 +305,7 @@
       initial.forEach(addLesson);
       if (!initial.length) addLesson();
       json.hidden = true;
+      if (jsonPanel) jsonPanel.hidden = true;
       json.required = false;
     } else {
       advanced = true;
@@ -318,6 +332,7 @@
         advanced = false;
       }
       json.hidden = !advanced;
+      if (jsonPanel) jsonPanel.hidden = !advanced;
       list.hidden = advanced;
       builder.querySelector('[data-add-course-lesson]').hidden = advanced;
       event.currentTarget.textContent = advanced ? 'Use lesson builder' : 'Advanced: edit course JSON';
@@ -341,10 +356,26 @@
       if (Number(gradeMin.value) < band[0] || Number(gradeMin.value) > band[1]) gradeMin.value = band[0];
       if (Number(gradeMax.value) < band[0] || Number(gradeMax.value) > band[1] || Number(gradeMax.value) < Number(gradeMin.value)) gradeMax.value = band[1];
     }
+    function filterGradesForSubject() {
+      if (!subjectSelect || !gradeMin || !gradeMax) return;
+      var selectedOption = subjectSelect.options[subjectSelect.selectedIndex];
+      var allowed = (selectedOption && selectedOption.dataset.grades ? selectedOption.dataset.grades : '').split(',').filter(Boolean).map(Number);
+      Array.prototype.forEach.call(gradeMin.options, function (option) { option.hidden = Boolean(option.value) && allowed.indexOf(Number(option.value)) < 0; });
+      if (allowed.length && allowed.indexOf(Number(gradeMin.value)) < 0) gradeMin.value = String(allowed[0]);
+      var min = Number(gradeMin.value);
+      Array.prototype.forEach.call(gradeMax.options, function (option) {
+        var end = Number(option.value);
+        var sameBand = gradeBand(min)[0] === gradeBand(end)[0];
+        var contiguous = end >= min && Array.from({ length: end - min + 1 }, function (_item, index) { return allowed.indexOf(min + index) >= 0; }).every(Boolean);
+        option.hidden = Boolean(option.value) && (!sameBand || !contiguous);
+      });
+      if (allowed.length && (allowed.indexOf(Number(gradeMax.value)) < 0 || Number(gradeMax.value) < min || gradeMax.options[gradeMax.selectedIndex].hidden)) gradeMax.value = String(min);
+      keepGradesInBand(gradeMin);
+    }
     if (gradeMin && gradeMax) {
       keepGradesInBand(gradeMin);
-      gradeMin.addEventListener('change', function () { keepGradesInBand(gradeMin); loadCurriculumOutcomes(); });
-      gradeMax.addEventListener('change', function () { keepGradesInBand(gradeMax); loadCurriculumOutcomes(); });
+      gradeMin.addEventListener('change', function () { keepGradesInBand(gradeMin); filterGradesForSubject(); loadCurriculumOutcomes(); });
+      gradeMax.addEventListener('change', function () { keepGradesInBand(gradeMax); filterGradesForSubject(); loadCurriculumOutcomes(); });
     }
     async function loadCurriculumOutcomes() {
       if (!subjectSelect || !outcomeSelect) return;
@@ -359,20 +390,23 @@
         var params = new URLSearchParams({ grade: gradeMin ? gradeMin.value : '3', subject_id: subjectSelect.value });
         var response = await fetch(builder.dataset.curriculumEndpoint + '?' + params.toString(), { headers: { Accept: 'application/json' } });
         var payload = await response.json();
-        outcomeSelect.replaceChildren(new Option(payload.outcomes.length ? 'Choose a strand and learning outcome' : 'No approved outcomes found for this grade', ''));
-        payload.outcomes.forEach(function (item) {
+        if (!response.ok) throw new Error(payload.error || 'Unable to load the approved curriculum for this assignment.');
+        var outcomes = Array.isArray(payload.outcomes) ? payload.outcomes : [];
+        outcomeSelect.replaceChildren(new Option(outcomes.length ? 'Choose a strand and learning outcome' : 'No approved outcomes found for this grade', ''));
+        outcomes.forEach(function (item) {
           var option = new Option(item.strand + ' › ' + item.sub_strand + ' › ' + item.outcome, item.id);
           option.selected = item.id === selected;
           outcomeSelect.add(option);
         });
         outcomeSelect.dataset.selected = '';
-        if (curriculumHint) curriculumHint.textContent = payload.outcomes.length ? payload.outcomes.length + ' approved outcomes from the Curriculum Assistant.' : 'Choose another grade or learning area, or leave the course as enrichment.';
-      } catch (_error) {
-        outcomeSelect.replaceChildren(new Option('Could not load curriculum outcomes', ''));
-        if (curriculumHint) curriculumHint.textContent = 'Try again in a moment, or contact the school administrator.';
+        if (curriculumHint) curriculumHint.textContent = outcomes.length ? outcomes.length + ' approved outcomes from the Curriculum Assistant.' : 'No approved outcomes are linked to this grade and learning area yet.';
+      } catch (error) {
+        outcomeSelect.replaceChildren(new Option(error.message || 'Could not load curriculum outcomes', ''));
+        if (curriculumHint) curriculumHint.textContent = error.message || 'Try again in a moment, or contact the school administrator.';
       }
     }
-    if (subjectSelect) subjectSelect.addEventListener('change', function () { if (outcomeSelect) outcomeSelect.dataset.selected = ''; loadCurriculumOutcomes(); });
+    if (subjectSelect) subjectSelect.addEventListener('change', function () { if (outcomeSelect) outcomeSelect.dataset.selected = ''; filterGradesForSubject(); loadCurriculumOutcomes(); });
+    if (subjectSelect) filterGradesForSubject();
     if (subjectSelect && subjectSelect.value) loadCurriculumOutcomes();
     var draftButton = form.querySelector('[data-curriculum-draft]');
     if (draftButton) draftButton.addEventListener('click', async function () {
@@ -399,7 +433,7 @@
         var content = firstLesson && firstLesson.querySelector('[data-course-field="content"]');
         if (title && !title.value.trim()) title.value = payload.lesson.title;
         if (content && !content.value.trim()) { var notes = content.closest('details'); if (notes) notes.open = true; content.value = payload.lesson.content; }
-        if (status) status.textContent = payload.mode === 'local_ai'
+        if (status) status.textContent = payload.source === 'local_ai'
           ? 'Local AI draft added from approved curriculum text. Review and edit it before submitting.'
           : 'Curriculum-based draft added. Review and edit it before submitting.';
       } catch (error) {
@@ -408,7 +442,9 @@
     });
     form.addEventListener('submit', function () {
       if (!advanced) serialize();
+      syncVideoReviewRequirement();
     });
+    syncVideoReviewRequirement();
   })();
 
   document.addEventListener('click', function (event) {
@@ -424,6 +460,95 @@
       button.textContent = 'Sound enabled';
       button.disabled = true;
     } catch (_error) { button.textContent = 'Use the YouTube player controls to turn on sound'; }
+  });
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target.closest('[data-upload-progress-form]');
+    if (!form) return;
+    if (form.dataset.uploadFinished === 'true') { form.dataset.uploadFinished = ''; return; }
+    var fileInput = form.querySelector('input[type="file"]');
+    var files = fileInput && fileInput.files;
+    if (!files || !files.length || !window.XMLHttpRequest) return;
+    event.preventDefault();
+    var progressPanel = form.querySelector('[data-upload-progress]');
+    var progressBar = form.querySelector('[data-upload-progress-bar]');
+    var progressValue = form.querySelector('[data-upload-progress-value]');
+    var progressLabel = form.querySelector('[data-upload-progress-label]');
+    var errorPanel = form.querySelector('[data-upload-error]');
+    var pathsField = form.querySelector('[data-resource-upload-paths]');
+    var submitter = event.submitter;
+    var buttons = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"],button:not([type])'));
+    var maxTotalFiles = 5;
+    var existingPaths = [];
+    try { existingPaths = JSON.parse(pathsField && pathsField.value || '[]'); } catch (_error) { existingPaths = []; }
+    if (existingPaths.length + files.length > maxTotalFiles) {
+      if (errorPanel) { errorPanel.hidden = false; errorPanel.textContent = 'Attach up to 5 resource files in total.'; }
+      event.preventDefault();
+      return;
+    }
+    if (errorPanel) { errorPanel.hidden = true; errorPanel.textContent = ''; }
+    if (progressPanel) progressPanel.hidden = false;
+    buttons.forEach(function (button) { button.disabled = true; });
+    event.preventDefault();
+    var selectedFiles = Array.prototype.slice.call(files);
+    var totalBytes = selectedFiles.reduce(function (total, file) { return total + file.size; }, 0);
+    var completedBytes = 0;
+    function setProgress(loaded, currentFile) {
+      var percent = totalBytes ? Math.min(100, Math.round((completedBytes + loaded) * 100 / totalBytes)) : 0;
+      if (progressBar) progressBar.value = percent;
+      if (progressValue) progressValue.textContent = percent + '%';
+      if (progressLabel) progressLabel.textContent = 'Uploading ' + currentFile + ' · ' + percent + '%';
+    }
+    function uploadOne(item, file) {
+      return new Promise(function (resolve, reject) {
+        var request = new XMLHttpRequest();
+        request.open('PUT', item.signed_url, true);
+        request.setRequestHeader('Content-Type', item.content_type);
+        request.setRequestHeader('cache-control', 'max-age=0');
+        request.setRequestHeader('x-upsert', 'false');
+        request.upload.addEventListener('progress', function (uploadEvent) {
+          setProgress(uploadEvent.lengthComputable ? uploadEvent.loaded : 0, file.name);
+        });
+        request.addEventListener('load', function () {
+          if (request.status >= 200 && request.status < 300) { completedBytes += file.size; resolve(); return; }
+          var message = 'Storage rejected the upload (' + request.status + '). Try the file again.';
+          try { message = JSON.parse(request.responseText).message || message; } catch (_error) { /* Keep clear status text. */ }
+          reject(new Error(message));
+        });
+        request.addEventListener('error', function () { reject(new Error('The file could not reach private storage. Check your connection and try again.')); });
+        request.timeout = 120000;
+        request.addEventListener('timeout', function () { reject(new Error('The upload timed out. Try again with fewer or smaller files.')); });
+        request.send(file);
+      });
+    }
+    (async function () {
+      try {
+        if (progressLabel) progressLabel.textContent = 'Preparing a secure upload…';
+        var csrf = form.querySelector('input[name="_csrf"]');
+        var tokenResponse = await fetch('/learning/assignments/resource-upload-token', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: new URLSearchParams({ _csrf: csrf ? csrf.value : '', files_json: JSON.stringify(selectedFiles.map(function (file) { return { name: file.name, type: file.type, size: file.size }; })) })
+        });
+        var payload = await tokenResponse.json();
+        if (!tokenResponse.ok) throw new Error(payload.error || 'Could not prepare the secure upload.');
+        if (!Array.isArray(payload.uploads) || payload.uploads.length !== selectedFiles.length) throw new Error('The secure upload could not be prepared for every file.');
+        for (var i = 0; i < selectedFiles.length; i += 1) await uploadOne(payload.uploads[i], selectedFiles[i]);
+        var combinedPaths = existingPaths.concat(payload.uploads.map(function (item) { return item.storage_path; }));
+        if (pathsField) pathsField.value = JSON.stringify(combinedPaths);
+        if (progressBar) progressBar.value = 100;
+        if (progressValue) progressValue.textContent = '100%';
+        if (progressLabel) progressLabel.textContent = 'Resources are safely uploaded. Saving the assignment…';
+        fileInput.disabled = true;
+        form.dataset.uploadFinished = 'true';
+        buttons.forEach(function (button) { button.disabled = false; });
+        form.requestSubmit(submitter || undefined);
+      } catch (error) {
+        if (errorPanel) { errorPanel.hidden = false; errorPanel.textContent = error.message || 'The upload failed. Try again.'; }
+        if (progressLabel) progressLabel.textContent = 'Upload failed';
+        buttons.forEach(function (button) { button.disabled = false; });
+      }
+    })();
   });
 
   /* Confirmation for destructive or bulk actions. */
@@ -446,7 +571,21 @@
       progress.hidden = false;
       progress.className = 'auth-login-progress alert alert-' + kind;
       progress.setAttribute('role', kind === 'danger' ? 'alert' : 'status');
-      progress.textContent = message;
+      progress.replaceChildren();
+      var mark = document.createElement('span');
+      mark.className = 'auth-login-progress-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = kind === 'success' ? '✓' : kind === 'danger' ? '!' : '…';
+      var copy = document.createElement('span');
+      copy.className = 'auth-login-progress-copy';
+      var heading = document.createElement('strong');
+      heading.textContent = kind === 'success' ? 'You’re signed in' : kind === 'danger' ? 'Sign-in needs attention' : 'Signing in securely';
+      var detail = document.createElement('span');
+      detail.textContent = message;
+      copy.appendChild(heading);
+      copy.appendChild(detail);
+      progress.appendChild(mark);
+      progress.appendChild(copy);
       progress.focus();
     }
     function unlockButton() {
@@ -480,7 +619,7 @@
           showProgress(result.message || 'Sign in successful. Opening your account…', 'success');
           if (label) label.textContent = destination.pathname.indexOf('/verify-2fa') === 0 || destination.pathname.indexOf('/setup-2fa') === 0
             ? 'Continue to verification…' : 'Opening your account…';
-          window.setTimeout(function () { window.location.assign(destination.href); }, 5000);
+          window.setTimeout(function () { window.location.assign(destination.href); }, 1300);
         });
       }
       return response.text().then(function (html) {

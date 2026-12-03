@@ -281,6 +281,17 @@ app.get('/api/cron/curriculum-csv-retention', async (req, res) => {
   }
 });
 
+app.get('/api/cron/learning-resource-retention', async (req, res) => {
+  if (!isAuthorizedCronRequest(req)) return res.sendStatus(401);
+  try {
+    const result = await require('./lib/learning-resource-retention').purgeExpiredAssignmentImages();
+    return res.json({ status: 'ok', ...result });
+  } catch (error) {
+    console.error('Learning resource image retention job failed', error);
+    return res.status(500).json({ status: 'error' });
+  }
+});
+
 // Template engine
 const env = nunjucks.configure(path.join(__dirname, 'views'), {
   autoescape: true,

@@ -21,8 +21,7 @@
     <a href="/dashboard" class="topbar-brand" aria-label="Mary Royal School home">
       <img src="/static/img/logo-sm.png" alt="" class="topbar-crest" width="34" height="34">
       <span>
-        <span class="topbar-name"><span class="brand-full">{{ schoolName or 'Mary Royal School' }}</span><span class="brand-short">MRS</span></span>
-        <span class="topbar-sub">Obunga &middot; Kisumu</span>
+        <span class="topbar-name">MRS</span>
       </span>
     </a>
     <span class="topbar-spacer"></span>
@@ -70,11 +69,13 @@
         <div class="toast toast-success" role="status" id="flash-banner">
           {{ icon('success', 'b-icon', 18) }}
           <div class="toast-body"><strong>Success</strong><span>{{ flash_success }}</span></div>
+          <button type="button" class="toast-dismiss" data-toast-dismiss aria-label="Dismiss success message">×</button>
         </div>
         {% elif flash_error %}
         <div class="toast toast-error" role="alert" id="flash-banner-err">
           {{ icon('warning', 'b-icon', 18) }}
           <div class="toast-body"><strong>Notice</strong><span>{{ flash_error }}</span></div>
+          <button type="button" class="toast-dismiss" data-toast-dismiss aria-label="Dismiss notice">×</button>
         </div>
         {% endif %}
       </div>
@@ -153,6 +154,12 @@
         function pauseTimer() {
           clearTimeout(timer);
         }
+        var closeButton = el.querySelector('[data-toast-dismiss]');
+        if (closeButton) closeButton.addEventListener('click', function () {
+          clearTimeout(timer);
+          el.classList.add('toast-leaving');
+          setTimeout(function () { el.remove(); }, 250);
+        });
         el.addEventListener('mouseenter', pauseTimer);
         el.addEventListener('focusin', pauseTimer);
         el.addEventListener('mouseleave', startTimer);
