@@ -52,7 +52,7 @@
   {{ tab('/learners/profile', 'user', 'Profile') }}
 {% elif user.role == 'parent' %}
   {{ tab('/dashboard', 'home', 'Today') }}
-  {{ tab('/exams/my-results', 'results', 'Results') }}
+  {{ tab('/learning/assignments', 'book', 'Assignments') }}
   {{ tab('/finance/my-statement', 'fees', 'Fees') }}
-  {{ tab('/complaints/new', 'mail', 'Contact') }}
+  {{ tab('/exams/my-results', 'results', 'Results') }}
 {% endif %}

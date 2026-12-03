@@ -128,6 +128,7 @@
 .cw-assistant-heading h2 { margin: 0; color: var(--accent-800); font-size: 1.25rem; }
 .cw-assistant-heading p { margin: .12rem 0 0; color: var(--text-secondary); font-size: .8rem; }
 .cw-scheme-review-status { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .65rem; font-size: .8rem; }
+.cw-scheme-review-status .badge-warning { border: 1px solid var(--accent-200); background: var(--accent-50); color: var(--accent-800); }
 .cw-picker-bar {
   display: grid;
   grid-template-columns: minmax(100px, .65fr) minmax(150px, 1fr) minmax(120px, .7fr) minmax(220px, 1.5fr) auto;

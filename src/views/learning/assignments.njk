@@ -23,11 +23,11 @@
             {% if assignment.status %}<span class="badge">{{ assignment.status | replace('_', ' ') | title }}</span>{% endif %}
           </div>
           <p style="margin:8px 0 0; color:var(--text-muted);">
-            {% if role == 'learner' %}{{ assignment.subject_name }} · {{ assignment.teacher_name or 'Your teacher' }}{% else %}{{ assignment.class_name }} · Grade {{ assignment.grade }} · {{ assignment.subject_name }}{% endif %}
+            {% if role == 'learner' %}{{ assignment.subject_name }} · {{ assignment.teacher_name or 'Your teacher' }}{% elif role == 'parent' %}{{ assignment.learner_name }} · {{ assignment.class_name }} · Grade {{ assignment.grade }} · {{ assignment.subject_name }}{% else %}{{ assignment.class_name }} · Grade {{ assignment.grade }} · {{ assignment.subject_name }}{% endif %}
             {% if assignment.due_at %} · Due {{ assignment.due_at | dateTime }}{% endif %}
           </p>
         </div>
-        <a class="btn btn-secondary btn-sm" href="/learning/assignments/{{ assignment.id }}">{% if role == 'learner' %}Open task{% else %}Review submissions{% endif %}</a>
+        <a class="btn btn-secondary btn-sm" href="/learning/assignments/{{ assignment.id }}{% if role == 'parent' %}?learner={{ assignment.learner_id }}{% endif %}">{% if role == 'learner' or role == 'parent' %}Open task{% else %}Review submissions{% endif %}</a>
       </div>
       {% if role == 'teacher' or role == 'senior_teacher' %}
       <div class="flex gap-3" style="margin-top:16px; color:var(--text-muted); flex-wrap:wrap;">

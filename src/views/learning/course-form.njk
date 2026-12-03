@@ -1,37 +1,50 @@
 {% extends "layouts/base.njk" %}
 {% block title %}{{ 'Edit course' if editingCourseId else 'Create a free course' }} - Mary Royal School{% endblock %}
 {% block content %}
-<div style="margin-bottom:20px;"><a class="btn btn-secondary btn-sm" href="/learning/courses/manage">Back to course list</a><h1 style="margin-top:16px;">{{ 'Edit course' if editingCourseId else 'Create a free course' }}</h1><p class="subtitle">Create short lessons for learners to study at their own pace. Your course will be reviewed before it appears to learners.</p></div>
-{% if errors.length %}<div class="alert alert-error" role="alert"><strong>Review these details:</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
-<form method="POST" action="{% if editingCourseId %}/learning/courses/{{ editingCourseId }}/edit{% else %}/learning/courses{% endif %}" class="card form-stack" style="max-width:960px;">
-  <input type="hidden" name="_csrf" value="{{ csrfToken }}">
-  <section class="form-stack" aria-labelledby="course-basics-title">
-    <h2 class="card-title" id="course-basics-title">1. Course basics</h2>
-    <div class="grid grid-2 gap-3">
-      <div class="form-group"><label for="title">Course title</label><input class="form-control" id="title" name="title" maxlength="180" required value="{{ values.title or '' }}" placeholder="Fractions made simple"></div>
-      <div class="form-group"><label for="category">Subject or category</label><select class="form-control" id="category" name="category" required>{% for category in categories %}<option value="{{ category }}" {% if values.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></div>
-      <div class="form-group"><label for="grade_min">For learners in grades</label><div class="flex gap-2"><select class="form-control" id="grade_min" name="grade_min" aria-label="Starting grade">{% for grade in [3,4,5,6,7,8,9] %}<option value="{{ grade }}" {% if values.grade_min == grade or (not values.grade_min and grade == 3) %}selected{% endif %}>{{ grade }}</option>{% endfor %}</select><span>to</span><select class="form-control" id="grade_max" name="grade_max" aria-label="Ending grade">{% for grade in [3,4,5,6,7,8,9] %}<option value="{{ grade }}" {% if values.grade_max == grade or (not values.grade_max and grade == 9) %}selected{% endif %}>{{ grade }}</option>{% endfor %}</select></div></div>
-    </div>
-    <div class="form-group"><label for="description">What will learners learn?</label><textarea class="form-control" id="description" name="description" rows="3" maxlength="5000" required placeholder="Describe what learners will learn in this course.">{{ values.description or '' }}</textarea></div>
-  </section>
-  <details><summary>More course settings (optional)</summary><div class="grid grid-2 gap-3" style="margin-top:12px;">
-    <div class="form-group"><label for="subject_id">Related curriculum area</label><select class="form-control" id="subject_id" name="subject_id"><option value="">Independent enrichment</option>{% for subject in subjects %}<option value="{{ subject.id }}" {% if values.subject_id == subject.id %}selected{% endif %}>{{ subject.name }}</option>{% endfor %}</select></div>
-    <div class="form-group"><label for="course_kind">Course type</label><select class="form-control" id="course_kind" name="course_kind"><option value="enrichment" {% if values.course_kind == 'enrichment' or not values.course_kind %}selected{% endif %}>Enrichment course</option><option value="curriculum_support" {% if values.course_kind == 'curriculum_support' %}selected{% endif %}>Curriculum support</option></select><small>Enrichment does not replace an official KICD lesson.</small></div>
-    <div class="form-group"><label for="difficulty">Difficulty</label><select class="form-control" id="difficulty" name="difficulty"><option value="beginner" {% if values.difficulty == 'beginner' or not values.difficulty %}selected{% endif %}>Beginner</option><option value="intermediate" {% if values.difficulty == 'intermediate' %}selected{% endif %}>Intermediate</option><option value="advanced" {% if values.difficulty == 'advanced' %}selected{% endif %}>Advanced</option></select></div>
-    <div class="form-group"><label for="duration_minutes">Estimated course minutes</label><input class="form-control" id="duration_minutes" name="duration_minutes" type="number" min="5" value="{{ values.duration_minutes or 60 }}"></div>
-    <div class="form-group"><label for="certificate_min_percent">Practice score needed for a certificate</label><input class="form-control" id="certificate_min_percent" name="certificate_min_percent" type="number" min="0" max="100" value="{{ values.certificate_min_percent or 60 }}"></div>
-    <div class="form-group"><label><input type="checkbox" name="certificate_enabled" {% if values.certificate_enabled == true or not values %}checked{% endif %}> Award a completion certificate</label></div>
-    <div class="form-group"><label for="curriculum_item_id">Approved learning outcome ID</label><input class="form-control" id="curriculum_item_id" name="curriculum_item_id" value="{{ values.curriculum_item_id or '' }}" placeholder="Optional curriculum item UUID"><small>Use only when you have an approved outcome ID.</small></div>
-  </div></details>
-  <section class="form-stack" data-course-builder aria-labelledby="course-lessons-title">
-    <h2 class="card-title" id="course-lessons-title">2. Add your lessons</h2>
-    <p class="text-muted">Click “Add lesson”, give it a title, then paste a YouTube link. A video preview appears automatically. Written notes and practice questions are optional.</p>
-    <div data-course-lessons aria-live="polite"></div>
-    <div class="flex gap-2" style="flex-wrap:wrap;margin-top:12px;"><button class="btn btn-primary" type="button" data-add-course-lesson>Add lesson</button><button class="btn btn-secondary btn-sm" type="button" data-toggle-course-json>Advanced options</button></div>
-    <textarea class="form-control learning-code" id="lessons_json" name="lessons_json" rows="12" spellcheck="false" required data-course-json placeholder='[{"title":"Introduction","content":"Explain the idea in short paragraphs.","youtube_url":"https://youtu.be/AbcDef_1234","estimated_minutes":15,"required":true,"exercises":[]}]'>{{ values.lessons_json or '' }}</textarea>
-    <small>Add 1–100 lessons. Practice answer keys stay private. Review each video for learner suitability before submitting.</small>
-    <label><input type="checkbox" name="youtube_reviewed" {% if values.youtube_reviewed %}checked{% endif %}> I watched the video preview and checked that it is suitable for learners.</label>
-  </section>
-  <button class="btn btn-primary">{{ 'Save changes and resubmit for review' if editingCourseId else 'Submit course for review' }}</button>
-</form>
+<div class="learning-authoring">
+  <a class="btn btn-secondary btn-sm" href="/learning/courses/manage">Back to free courses</a>
+  <header class="learning-authoring-head"><p class="learning-eyebrow">Teacher workspace · Independent learning</p><h1>{{ 'Edit course' if editingCourseId else 'Create a free course' }}</h1><p class="subtitle">Build a short course in a few steps. Pick its class group, link an approved curriculum outcome, then add a video or notes.</p></header>
+  {% if errors.length %}<div class="alert alert-error" role="alert"><strong>Review these details:</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <form method="POST" action="{% if editingCourseId %}/learning/courses/{{ editingCourseId }}/edit{% else %}/learning/courses{% endif %}" class="learning-authoring-form" data-course-form>
+    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+    <section class="learning-authoring-panel" aria-labelledby="course-basics-title">
+      <div class="learning-step-heading"><span class="learning-step-number">1</span><div><h2 id="course-basics-title">Course basics</h2><p>Give learners a clear idea of what they will study.</p></div></div>
+      <div class="grid grid-2 gap-3">
+        <div class="form-group"><label for="title">Course title</label><input class="form-control" id="title" name="title" maxlength="180" required value="{{ values.title or '' }}" placeholder="Fractions made simple"></div>
+        <div class="form-group"><label for="category">Subject or category</label><select class="form-control" id="category" name="category" required>{% for category in categories %}<option value="{{ category }}" {% if values.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></div>
+        <div class="form-group"><label for="grade_min">Learner group · start grade</label><select class="form-control" id="grade_min" name="grade_min" required data-grade-min>{% for grade in [1,2,3,4,5,6,7,8,9] %}<option value="{{ grade }}" {% if values.grade_min == grade or (not values.grade_min and grade == 3) %}selected{% endif %}>Grade {{ grade }}{% if grade <= 3 %} · Lower Primary{% elif grade <= 6 %} · Upper Primary{% else %} · JSS{% endif %}</option>{% endfor %}</select></div>
+        <div class="form-group"><label for="grade_max">Learner group · end grade</label><select class="form-control" id="grade_max" name="grade_max" required data-grade-max>{% for grade in [1,2,3,4,5,6,7,8,9] %}<option value="{{ grade }}" {% if values.grade_max == grade or (not values.grade_max and grade == 3) %}selected{% endif %}>Grade {{ grade }}{% if grade <= 3 %} · Lower Primary{% elif grade <= 6 %} · Upper Primary{% else %} · JSS{% endif %}</option>{% endfor %}</select><small>Keep both grades in the same group: Lower Primary (1–3), Upper Primary (4–6) or JSS (7–9).</small></div>
+      </div>
+      <div class="form-group"><label for="description">What will learners learn?</label><textarea class="form-control" id="description" name="description" rows="3" maxlength="5000" required placeholder="A short, learner-friendly summary of the course.">{{ values.description or '' }}</textarea></div>
+    </section>
+
+    <section class="learning-authoring-panel learning-curriculum-panel" aria-labelledby="course-curriculum-title">
+      <div class="learning-step-heading"><span class="learning-step-number">2</span><div><h2 id="course-curriculum-title">Connect to the curriculum</h2><p>Choose an approved strand and outcome from the Curriculum Assistant.</p></div></div>
+      <div class="grid grid-2 gap-3">
+        <div class="form-group"><label for="subject_id">Learning area</label><select class="form-control" id="subject_id" name="subject_id" data-curriculum-subject><option value="">Choose a learning area</option>{% for subject in subjects %}<option value="{{ subject.id }}" {% if values.subject_id == subject.id %}selected{% endif %}>{{ subject.name }}</option>{% endfor %}</select></div>
+        <div class="form-group"><label for="curriculum_item_id">Strand · sub-strand · learning outcome</label><select class="form-control" id="curriculum_item_id" name="curriculum_item_id" data-curriculum-outcome data-selected="{{ values.curriculum_item_id or '' }}"><option value="">Choose a learning area first</option></select><small data-curriculum-hint>Approved outcomes from your selected grade and learning area will appear here.</small></div>
+      </div>
+      <div class="learning-curriculum-helper"><div><strong>Need a starting point?</strong><p>Build a course title, summary and first lesson using the selected approved outcome and matching Curriculum Assistant lesson.</p></div><button class="btn btn-secondary" type="button" data-curriculum-draft>Help me draft</button><span role="status" aria-live="polite" data-curriculum-draft-status></span></div>
+    </section>
+
+    <section class="learning-authoring-panel form-stack" data-course-builder aria-labelledby="course-lessons-title" data-curriculum-endpoint="/learning/courses/curriculum-options" data-draft-endpoint="/learning/courses/curriculum-draft">
+      <div class="learning-step-heading"><span class="learning-step-number">3</span><div><h2 id="course-lessons-title">Add your lessons</h2><p>Paste a YouTube link to preview it. Add written notes or practice questions only if you need them.</p></div></div>
+      <div data-course-lessons aria-live="polite"></div>
+      <div class="learning-course-builder-actions"><button class="btn btn-primary" type="button" data-add-course-lesson>Add lesson</button><button class="btn btn-secondary btn-sm" type="button" data-toggle-course-json>Advanced lesson data</button></div>
+      <div class="learning-json-fallback"><label for="lessons_json">Advanced lesson data (JSON)</label><textarea class="form-control learning-code" id="lessons_json" name="lessons_json" rows="12" spellcheck="false" required data-course-json placeholder='[{"title":"Introduction","content":"Explain the idea in short paragraphs.","youtube_url":"","estimated_minutes":15,"required":true,"exercises":[]}]'>{{ values.lessons_json or '' }}</textarea><small>This is for copying or editing structured course data. Most teachers can leave it hidden and use the lesson cards above.</small></div>
+      <noscript><p class="alert">JavaScript is off. Enter one or more lesson objects in the advanced data field to continue.</p></noscript>
+      <div class="form-group"><label class="learning-video-check"><input type="checkbox" name="youtube_reviewed" {% if values.youtube_reviewed %}checked{% endif %}> I checked each included video and it is suitable for learners.</label></div>
+    </section>
+
+    <details class="learning-more-settings"><summary>Optional course settings</summary><div class="grid grid-2 gap-3">
+      <div class="form-group"><label for="course_kind">Course type</label><select class="form-control" id="course_kind" name="course_kind"><option value="enrichment" {% if values.course_kind == 'enrichment' or not values.course_kind %}selected{% endif %}>Enrichment course</option><option value="curriculum_support" {% if values.course_kind == 'curriculum_support' %}selected{% endif %}>Curriculum support</option></select><small>Enrichment complements official teaching and does not replace a KICD lesson.</small></div>
+      <div class="form-group"><label for="difficulty">Difficulty</label><select class="form-control" id="difficulty" name="difficulty"><option value="beginner" {% if values.difficulty == 'beginner' or not values.difficulty %}selected{% endif %}>Beginner</option><option value="intermediate" {% if values.difficulty == 'intermediate' %}selected{% endif %}>Intermediate</option><option value="advanced" {% if values.difficulty == 'advanced' %}selected{% endif %}>Advanced</option></select></div>
+      <div class="form-group"><label for="duration_minutes">Estimated course minutes</label><input class="form-control" id="duration_minutes" name="duration_minutes" type="number" min="5" value="{{ values.duration_minutes or 60 }}"></div>
+      <div class="form-group"><label for="certificate_min_percent">Practice score needed for a certificate</label><input class="form-control" id="certificate_min_percent" name="certificate_min_percent" type="number" min="0" max="100" value="{{ values.certificate_min_percent or 60 }}"></div>
+      <div class="form-group"><label><input type="checkbox" name="certificate_enabled" {% if values.certificate_enabled == true or not values %}checked{% endif %}> Award a completion certificate</label></div>
+    </div></details>
+    <button class="btn btn-primary learning-submit-course">{{ 'Save changes and resubmit for review' if editingCourseId else 'Submit course for review' }}</button>
+  </form>
+</div>
 {% endblock %}

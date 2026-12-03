@@ -7,6 +7,7 @@ const { transform } = require('esbuild');
 const root = path.resolve(__dirname, '..');
 const assets = [
   ['public/css/style.css', 'css'],
+  ['public/css/learning.css', 'css'],
   ['public/css/curriculum-workspace.css', 'css'],
   ['public/css/exams.css', 'css'],
   ['public/css/finance-documents.css', 'css'],

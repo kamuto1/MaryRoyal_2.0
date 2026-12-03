@@ -23,13 +23,13 @@
       { href: '/dashboard', icon: 'home', label: 'Today' }
     ]},
     { label: 'Teaching', items: [
+      { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
       { href: '/learning/assignments', icon: 'book', label: 'Assignments & homework' },
-      { href: '/learning/courses/manage', icon: 'curriculum', label: 'Free courses' },
+      { href: '/learning/courses/manage', icon: 'curriculum', label: ('Free course review' if role == 'senior_teacher' else 'Free courses') },
       { href: '/classes', icon: 'classes', label: 'Classes', when: (user.section != null) },
       { href: '/attendance', icon: 'attendance', label: 'Attendance' },
       { href: '/diary', icon: 'chat', label: 'Parent diary' },
       { href: '/curriculum', icon: 'curriculum', label: 'KICD designs' },
-      { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
       { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
       { href: '/lesson-plans', icon: 'lesson-plans', label: 'Lesson plans' },
       { href: '/lesson-plans/records', icon: 'records', label: 'Records of work' },
@@ -252,6 +252,7 @@
   {% set groups = [
     { label: 'My child', items: [
       { href: '/dashboard', icon: 'home', label: 'Today' },
+      { href: '/learning/assignments', icon: 'book', label: 'Assignments' },
       { href: '/diary', icon: 'chat', label: 'Teacher diary' },
       { href: '/exams/my-results', icon: 'results', label: 'Report cards' },
       { href: '/attendance/learner/me', icon: 'attendance', label: 'Attendance' },

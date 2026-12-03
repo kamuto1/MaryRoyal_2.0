@@ -102,6 +102,72 @@
       var videoInput = videoField.querySelector('input');
       videoInput.placeholder = 'Paste a YouTube link, for example https://youtu.be/…';
       card.appendChild(videoField);
+      var searchRow = document.createElement('div');
+      searchRow.className = 'learning-youtube-search';
+      var searchQuery = document.createElement('input');
+      searchQuery.type = 'search';
+      searchQuery.className = 'form-control';
+      searchQuery.setAttribute('aria-label', 'Search YouTube videos');
+      searchQuery.placeholder = 'Search videos by topic';
+      var searchButton = document.createElement('button');
+      searchButton.type = 'button';
+      searchButton.className = 'btn btn-secondary btn-sm';
+      searchButton.textContent = 'Search YouTube';
+      var searchResults = document.createElement('div');
+      searchResults.className = 'learning-youtube-results';
+      searchResults.setAttribute('aria-live', 'polite');
+      searchRow.appendChild(searchQuery);
+      searchRow.appendChild(searchButton);
+      card.appendChild(searchRow);
+      card.appendChild(searchResults);
+      searchButton.addEventListener('click', async function () {
+        var query = searchQuery.value.trim();
+        if (!query) { searchQuery.focus(); return; }
+        searchButton.disabled = true;
+        searchButton.textContent = 'Searching…';
+        searchResults.replaceChildren();
+        try {
+          var response = await fetch('/learning/courses/youtube-search?q=' + encodeURIComponent(query), { headers: { Accept: 'application/json' } });
+          var result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Search is unavailable.');
+          if (result.results && result.results.length) {
+            result.results.forEach(function (item) {
+              var option = document.createElement('button');
+              option.type = 'button';
+              option.className = 'learning-youtube-result';
+              option.textContent = item.title + ' · ' + item.channel;
+              option.addEventListener('click', function () {
+                videoInput.value = item.url;
+                updatePreview();
+                searchResults.replaceChildren();
+                videoInput.focus();
+              });
+              searchResults.appendChild(option);
+            });
+          } else {
+            var note = document.createElement('span');
+            note.className = 'text-muted';
+            note.textContent = 'School YouTube search is not configured. Open YouTube results and paste a video link here.';
+            searchResults.appendChild(note);
+            if (result.searchUrl) {
+              var external = document.createElement('a');
+              external.href = result.searchUrl;
+              external.target = '_blank';
+              external.rel = 'noopener noreferrer';
+              external.textContent = 'Open YouTube search';
+              searchResults.appendChild(external);
+            }
+          }
+        } catch (error) {
+          var message = document.createElement('span');
+          message.className = 'text-muted';
+          message.textContent = error.message || 'YouTube search could not be completed.';
+          searchResults.appendChild(message);
+        } finally {
+          searchButton.disabled = false;
+          searchButton.textContent = 'Search YouTube';
+        }
+      });
       var preview = document.createElement('div');
       preview.dataset.courseVideoPreview = '';
       preview.setAttribute('aria-live', 'polite');
@@ -257,10 +323,108 @@
       event.currentTarget.textContent = advanced ? 'Use lesson builder' : 'Advanced: edit course JSON';
       json.required = advanced;
     });
+
+    var subjectSelect = form.querySelector('[data-curriculum-subject]');
+    var outcomeSelect = form.querySelector('[data-curriculum-outcome]');
+    var gradeMin = form.querySelector('[data-grade-min]');
+    var gradeMax = form.querySelector('[data-grade-max]');
+    var curriculumHint = form.querySelector('[data-curriculum-hint]');
+    function gradeBand(value) {
+      var grade = Number(value);
+      return grade <= 3 ? [1, 3] : grade <= 6 ? [4, 6] : [7, 9];
+    }
+    function keepGradesInBand(changed) {
+      if (!gradeMin || !gradeMax) return;
+      var band = gradeBand(changed.value);
+      Array.prototype.forEach.call(gradeMin.options, function (option) { option.hidden = Number(option.value) < band[0] || Number(option.value) > band[1]; });
+      Array.prototype.forEach.call(gradeMax.options, function (option) { option.hidden = Number(option.value) < band[0] || Number(option.value) > band[1]; });
+      if (Number(gradeMin.value) < band[0] || Number(gradeMin.value) > band[1]) gradeMin.value = band[0];
+      if (Number(gradeMax.value) < band[0] || Number(gradeMax.value) > band[1] || Number(gradeMax.value) < Number(gradeMin.value)) gradeMax.value = band[1];
+    }
+    if (gradeMin && gradeMax) {
+      keepGradesInBand(gradeMin);
+      gradeMin.addEventListener('change', function () { keepGradesInBand(gradeMin); loadCurriculumOutcomes(); });
+      gradeMax.addEventListener('change', function () { keepGradesInBand(gradeMax); loadCurriculumOutcomes(); });
+    }
+    async function loadCurriculumOutcomes() {
+      if (!subjectSelect || !outcomeSelect) return;
+      var selected = outcomeSelect.value || outcomeSelect.dataset.selected || '';
+      outcomeSelect.replaceChildren(new Option('Loading approved outcomes…', ''));
+      if (!subjectSelect.value) {
+        outcomeSelect.replaceChildren(new Option('Choose a learning area first', ''));
+        if (curriculumHint) curriculumHint.textContent = 'Approved outcomes from your selected grade and learning area will appear here.';
+        return;
+      }
+      try {
+        var params = new URLSearchParams({ grade: gradeMin ? gradeMin.value : '3', subject_id: subjectSelect.value });
+        var response = await fetch(builder.dataset.curriculumEndpoint + '?' + params.toString(), { headers: { Accept: 'application/json' } });
+        var payload = await response.json();
+        outcomeSelect.replaceChildren(new Option(payload.outcomes.length ? 'Choose a strand and learning outcome' : 'No approved outcomes found for this grade', ''));
+        payload.outcomes.forEach(function (item) {
+          var option = new Option(item.strand + ' › ' + item.sub_strand + ' › ' + item.outcome, item.id);
+          option.selected = item.id === selected;
+          outcomeSelect.add(option);
+        });
+        outcomeSelect.dataset.selected = '';
+        if (curriculumHint) curriculumHint.textContent = payload.outcomes.length ? payload.outcomes.length + ' approved outcomes from the Curriculum Assistant.' : 'Choose another grade or learning area, or leave the course as enrichment.';
+      } catch (_error) {
+        outcomeSelect.replaceChildren(new Option('Could not load curriculum outcomes', ''));
+        if (curriculumHint) curriculumHint.textContent = 'Try again in a moment, or contact the school administrator.';
+      }
+    }
+    if (subjectSelect) subjectSelect.addEventListener('change', function () { if (outcomeSelect) outcomeSelect.dataset.selected = ''; loadCurriculumOutcomes(); });
+    if (subjectSelect && subjectSelect.value) loadCurriculumOutcomes();
+    var draftButton = form.querySelector('[data-curriculum-draft]');
+    if (draftButton) draftButton.addEventListener('click', async function () {
+      if (!outcomeSelect || !outcomeSelect.value) {
+        if (curriculumHint) curriculumHint.textContent = 'Choose a learning area and approved outcome first.';
+        outcomeSelect && outcomeSelect.focus();
+        return;
+      }
+      var status = form.querySelector('[data-curriculum-draft-status]');
+      draftButton.disabled = true;
+      if (status) status.textContent = 'Using the approved curriculum…';
+      try {
+        var params = new URLSearchParams({ grade: gradeMin ? gradeMin.value : '3', outcome_id: outcomeSelect.value });
+        var response = await fetch(builder.dataset.draftEndpoint + '?' + params.toString(), { headers: { Accept: 'application/json' } });
+        var payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Could not create a draft.');
+        var titleInput = form.querySelector('#title');
+        var descriptionInput = form.querySelector('#description');
+        if (titleInput && !titleInput.value.trim()) titleInput.value = payload.title;
+        if (descriptionInput && !descriptionInput.value.trim()) descriptionInput.value = payload.description;
+        if (!list.querySelector('[data-course-lesson]')) addLesson();
+        var firstLesson = list.querySelector('[data-course-lesson]');
+        var title = firstLesson && firstLesson.querySelector('[data-course-field="title"]');
+        var content = firstLesson && firstLesson.querySelector('[data-course-field="content"]');
+        if (title && !title.value.trim()) title.value = payload.lesson.title;
+        if (content && !content.value.trim()) { var notes = content.closest('details'); if (notes) notes.open = true; content.value = payload.lesson.content; }
+        if (status) status.textContent = payload.mode === 'local_ai'
+          ? 'Local AI draft added from approved curriculum text. Review and edit it before submitting.'
+          : 'Curriculum-based draft added. Review and edit it before submitting.';
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Could not create a draft.';
+      } finally { draftButton.disabled = false; }
+    });
     form.addEventListener('submit', function () {
       if (!advanced) serialize();
     });
   })();
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-unmute-video]');
+    if (!button) return;
+    var frame = button.parentElement.querySelector('[data-learning-video]');
+    if (!frame) return;
+    try {
+      var video = new URL(frame.src);
+      video.searchParams.set('autoplay', '1');
+      video.searchParams.set('mute', '0');
+      frame.src = video.href;
+      button.textContent = 'Sound enabled';
+      button.disabled = true;
+    } catch (_error) { button.textContent = 'Use the YouTube player controls to turn on sound'; }
+  });
 
   /* Confirmation for destructive or bulk actions. */
   document.addEventListener('submit', function (event) {

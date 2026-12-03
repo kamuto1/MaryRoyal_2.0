@@ -116,7 +116,7 @@ async function getAssignment(id) {
     `SELECT assignment.*, class.name AS class_name, class.grade, subject.name AS subject_name,
             teacher.full_name AS teacher_name, item.item_text AS outcome_text
      FROM learning_assignments assignment
-     JOIN classes class ON class.id = assignment.class_id
+     LEFT JOIN classes class ON class.id = assignment.class_id
      JOIN subjects subject ON subject.id = assignment.subject_id
      LEFT JOIN profiles teacher ON teacher.id = assignment.teacher_id
      LEFT JOIN curriculum_items item ON item.id = assignment.curriculum_item_id
@@ -169,7 +169,7 @@ router.get('/assignments', async (req, res, next) => {
                 COUNT(DISTINCT submission.id)::int AS submission_count,
                 COUNT(DISTINCT submission.id) FILTER (WHERE submission.status = 'awaiting_marking')::int AS marking_count
          FROM learning_assignments assignment
-         JOIN classes class ON class.id = assignment.class_id
+         LEFT JOIN classes class ON class.id = assignment.class_id
          JOIN subjects subject ON subject.id = assignment.subject_id
          LEFT JOIN learning_assignment_recipients recipient ON recipient.assignment_id = assignment.id
          LEFT JOIN learning_submissions submission ON submission.assignment_id = assignment.id
@@ -215,6 +215,35 @@ router.get('/assignments', async (req, res, next) => {
       );
       return res.render('learning/assignments.njk', {
         title: 'My assignments', assignments, role, learner,
+        canCreate: false, flash_success: req.query.success, flash_error: req.query.error
+      });
+    }
+
+    if (role === 'parent') {
+      const assignments = await queryAll(
+        `SELECT assignment.id, assignment.title, assignment.assignment_type, assignment.due_at,
+                assignment.academic_year, assignment.term, subject.name AS subject_name,
+                teacher.full_name AS teacher_name, class.name AS class_name, class.grade,
+                learner.id AS learner_id, learner.full_name AS learner_name,
+                recipient.status AS recipient_status, submission.status AS submission_status,
+                result.score, result.max_marks, result.percentage, item.item_text AS outcome_text
+         FROM guardians guardian
+         JOIN learner_guardians link ON link.guardian_id = guardian.id
+         JOIN learners learner ON learner.id = link.learner_id AND learner.status = 'active'
+         JOIN learning_assignment_recipients recipient ON recipient.learner_id = learner.id
+         JOIN learning_assignments assignment ON assignment.id = recipient.assignment_id AND assignment.status = 'published'
+         LEFT JOIN classes class ON class.id = assignment.class_id
+         JOIN subjects subject ON subject.id = assignment.subject_id
+         LEFT JOIN profiles teacher ON teacher.id = assignment.teacher_id
+         LEFT JOIN learning_submissions submission ON submission.assignment_id = assignment.id AND submission.learner_id = learner.id
+         LEFT JOIN LATERAL (SELECT score, max_marks, percentage FROM learning_assignment_results
+           WHERE submission_id = submission.id ORDER BY version DESC LIMIT 1) result ON TRUE
+         LEFT JOIN curriculum_items item ON item.id = assignment.curriculum_item_id
+         WHERE guardian.user_id = $1
+         ORDER BY assignment.due_at NULLS LAST, assignment.published_at DESC, learner.full_name`, [req.session.user.id]
+      );
+      return res.render('learning/assignments.njk', {
+        title: 'My child’s assignments', assignments, role,
         canCreate: false, flash_success: req.query.success, flash_error: req.query.error
       });
     }
@@ -599,6 +628,16 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
             [learnerUsers.rows.map(row => row.user_id), `New ${type.replace('_', ' ')}: ${title}`]
           );
         }
+        if (recipients.rows.length) {
+          await client.query(
+            `INSERT INTO user_notifications (user_id, section, message, is_read, created_at)
+             SELECT DISTINCT guardian.user_id, 'learning', $2, FALSE, NOW()
+             FROM learners learner JOIN learner_guardians link ON link.learner_id = learner.id
+             JOIN guardians guardian ON guardian.id = link.guardian_id
+             WHERE learner.id = ANY($1::uuid[])`,
+            [recipients.rows.map(row => row.learner_id), `New ${type.replace('_', ' ')} for your child: ${title}`]
+          );
+        }
       }
       return assignmentId;
     });
@@ -660,9 +699,38 @@ router.get('/assignments/:id', async (req, res, next) => {
     const isTeacher = TEACHING_ROLES.includes(role) && assignment.teacher_id === req.session.user.id;
     const isStaffReviewer = STAFF_REVIEW_ROLES.includes(role);
     const assignmentFiles = await queryAll(
-      `SELECT id, file_name, size_bytes FROM learning_files
+      `SELECT id, file_name, content_type, size_bytes FROM learning_files
        WHERE assignment_id = $1 AND file_role = 'assignment_resource' ORDER BY created_at`, [assignment.id]
     );
+    for (const file of assignmentFiles) file.is_image = file.content_type.startsWith('image/');
+
+    if (role === 'parent') {
+      const selectedChildId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(req.query.learner || ''))
+        ? String(req.query.learner) : null;
+      const child = await queryOne(
+        `SELECT learner.id, learner.full_name, class.name AS class_name, class.grade,
+                recipient.status AS recipient_status, submission.status AS submission_status,
+                latest.score, latest.max_marks, latest.percentage, latest.feedback, latest.released_at
+         FROM guardians guardian JOIN learner_guardians link ON link.guardian_id = guardian.id
+         JOIN learners learner ON learner.id = link.learner_id AND learner.status = 'active'
+         JOIN learning_assignment_recipients recipient ON recipient.learner_id = learner.id AND recipient.assignment_id = $1
+         JOIN learning_assignments assigned ON assigned.id = recipient.assignment_id AND assigned.status = 'published'
+         LEFT JOIN classes class ON class.id = assigned.class_id
+         LEFT JOIN learning_submissions submission ON submission.assignment_id = assigned.id AND submission.learner_id = learner.id
+         LEFT JOIN LATERAL (SELECT score, max_marks, percentage, feedback, released_at FROM learning_assignment_results
+           WHERE submission_id = submission.id ORDER BY version DESC LIMIT 1) latest ON TRUE
+         WHERE guardian.user_id = $2 AND ($3::uuid IS NULL OR learner.id = $3)
+         ORDER BY learner.full_name LIMIT 1`, [assignment.id, req.session.user.id, selectedChildId]
+      );
+      if (!child) return res.status(404).render('error.njk', {
+        title: 'Assignment unavailable', code: 404,
+        message: 'This assignment is not linked to a learner in your family.'
+      });
+      return res.render('learning/assignment-detail.njk', {
+        title: assignment.title, assignment, assignmentFiles, isParent: true, parentLearner: child,
+        isTeacher: false, isStaffReviewer: false
+      });
+    }
 
     if (isTeacher || isStaffReviewer) {
       const questions = await queryAll(
@@ -990,9 +1058,10 @@ router.get('/files/:id', async (req, res, next) => {
     if (!file) return res.sendStatus(404);
     const object = await fileStorage.downloadPath(file.storage_path);
     if (!object) return res.sendStatus(404);
+    const displayInline = file.content_type.startsWith('image/');
     res.set({
       'Content-Type': file.content_type,
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeFileName(file.file_name))}`,
+      'Content-Disposition': `${displayInline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(safeFileName(file.file_name))}`,
       'Content-Length': String(object.buffer.length),
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff'

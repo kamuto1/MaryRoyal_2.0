@@ -42,7 +42,7 @@ Personal data is never sold or rented. Data is only shared with authorized entit
 - **Emergency Medical Personnel**: In circumstances requiring urgent medical care.
 
 ### 7.1 KICD Lesson Assistant
-The KICD Curriculum Assistant uses approved curriculum records stored in the school system, database search, and deterministic templates. It does not send curriculum questions, school records, or source documents to an AI provider. It answers only from approved KICD text and reports when verified content is not available.
+The KICD Curriculum Assistant uses approved curriculum records stored in the school system, database search, and deterministic templates. The course drafting helper can use a school-configured, self-hosted model; it sends only the selected approved curriculum outcome and matching lesson text. It never sends learner or parent information. Without a configured model it uses a deterministic curriculum template. It reports when verified curriculum content is not available. Optional teacher video search sends only the teacher-entered topic to YouTube; when school video search is not configured, the teacher can open YouTube search directly.
 
 ## 8. Rights of Data Subjects
 Under the Kenya Data Protection Act, 2019, parents, guardians, and staff have the right to:

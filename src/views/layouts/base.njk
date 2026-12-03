@@ -7,6 +7,7 @@
   <title>{% block title %}Mary Royal School{% endblock %}</title>
   <link rel="icon" type="image/png" href="/static/img/favicon.png">
   <link rel="stylesheet" href="/static/css/style.min.css?v=5-{{ assetVersion }}">
+  <link rel="stylesheet" href="/static/css/learning.min.css?v={{ assetVersion }}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block bodyClass %}{% endblock %}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications{% endif %}>
