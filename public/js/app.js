@@ -201,7 +201,8 @@
         frame.className = 'learning-video-frame';
         frame.style.marginTop = '12px';
         var iframe = document.createElement('iframe');
-        iframe.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1&rel=0';
+        iframe.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1&controls=1&enablejsapi=1&origin=' + encodeURIComponent(window.location.origin) + '&rel=0';
+        iframe.dataset.learningVideo = '';
         iframe.title = 'Muted autoplay preview of lesson video';
         iframe.allow = 'autoplay; encrypted-media; picture-in-picture; web-share';
         iframe.allowFullscreen = true;
@@ -209,6 +210,17 @@
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
         frame.appendChild(iframe);
         preview.appendChild(frame);
+        var soundButton = document.createElement('button');
+        soundButton.type = 'button';
+        soundButton.className = 'btn btn-secondary btn-sm learning-video-sound';
+        soundButton.dataset.unmuteVideo = '';
+        soundButton.setAttribute('aria-pressed', 'false');
+        soundButton.textContent = 'Turn video sound on';
+        preview.appendChild(soundButton);
+        var soundHint = document.createElement('small');
+        soundHint.className = 'learning-video-hint';
+        soundHint.textContent = 'Tap once to turn on sound. You can use the YouTube controls to adjust volume.';
+        preview.appendChild(soundHint);
       }
       videoInput.addEventListener('input', updatePreview);
       updatePreview();
@@ -450,16 +462,24 @@
   document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-unmute-video]');
     if (!button) return;
-    var frame = button.parentElement.querySelector('[data-learning-video]');
+    var panel = button.closest('[data-course-lesson]') || button.closest('section.card') || button.parentElement;
+    var frame = panel && panel.querySelector('[data-learning-video]');
     if (!frame) return;
     try {
       var video = new URL(frame.src);
-      video.searchParams.set('autoplay', '1');
-      video.searchParams.set('mute', '0');
-      frame.src = video.href;
-      button.textContent = 'Sound enabled';
-      button.disabled = true;
-    } catch (_error) { button.textContent = 'Use the YouTube player controls to turn on sound'; }
+      if (video.hostname !== 'www.youtube-nocookie.com' || video.searchParams.get('enablejsapi') !== '1') throw new Error('Player controls unavailable');
+      var turnOn = button.getAttribute('aria-pressed') !== 'true';
+      var target = 'https://www.youtube-nocookie.com';
+      function sendPlayerCommand(func) {
+        frame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: [] }), target);
+      }
+      sendPlayerCommand(turnOn ? 'unMute' : 'mute');
+      if (turnOn) sendPlayerCommand('playVideo');
+      button.setAttribute('aria-pressed', String(turnOn));
+      button.textContent = turnOn ? 'Mute video sound' : 'Turn video sound on';
+    } catch (_error) {
+      button.textContent = 'Use the YouTube player controls to turn on sound';
+    }
   });
 
   document.addEventListener('submit', function (event) {

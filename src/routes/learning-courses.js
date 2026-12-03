@@ -158,10 +158,10 @@ router.get('/courses', async (req, res, next) => {
          FROM learning_courses course
          LEFT JOIN subjects subject ON subject.id = course.subject_id
          LEFT JOIN learning_course_enrollments enrollment ON enrollment.course_id = course.id AND enrollment.learner_id = $1 AND enrollment.status <> 'withdrawn'
-         WHERE course.status = 'published' AND $2 BETWEEN course.grade_min AND course.grade_max
-           AND course.grade_min >= $3 AND course.grade_max <= $4
+         WHERE course.status = 'published'
+           AND course.grade_min >= $2 AND course.grade_max <= $3
          ORDER BY (enrollment.id IS NOT NULL) DESC, course.title`,
-        [learner.id, grade, band.min, band.max]
+        [learner.id, band.min, band.max]
       ),
       queryAll(
         `WITH evidence AS (
@@ -327,7 +327,7 @@ router.get('/courses/youtube-search', requireRole(...AUTHOR_ROLES), async (req, 
   const apiKey = process.env.YOUTUBE_DATA_API_KEY;
   if (!apiKey) return res.json({ results: [], searchUrl });
   try {
-    const endpoint = new URL('https://www.googleapis.com/youtube/v3/search');
+    const endpoint = new URL('https://youtube.googleapis.com/youtube/v3/search');
     endpoint.search = new URLSearchParams({ key: apiKey, part: 'snippet', type: 'video', safeSearch: 'moderate', videoEmbeddable: 'true', maxResults: '6', q: search }).toString();
     const response = await fetch(endpoint, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
     if (!response.ok) return res.json({ results: [], searchUrl });
@@ -562,8 +562,7 @@ router.get('/courses/:id', async (req, res, next) => {
       const learnerGrade = Number(learner.grade);
       const courseMinBand = learnerBand(course.grade_min);
       const courseMaxBand = learnerBand(course.grade_max);
-      if (learnerGrade < course.grade_min || learnerGrade > course.grade_max
-        || !courseMinBand || !courseMaxBand || courseMinBand.key !== courseMaxBand.key
+      if (!courseMinBand || !courseMaxBand || courseMinBand.key !== courseMaxBand.key
         || learnerBand(learnerGrade)?.key !== courseMinBand.key) {
         return res.status(403).render('error.njk', { title: 'Course not available for your grade', code: 403, message: 'This course is available only to learners in its class group.' });
       }
@@ -597,8 +596,7 @@ router.post('/courses/:id/enroll', requireRole('learner'), async (req, res, next
     if (!learner || !course) return res.status(404).render('error.njk', { title: 'Course not found', code: 404, message: 'This course is unavailable.' });
     const courseMinBand = learnerBand(course.grade_min);
     const courseMaxBand = learnerBand(course.grade_max);
-    if (Number(learner.grade) < course.grade_min || Number(learner.grade) > course.grade_max
-      || !courseMinBand || !courseMaxBand || courseMinBand.key !== courseMaxBand.key
+    if (!courseMinBand || !courseMaxBand || courseMinBand.key !== courseMaxBand.key
       || learnerBand(learner.grade)?.key !== courseMinBand.key) return res.status(403).render('error.njk', { title: 'Course not available', code: 403, message: 'This course is outside your class group.' });
     const enrollment = await transaction(async client => {
       const saved = await client.query(
@@ -636,13 +634,15 @@ router.get('/courses/:courseId/lessons/:lessonId', async (req, res, next) => {
     );
     const learner = req.session.user.role === 'learner' ? await getLearner(req.session.user.id) : null;
     const isAuthor = lesson?.author_id === req.session.user.id;
-    if (!lesson || (lesson.course_status !== 'published' && !isAuthor) || (req.session.user.role === 'learner' && !lesson.enrollment_id)) {
+    const reviewer = REVIEW_ROLES.includes(req.session.user.role);
+    if (!lesson || (lesson.course_status !== 'published' && !isAuthor && !reviewer) || (req.session.user.role === 'learner' && !lesson.enrollment_id)) {
       return res.status(404).render('error.njk', { title: 'Lesson unavailable', code: 404, message: 'Enrol in this course to open its lessons.' });
     }
-    const [exercises, progress] = await Promise.all([
+    const [exercises, progressRow] = await Promise.all([
       queryAll('SELECT id, position, prompt, question_type, options, marks FROM learning_exercises WHERE lesson_id = $1 ORDER BY position', [lesson.id]),
       lesson.enrollment_id ? queryOne('SELECT completed_at, last_position_seconds FROM learning_lesson_progress WHERE enrollment_id = $1 AND lesson_id = $2', [lesson.enrollment_id, lesson.id]) : null
     ]);
+    const progress = progressRow || { completed_at: null };
     const practiceResult = req.session.learningPracticeResult || null;
     delete req.session.learningPracticeResult;
     if (lesson.enrollment_id) await transaction(async client => {
@@ -660,7 +660,7 @@ router.get('/courses/:courseId/lessons/:lessonId', async (req, res, next) => {
     const answerKeys = new Map(answerRows.rows.map(row => [row.exercise_id, row]));
     const practiceFeedback = practiceResult ? new Map(practiceResult.feedback.map(item => [item.id, item])) : new Map();
     for (const exercise of exercises) exercise.feedback = practiceFeedback.get(exercise.id) || null;
-    return res.render('learning/lesson.njk', { title: lesson.title, lesson, exercises, progress, learner, isAuthor, practiceResult });
+    return res.render('learning/lesson.njk', { title: lesson.title, lesson, exercises, progress, learner, isAuthor, canReview: reviewer && lesson.course_status === 'pending_review', siteOrigin: `${req.protocol}://${req.get('host')}`, practiceResult });
   } catch (error) { next(error); }
 });
 
