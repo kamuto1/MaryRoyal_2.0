@@ -60,13 +60,14 @@
 
     function addExercise(card, data) {
       data = data || {};
-      var exercise = document.createElement('fieldset');
+      var exercise = document.createElement('details');
       exercise.className = 'card form-stack';
       exercise.dataset.courseExercise = '';
       exercise.style.marginBottom = '12px';
-      var legend = document.createElement('legend');
-      legend.textContent = 'Practice question';
-      exercise.appendChild(legend);
+      exercise.open = Boolean(data.prompt);
+      var summary = document.createElement('summary');
+      summary.textContent = data.prompt ? 'Practice question: ' + data.prompt.slice(0, 70) : 'Practice question (optional)';
+      exercise.appendChild(summary);
       exercise.appendChild(field('Question', 'prompt', data.prompt, 'textarea'));
       exercise.appendChild(field('Question type', 'type', data.type || 'multiple_choice', null, [
         { value: 'multiple_choice', label: 'Multiple choice' },
@@ -97,27 +98,89 @@
       heading.textContent = 'Lesson ' + (list.children.length + 1);
       card.appendChild(heading);
       card.appendChild(field('Lesson title', 'title', data.title, 'text'));
-      card.appendChild(field('Learning content', 'content', data.content, 'textarea'));
-      card.appendChild(field('YouTube URL (optional)', 'youtube_url', data.youtube_url, 'url'));
-      card.appendChild(field('Estimated minutes', 'estimated_minutes', data.estimated_minutes || 15, 'number'));
-      card.appendChild(field('Required for course completion', 'required', data.required !== false, 'checkbox'));
+      var videoField = field('YouTube video link (optional)', 'youtube_url', data.youtube_url, 'url');
+      var videoInput = videoField.querySelector('input');
+      videoInput.placeholder = 'Paste a YouTube link, for example https://youtu.be/…';
+      card.appendChild(videoField);
+      var preview = document.createElement('div');
+      preview.dataset.courseVideoPreview = '';
+      preview.setAttribute('aria-live', 'polite');
+      card.appendChild(preview);
+      function videoId(value) {
+        try {
+          var url = new URL(value);
+          if (url.protocol !== 'https:') return '';
+          var host = url.hostname.toLowerCase();
+          var id = '';
+          if (host === 'youtu.be') id = url.pathname.split('/').filter(Boolean)[0] || '';
+          else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'].includes(host)) {
+            id = url.searchParams.get('v') || url.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1] || '';
+          }
+          return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
+        } catch (_error) { return ''; }
+      }
+      function updatePreview() {
+        var id = videoId(videoInput.value.trim());
+        preview.replaceChildren();
+        if (!videoInput.value.trim()) return;
+        if (!id) {
+          var hint = document.createElement('small');
+          hint.className = 'text-muted';
+          hint.textContent = 'Paste a valid YouTube video link to preview it here.';
+          preview.appendChild(hint);
+          return;
+        }
+        var frame = document.createElement('div');
+        frame.className = 'learning-video-frame';
+        frame.style.marginTop = '12px';
+        var iframe = document.createElement('iframe');
+        iframe.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1&rel=0';
+        iframe.title = 'Muted autoplay preview of lesson video';
+        iframe.allow = 'autoplay; encrypted-media; picture-in-picture; web-share';
+        iframe.allowFullscreen = true;
+        iframe.loading = 'lazy';
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        frame.appendChild(iframe);
+        preview.appendChild(frame);
+      }
+      videoInput.addEventListener('input', updatePreview);
+      updatePreview();
+      var notes = document.createElement('details');
+      var notesSummary = document.createElement('summary');
+      notesSummary.textContent = 'Add written notes (optional)';
+      notes.appendChild(notesSummary);
+      notes.appendChild(field('Learning notes', 'content', data.content, 'textarea'));
+      card.appendChild(notes);
+      var options = document.createElement('details');
+      var optionsSummary = document.createElement('summary');
+      optionsSummary.textContent = 'Lesson options (optional)';
+      options.appendChild(optionsSummary);
+      options.appendChild(field('Estimated minutes', 'estimated_minutes', data.estimated_minutes || 15, 'number'));
+      options.appendChild(field('Required for course completion', 'required', data.required !== false, 'checkbox'));
+      card.appendChild(options);
       var exercises = document.createElement('div');
       exercises.dataset.courseExercises = '';
-      var exerciseTitle = document.createElement('h4');
-      exerciseTitle.textContent = 'Practice questions';
-      card.appendChild(exerciseTitle);
-      card.appendChild(exercises);
+      var practice = document.createElement('details');
+      var practiceSummary = document.createElement('summary');
+      practiceSummary.textContent = 'Practice questions (optional)';
+      practice.appendChild(practiceSummary);
+      var exerciseTitle = document.createElement('p');
+      exerciseTitle.className = 'text-muted';
+      exerciseTitle.textContent = 'Add questions learners can answer and check right away.';
+      practice.appendChild(exerciseTitle);
+      practice.appendChild(exercises);
       var controls = document.createElement('div');
       controls.className = 'flex gap-2';
       var add = document.createElement('button');
       add.type = 'button'; add.className = 'btn btn-secondary btn-sm'; add.textContent = 'Add practice question';
-      add.addEventListener('click', function () { addExercise(card); });
+      add.addEventListener('click', function () { practice.open = true; addExercise(card); });
       var remove = document.createElement('button');
       remove.type = 'button'; remove.className = 'btn btn-secondary btn-sm'; remove.textContent = 'Remove lesson';
       remove.addEventListener('click', function () { card.remove(); renumber(); });
-      controls.appendChild(add); controls.appendChild(remove); card.appendChild(controls);
+      controls.appendChild(add); controls.appendChild(remove); practice.appendChild(controls); card.appendChild(practice);
       list.appendChild(card);
       (data.exercises || []).forEach(function (exercise) { addExercise(card, exercise); });
+      practice.open = Boolean((data.exercises || []).length);
       renumber();
     }
 
@@ -161,6 +224,7 @@
     try { initial = JSON.parse(json.value || '[]'); } catch (_error) { initial = null; }
     if (Array.isArray(initial)) {
       initial.forEach(addLesson);
+      if (!initial.length) addLesson();
       json.hidden = true;
       json.required = false;
     } else {
