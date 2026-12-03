@@ -831,7 +831,7 @@ router.get('/progress', requireRole('learner'), async (req, res, next) => {
       title: 'Academic profile unavailable', code: 404,
       message: 'Ask the school office to link this account to a learner profile.'
     });
-    const [results, outcomes] = await Promise.all([
+    const [results, outcomes, coursePractice] = await Promise.all([
       queryAll(
         `SELECT DISTINCT ON (result.submission_id)
                 result.id, result.assignment_id, assignment.title, assignment.assignment_type,
@@ -860,9 +860,22 @@ router.get('/progress', requireRole('learner'), async (req, res, next) => {
          FROM evidence JOIN curriculum_items item ON item.id = evidence.curriculum_item_id
          GROUP BY item.id, item.item_text, item.subject
          ORDER BY item.subject, item.item_text`, [learner.id]
+      ),
+      queryAll(
+        `SELECT course.id AS course_id, course.title, subject.name AS subject_name,
+                COUNT(attempt.id)::int AS attempt_count,
+                ROUND(AVG(attempt.percentage), 1) AS average_percentage,
+                MAX(attempt.created_at) AS last_attempt_at
+         FROM learning_exercise_attempts attempt
+         JOIN learning_course_lessons lesson ON lesson.id = attempt.lesson_id
+         JOIN learning_courses course ON course.id = lesson.course_id
+         LEFT JOIN subjects subject ON subject.id = course.subject_id
+         WHERE attempt.learner_id = $1
+         GROUP BY course.id, course.title, subject.name
+         ORDER BY MAX(attempt.created_at) DESC`, [learner.id]
       )
     ]);
-    return res.render('learning/progress.njk', { title: 'My learning progress', learner, results, outcomes });
+    return res.render('learning/progress.njk', { title: 'My learning progress', learner, results, outcomes, coursePractice });
   } catch (error) { next(error); }
 });
 

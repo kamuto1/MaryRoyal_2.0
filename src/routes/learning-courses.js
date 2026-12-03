@@ -126,6 +126,12 @@ router.get('/courses', async (req, res, next) => {
            SELECT mark.subject_id, (mark.score * 100.0 / NULLIF(exam.max_marks, 0))::numeric AS percentage
            FROM marks mark JOIN exams exam ON exam.id = mark.exam_id
            WHERE mark.learner_id = $1 AND mark.score IS NOT NULL AND exam.max_marks > 0
+         UNION ALL
+         SELECT course.subject_id, attempt.percentage
+         FROM learning_exercise_attempts attempt
+         JOIN learning_course_lessons lesson ON lesson.id = attempt.lesson_id
+         JOIN learning_courses course ON course.id = lesson.course_id
+         WHERE attempt.learner_id = $1 AND course.subject_id IS NOT NULL
          )
          SELECT evidence.subject_id, subject.name AS subject_name,
                 ROUND(AVG(evidence.percentage), 1) AS average_percentage, COUNT(*)::int AS assessment_count
