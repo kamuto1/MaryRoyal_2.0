@@ -25,7 +25,11 @@
   </div>
   <div class="form-group"><label for="resources">Learning resources</label><input id="resources" class="form-control" type="file" name="resources" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp" multiple><small>Attach up to 5 PDF, DOCX, XLSX or image files. Each file may be up to 8 MB and is stored privately.</small></div>
   <div class="form-group"><label for="instructions">Instructions</label><textarea id="instructions" class="form-control" name="instructions" rows="5" maxlength="12000" required>{{ values.instructions or '' }}</textarea></div>
-  <div class="form-group"><label for="questions_json">Questions (optional)</label><textarea id="questions_json" class="form-control" name="questions_json" rows="9" spellcheck="false" placeholder='[{"prompt":"What is 1/2 + 1/4?","type":"multiple_choice","options":["1/4","3/4","1"],"acceptedAnswers":["3/4"],"marks":2}]'>{{ values.questions_json or '' }}</textarea><small>Use question types <code>multiple_choice</code>, <code>true_false</code>, <code>short_answer</code> or <code>written</code>. Accepted answers are stored privately from learner accounts.</small></div>
+  <div class="form-group"><label for="questions_json">Questions (optional)</label><textarea id="questions_json" class="form-control" name="questions_json" rows="9" spellcheck="false" placeholder='[{"prompt":"What is 1/2 + 1/4?","type":"multiple_choice","options":["1/4","3/4","1"],"acceptedAnswers":["3/4"],"marks":2}]'>{{ values.questions_json or '' }}</textarea><small>Use question types <code>multiple_choice</code>, <code>true_false</code>, <code>short_answer</code> or <code>written</code>. Accepted answers are stored privately from learner accounts.</small>
+    <details style="margin-top:12px;"><summary>Reuse a question from my bank</summary><div class="grid grid-2 gap-2" style="margin-top:12px;"><div class="form-group"><label for="question_bank_item">Saved question</label><select class="form-control" id="question_bank_item"><option value="">Choose a question</option></select></div><button class="btn btn-secondary" type="button" id="add_bank_question">Add to assignment</button></div><p id="question_bank_status" class="text-muted" role="status">Choose the class and subject above to load matching questions.</p></details>
+    <label><input type="checkbox" name="save_to_bank" {% if values.save_to_bank %}checked{% endif %}> Save these questions to my reusable question bank</label>
+  </div>
+  <div class="form-group"><label for="rubric_json">Teacher marking rubric (optional)</label><textarea id="rubric_json" class="form-control learning-code" name="rubric_json" rows="6" spellcheck="false" placeholder='[{"title":"Method","description":"Shows a clear working method","marks":4},{"title":"Accuracy","description":"Reaches the correct answer","marks":6}]'>{{ values.rubric_json or '' }}</textarea><small>Enter 1–30 criteria. Each criterion needs a title and marks; all criteria must add up to the assignment maximum. A rubric is marked by the teacher and cannot be combined with automatic marking.</small></div>
   <div class="grid grid-2 gap-3">
     <div class="form-group"><label><input type="checkbox" name="auto_mark" {% if values.auto_mark %}checked{% endif %}> Automatically mark objective questions</label><small>Written work always goes to the teacher for review.</small></div>
     <div class="form-group"><label for="results_release">Show automatic results</label><select class="form-control" id="results_release" name="results_release"><option value="after_review">After teacher review</option><option value="immediate" {% if values.results_release == 'immediate' %}selected{% endif %}>Immediately</option></select></div>
@@ -33,13 +37,54 @@
   <div class="flex gap-2" style="justify-content:flex-end; flex-wrap:wrap;"><button class="btn btn-secondary" type="submit" name="publish" value="draft">Save draft</button><button class="btn btn-primary" type="submit" name="publish" value="publish">Publish to class</button></div>
 </form>
 <script>
-  document.getElementById('class_id').addEventListener('change', function () {
+  var classField = document.getElementById('class_id');
+  var subjectField = document.getElementById('subject_id');
+  var bankSelect = document.getElementById('question_bank_item');
+  var bankStatus = document.getElementById('question_bank_status');
+  var bankItems = [];
+  function loadQuestionBank() {
+    var selectedClass = classField.value;
+    var selectedSubject = subjectField.value;
+    bankItems = [];
+    bankSelect.replaceChildren(new Option('Choose a question', ''));
+    if (!selectedClass || !selectedSubject) {
+      bankStatus.textContent = 'Choose the class and subject above to load matching questions.';
+      return;
+    }
+    bankStatus.textContent = 'Loading saved questions…';
+    var params = new URLSearchParams({ class_id: selectedClass, subject_id: selectedSubject });
+    fetch('/learning/question-bank/items?' + params.toString(), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (response) { if (!response.ok) throw new Error('Question bank unavailable'); return response.json(); })
+      .then(function (data) {
+        bankItems = data.items || [];
+        bankItems.forEach(function (item, index) {
+          var option = new Option(item.prompt.slice(0, 120) + ' · ' + item.marks + ' marks', String(index));
+          bankSelect.add(option);
+        });
+        bankStatus.textContent = bankItems.length ? bankItems.length + ' saved question(s) available for this subject and grade.' : 'No saved questions for this subject and grade yet.';
+      })
+      .catch(function () { bankStatus.textContent = 'Could not load the question bank. You can still enter questions below.'; });
+  }
+  classField.addEventListener('change', function () {
     var selectedClass = this.value;
-    var subject = document.getElementById('subject_id');
-    Array.from(subject.options).forEach(function (option) {
+    Array.from(subjectField.options).forEach(function (option) {
       option.hidden = !!option.value && option.dataset.class !== selectedClass;
-      if (option.selected && option.hidden) subject.value = '';
+      if (option.selected && option.hidden) subjectField.value = '';
     });
+    loadQuestionBank();
   });
+  subjectField.addEventListener('change', loadQuestionBank);
+  document.getElementById('add_bank_question').addEventListener('click', function () {
+    var item = bankItems[Number(bankSelect.value)];
+    if (!item) return;
+    var questionsField = document.getElementById('questions_json');
+    var questions = [];
+    try { questions = JSON.parse(questionsField.value || '[]'); } catch (_error) { bankStatus.textContent = 'Fix the question JSON before adding a saved question.'; return; }
+    if (!Array.isArray(questions)) { bankStatus.textContent = 'Question JSON must be a list before adding a saved question.'; return; }
+    questions.push({ prompt: item.prompt, type: item.type, options: item.options, acceptedAnswers: item.acceptedAnswers, marks: item.marks, explanation: item.explanation });
+    questionsField.value = JSON.stringify(questions, null, 2);
+    bankStatus.textContent = 'Saved question added to this assignment.';
+  });
+  if (classField.value && subjectField.value) loadQuestionBank();
 </script>
 {% endblock %}

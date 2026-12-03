@@ -8,7 +8,7 @@
     <h1>{{ title }}</h1>
     <p class="subtitle">Classroom tasks, homework and learner submissions in one place.</p>
   </div>
-  {% if canCreate %}<a class="btn btn-primary" href="/learning/assignments/new">Create assignment</a>{% endif %}
+  {% if role in ['teacher','senior_teacher','head_teacher','deputy','director','developer'] %}<div class="flex gap-2"><a class="btn btn-secondary" href="/learning/analytics">Learning analytics</a>{% if canCreate %}<a class="btn btn-primary" href="/learning/question-bank">Question bank</a><a class="btn btn-primary" href="/learning/assignments/new">Create assignment</a>{% endif %}</div>{% endif %}
 </div>
 
 {% if assignments.length %}
@@ -48,7 +48,7 @@
   <section class="card empty-state">
     <h2>No learning tasks yet</h2>
     <p>{% if canCreate %}Create an assignment or homework task for one of your classes.{% else %}Your teacher’s assignments and homework will appear here.{% endif %}</p>
-    {% if canCreate %}<a class="btn btn-primary" href="/learning/assignments/new">Create assignment</a>{% endif %}
+    {% if canCreate %}<div class="flex gap-2"><a class="btn btn-secondary" href="/learning/question-bank">Open question bank</a><a class="btn btn-primary" href="/learning/assignments/new">Create assignment</a></div>{% endif %}
   </section>
 {% endif %}
 {% endblock %}

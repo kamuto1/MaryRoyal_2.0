@@ -25,13 +25,28 @@
       {% else %}<span class="text-muted">No submission yet</span>{% endif %}
     </td><td>
       {% if submissionRow.submission_id %}{% if submissionRow.score !== null and submissionRow.score !== undefined %}<p>{{ submissionRow.score }}/{{ assignment.max_marks }} · {{ submissionRow.percentage }}%</p>{% endif %}
-        {% if isTeacher %}<form method="POST" action="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/mark" class="learning-mark-form"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><label>Score<input class="form-control" type="number" name="score" min="0" max="{{ assignment.max_marks }}" step="0.01" value="{{ submissionRow.score if submissionRow.score !== null and submissionRow.score !== undefined else submissionRow.auto_score or '' }}" required></label><label>Feedback<textarea class="form-control" name="feedback" rows="2">{{ submissionRow.feedback or '' }}</textarea></label><button class="btn btn-primary btn-sm">Save mark</button><button class="btn btn-secondary btn-sm" type="submit" formaction="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/return" formnovalidate>Return for improvement</button></form>{% endif %}
+        {% if isTeacher %}<form method="POST" action="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/mark" class="learning-mark-form" {% if rubric.length %}data-rubric-form{% endif %}><input type="hidden" name="_csrf" value="{{ csrfToken }}">
+          {% if rubric.length %}<fieldset class="form-stack"><legend>Mark against the rubric</legend>{% for criterion in rubric %}<div class="grid grid-2 gap-2"><div><label for="rubric-score-{{ criterion.id }}"><strong>{{ criterion.title }}</strong> · {{ criterion.max_marks }} marks</label>{% if criterion.description %}<p class="text-muted">{{ criterion.description }}</p>{% endif %}<input id="rubric-score-{{ criterion.id }}" class="form-control rubric-score-input" type="number" name="rubric_score_{{ criterion.id }}" min="0" max="{{ criterion.max_marks }}" step="0.01" value="{{ submissionRow.rubricScores[criterion.id].score if submissionRow.rubricScores[criterion.id] else '' }}" required></div><div class="form-group"><label for="rubric-feedback-{{ criterion.id }}">Criterion feedback</label><textarea id="rubric-feedback-{{ criterion.id }}" class="form-control" name="rubric_feedback_{{ criterion.id }}" rows="2">{{ submissionRow.rubricScores[criterion.id].feedback or '' if submissionRow.rubricScores[criterion.id] else '' }}</textarea></div></div>{% endfor %}<p><strong>Total: <output data-rubric-total>0</output> / {{ assignment.max_marks }}</strong></p></fieldset>
+          {% else %}<label>Score<input class="form-control" type="number" name="score" min="0" max="{{ assignment.max_marks }}" step="0.01" value="{{ submissionRow.score if submissionRow.score !== null and submissionRow.score !== undefined else submissionRow.auto_score or '' }}" required></label>{% endif %}
+          <label>Overall feedback<textarea class="form-control" name="feedback" rows="2">{{ submissionRow.feedback or '' }}</textarea></label><button class="btn btn-primary btn-sm">Save mark</button><button class="btn btn-secondary btn-sm" type="submit" formaction="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/return" formnovalidate>Return for improvement</button></form>{% endif %}
       {% endif %}
     </td></tr>{% endfor %}
     </tbody></table></div>{% else %}<p>No learners are assigned to this class yet.</p>{% endif %}
   </section>
+  {% if isTeacher and rubric.length %}<script>
+    document.querySelectorAll('[data-rubric-form]').forEach(function (form) {
+      var output = form.querySelector('[data-rubric-total]');
+      function updateTotal() {
+        var total = 0;
+        form.querySelectorAll('.rubric-score-input').forEach(function (field) { total += Number(field.value || 0); });
+        output.textContent = (Math.round(total * 100) / 100).toString();
+      }
+      form.addEventListener('input', updateTotal);
+      updateTotal();
+    });
+  </script>{% endif %}
 {% else %}
-  {% if result %}<section class="card" style="margin-bottom:20px;"><h2 class="card-title">Your result</h2><p class="learning-score">{{ result.score }} / {{ result.max_marks }} · {{ result.percentage }}%</p><p>{{ result.feedback or 'Your work has been checked.' }}</p><p><small>Marked {{ result.marking_method }} · {{ result.released_at | date('short') }}</small></p></section>{% endif %}
+  {% if result %}<section class="card" style="margin-bottom:20px;"><h2 class="card-title">Your result</h2><p class="learning-score">{{ result.score }} / {{ result.max_marks }} · {{ result.percentage }}%</p><p>{{ result.feedback or 'Your work has been checked.' }}</p><p><small>Marked {{ result.marking_method }} · {{ result.released_at | date('short') }}</small></p>{% if rubric.length %}<h3>Rubric feedback</h3><ul>{% for criterion in rubric %}<li><strong>{{ criterion.title }}: {{ criterion.score or 0 }}/{{ criterion.max_marks }}</strong>{% if criterion.description %} · {{ criterion.description }}{% endif %}{% if criterion.feedback %}<br>{{ criterion.feedback }}{% endif %}</li>{% endfor %}</ul>{% endif %}</section>{% endif %}
   {% if submission and submission.status in ['submitted', 'late', 'awaiting_marking', 'auto_marked', 'teacher_marked'] %}
     <section class="card"><h2 class="card-title">Work submitted</h2><p>Status: {{ submission.status | replace('_', ' ') | title }}</p><p>{{ submission.auto_feedback or 'Your teacher will review your answers and return feedback here.' }}</p></section>
     {% if submissionFiles.length %}<section class="card"><h2 class="card-title">Submitted files</h2><ul class="learning-file-list">{% for file in submissionFiles %}<li><a href="/learning/files/{{ file.id }}">{{ file.file_name }}</a> <small>Version {{ file.submission_version }} · {{ (file.size_bytes / 1024) | round }} KB</small></li>{% endfor %}</ul></section>{% endif %}

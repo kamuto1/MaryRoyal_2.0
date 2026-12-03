@@ -70,6 +70,23 @@ function parseQuestions(value) {
   });
 }
 
+function parseRubric(value) {
+  if (!value) return [];
+  let parsed;
+  try { parsed = JSON.parse(value); }
+  catch { throw new Error('Review the rubric criteria and try again.'); }
+  if (!Array.isArray(parsed) || parsed.length > 30) throw new Error('A rubric can have up to 30 criteria.');
+  return parsed.map((item, index) => {
+    const title = text(item.title, 180);
+    const description = text(item.description, 2000);
+    const marks = Number(item.marks);
+    if (!title || !Number.isFinite(marks) || marks <= 0 || marks > 100000) {
+      throw new Error(`Rubric criterion ${index + 1} needs a title and positive maximum mark.`);
+    }
+    return { position: index + 1, title, description, marks };
+  });
+}
+
 async function getTeacherTargets(user) {
   return queryAll(
     `SELECT DISTINCT c.id AS class_id, c.name AS class_name, c.grade,
@@ -220,6 +237,190 @@ router.get('/assignments/new', requireRole(...TEACHING_ROLES), async (req, res, 
   } catch (error) { next(error); }
 });
 
+router.get('/question-bank', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(req.query.subject_id || ''))
+      ? req.query.subject_id
+      : null;
+    const parsedGrade = Number(req.query.grade);
+    const grade = Number.isInteger(parsedGrade) && parsedGrade >= 1 && parsedGrade <= 9 ? parsedGrade : null;
+    const [targets, items] = await Promise.all([
+      getTeacherTargets(req.session.user),
+      queryAll(
+        `SELECT item.id, item.subject_id, subject.name AS subject_name, item.grade, item.topic,
+                item.prompt, item.question_type, item.options, item.marks, item.accepted_answers, item.explanation,
+                item.created_at
+         FROM learning_question_bank_items item JOIN subjects subject ON subject.id = item.subject_id
+         WHERE item.teacher_id = $1 AND ($2::uuid IS NULL OR item.subject_id = $2)
+           AND ($3::integer IS NULL OR item.grade = $3)
+         ORDER BY item.updated_at DESC LIMIT 250`,
+        [req.session.user.id, subjectId, grade]
+      )
+    ]);
+    const subjectGrades = [...new Map(targets.map(target => [
+      `${target.subject_id}:${target.grade}`,
+      { subject_id: target.subject_id, subject_name: target.subject_name, grade: target.grade }
+    ])).values()];
+    return res.render('learning/question-bank.njk', {
+      title: 'My question bank', targets, subjectGrades, items,
+      filter: { ...req.query, subject_id: subjectId, grade, subject_grade: subjectId && grade ? `${subjectId}:${grade}` : req.query.subject_grade },
+      flash_success: req.query.success, flash_error: req.query.error
+    });
+  } catch (error) { next(error); }
+});
+
+router.get('/question-bank/items', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const { subject_id: subjectId, class_id: classId } = req.query;
+    const target = await queryOne(
+      `SELECT 1 FROM class_subjects assignment JOIN classes class ON class.id = assignment.class_id
+       WHERE assignment.class_id = $1 AND assignment.subject_id = $2
+         AND (assignment.teacher_id = $3 OR class.class_teacher_id = $3)
+         AND app_can_teach_subject(class.id, assignment.subject_id)`,
+      [classId, subjectId, req.session.user.id]
+    );
+    if (!target) return res.sendStatus(403);
+    const items = await queryAll(
+      `SELECT id, prompt, question_type AS type, options, marks, accepted_answers AS "acceptedAnswers", explanation
+       FROM learning_question_bank_items
+       WHERE teacher_id = $1 AND subject_id = $2
+         AND grade = (SELECT grade FROM classes WHERE id = $3)
+       ORDER BY topic, created_at DESC LIMIT 100`,
+      [req.session.user.id, subjectId, classId]
+    );
+    return res.json({ items });
+  } catch (error) { next(error); }
+});
+
+router.post('/question-bank', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const [subjectId, gradeRaw] = String(req.body.subject_grade || '').split(':');
+    const grade = Number(gradeRaw);
+    const target = (await getTeacherTargets(req.session.user)).some(item =>
+      item.subject_id === subjectId && Number(item.grade) === grade
+    );
+    if (!target) return res.status(403).render('error.njk', {
+      title: 'Subject unavailable', code: 403, message: 'Choose a subject and grade you teach.'
+    });
+    const rawQuestion = {
+      prompt: req.body.prompt, type: req.body.question_type,
+      options: String(req.body.options || '').split(/\r?\n/).map(value => text(value, 250)).filter(Boolean),
+      acceptedAnswers: String(req.body.accepted_answers || '').split(/\r?\n/).map(value => text(value, 400)).filter(Boolean),
+      marks: req.body.marks
+    };
+    const question = parseQuestions(JSON.stringify([rawQuestion]))[0];
+    const item = await queryOne(
+      `INSERT INTO learning_question_bank_items
+        (teacher_id, subject_id, grade, topic, prompt, question_type, options, marks, accepted_answers, explanation)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9::jsonb,$10) RETURNING id`,
+      [req.session.user.id, subjectId, grade, text(req.body.topic, 180), question.prompt,
+        question.type, JSON.stringify(question.options), question.marks,
+        JSON.stringify(question.acceptedAnswers), text(req.body.explanation, 4000)]
+    );
+    await logAudit(req.session.user.id, 'CREATE_LEARNING_QUESTION_BANK_ITEM', 'learning_question_bank_items', item.id,
+      null, { subject_id: subjectId, grade, question_type: question.type });
+    return res.redirect(`/learning/question-bank?success=saved&subject_id=${encodeURIComponent(subjectId)}&grade=${grade}`);
+  } catch (error) {
+    if (error instanceof SyntaxError || /question|answer|mark/i.test(error.message)) {
+      const [targets, items] = await Promise.all([
+        getTeacherTargets(req.session.user),
+        queryAll(
+          `SELECT item.id, item.subject_id, subject.name AS subject_name, item.grade, item.topic, item.prompt,
+                  item.question_type, item.options, item.marks, item.accepted_answers, item.explanation, item.created_at
+           FROM learning_question_bank_items item JOIN subjects subject ON subject.id = item.subject_id
+           WHERE item.teacher_id = $1 ORDER BY item.updated_at DESC LIMIT 250`, [req.session.user.id]
+        )
+      ]);
+      const subjectGrades = [...new Map(targets.map(target => [
+        `${target.subject_id}:${target.grade}`,
+        { subject_id: target.subject_id, subject_name: target.subject_name, grade: target.grade }
+      ])).values()];
+      return res.status(422).render('learning/question-bank.njk', {
+        title: 'My question bank', targets, subjectGrades, items, filter: req.body,
+        errors: [error.message]
+      });
+    }
+    return next(error);
+  }
+});
+
+router.post('/question-bank/:id/delete', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const deleted = await queryOne(
+      `DELETE FROM learning_question_bank_items WHERE id = $1 AND teacher_id = $2 RETURNING id`,
+      [req.params.id, req.session.user.id]
+    );
+    if (!deleted) return res.sendStatus(404);
+    await logAudit(req.session.user.id, 'DELETE_LEARNING_QUESTION_BANK_ITEM', 'learning_question_bank_items', deleted.id, null, null);
+    return res.redirect('/learning/question-bank?success=deleted');
+  } catch (error) { next(error); }
+});
+
+router.get('/analytics', requireRole(...TEACHING_ROLES, ...STAFF_REVIEW_ROLES), async (req, res, next) => {
+  try {
+    const schoolWide = STAFF_REVIEW_ROLES.includes(req.session.user.role);
+    const [assignments, courses] = await Promise.all([
+      queryAll(
+        `SELECT class.name AS class_name, class.grade, subject.name AS subject_name,
+                COUNT(DISTINCT assignment.id)::int AS assignment_count,
+                COUNT(DISTINCT recipient.learner_id)::int AS assigned_learners,
+                COUNT(DISTINCT submission.id) FILTER (WHERE submission.submitted_at IS NOT NULL)::int AS submissions,
+                COUNT(DISTINCT submission.id) FILTER (WHERE submission.status = 'awaiting_marking')::int AS awaiting_marking,
+                COUNT(DISTINCT submission.id) FILTER (WHERE latest.score IS NOT NULL)::int AS marked_submissions,
+                ROUND(AVG(latest.percentage), 1) AS average_percentage
+         FROM learning_assignments assignment
+         JOIN classes class ON class.id = assignment.class_id
+         JOIN subjects subject ON subject.id = assignment.subject_id
+         LEFT JOIN learning_assignment_recipients recipient ON recipient.assignment_id = assignment.id
+         LEFT JOIN learning_submissions submission
+           ON submission.assignment_id = assignment.id AND submission.learner_id = recipient.learner_id
+         LEFT JOIN LATERAL (
+           SELECT result.score, result.percentage FROM learning_assignment_results result
+           WHERE result.submission_id = submission.id ORDER BY result.version DESC LIMIT 1
+         ) latest ON TRUE
+         WHERE ($1::boolean OR assignment.teacher_id = $2)
+         GROUP BY class.name, class.grade, subject.name
+         ORDER BY class.grade, class.name, subject.name`,
+        [schoolWide, req.session.user.id]
+      ),
+      queryAll(
+        `SELECT course.id, course.title, course.category, course.status, subject.name AS subject_name,
+                COALESCE(enrollment.active_count, 0)::int AS active_learners,
+                COALESCE(enrollment.completed_count, 0)::int AS completed_learners,
+                COALESCE(practice.attempt_count, 0)::int AS practice_attempts,
+                practice.average_percentage
+         FROM learning_courses course
+         LEFT JOIN subjects subject ON subject.id = course.subject_id
+         LEFT JOIN LATERAL (
+           SELECT COUNT(*) FILTER (WHERE status = 'active') AS active_count,
+                  COUNT(*) FILTER (WHERE status = 'completed') AS completed_count
+           FROM learning_course_enrollments WHERE course_id = course.id
+         ) enrollment ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT COUNT(attempt.id) AS attempt_count, ROUND(AVG(attempt.percentage), 1) AS average_percentage
+           FROM learning_course_lessons lesson
+           LEFT JOIN learning_exercise_attempts attempt ON attempt.lesson_id = lesson.id
+           WHERE lesson.course_id = course.id
+         ) practice ON TRUE
+         WHERE ($1::boolean OR course.author_id = $2)
+         ORDER BY course.updated_at DESC LIMIT 100`,
+        [schoolWide, req.session.user.id]
+      )
+    ]);
+    const summary = assignments.reduce((total, row) => ({
+      assignments: total.assignments + Number(row.assignment_count),
+      assigned: total.assigned + Number(row.assigned_learners),
+      submitted: total.submitted + Number(row.submissions),
+      awaiting: total.awaiting + Number(row.awaiting_marking),
+      marked: total.marked + Number(row.marked_submissions)
+    }), { assignments: 0, assigned: 0, submitted: 0, awaiting: 0, marked: 0 });
+    return res.render('learning/analytics.njk', {
+      title: schoolWide ? 'School learning analytics' : 'My learning analytics',
+      assignments, courses, summary, schoolWide
+    });
+  } catch (error) { next(error); }
+});
+
 router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.array('resources', 5), async (req, res, next) => {
   const uploadedFiles = [];
   try {
@@ -254,7 +455,11 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
     let questions = [];
     try { questions = parseQuestions(req.body.questions_json); }
     catch (error) { errors.push(error.message); }
+    let rubric = [];
+    try { rubric = parseRubric(req.body.rubric_json); }
+    catch (error) { errors.push(error.message); }
     const totalQuestionMarks = questions.reduce((sum, item) => sum + item.marks, 0);
+    const totalRubricMarks = rubric.reduce((sum, item) => sum + item.marks, 0);
     const autoMark = req.body.auto_mark === 'on';
     if (questions.length && Math.abs(totalQuestionMarks - maxMarks) > 0.01) {
       errors.push(`Question marks total ${totalQuestionMarks}; set maximum marks to the same total.`);
@@ -265,6 +470,10 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
     if (autoMark && questions.some(question => !question.acceptedAnswers.length)) {
       errors.push('Add accepted answers to every question that will be marked automatically.');
     }
+    if (rubric.length && Math.abs(totalRubricMarks - maxMarks) > 0.01) {
+      errors.push(`Rubric criteria total ${totalRubricMarks}; set maximum marks to the same total.`);
+    }
+    if (autoMark && rubric.length) errors.push('Choose either automatic marking or a teacher rubric for this assignment.');
 
     const target = classId && subjectId
       ? await queryOne(
@@ -294,7 +503,7 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
       ...req.body, title, instructions, class_id: classId, subject_id: subjectId,
       assignment_type: type, academic_year: academicYear, term, max_marks: maxMarks,
       curriculum_item_id: curriculumItemId, youtube_url: text(req.body.youtube_url, 500),
-      due_at: dueInput, auto_mark: autoMark
+      due_at: dueInput, auto_mark: autoMark, rubric_json: text(req.body.rubric_json, 30000)
     };
     if (errors.length) return renderAssignmentForm(res, req.session.user, values, errors, 422);
 
@@ -340,6 +549,26 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
             `INSERT INTO learning_assignment_answer_keys (question_id, accepted_answers, explanation)
              VALUES ($1,$2::jsonb,$3)`,
             [insertedQuestion.rows[0].id, JSON.stringify(question.acceptedAnswers), question.explanation]
+          );
+        }
+      }
+
+      for (const criterion of rubric) {
+        await client.query(
+          `INSERT INTO learning_assignment_rubric_criteria (assignment_id, position, title, description, max_marks)
+           VALUES ($1,$2,$3,$4,$5)`,
+          [assignmentId, criterion.position, criterion.title, criterion.description, criterion.marks]
+        );
+      }
+
+      if (req.body.save_to_bank === 'on') {
+        for (const question of questions) {
+          await client.query(
+            `INSERT INTO learning_question_bank_items
+              (teacher_id, subject_id, grade, topic, prompt, question_type, options, marks, accepted_answers, explanation)
+             VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9::jsonb,$10)`,
+            [req.session.user.id, subjectId, target.grade, title, question.prompt, question.type,
+              JSON.stringify(question.options), question.marks, JSON.stringify(question.acceptedAnswers), question.explanation]
           );
         }
       }
@@ -459,6 +688,23 @@ router.get('/assignments/:id', async (req, res, next) => {
          WHERE recipient.assignment_id = $1
          ORDER BY learner.full_name`, [assignment.id]
       );
+      const rubric = await queryAll(
+        `SELECT id, position, title, description, max_marks
+         FROM learning_assignment_rubric_criteria WHERE assignment_id = $1 ORDER BY position`, [assignment.id]
+      );
+      const rubricScores = submissions.some(row => row.submission_id)
+        ? await queryAll(
+          `SELECT submission_id, criterion_id, score, feedback
+           FROM learning_assignment_rubric_scores
+           WHERE assignment_id = $1 AND submission_id = ANY($2::uuid[])`,
+          [assignment.id, submissions.map(row => row.submission_id).filter(Boolean)]
+        )
+        : [];
+      for (const row of submissions) {
+        row.rubricScores = Object.fromEntries(rubricScores
+          .filter(score => score.submission_id === row.submission_id)
+          .map(score => [score.criterion_id, score]));
+      }
       const submissionFiles = await queryAll(
         `SELECT id, submission_id, file_name, size_bytes, submission_version
          FROM learning_files WHERE assignment_id = $1 AND file_role = 'learner_submission'
@@ -475,7 +721,7 @@ router.get('/assignments/:id', async (req, res, next) => {
       const keyMap = new Map(keys.rows.map(row => [row.question_id, row]));
       for (const question of questions) question.answer_key = keyMap.get(question.id) || null;
       return res.render('learning/assignment-detail.njk', {
-        title: assignment.title, assignment, assignmentFiles, questions, submissions,
+        title: assignment.title, assignment, assignmentFiles, questions, submissions, rubric,
         isTeacher, isStaffReviewer, flash_success: req.query.success, flash_error: req.query.error
       });
     }
@@ -523,8 +769,19 @@ router.get('/assignments/:id', async (req, res, next) => {
          FROM learning_assignment_results WHERE submission_id = $1 ORDER BY version DESC LIMIT 1`, [submission.id]
       )
       : null;
+    const rubric = result && submission
+      ? await queryAll(
+        `SELECT criterion.id, criterion.position, criterion.title, criterion.description,
+                criterion.max_marks, score.score, score.feedback
+         FROM learning_assignment_rubric_criteria criterion
+         LEFT JOIN learning_assignment_rubric_scores score
+           ON score.criterion_id = criterion.id AND score.submission_id = $2
+         WHERE criterion.assignment_id = $1 ORDER BY criterion.position`, [assignment.id, submission.id]
+      )
+      : [];
     return res.render('learning/assignment-detail.njk', {
-      title: assignment.title, assignment, assignmentFiles, learner, questions, submission, submissionFiles, result,
+      title: assignment.title, assignmentFiles, learner, questions, submission, submissionFiles, result, rubric,
+      assignment,
       isTeacher: false, flash_success: req.query.success, flash_error: req.query.error
     });
   } catch (error) { next(error); }
@@ -784,13 +1041,47 @@ router.post('/assignments/:id/submissions/:submissionId/mark', requireRole(...TE
       title: 'Submission not found', code: 404, message: 'This submission is unavailable.'
     });
 
-    const score = Number(req.body.score);
+    const rubric = await queryAll(
+      `SELECT id, title, max_marks FROM learning_assignment_rubric_criteria
+       WHERE assignment_id = $1 ORDER BY position`, [assignment.id]
+    );
+    const criterionScores = [];
+    let score;
+    if (rubric.length) {
+      for (const criterion of rubric) {
+        const rawScore = req.body[`rubric_score_${criterion.id}`];
+        const criterionScore = Number(rawScore);
+        if (String(rawScore ?? '').trim() === '' || !Number.isFinite(criterionScore)
+          || criterionScore < 0 || criterionScore > Number(criterion.max_marks)) {
+          return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-rubric-score`);
+        }
+        criterionScores.push({
+          criterion_id: criterion.id,
+          score: criterionScore,
+          feedback: text(req.body[`rubric_feedback_${criterion.id}`], 4000)
+        });
+      }
+      score = criterionScores.reduce((sum, item) => sum + item.score, 0);
+    } else {
+      score = Number(req.body.score);
+    }
     const feedback = text(req.body.feedback, 12000);
     if (!Number.isFinite(score) || score < 0 || score > Number(assignment.max_marks)) {
       return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-score`);
     }
     const percentage = Math.round((score / Number(assignment.max_marks)) * 10000) / 100;
     await transaction(async client => {
+      for (const item of criterionScores) {
+        await client.query(
+          `INSERT INTO learning_assignment_rubric_scores
+            (assignment_id, submission_id, criterion_id, score, feedback, marked_by)
+           VALUES ($1,$2,$3,$4,$5,$6)
+           ON CONFLICT (submission_id, criterion_id) DO UPDATE SET
+             score = EXCLUDED.score, feedback = EXCLUDED.feedback, marked_by = EXCLUDED.marked_by,
+             updated_at = NOW()`,
+          [assignment.id, submission.id, item.criterion_id, item.score, item.feedback, req.session.user.id]
+        );
+      }
       const version = await client.query(
         `SELECT COALESCE(MAX(version), 0)::int + 1 AS next_version
          FROM learning_assignment_results WHERE submission_id = $1`, [submission.id]
