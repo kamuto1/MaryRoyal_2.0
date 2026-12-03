@@ -1,0 +1,129 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Data Protection &amp; Privacy Notice - Mary Royal School{% endblock %}
+{% block bodyClass %}privacy-page{% if user %} has-user-shell{% endif %}{% endblock %}
+
+{% block content %}
+<article class="privacy-notice">
+  <header class="privacy-header">
+    <a class="privacy-back" href="/login">{{ icon('arrow-left', 'b-icon', 16) }} Back to Sign In</a>
+    <div class="privacy-brand">
+      <img src="/static/img/logo.webp" alt="Mary Royal School logo" width="64" height="64">
+      <div>
+        <p class="privacy-eyebrow">Privacy Notice · Draft for School Approval</p>
+        <h1>Data Protection &amp; Privacy Notice</h1>
+        <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
+      </div>
+    </div>
+    <p class="privacy-lead">
+      This notice explains the learner and school information the portal may hold, how it is used,
+      and the controls and review items the school should address before production use.
+    </p>
+  </header>
+
+  <aside class="privacy-draft" role="note">
+    <strong>Draft for review — not legal advice or a compliance certificate.</strong>
+    <p>
+      The school’s data protection lead should confirm this notice, lawful bases, service providers,
+      access controls, retention periods, and contact details before real learner data is entered.
+    </p>
+  </aside>
+
+  <section class="privacy-highlights" aria-label="Privacy and data handling summary">
+    <section class="privacy-card">
+      <span class="privacy-card-icon" aria-hidden="true">{{ icon('shield', 'b-icon', 20) }}</span>
+      <h2>Role-based access</h2>
+      <p>
+        Portal features use role and assignment checks. Access is not yet uniformly limited to
+        assigned classes on every learner-profile page. Accountants have finance access; results
+        and health fields are not displayed to that role on the learner profile.
+      </p>
+    </section>
+
+    <section class="privacy-card">
+      <span class="privacy-card-icon" aria-hidden="true">{{ icon('lock', 'b-icon', 20) }}</span>
+      <h2>Health and safeguarding details</h2>
+      <p>
+        Learner-profile health and support fields are shown to the Developer, Secretary, Head Teacher,
+        Director, and the learner’s class teacher. Viewing a profile is not currently recorded as a
+        dedicated sensitive-access event; the school should review this control.
+      </p>
+    </section>
+
+    <section class="privacy-card">
+      <span class="privacy-card-icon" aria-hidden="true">{{ icon('parent', 'b-icon', 20) }}</span>
+      <h2>Parent and guardian access</h2>
+      <p>
+        Parent accounts are scoped to learners linked to that guardian account and can access
+        available assessment, attendance, and fee-statement pages for those learners. Requests for
+        corrections or guardian-link changes can be made through the School Office.
+      </p>
+    </section>
+
+    <section class="privacy-card">
+      <span class="privacy-card-icon" aria-hidden="true">{{ icon('file', 'b-icon', 20) }}</span>
+      <h2>Hosting and third-party services</h2>
+      <p>
+        The hosted portal uses the database and file-storage services configured by the school.
+        Uploaded learner files require an authenticated session. The school should confirm provider
+        locations and cross-border safeguards. The portal does not currently load third-party
+        analytics trackers.
+      </p>
+    </section>
+  </section>
+
+  <section class="privacy-section" aria-labelledby="operational-guidelines">
+    <h2 id="operational-guidelines">School Operational Guidelines</h2>
+    <p>
+      The portal supports learning, school administration, and parent-school collaboration. It may
+      hold learner identity and admission records, attendance, CBC assessment information, guardian
+      contact details, health and safeguarding information, learning activity, and school fee
+      statements. These records are used for education, learner welfare, communication, admissions,
+      and accounting. The school should collect only information necessary for those purposes.
+    </p>
+
+    <h3>Children’s information and lawful basis</h3>
+    <p>
+      Before processing a child’s personal data, the school should identify and document the
+      applicable lawful basis, explain the use in age-appropriate language, and protect the child’s
+      best interests. Obtain and record verifiable parent or guardian consent where consent is the
+      lawful basis or is otherwise required.
+    </p>
+
+    <h3>Requests and available controls</h3>
+    <p>
+      A parent or guardian may contact the School Office to request access, correction, restriction,
+      objection, or deletion where applicable. The school should verify the requester, consider
+      legal record-keeping duties, and document its decision. Some reports can be printed or
+      exported, but a complete learner-data export and an in-app anonymization or deletion workflow
+      are not currently available.
+    </p>
+
+    <h3>Retention and secure disposal</h3>
+    <p>
+      Records should be kept only as long as needed for school and legal purposes, then securely
+      deleted or anonymized. The portal does not yet enforce a complete retention schedule across
+      learner records. The school must approve and publish its retention schedule before production
+      use; available file-retention jobs cover only selected categories.
+    </p>
+
+    <h3>Use of automated drafting</h3>
+    <p>
+      Lesson-plan drafting uses approved curriculum content and deterministic templates. The
+      application’s AI compatibility module makes no model or network calls, so learner content is
+      not sent to an external AI service by this workflow.
+    </p>
+  </section>
+
+  <section class="privacy-contact" aria-labelledby="privacy-contact-title">
+    <div>
+      <h2 id="privacy-contact-title">Questions or account assistance?</h2>
+      <p>Contact the Office of the Director &amp; Head Teacher through the school office’s verified current contact details.</p>
+      <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
+    </div>
+    <a class="btn btn-primary" href="/login">Back to Sign In</a>
+  </section>
+
+  <footer class="privacy-footer">Mary Royal School · Hard work pays</footer>
+</article>
+{% endblock %}

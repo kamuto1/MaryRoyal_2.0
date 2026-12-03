@@ -1196,6 +1196,7 @@ router.post('/:sourceId/extract', requireAuth, requireRole(...UPLOAD_ROLES), asy
 async function getCurriculumAssistantView(req, query = req.query) {
   const role = req.session.user.role;
   const isProgressTracked = DELIVERY_ROLES.includes(role);
+  const isTeachingRole = TEACHING_ROLES.includes(role);
   const canReviewPending = REVIEW_ROLES.includes(role);
   const allowedGrades = curriculumGradesForUser(req.session.user);
   const schemes = await queryAll(
@@ -1287,10 +1288,10 @@ async function getCurriculumAssistantView(req, query = req.query) {
   const requestedTerm = Number.isInteger(requestedTermNumber)
     ? availableTerms.find(row => Number(row.term) === requestedTermNumber)
     : null;
-  const selectedTermRow = isProgressTracked ? firstTerm : (requestedTerm || firstTerm);
+  const selectedTermRow = isTeachingRole ? firstTerm : (requestedTerm || firstTerm);
   const selectedTerm = selectedTermRow?.term ?? null;
-  const termOptions = isProgressTracked ? (firstTerm ? [firstTerm] : []) : availableTerms;
-  const lockedTerm = isProgressTracked && requestedTerm
+  const termOptions = isTeachingRole ? (firstTerm ? [firstTerm] : []) : availableTerms;
+  const lockedTerm = isTeachingRole && requestedTerm
     && Number(requestedTerm.term) !== Number(selectedTerm)
     ? requestedTerm.term
     : null;
@@ -1340,13 +1341,13 @@ async function getCurriculumAssistantView(req, query = req.query) {
   const [stats, allWeekOptions, source, subjectApproval] = await Promise.all([
     statsQuery, weekOptionsQuery, sourceQuery, subjectApprovalQuery
   ]);
-  const weekProgress = resolveWeekProgress(allWeekOptions, isProgressTracked);
+  const weekProgress = resolveWeekProgress(allWeekOptions, isTeachingRole);
   const weekOptions = weekProgress.weeks;
   const unlockedWeeks = new Set(weekOptions.map(row => Number(row.week)));
   const weekOverview = allWeekOptions.map(row => ({
     ...row,
-    locked: isProgressTracked && !unlockedWeeks.has(Number(row.week)),
-    complete: !isProgressTracked || Number(row.completed_count) >= Number(row.lesson_count)
+    locked: isTeachingRole && !unlockedWeeks.has(Number(row.week)),
+    complete: !isTeachingRole || Number(row.completed_count) >= Number(row.lesson_count)
   }));
   const currentWeekData = weekProgress.currentWeek === null
     ? null
@@ -1581,11 +1582,11 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
       };
     });
     const requestedTerm = Number.parseInt(req.query.term, 10);
-    const selectedTerm = isProgressTracked
+    const selectedTerm = isTeachingRole
       ? (terms[0]?.term ?? null)
       : (terms.find(term => term.term === requestedTerm)?.term ?? terms[0]?.term ?? null);
     const weekRows = rollup.filter(item => Number(item.term) === Number(selectedTerm));
-    const progress = resolveWeekProgress(weekRows, isProgressTracked);
+    const progress = resolveWeekProgress(weekRows, isTeachingRole);
     const accessibleWeeks = new Set(progress.weeks.map(item => Number(item.week)));
     const requestedWeek = String(req.query.week || 'all');
     const weekNumber = Number.parseInt(requestedWeek, 10);
@@ -1705,7 +1706,8 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
       lessons,
       selectedLesson,
       lessonHtml,
-      subjectApproved: Boolean(subjectApproval)
+      subjectApproved: Boolean(subjectApproval),
+      approvalActionLabel: 'Approve curriculum'
     });
 }));
 

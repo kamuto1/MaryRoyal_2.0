@@ -84,7 +84,7 @@ app.use(helmet({
       connectSrc: ["'self'", ...(supabaseConnectOrigin ? [supabaseConnectOrigin] : [])],
       // Inline PDF viewers need both frame-src and object-src; object-src
       // defaults to 'none' in Helmet and Chrome then blocks the PDF plugin.
-      frameSrc: ["'self'"],
+      frameSrc: ["'self'", 'https://www.youtube-nocookie.com'],
       objectSrc: ["'self'"],
       upgradeInsecureRequests: null,
     }
@@ -312,6 +312,16 @@ env.addFilter('date', (str, format) => {
   return d.toLocaleDateString('en-KE');
 });
 
+env.addFilter('dateTime', (str) => {
+  if (!str) return '';
+  const d = new Date(str);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-KE', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZone: 'Africa/Nairobi'
+  }).format(d);
+});
+
 env.addFilter('currency', (num) => {
   if (num == null) return 'KES 0.00';
   return 'KES ' + Number(num).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -432,6 +442,8 @@ const attendanceRoutes = require('./routes/attendance');
 const curriculumRoutes = require('./routes/curriculum');
 const examRoutes = require('./routes/exams');
 const financeRoutes = require('./routes/finance');
+const mpesaRoutes = require('./routes/mpesa');
+const libraryRoutes = require('./routes/library');
 const leaveRoutes = require('./routes/leave');
 const feedbackRoutes = require('./routes/feedback');
 const complaintsRoutes = require('./routes/complaints');
@@ -449,6 +461,8 @@ const messagesRoutes = require('./routes/messages');
 const supportRoutes = require('./routes/support');
 const academicCalendarRoutes = require('./routes/academic-calendar');
 const notificationRoutes = require('./routes/notifications');
+const learningRoutes = require('./routes/learning');
+const learningCourseRoutes = require('./routes/learning-courses');
 
 app.use('/', authRoutes);
 app.use('/dashboard', dashboardRoutes);
@@ -458,7 +472,11 @@ app.use('/classes', classRoutes);
 app.use('/attendance', attendanceRoutes);
 app.use('/curriculum', curriculumRoutes);
 app.use('/exams', examRoutes);
+app.use('/finance/mpesa', mpesaRoutes);
 app.use('/finance', financeRoutes);
+app.use('/library', libraryRoutes);
+app.use('/learning', learningRoutes);
+app.use('/learning', learningCourseRoutes);
 app.use('/leave', leaveRoutes);
 app.use('/feedback', feedbackRoutes);
 app.use('/complaints', complaintsRoutes);

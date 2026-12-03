@@ -3,11 +3,10 @@
   Rendered twice: inside the desktop sidebar and inside the mobile menu sheet.
   Links map to routes that exist; every Phase 1 and Phase 2 link is reachable.
 #}
-{% macro isActive(href) %}{{ 'active' if currentPath == href or (currentPath and href != '/dashboard' and currentPath.startsWith(href + '/')) else '' }}{% endmacro %}
-
 {% macro navLink(item) %}
 {% set itemSec = item.section or (item.href.replace('/', '').split('/')[0] if item.href else '') %}
-  <a href="{{ item.href }}" class="{{ isActive(item.href) }}" data-notification-link="{{ itemSec }}"{% if isActive(item.href) %} aria-current="page"{% endif %}>
+{% set isActivePath = currentPath == item.href or (currentPath and item.href != '/dashboard' and currentPath.startsWith(item.href + '/')) %}
+  <a href="{{ item.href }}" class="{{ 'active' if isActivePath else '' }}" data-notification-link="{{ itemSec }}"{% if isActivePath %} aria-current="page"{% endif %}>
   {{ icon(item.icon, 'b-icon', 18) }}
   <span>{{ item.label }}</span>
   {% if item.badge %}<span class="badge badge-info">{{ item.badge }}</span>{% endif %}
@@ -24,6 +23,8 @@
       { href: '/dashboard', icon: 'home', label: 'Today' }
     ]},
     { label: 'Teaching', items: [
+      { href: '/learning/assignments', icon: 'book', label: 'Assignments & homework' },
+      { href: '/learning/courses/manage', icon: 'curriculum', label: 'Free courses' },
       { href: '/classes', icon: 'classes', label: 'Classes', when: (user.section != null) },
       { href: '/attendance', icon: 'attendance', label: 'Attendance' },
       { href: '/diary', icon: 'chat', label: 'Parent diary' },
@@ -33,7 +34,8 @@
       { href: '/lesson-plans', icon: 'lesson-plans', label: 'Lesson plans' },
       { href: '/lesson-plans/records', icon: 'records', label: 'Records of work' },
       { href: '/lesson-plans/records/submissions', icon: 'records', label: 'Weekly records', when: user.role == 'senior_teacher' },
-      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions', when: user.role == 'senior_teacher' }
+      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions', when: user.role == 'senior_teacher' },
+      { href: '/library', icon: 'book', label: 'Library' }
     ]},
     { label: 'Assessment', items: [
       { href: '/exams', icon: 'exams', label: 'Examinations' },
@@ -72,6 +74,7 @@
       { href: '/academic-calendar', icon: 'calendar-check', label: 'Term dates & progression' }
     ]},
     { label: 'Teaching & learning', items: [
+      { href: '/learning/courses/manage', icon: 'curriculum', label: 'Free course review' },
       { href: '/diary', icon: 'chat', label: 'Parent diary' },
       { href: '/diary/records', icon: 'records', label: 'Diary records' },
       { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
@@ -118,6 +121,7 @@
       { href: '/attendance/dashboard', icon: 'attendance', label: 'Attendance' },
       { href: '/diary', icon: 'chat', label: 'Parent diary' },
       { href: '/timetable', icon: 'timetable', label: 'Timetables' },
+      { href: '/library', icon: 'book', label: 'Library' },
       { href: '/welfare/member', icon: 'wallet', label: 'My welfare' },
       { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }
     ]}
@@ -232,6 +236,9 @@
   {% set groups = [
     { label: 'My school', items: [
       { href: '/dashboard', icon: 'home', label: 'Today' },
+      { href: '/learning/assignments', icon: 'book', label: 'Assignments & homework' },
+      { href: '/learning/progress', icon: 'chart-line', label: 'Learning progress' },
+      { href: '/learning/courses', icon: 'curriculum', label: 'Free courses' },
       { href: '/exams/my-results', icon: 'results', label: 'My results' },
       { href: '/timetable', icon: 'timetable', label: 'My timetable' },
       { href: '/attendance/learner/me', icon: 'attendance', label: 'My attendance' },

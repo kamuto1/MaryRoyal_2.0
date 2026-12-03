@@ -4,56 +4,132 @@
 
 {% block content %}
 <div class="dash dash--learner">
-  <header class="dash-head">
+  <header class="dash-head learner-hero">
     <div class="dash-head-copy">
-      <p class="dash-eyebrow">Learner portal &middot; {{ year }}</p>
+      <p class="dash-eyebrow">Learner portal &middot; {{ overview.dayName or year }}</p>
       <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
-      <p class="dash-sub">Your results, attendance, timetable and school requests.</p>
+      <p class="dash-sub">Your results, attendance, timetable and school requests in one place.</p>
+      <div class="learner-identity" aria-label="My school details">
+        <span class="learner-id-chip">{{ icon('id-card', 'b-icon', 14) }} {{ stats['Admission No'] or 'Admission number pending' }}</span>
+        <span class="learner-id-chip">{{ icon('classes', 'b-icon', 14) }} {{ stats['Class'] }}</span>
+        <span class="learner-id-chip">{{ icon('calendar', 'b-icon', 14) }} {{ year }}</span>
+      </div>
     </div>
     <div class="dash-actions">
+      <a href="/timetable" class="btn btn-secondary">{{ icon('timetable', 'b-icon', 16) }} My timetable</a>
       <a href="/exams/my-results" class="btn btn-primary">{{ icon('results', 'b-icon', 16) }} My results</a>
     </div>
   </header>
 
-  <section class="dash-stats dash-stats--two" aria-label="My school details">
-    <div class="dash-stat">
-      <div class="dash-stat-head">
-        <span class="dash-stat-label">Admission number</span>
-        <span class="dash-stat-icon">{{ icon('id-card', 'b-icon', 15) }}</span>
-      </div>
-      <div class="dash-stat-value">{{ stats['Admission No'] }}</div>
-      <div class="dash-stat-meta">Your school identity number</div>
-    </div>
-    <div class="dash-stat">
-      <div class="dash-stat-head">
-        <span class="dash-stat-label">Class</span>
-        <span class="dash-stat-icon">{{ icon('classes', 'b-icon', 15) }}</span>
-      </div>
-      <div class="dash-stat-value">{{ stats['Class'] }}</div>
-      <div class="dash-stat-meta">Your current class placement</div>
-      <a href="/timetable" class="dash-stat-link">Class timetable {{ icon('arrow-right', 'b-icon', 12) }}</a>
-    </div>
+  <section class="learner-overview" aria-label="My school overview">
+    <a href="/attendance/learner/me" class="learner-metric">
+      <span class="learner-metric-top">
+        <span class="learner-metric-label">Attendance</span>
+        <span class="learner-metric-icon">{{ icon('attendance', 'b-icon', 15) }}</span>
+      </span>
+      <span class="learner-metric-value{% if overview.attendanceRate !== null and overview.attendanceRate < 80 %} is-warn{% endif %}">
+        {{ overview.attendanceLabel }}
+      </span>
+      <span class="learner-meta">
+        {% if overview.attendanceTotal %}{{ overview.absentDays }} absent days this term{% else %}No attendance records yet{% endif %}
+      </span>
+    </a>
+    <a href="/finance/my-statement" class="learner-metric">
+      <span class="learner-metric-top">
+        <span class="learner-metric-label">Fee balance</span>
+        <span class="learner-metric-icon">{{ icon('fees', 'b-icon', 15) }}</span>
+      </span>
+      <span class="learner-metric-value{% if overview.hasFeeStructure and overview.feeBalance > 0 %} is-warn{% elif overview.hasFeeStructure %} is-ok{% endif %}">{{ overview.feeLabel or 'KES 0' }}</span>
+      <span class="learner-meta">{% if overview.hasFeeStructure %}View payments and receipts{% else %}No fees set for this class{% endif %}</span>
+    </a>
+    <a href="/exams/my-results" class="learner-metric">
+      <span class="learner-metric-top">
+        <span class="learner-metric-label">Average score</span>
+        <span class="learner-metric-icon">{{ icon('award', 'b-icon', 15) }}</span>
+      </span>
+      <span class="learner-metric-value">{{ resultsSummary.averageLabel }}</span>
+      <span class="learner-meta">{% if resultsSummary.count %}{{ resultsSummary.count }} published results{% else %}No published results yet{% endif %}</span>
+    </a>
+    <a href="/timetable" class="learner-metric">
+      <span class="learner-metric-top">
+        <span class="learner-metric-label">{% if overview.isWeekend %}Next lesson{% else %}First lesson today{% endif %}</span>
+        <span class="learner-metric-icon">{{ icon('clock', 'b-icon', 15) }}</span>
+      </span>
+      <span class="learner-metric-value">{% if overview.nextLesson %}{{ overview.nextLesson.start_time }}{% else %}&mdash;{% endif %}</span>
+      <span class="learner-meta">{{ overview.nextLesson.subject_name if overview.nextLesson else 'No lessons scheduled' }}</span>
+    </a>
   </section>
 
-  <section class="dash-section" aria-label="Quick actions">
-    <div class="dash-section-head">
-      <div>
-        <h2 class="dash-section-title">Quick actions</h2>
-        <p class="dash-section-note">Everything you need for the term</p>
-      </div>
+  <section class="learning-dashboard" aria-labelledby="learning-dashboard-title">
+    <div class="dash-section-head"><div><h2 class="dash-section-title" id="learning-dashboard-title">Learning this week</h2><p class="dash-section-note">Classroom assignments and free independent learning</p></div><a class="dash-section-link" href="/learning/progress">View academic progress {{ icon('arrow-right', 'b-icon', 12) }}</a></div>
+    <div class="learning-dashboard-grid">
+      <a class="learning-dashboard-stat" href="/learning/assignments"><span>To do</span><strong>{{ learningSummary.pending or 0 }}</strong><small>Assignments and homework</small></a>
+      <a class="learning-dashboard-stat" href="/learning/assignments"><span>Awaiting marking</span><strong>{{ learningSummary.awaiting_marking or 0 }}</strong><small>Your teacher is reviewing</small></a>
+      <a class="learning-dashboard-stat" href="/learning/courses"><span>Free courses</span><strong>{{ learningSummary.active_courses or 0 }}</strong><small>{{ learningSummary.completed_courses or 0 }} completed</small></a>
     </div>
-    <div class="dash-tiles">
-      {% for link in quickLinks %}
-      <a href="{{ link.url }}" class="dash-tile">
-        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
-        <span>
-          <span class="dash-tile-title">{{ link.title }}</span>
-          <span class="dash-tile-meta">{{ link.desc }}</span>
-        </span>
-      </a>
-      {% endfor %}
-    </div>
+    {% if recentLearningAssignments.length %}<div class="dash-card learning-dashboard-tasks"><h3>Next up</h3><ul>{% for assignment in recentLearningAssignments %}<li><a href="/learning/assignments/{{ assignment.id }}"><strong>{{ assignment.title }}</strong><small>{{ assignment.subject_name }}{% if assignment.due_at %} · Due {{ assignment.due_at | dateTime }}{% endif %}{% if assignment.status == 'returned' %} · Returned for improvement{% endif %}</small></a></li>{% endfor %}</ul></div>{% endif %}
+    <div class="learning-dashboard-links"><a class="btn btn-primary" href="/learning/assignments">Open assignments</a><a class="btn btn-secondary" href="/learning/courses">Explore free courses</a></div>
   </section>
+
+  <div class="learner-grid">
+    <section class="dash-section learner-schedule" aria-label="Lessons">
+      <div class="dash-section-head">
+        <div>
+          <h2 class="dash-section-title">{% if overview.isWeekend %}Monday preview{% else %}Today's lessons{% endif %}</h2>
+          <p class="dash-section-note">Your class schedule, in order</p>
+        </div>
+        <a href="/timetable" class="dash-section-link">Full timetable {{ icon('arrow-right', 'b-icon', 12) }}</a>
+      </div>
+      <div class="dash-card">
+        {% if overview.lessons and overview.lessons.length > 0 %}
+        <ul class="learner-lessons">
+          {% for lesson in overview.lessons %}
+          <li class="learner-lesson">
+            <span class="learner-lesson-time">{{ lesson.start_time }}</span>
+            <span class="learner-lesson-dot" aria-hidden="true"></span>
+            <span class="learner-lesson-main">
+              <span class="learner-lesson-subject">{{ lesson.subject_name }}</span>
+              <span class="learner-lesson-meta">{{ lesson.end_time }}{% if lesson.teacher_name %} &middot; {{ lesson.teacher_name }}{% endif %}</span>
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="dash-empty">
+          <span class="dash-empty-icon">{{ icon('timetable', 'b-icon', 22) }}</span>
+          <p class="dash-empty-title">No lessons scheduled</p>
+          <p class="dash-empty-copy">Your class timetable has not been published yet.</p>
+          <a href="/timetable" class="btn btn-secondary">View timetable</a>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="dash-section learner-actions" aria-label="Quick actions">
+      <div class="dash-section-head">
+        <div>
+          <h2 class="dash-section-title">Quick actions</h2>
+          <p class="dash-section-note">Everything you need for the term</p>
+        </div>
+      </div>
+      <div class="dash-card">
+        <ul class="learner-action-list">
+          {% for link in quickLinks %}
+          <li>
+            <a href="{{ link.url }}">
+              <span class="learner-action-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 16) }}</span>
+              <span class="learner-action-copy">
+                <span class="learner-action-title">{{ link.title }}</span>
+                <span class="learner-action-desc">{{ link.desc }}</span>
+              </span>
+              {{ icon('arrow-right', 'b-icon learner-action-arrow', 14) }}
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  </div>
 
   <section class="dash-section" aria-label="Recent exam results">
     <div class="dash-section-head">
@@ -65,17 +141,22 @@
     </div>
     <div class="dash-card">
       {% if extraData.recentResults and extraData.recentResults.length > 0 %}
-      <ul class="dash-list">
+      <ul class="learner-results">
         {% for res in extraData.recentResults %}
-        <li class="dash-row">
-          <div class="dash-row-main">
-            <div class="dash-row-title">{{ res.subject_name }}</div>
-            <div class="dash-row-meta">{{ res.exam_name }}</div>
+        <li class="learner-result">
+          <div class="learner-result-main">
+            <span class="learner-result-subject">{{ res.subject_name }}</span>
+            <span class="learner-result-meta">{{ res.examMeta or res.exam_name }}</span>
           </div>
-          <div class="dash-row-side">
-            <span class="dash-score">{{ res.score }}</span>
-            {% if res.grade %}<span class="badge badge-info">{{ res.grade }}</span>{% endif %}
+          {% if res.percent !== null %}
+          <div class="learner-result-bar" role="img" aria-label="{{ res.percent }} percent">
+            <span style="width: {{ res.percent }}%"></span>
           </div>
+          {% else %}
+          <span></span>
+          {% endif %}
+          <span class="learner-result-score">{{ res.score }}</span>
+          {% if res.grade %}<span class="badge badge-info">{{ res.grade }}</span>{% endif %}
         </li>
         {% endfor %}
       </ul>

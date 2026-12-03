@@ -12,6 +12,8 @@ const {
 } = require('../middleware/auth');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const { generateReceiptPdf } = require('../lib/receipt-pdf');
+const { generateReceiptNumber } = require('../lib/receipt-number');
+const { isMpesaConfigured } = require('../lib/mpesa-daraja');
 const {
   FeeScheduleValidationError,
   REQUIREMENT_CATEGORIES,
@@ -58,46 +60,58 @@ router.get('/my-statement', requireAuth, requireRole('learner', 'parent'), async
        WHERE p.learner_id=ANY($1::uuid[]) ORDER BY p.payment_date DESC,p.created_at DESC`, [ids]
     ) : [];
     const paymentsByLearner = Object.fromEntries(learners.map(learner => [learner.id, payments.filter(payment => payment.learner_id === learner.id)]));
+    const parentPhone = user.role === 'parent'
+      ? await queryOne(
+        `SELECT COALESCE(NULLIF(g.phone, ''), p.phone, '') AS phone
+         FROM profiles p LEFT JOIN guardians g ON g.user_id = p.id WHERE p.id = $1`,
+        [user.id]
+      )
+      : null;
+    const mpesaRequests = user.role === 'parent' && ids.length
+      ? await query(
+        `SELECT id, learner_id, amount, status, result_description, mpesa_receipt_number, created_at
+         FROM mpesa_stk_requests
+         WHERE parent_id = $1 AND learner_id = ANY($2::uuid[])
+         ORDER BY created_at DESC`,
+        [user.id, ids]
+      ).then(result => result.rows)
+      : [];
+    const latestMpesaByLearner = Object.fromEntries(learners.map(learner => [
+      learner.id,
+      mpesaRequests.find(request => request.learner_id === learner.id) || null
+    ]));
+    const mpesaMessages = {
+      sent: { type: 'success', text: 'M-Pesa prompt sent. Check the phone and enter your M-Pesa PIN to pay.' },
+      pending: { type: 'error', text: 'An M-Pesa request is already awaiting confirmation for this learner.' },
+      error: { type: 'error', text: 'Could not start the M-Pesa request. Check the number and try again.' },
+      invalid: { type: 'error', text: 'Enter a valid phone number and a whole KES amount within the outstanding balance.' },
+      setup: { type: 'error', text: 'M-Pesa sandbox is not ready. A public HTTPS callback URL must be configured.' }
+    };
     res.render('finance/my-statement.njk', {
       title: user.role === 'parent' ? 'Children’s Fee Statements' : 'My Fee Statement',
-      learners: learners.map(learner => ({ ...learner, balance: Math.max(0, Number(learner.total_fee) - Number(learner.total_paid)), payments: paymentsByLearner[learner.id] })),
-      currentYear
+      learners: learners.map(learner => {
+        const balance = Math.max(0, Number(learner.total_fee) - Number(learner.total_paid));
+        const mpesaRequest = latestMpesaByLearner[learner.id];
+        return {
+          ...learner,
+          balance,
+          maxPaymentAmount: Math.floor(balance),
+          payments: paymentsByLearner[learner.id],
+          mpesaRequest,
+          mpesaCanPay: user.role === 'parent' && balance >= 1 && isMpesaConfigured()
+            && !['initiating', 'pending', 'review'].includes(mpesaRequest?.status)
+        };
+      }),
+      parentRole: user.role === 'parent',
+      currentYear,
+      parentPhone: parentPhone?.phone || '',
+      mpesaNotice: mpesaMessages[req.query.mpesa] || null,
+      mpesaConfigured: user.role === 'parent' && isMpesaConfigured()
     });
   } catch (err) {
     next(err);
   }
 });
-
-// Sequential receipt generator: REC-YYYY-0001
-async function generateReceiptNumber(clientOrDb, targetYear) {
-  const year = targetYear || getCurrentSchoolYear();
-  const prefix = `REC-${year}-`;
-  
-  // Use client directly if in transaction, or query function
-  const runner = clientOrDb.query ? clientOrDb : { query };
-  const res = await runner.query(
-    `SELECT receipt_no FROM receipts WHERE receipt_no LIKE $1 ORDER BY receipt_no DESC LIMIT 1`,
-    [`${prefix}%`]
-  );
-
-  let nextSeq = 1;
-  if (res.rows && res.rows.length > 0) {
-    const parts = res.rows[0].receipt_no.split('-');
-    const lastNum = parseInt(parts[parts.length - 1], 10);
-    if (!isNaN(lastNum)) {
-      nextSeq = lastNum + 1;
-    }
-  } else {
-    // If no existing receipts with this year's prefix, check total count to avoid collisions
-    const countRes = await runner.query(`SELECT COUNT(*) as count FROM receipts`);
-    const count = parseInt(countRes.rows[0].count, 10);
-    if (count > 0 && !res.rows.length) {
-      nextSeq = count + 1;
-    }
-  }
-
-  return `${prefix}${String(nextSeq).padStart(4, '0')}`;
-}
 
 // ---------------------------------------------------------------------------
 // GET /finance - Overview (totals by class, term, outstanding balances)
@@ -556,37 +570,33 @@ router.get('/payments', requireAuth, canViewFinance, async (req, res, next) => {
 // GET /finance/payments/record - Form to record payment
 // Roles: secretary, accountant, developer, head_teacher, director
 // ---------------------------------------------------------------------------
+const RECORD_PAYMENT_FEE_SECTIONS = ['tuition', 'uniform', 'food', 'transport', 'activity', 'other'];
+
+async function renderRecordPaymentForm(res, { formData = {}, error = null } = {}) {
+  const learners = await queryAll(
+    `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
+     FROM learners l
+     LEFT JOIN classes c ON c.id = l.class_id
+     WHERE l.status = 'active'
+     ORDER BY l.admission_no ASC`
+  );
+  const learnerId = String(formData.learner_id || '');
+
+  return res.render('finance/record-payment.njk', {
+    title: 'Record Fee Payment',
+    learners,
+    selectedLearner: learners.find((learner) => learner.id === learnerId) || null,
+    feeSections: RECORD_PAYMENT_FEE_SECTIONS,
+    formData,
+    today: new Date().toISOString().split('T')[0],
+    flash_error: error
+  });
+}
+
 router.get('/payments/record', requireAuth, canViewFinance, async (req, res, next) => {
   try {
-    const learnerId = req.query.learner_id || null;
-    let selectedLearner = null;
-
-    if (learnerId) {
-      selectedLearner = await queryOne(
-        `SELECT l.*, c.name AS class_name 
-         FROM learners l 
-         LEFT JOIN classes c ON l.class_id = c.id 
-         WHERE l.id = $1`,
-        [learnerId]
-      );
-    }
-
-    const learners = await queryAll(
-      `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
-       FROM learners l
-       LEFT JOIN classes c ON l.class_id = c.id
-       WHERE l.status = 'active'
-       ORDER BY l.admission_no ASC`
-    );
-
-    res.render('finance/record-payment.njk', {
-      title: 'Record Fee Payment',
-      learners,
-      selectedLearner,
-      feeSections: ['tuition', 'uniform', 'food', 'transport', 'activity', 'other'],
-      today: new Date().toISOString().split('T')[0],
-      flash_error: req.query.error || null
-    });
+    const formData = { learner_id: req.query.learner_id || '', learner_search: '' };
+    return await renderRecordPaymentForm(res, { formData, error: req.query.error || null });
   } catch (err) {
     next(err);
   }
@@ -601,60 +611,49 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
     const { learner_id, amount, method, payment_date, reference, fee_section } = req.body;
     const errors = validateRequired(['learner_id', 'amount', 'method', 'payment_date'], req.body);
     if (errors.length > 0) {
-      return res.render('finance/record-payment.njk', {
-        title: 'Record Fee Payment',
-        flash_error: errors.join(' '),
-        learners: await queryAll(
-          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
-           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
-        ),
-        formData: req.body,
-        today: new Date().toISOString().split('T')[0]
+      return await renderRecordPaymentForm(res, { formData: req.body, error: errors.join(' ') });
+    }
+
+    const learnerId = typeof learner_id === 'string' ? learner_id : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(learnerId)) {
+      return await renderRecordPaymentForm(res, {
+        formData: { ...req.body, learner_id: '' },
+        error: 'Select an active learner from the search suggestions.'
+      });
+    }
+    const activeLearner = await queryOne(
+      `SELECT id FROM learners WHERE id = $1 AND status = 'active'`,
+      [learnerId]
+    );
+    if (!activeLearner) {
+      return await renderRecordPaymentForm(res, {
+        formData: { ...req.body, learner_id: '' },
+        error: 'Select an active learner from the search suggestions.'
       });
     }
 
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      return res.render('finance/record-payment.njk', {
-        title: 'Record Fee Payment',
-        flash_error: 'Payment amount must be greater than zero.',
-        learners: await queryAll(
-          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
-           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
-        ),
+      return await renderRecordPaymentForm(res, {
         formData: req.body,
-        today: new Date().toISOString().split('T')[0]
+        error: 'Payment amount must be greater than zero.'
       });
     }
 
-    const feeSections = ['tuition', 'uniform', 'food', 'transport', 'activity', 'other'];
     // Older callers post no section; tuition is the safe default.
     const section = fee_section || 'tuition';
-    if (!feeSections.includes(section)) {
-      return res.render('finance/record-payment.njk', {
-        title: 'Record Fee Payment',
-        flash_error: `Fee section must be one of: ${feeSections.join(', ')}`,
-        learners: await queryAll(
-          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
-           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
-        ),
+    if (!RECORD_PAYMENT_FEE_SECTIONS.includes(section)) {
+      return await renderRecordPaymentForm(res, {
         formData: req.body,
-        feeSections,
-        today: new Date().toISOString().split('T')[0]
+        error: `Fee section must be one of: ${RECORD_PAYMENT_FEE_SECTIONS.join(', ')}`
       });
     }
 
     const validMethods = ['cash', 'mpesa', 'bank', 'cheque', 'other'];
     if (!validMethods.includes(method)) {
-      return res.render('finance/record-payment.njk', {
-        title: 'Record Fee Payment',
-        flash_error: `Method must be one of: ${validMethods.join(', ')}`,
-        learners: await queryAll(
-          `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
-           FROM learners l LEFT JOIN classes c ON l.class_id = c.id WHERE l.status = 'active' ORDER BY l.admission_no ASC`
-        ),
+      return await renderRecordPaymentForm(res, {
         formData: req.body,
-        today: new Date().toISOString().split('T')[0]
+        error: `Method must be one of: ${validMethods.join(', ')}`
       });
     }
 
@@ -666,11 +665,12 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
         `INSERT INTO payments (learner_id, amount, method, reference, payment_date, received_by, fee_section)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING id`,
-        [learner_id, parsedAmount, method, reference ? reference.trim() : null, payment_date, req.session.user.id, section]
+        [learnerId, parsedAmount, method, reference ? reference.trim() : null, payment_date, req.session.user.id, section]
       );
       const paymentId = pRes.rows[0].id;
 
       // 2. Generate sequential receipt number
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['mrs.receipt-number']);
       const receiptNo = await generateReceiptNumber(client, payYear);
 
       // 3. Insert receipt
@@ -690,7 +690,7 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
           'payments',
           paymentId,
           null,
-          JSON.stringify({ learner_id, amount: parsedAmount, method, reference, receiptNo, payment_date })
+          JSON.stringify({ learner_id: learnerId, amount: parsedAmount, method, reference, receiptNo, payment_date })
         ]
       );
 

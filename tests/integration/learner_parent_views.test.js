@@ -78,6 +78,13 @@ describe('Stage F: Learner & Parent Views Scoping', () => {
   // 2. Parent View
   // =========================================================================
   describe('Parent Home Screen & Privacy', () => {
+    it('Parent can open the linked fee statement page', async () => {
+      const parentAgent = await loginAs('parent');
+      const res = await parentAgent.get('/finance/my-statement');
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('Children’s Fee Statements');
+    });
+
     it('Parent dashboard displays linked children separately with fee balance, results, and attendance', async () => {
       const parentAgent = await loginAs('parent');
       const res = await parentAgent.get('/dashboard');

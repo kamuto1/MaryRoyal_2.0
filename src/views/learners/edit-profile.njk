@@ -1,0 +1,51 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Edit {{ learner.full_name }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="header-action">
+  <div>
+    <a href="/learners/{{ learner.id }}" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to learner profile</a>
+    <h1>Edit learner profile</h1>
+    <p class="subtitle">Update learner details and primary contact information.</p>
+  </div>
+</div>
+
+{% if flash_error %}<div class="flash flash-error" role="alert">{{ flash_error }}</div>{% endif %}
+
+<form method="POST" action="/learners/{{ learner.id }}/edit" class="learner-edit-form">
+  <section class="card learner-edit-section">
+    <h2 class="card-title">Learner details</h2>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label" for="full_name">Full legal name</label><input class="form-control" id="full_name" name="full_name" maxlength="160" value="{{ learner.full_name }}" required></div>
+      <div class="form-group"><label class="form-label" for="class_id">Class</label><select class="form-control" id="class_id" name="class_id"><option value="">Unassigned</option>{% for c in classes %}<option value="{{ c.id }}" {% if learner.class_id == c.id %}selected{% endif %}>{{ c.name }} · Grade {{ c.grade }}</option>{% endfor %}</select></div>
+      <div class="form-group"><label class="form-label" for="dob">Date of birth</label><input class="form-control" type="date" id="dob" name="dob" value="{{ learner.dob | date('iso') if learner.dob else '' }}"></div>
+      <div class="form-group"><label class="form-label" for="gender">Gender</label><select class="form-control" id="gender" name="gender" required><option value="male" {% if learner.gender == 'male' %}selected{% endif %}>Male</option><option value="female" {% if learner.gender == 'female' %}selected{% endif %}>Female</option><option value="other" {% if learner.gender == 'other' %}selected{% endif %}>Other</option></select></div>
+      <div class="form-group"><label class="form-label" for="nationality">Nationality</label><input class="form-control" id="nationality" name="nationality" value="{{ learner.nationality or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="birth_cert_no">Birth certificate number</label><input class="form-control" id="birth_cert_no" name="birth_cert_no" value="{{ learner.birth_cert_no or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="nemis_upi">NEMIS / UPI</label><input class="form-control" id="nemis_upi" name="nemis_upi" value="{{ learner.nemis_upi or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="previous_school">Previous school</label><input class="form-control" id="previous_school" name="previous_school" value="{{ learner.previous_school or '' }}"></div>
+    </div>
+  </section>
+
+  <section class="card learner-edit-section">
+    <h2 class="card-title">Home and primary contact</h2>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label" for="residence">Residence / area</label><input class="form-control" id="residence" name="residence" value="{{ learner.residence or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="nearest_landmark">Nearest landmark</label><input class="form-control" id="nearest_landmark" name="nearest_landmark" value="{{ learner.nearest_landmark or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="transport_mode">Transport arrangement</label><select class="form-control" id="transport_mode" name="transport_mode"><option value="">Not recorded</option><option value="walking" {% if learner.transport_mode == 'walking' %}selected{% endif %}>Walking</option><option value="school_bus" {% if learner.transport_mode == 'school_bus' %}selected{% endif %}>School bus</option><option value="public" {% if learner.transport_mode == 'public' %}selected{% endif %}>Public transport</option><option value="private" {% if learner.transport_mode == 'private' %}selected{% endif %}>Parent / private drop-off</option></select></div>
+      <div class="form-group"><label class="form-label" for="parent1_name">Parent / guardian name</label><input class="form-control" id="parent1_name" name="parent1_name" value="{{ learner.parent1_name or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="parent1_relationship">Relationship</label><input class="form-control" id="parent1_relationship" name="parent1_relationship" value="{{ learner.parent1_relationship or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="parent1_phone">Phone</label><input class="form-control" id="parent1_phone" name="parent1_phone" type="tel" value="{{ learner.parent1_phone or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="parent1_email">Email</label><input class="form-control" id="parent1_email" name="parent1_email" type="email" value="{{ learner.parent1_email or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="parent1_occupation">Occupation</label><input class="form-control" id="parent1_occupation" name="parent1_occupation" value="{{ learner.parent1_occupation or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="parent1_residence">Contact address</label><input class="form-control" id="parent1_residence" name="parent1_residence" value="{{ learner.parent1_residence or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="emergency_name">Emergency contact name</label><input class="form-control" id="emergency_name" name="emergency_name" value="{{ learner.emergency_name or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="emergency_relationship">Emergency contact relationship</label><input class="form-control" id="emergency_relationship" name="emergency_relationship" value="{{ learner.emergency_relationship or '' }}"></div>
+      <div class="form-group"><label class="form-label" for="emergency_phone">Emergency contact phone</label><input class="form-control" id="emergency_phone" name="emergency_phone" type="tel" value="{{ learner.emergency_phone or '' }}"></div>
+    </div>
+  </section>
+
+  <div class="learner-edit-actions"><button class="btn btn-primary" type="submit">Save learner profile</button><a class="btn btn-secondary" href="/learners/{{ learner.id }}">Cancel</a></div>
+</form>
+{% endblock %}

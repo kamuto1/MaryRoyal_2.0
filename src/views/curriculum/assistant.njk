@@ -89,7 +89,7 @@
     {% else %}
     <span class="badge badge-warning" data-assistant-approval-status>Awaiting approval</span>
     <form method="POST" data-assistant-approval-form="approve" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/approve">
-      <button type="submit" class="btn btn-primary">Approve curriculum</button>
+      <button type="submit" class="btn btn-primary">{% if selectedScheme.status == 'active' %}Approve curriculum{% endif %}</button>
     </form>
     {% endif %}
   </section>
@@ -349,7 +349,7 @@
           var approvalButton = approvalForm.querySelector('button');
           if (approvalButton) {
             approvalButton.className = result.subjectApproved ? 'btn btn-outline' : 'btn btn-primary';
-            approvalButton.textContent = result.subjectApproved ? 'Withdraw approval' : 'Approve curriculum';
+            approvalButton.textContent = result.subjectApproved ? 'Withdraw approval' : result.approvalActionLabel;
           }
         }
       }

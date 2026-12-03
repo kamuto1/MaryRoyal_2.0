@@ -1,0 +1,177 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Library - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>{{ icon('book', 'b-icon', 22) }} Library</h1>
+    <p class="subtitle">Manage book inventory, issues and returned books.</p>
+  </div>
+</header>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-header"><h2>Add books to inventory</h2></div>
+    <form method="POST" action="/library/books">
+      <div class="form-group">
+        <label class="form-label" for="book-title">Book title <span aria-hidden="true">*</span></label>
+        <input class="form-control" id="book-title" name="title" type="text" maxlength="200" autocomplete="off" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="book-author">Author</label>
+        <input class="form-control" id="book-author" name="author" type="text" maxlength="200" autocomplete="off">
+      </div>
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label class="form-label" for="book-isbn">ISBN</label>
+          <input class="form-control" id="book-isbn" name="isbn" type="text" maxlength="40" autocapitalize="none" spellcheck="false">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="book-copies">Number of copies <span aria-hidden="true">*</span></label>
+          <input class="form-control" id="book-copies" name="total_copies" type="number" inputmode="numeric" min="1" max="5000" step="1" value="1" required>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="submit">Add to inventory</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2>Issue a book</h2></div>
+    <form method="POST" action="/library/issues">
+      <div class="form-group">
+        <label class="form-label" for="issue-book">Available book <span aria-hidden="true">*</span></label>
+        <select class="form-control" id="issue-book" name="book_id" required>
+          <option value="">Choose a book</option>
+          {% for book in books %}
+          {% if book.available_copies > 0 %}
+          <option value="{{ book.id }}">{{ book.title }}{% if book.author %} — {{ book.author }}{% endif %} ({{ book.available_copies }} available)</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+        {% if not books.length %}<p class="form-hint">Add a book to inventory before issuing.</p>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="issue-teacher">Teacher <span aria-hidden="true">*</span></label>
+        <input
+          class="form-control"
+          id="issue-teacher"
+          name="teacher_search"
+          type="search"
+          list="issue-teacher-options"
+          inputmode="search"
+          autocomplete="off"
+          aria-describedby="issue-teacher-hint"
+          placeholder="Type a teacher name"
+          required
+        >
+        <datalist id="issue-teacher-options">
+          {% for teacher in teachers %}
+          <option value="{{ teacher.full_name }} ({{ teacher.role | replace('_', ' ') | title }})" data-teacher-id="{{ teacher.id }}"></option>
+          {% endfor %}
+        </datalist>
+        <input type="hidden" id="issue-teacher-id" name="teacher_id">
+        <p class="form-hint" id="issue-teacher-hint">Start typing a name and choose the matching teacher.</p>
+      </div>
+      <button class="btn btn-primary" type="submit">Record issue</button>
+    </form>
+  </section>
+</div>
+
+<section class="card card-flush">
+  <div class="card-header">
+    <h2>Book inventory</h2>
+    <span class="list-row-meta">{{ books.length }} title{{ '' if books.length == 1 else 's' }}</span>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Total copies</th><th>Available</th></tr></thead>
+      <tbody>
+        {% for book in books %}
+        <tr>
+          <td>{{ book.title }}</td>
+          <td>{{ book.author or '—' }}</td>
+          <td>{{ book.isbn or '—' }}</td>
+          <td>{{ book.total_copies }}</td>
+          <td>{{ book.available_copies }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">No books have been added to the inventory yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card card-flush">
+  <div class="card-header">
+    <h2>Book loans</h2>
+    <span class="list-row-meta">{{ loans.length }} loan{{ '' if loans.length == 1 else 's' }}</span>
+  </div>
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Book</th><th>Teacher</th><th>Issued</th><th>Status</th><th>Return</th></tr></thead>
+      <tbody>
+        {% for loan in loans %}
+        <tr>
+          <td>{{ loan.book_title }}</td>
+          <td>{{ loan.teacher_name }}</td>
+          <td>{{ loan.issued_at | date('short') }}</td>
+          <td>{{ loan.status_label }}</td>
+          <td>
+            {% if loan.status == 'return_requested' %}
+            <form method="POST" action="/library/issues/{{ loan.id }}/confirm-return">
+              <button class="btn btn-primary btn-sm" type="submit">Confirm return</button>
+            </form>
+            {% elif loan.status == 'returned' %}
+            {{ loan.return_confirmed_at | date('short') }}
+            {% else %}
+            —
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">No book loans have been recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var input = document.getElementById('issue-teacher');
+    var teacherId = document.getElementById('issue-teacher-id');
+    var options = document.querySelectorAll('#issue-teacher-options option');
+    if (!input || !teacherId) return;
+
+    function syncSelection() {
+      var selected = null;
+      for (var i = 0; i < options.length; i += 1) {
+        if (options[i].value === input.value) {
+          selected = options[i];
+          break;
+        }
+      }
+      teacherId.value = selected ? selected.getAttribute('data-teacher-id') : '';
+      input.setCustomValidity(input.value.trim() && !selected
+        ? 'Choose a teacher from the matching suggestions.'
+        : '');
+    }
+
+    input.addEventListener('input', syncSelection);
+    input.addEventListener('change', syncSelection);
+    input.form.addEventListener('submit', function (event) {
+      syncSelection();
+      if (!teacherId.value) {
+        input.setCustomValidity('Choose a teacher from the matching suggestions.');
+        input.reportValidity();
+        event.preventDefault();
+      }
+    });
+    syncSelection();
+  })();
+</script>
+{% endblock %}

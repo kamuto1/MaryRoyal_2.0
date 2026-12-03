@@ -1,4 +1,4 @@
-{# Four primary destinations for the mobile tab bar, per role. #}
+{# Primary destinations for the mobile tab bar, per role. #}
 {% macro tab(href, iconName, label) %}
 {% set sec = href.replace('/', '').split('/')[0] if href else '' %}
 {% set unreadCount = notificationCounts[sec] if notificationCounts else 0 %}
@@ -25,6 +25,7 @@
   {{ tab('/exams', 'exams', 'Exams') }}
   {{ tab('/attendance/dashboard', 'attendance', 'Attendance') }}
   {{ tab('/exams/results', 'results', 'Results') }}
+  {{ tab('/library', 'book', 'Library') }}
 {% elif user.role == 'director' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/exams/results', 'results', 'Reports') }}

@@ -1,0 +1,54 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="gap:16px; flex-wrap:wrap; margin-bottom:24px;">
+  <div>
+    <h1>{{ title }}</h1>
+    <p class="subtitle">Classroom tasks, homework and learner submissions in one place.</p>
+  </div>
+  {% if canCreate %}<a class="btn btn-primary" href="/learning/assignments/new">Create assignment</a>{% endif %}
+</div>
+
+{% if assignments.length %}
+  <div class="grid gap-3">
+  {% for assignment in assignments %}
+    <article class="card" style="margin-bottom:0;">
+      <div class="flex-between" style="align-items:flex-start; gap:16px; flex-wrap:wrap;">
+        <div>
+          <div class="flex gap-2" style="align-items:center; flex-wrap:wrap;">
+            <h2 class="card-title" style="margin:0;"><a href="/learning/assignments/{{ assignment.id }}">{{ assignment.title }}</a></h2>
+            <span class="badge badge-info">{{ assignment.assignment_type | replace('_', ' ') | title }}</span>
+            {% if assignment.status %}<span class="badge">{{ assignment.status | replace('_', ' ') | title }}</span>{% endif %}
+          </div>
+          <p style="margin:8px 0 0; color:var(--text-muted);">
+            {% if role == 'learner' %}{{ assignment.subject_name }} · {{ assignment.teacher_name or 'Your teacher' }}{% else %}{{ assignment.class_name }} · Grade {{ assignment.grade }} · {{ assignment.subject_name }}{% endif %}
+            {% if assignment.due_at %} · Due {{ assignment.due_at | dateTime }}{% endif %}
+          </p>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="/learning/assignments/{{ assignment.id }}">{% if role == 'learner' %}Open task{% else %}Review submissions{% endif %}</a>
+      </div>
+      {% if role == 'teacher' or role == 'senior_teacher' %}
+      <div class="flex gap-3" style="margin-top:16px; color:var(--text-muted); flex-wrap:wrap;">
+        <span>{{ assignment.submission_count or 0 }} / {{ assignment.recipient_count or 0 }} submitted</span>
+        <span>{{ assignment.marking_count or 0 }} awaiting marking</span>
+      </div>
+      {% else %}
+      <div class="flex gap-3" style="margin-top:16px; color:var(--text-muted); flex-wrap:wrap;">
+        <span>{{ assignment.submission_status | replace('_', ' ') | title if assignment.submission_status else 'Not submitted' }}</span>
+        {% if assignment.percentage !== null and assignment.percentage !== undefined %}<span>Score {{ assignment.score }}/{{ assignment.max_marks }} · {{ assignment.percentage }}%</span>{% endif %}
+        {% if assignment.outcome_text %}<span>Outcome: {{ assignment.outcome_text }}</span>{% endif %}
+      </div>
+      {% endif %}
+    </article>
+  {% endfor %}
+  </div>
+{% else %}
+  <section class="card empty-state">
+    <h2>No learning tasks yet</h2>
+    <p>{% if canCreate %}Create an assignment or homework task for one of your classes.{% else %}Your teacher’s assignments and homework will appear here.{% endif %}</p>
+    {% if canCreate %}<a class="btn btn-primary" href="/learning/assignments/new">Create assignment</a>{% endif %}
+  </section>
+{% endif %}
+{% endblock %}

@@ -38,6 +38,10 @@ const twoFactorLimiter = rateLimit({
 // ---------------------------------------------------------------------------
 // GET /login
 // ---------------------------------------------------------------------------
+router.get('/privacy', (req, res) => {
+  res.render('auth/privacy.njk');
+});
+
 router.get('/login', (req, res) => {
   if (req.session?.user) return res.redirect('/dashboard');
   res.render('auth/login.njk', {

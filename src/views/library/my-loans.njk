@@ -1,0 +1,47 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}My Library Loans - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>{{ icon('book', 'b-icon', 22) }} My Library Loans</h1>
+    <p class="subtitle">Confirm books you have received and request a return when ready.</p>
+  </div>
+</header>
+
+<section class="card card-flush">
+  <div class="table-responsive">
+    <table>
+      <thead><tr><th>Book</th><th>Issued by</th><th>Issued</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for loan in loans %}
+        <tr>
+          <td>{{ loan.book_title }}{% if loan.book_author %}<div class="list-row-meta">{{ loan.book_author }}</div>{% endif %}</td>
+          <td>{{ loan.issued_by_name }}</td>
+          <td>{{ loan.issued_at | date('short') }}</td>
+          <td>{{ loan.status_label }}</td>
+          <td>
+            {% if loan.status == 'awaiting_receipt' %}
+            <form method="POST" action="/library/issues/{{ loan.id }}/receive">
+              <button class="btn btn-primary btn-sm" type="submit">Confirm receipt</button>
+            </form>
+            {% elif loan.status == 'issued' %}
+            <form method="POST" action="/library/issues/{{ loan.id }}/request-return">
+              <button class="btn btn-secondary btn-sm" type="submit">Request return</button>
+            </form>
+            {% elif loan.status == 'return_requested' %}
+            Waiting for deputy to confirm return
+            {% else %}
+            Returned{% if loan.return_confirmed_at %} {{ loan.return_confirmed_at | date('short') }}{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">You do not have any library loans.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,869 @@
+'use strict';
+
+const express = require('express');
+const router = express.Router();
+const { query, queryAll, queryOne, authQuery, transaction } = require('../db/connection');
+const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
+const { createNotification, notifyUsers } = require('../lib/notifications');
+const { getCurrentSchoolYear } = require('../lib/school-year');
+const { gradeObjectiveQuestions, parseYoutubeVideoId } = require('../lib/learning');
+const { removeLearningFiles, safeFileName, storeLearningFiles, uploadLearningFiles } = require('../lib/learning-files');
+const fileStorage = require('../lib/file-storage');
+
+const TEACHING_ROLES = ['teacher', 'senior_teacher'];
+const STAFF_REVIEW_ROLES = ['developer', 'director', 'head_teacher', 'deputy'];
+
+function text(value, maxLength) {
+  return String(value ?? '').trim().slice(0, maxLength);
+}
+
+function parseQuestions(value) {
+  if (!value) return [];
+  let parsed;
+  try { parsed = JSON.parse(value); }
+  catch { throw new Error('Review the question list and try again.'); }
+  if (!Array.isArray(parsed) || parsed.length > 100) throw new Error('An assignment can have up to 100 questions.');
+
+  return parsed.map((item, index) => {
+    const prompt = text(item.prompt, 4000);
+    const type = String(item.type || 'written');
+    const marks = Number(item.marks);
+    const options = Array.isArray(item.options)
+      ? item.options.map(option => (option && typeof option === 'object' ? { left: text(option.left, 250), right: text(option.right, 250) } : text(option, 250))).filter(option => typeof option === 'string' ? option : option.left && option.right)
+      : [];
+    const acceptedAnswers = Array.isArray(item.acceptedAnswers)
+      ? [...new Set(item.acceptedAnswers.map(answer => {
+        if (Array.isArray(answer)) return answer.map(value => text(value, 250)).filter(Boolean);
+        if (answer && typeof answer === 'object') return Object.fromEntries(Object.entries(answer).map(([key, value]) => [text(key, 250), text(value, 250)]));
+        return text(answer, 400);
+      }).filter(answer => Array.isArray(answer) ? answer.length > 0 : typeof answer === 'object' ? Object.keys(answer).length > 0 : answer))]
+      : [];
+    const explanation = text(item.explanation, 4000);
+    if (!prompt || !['multiple_choice', 'true_false', 'short_answer', 'fill_blank', 'multiple_response', 'matching', 'written'].includes(type)) {
+      throw new Error(`Question ${index + 1} needs a prompt and a supported question type.`);
+    }
+    if (!Number.isFinite(marks) || marks <= 0 || marks > 100000) {
+      throw new Error(`Question ${index + 1} needs a valid mark value.`);
+    }
+    if (type === 'multiple_choice' && (options.length < 2 || options.length > 8 || acceptedAnswers.some(answer => !options.includes(answer)))) {
+      throw new Error(`Question ${index + 1} needs 2–8 choices and a correct choice from that list.`);
+    }
+    if (type === 'multiple_response' && (options.length < 2 || options.length > 12 || acceptedAnswers.some(answer => !Array.isArray(answer) || answer.some(value => !options.includes(value))))) {
+      throw new Error(`Question ${index + 1} needs 2–12 choices and one or more correct-answer sets.`);
+    }
+    if (type === 'matching' && (options.length < 2 || options.length > 10 || options.some(option => typeof option !== 'object') || acceptedAnswers.some(answer => !answer || typeof answer !== 'object' || Array.isArray(answer)))) {
+      throw new Error(`Question ${index + 1} needs matching pairs and a correct matching object.`);
+    }
+    if (type === 'true_false') {
+      if (!acceptedAnswers.length) throw new Error(`Question ${index + 1} needs a correct True or False answer.`);
+      if (acceptedAnswers.some(answer => !['true', 'false'].includes(answer.toLowerCase()))) {
+        throw new Error(`Question ${index + 1} must use True or False as its answer.`);
+      }
+    }
+    if (['short_answer', 'fill_blank'].includes(type) && !acceptedAnswers.length) {
+      throw new Error(`Question ${index + 1} needs at least one exact accepted answer or should be set to written.`);
+    }
+    if (type === 'written' && acceptedAnswers.length) {
+      throw new Error(`Written question ${index + 1} must be marked by a teacher.`);
+    }
+    return { position: index + 1, prompt, type, marks, options, acceptedAnswers, explanation };
+  });
+}
+
+async function getTeacherTargets(user) {
+  return queryAll(
+    `SELECT DISTINCT c.id AS class_id, c.name AS class_name, c.grade,
+            s.id AS subject_id, s.name AS subject_name
+     FROM class_subjects assignment
+     JOIN classes c ON c.id = assignment.class_id
+     JOIN subjects s ON s.id = assignment.subject_id
+     WHERE (assignment.teacher_id = $1 OR c.class_teacher_id = $1)
+       AND (app_can_teach_subject(c.id, s.id) OR c.class_teacher_id = $1)
+     ORDER BY c.grade, c.name, s.name`,
+    [user.id]
+  );
+}
+
+async function getCurrentTerm() {
+  const row = await queryOne(
+    `SELECT term FROM school_academic_terms
+     WHERE starts_on <= (NOW() AT TIME ZONE 'Africa/Nairobi')::date
+       AND ends_on >= (NOW() AT TIME ZONE 'Africa/Nairobi')::date
+     ORDER BY school_year DESC, term DESC LIMIT 1`
+  );
+  return Number(row?.term || 1);
+}
+
+async function getAssignment(id) {
+  return queryOne(
+    `SELECT assignment.*, class.name AS class_name, class.grade, subject.name AS subject_name,
+            teacher.full_name AS teacher_name, item.item_text AS outcome_text
+     FROM learning_assignments assignment
+     JOIN classes class ON class.id = assignment.class_id
+     JOIN subjects subject ON subject.id = assignment.subject_id
+     LEFT JOIN profiles teacher ON teacher.id = assignment.teacher_id
+     LEFT JOIN curriculum_items item ON item.id = assignment.curriculum_item_id
+     WHERE assignment.id = $1`,
+    [id]
+  );
+}
+
+async function teacherOwnsAssignment(id, user) {
+  const assignment = await queryOne(
+    `SELECT id FROM learning_assignments WHERE id = $1 AND teacher_id = $2`, [id, user.id]
+  );
+  return Boolean(assignment);
+}
+
+async function renderAssignmentForm(res, user, values = {}, errors = [], status = 200) {
+  const [targets, year, term] = await Promise.all([
+    getTeacherTargets(user),
+    Promise.resolve(getCurrentSchoolYear()),
+    getCurrentTerm()
+  ]);
+  const grade = Number(values.grade || targets[0]?.grade || 0);
+  const subjectName = values.subject_name || targets.find(item => item.subject_id === values.subject_id)?.subject_name;
+  const outcomes = grade && subjectName
+    ? await queryAll(
+      `SELECT id, item_text FROM curriculum_items
+       WHERE grade = $1 AND lower(subject) = lower($2) AND item_type = 'outcome'
+         AND approved_at IS NOT NULL AND superseded_at IS NULL
+       ORDER BY item_text`, [grade, subjectName]
+    )
+    : [];
+  return res.status(status).render('learning/assignment-form.njk', {
+    title: 'Create learning task', targets, outcomes, year, term, values, errors
+  });
+}
+
+router.use(requireAuth);
+
+router.get('/', (req, res) => res.redirect('/learning/assignments'));
+
+router.get('/assignments', async (req, res, next) => {
+  try {
+    const role = req.session.user.role;
+    if (TEACHING_ROLES.includes(role)) {
+      const assignments = await queryAll(
+        `SELECT assignment.id, assignment.title, assignment.assignment_type, assignment.status,
+                assignment.due_at, assignment.published_at, assignment.academic_year, assignment.term,
+                class.name AS class_name, class.grade, subject.name AS subject_name,
+                COUNT(DISTINCT recipient.learner_id)::int AS recipient_count,
+                COUNT(DISTINCT submission.id)::int AS submission_count,
+                COUNT(DISTINCT submission.id) FILTER (WHERE submission.status = 'awaiting_marking')::int AS marking_count
+         FROM learning_assignments assignment
+         JOIN classes class ON class.id = assignment.class_id
+         JOIN subjects subject ON subject.id = assignment.subject_id
+         LEFT JOIN learning_assignment_recipients recipient ON recipient.assignment_id = assignment.id
+         LEFT JOIN learning_submissions submission ON submission.assignment_id = assignment.id
+           AND submission.learner_id = recipient.learner_id
+         WHERE assignment.teacher_id = $1
+         GROUP BY assignment.id, class.name, class.grade, subject.name
+         ORDER BY CASE WHEN assignment.status = 'draft' THEN 0 ELSE 1 END,
+                  assignment.due_at NULLS LAST, assignment.created_at DESC`, [req.session.user.id]
+      );
+      return res.render('learning/assignments.njk', {
+        title: 'Assignments and homework', assignments, role,
+        canCreate: true, flash_success: req.query.success, flash_error: req.query.error
+      });
+    }
+
+    if (role === 'learner') {
+      const learner = await queryOne(
+        `SELECT id FROM learners WHERE user_id = $1 AND status = 'active'`, [req.session.user.id]
+      );
+      if (!learner) return res.status(404).render('error.njk', {
+        title: 'Learner account not linked', code: 404,
+        message: 'Ask the school office to link this account to a learner profile.'
+      });
+      const assignments = await queryAll(
+        `SELECT assignment.id, assignment.title, assignment.assignment_type, assignment.due_at,
+                assignment.academic_year, assignment.term, subject.name AS subject_name,
+                teacher.full_name AS teacher_name, recipient.status AS recipient_status,
+                submission.status AS submission_status, result.score, result.max_marks,
+                result.percentage, item.item_text AS outcome_text
+         FROM learning_assignment_recipients recipient
+         JOIN learning_assignments assignment ON assignment.id = recipient.assignment_id
+         JOIN subjects subject ON subject.id = assignment.subject_id
+         LEFT JOIN profiles teacher ON teacher.id = assignment.teacher_id
+         LEFT JOIN learning_submissions submission
+           ON submission.assignment_id = assignment.id AND submission.learner_id = recipient.learner_id
+         LEFT JOIN LATERAL (
+           SELECT score, max_marks, percentage FROM learning_assignment_results
+           WHERE submission_id = submission.id ORDER BY version DESC LIMIT 1
+         ) result ON TRUE
+         LEFT JOIN curriculum_items item ON item.id = assignment.curriculum_item_id
+         WHERE recipient.learner_id = $1 AND assignment.status = 'published'
+         ORDER BY assignment.due_at NULLS LAST, assignment.published_at DESC`, [learner.id]
+      );
+      return res.render('learning/assignments.njk', {
+        title: 'My assignments', assignments, role, learner,
+        canCreate: false, flash_success: req.query.success, flash_error: req.query.error
+      });
+    }
+
+    return res.status(403).render('error.njk', {
+      title: 'Learning tasks', code: 403,
+      message: 'Learning tasks are available to learners and their teaching staff.'
+    });
+  } catch (error) { next(error); }
+});
+
+router.get('/assignments/new', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const targets = await getTeacherTargets(req.session.user);
+    if (!targets.length) return res.render('learning/assignments.njk', {
+      title: 'Assignments and homework', assignments: [], role: req.session.user.role,
+      canCreate: false, flash_error: 'No class and subject assignments are linked to your account yet.'
+    });
+    return renderAssignmentForm(res, req.session.user);
+  } catch (error) { next(error); }
+});
+
+router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.array('resources', 5), async (req, res, next) => {
+  const uploadedFiles = [];
+  try {
+    const title = text(req.body.title, 180);
+    const instructions = text(req.body.instructions, 12000);
+    const classId = text(req.body.class_id, 40);
+    const subjectId = text(req.body.subject_id, 40);
+    const type = ['homework', 'classwork', 'project', 'revision', 'assessment'].includes(req.body.assignment_type)
+      ? req.body.assignment_type : 'homework';
+    const academicYear = Number(req.body.academic_year);
+    const term = Number(req.body.term);
+    const maxMarks = Number(req.body.max_marks);
+    const curriculumItemId = text(req.body.curriculum_item_id, 40) || null;
+    const youtubeVideoId = req.body.youtube_url ? parseYoutubeVideoId(req.body.youtube_url) : null;
+    const youtubeReviewed = req.body.youtube_reviewed === 'on';
+    const publish = req.body.publish === 'publish';
+    const resultsRelease = req.body.results_release === 'immediate' ? 'immediate' : 'after_review';
+    const dueInput = text(req.body.due_at, 40);
+    const dueAt = dueInput ? new Date(dueInput) : null;
+    const errors = [];
+
+    if (title.length < 3) errors.push('Use a title of at least 3 characters.');
+    if (!instructions) errors.push('Add instructions for the learners.');
+    if (!classId || !subjectId) errors.push('Choose a class and subject you teach.');
+    if (!Number.isInteger(academicYear) || academicYear < 2020 || academicYear > 2100) errors.push('Choose a valid academic year.');
+    if (!Number.isInteger(term) || term < 1 || term > 3) errors.push('Choose Term 1, 2, or 3.');
+    if (!Number.isFinite(maxMarks) || maxMarks <= 0 || maxMarks > 100000) errors.push('Enter a positive maximum mark.');
+    if (dueInput && (!dueAt || Number.isNaN(dueAt.getTime()))) errors.push('Enter a valid due date and time.');
+    if (req.body.youtube_url && !youtubeVideoId) errors.push('Use a valid YouTube watch, Shorts, or short link.');
+    if (youtubeVideoId && publish && !youtubeReviewed) errors.push('Preview the video and confirm it is appropriate for your learners before publishing.');
+
+    let questions = [];
+    try { questions = parseQuestions(req.body.questions_json); }
+    catch (error) { errors.push(error.message); }
+    const totalQuestionMarks = questions.reduce((sum, item) => sum + item.marks, 0);
+    const autoMark = req.body.auto_mark === 'on';
+    if (questions.length && Math.abs(totalQuestionMarks - maxMarks) > 0.01) {
+      errors.push(`Question marks total ${totalQuestionMarks}; set maximum marks to the same total.`);
+    }
+    if (autoMark && (!questions.length || questions.some(question => question.type === 'written'))) {
+      errors.push('Automatic marking needs objective questions with exact accepted answers. Set written work to teacher marking.');
+    }
+    if (autoMark && questions.some(question => !question.acceptedAnswers.length)) {
+      errors.push('Add accepted answers to every question that will be marked automatically.');
+    }
+
+    const target = classId && subjectId
+      ? await queryOne(
+        `SELECT class.id, class.grade, subject.name AS subject_name
+         FROM classes class JOIN subjects subject ON subject.id = $2
+         JOIN class_subjects assignment ON assignment.class_id = class.id AND assignment.subject_id = subject.id
+         WHERE class.id = $1
+           AND (assignment.teacher_id = $3 OR class.class_teacher_id = $3)
+           AND app_can_teach_subject(class.id, subject.id)`,
+        [classId, subjectId, req.session.user.id]
+      )
+      : null;
+    if (classId && subjectId && !target) errors.push('That class and subject are outside your teaching assignments.');
+
+    let outcome = null;
+    if (curriculumItemId && target) {
+      outcome = await queryOne(
+        `SELECT id FROM curriculum_items
+         WHERE id = $1 AND grade = $2 AND lower(subject) = lower($3)
+           AND item_type = 'outcome' AND approved_at IS NOT NULL AND superseded_at IS NULL`,
+        [curriculumItemId, target.grade, target.subject_name]
+      );
+      if (!outcome) errors.push('Choose an approved learning outcome for this class and subject.');
+    }
+
+    const values = {
+      ...req.body, title, instructions, class_id: classId, subject_id: subjectId,
+      assignment_type: type, academic_year: academicYear, term, max_marks: maxMarks,
+      curriculum_item_id: curriculumItemId, youtube_url: text(req.body.youtube_url, 500),
+      due_at: dueInput, auto_mark: autoMark
+    };
+    if (errors.length) return renderAssignmentForm(res, req.session.user, values, errors, 422);
+
+    const result = await transaction(async client => {
+      const inserted = await client.query(
+        `INSERT INTO learning_assignments
+          (teacher_id, class_id, subject_id, curriculum_item_id, title, instructions,
+           assignment_type, academic_year, term, max_marks, due_at, youtube_video_id,
+           auto_mark, results_release, status, published_at, youtube_reviewed_by, youtube_reviewed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'draft',NULL,$15,
+                 CASE WHEN $15::uuid IS NOT NULL THEN NOW() ELSE NULL END)
+         RETURNING id`,
+        [req.session.user.id, classId, subjectId, curriculumItemId, title, instructions,
+          type, academicYear, term, maxMarks, dueAt, youtubeVideoId, autoMark,
+          resultsRelease, youtubeVideoId && youtubeReviewed ? req.session.user.id : null]
+      );
+      const assignmentId = inserted.rows[0].id;
+
+      const resources = await storeLearningFiles(req.files, {
+        assignmentId, userId: req.session.user.id, role: 'assignment_resource'
+      });
+      uploadedFiles.push(...resources);
+      for (const file of resources) {
+        await client.query(
+          `INSERT INTO learning_files
+            (assignment_id, uploaded_by, file_role, storage_path, file_name, content_type, size_bytes)
+           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+          [file.assignment_id, file.uploaded_by, file.file_role, file.storage_path,
+            file.file_name, file.content_type, file.size_bytes]
+        );
+      }
+
+      for (const question of questions) {
+        const insertedQuestion = await client.query(
+          `INSERT INTO learning_assignment_questions
+            (assignment_id, position, prompt, question_type, options, marks)
+           VALUES ($1,$2,$3,$4,$5::jsonb,$6) RETURNING id`,
+          [assignmentId, question.position, question.prompt, question.type,
+            JSON.stringify(question.options), question.marks]
+        );
+        if (question.acceptedAnswers.length) {
+          await client.query(
+            `INSERT INTO learning_assignment_answer_keys (question_id, accepted_answers, explanation)
+             VALUES ($1,$2::jsonb,$3)`,
+            [insertedQuestion.rows[0].id, JSON.stringify(question.acceptedAnswers), question.explanation]
+          );
+        }
+      }
+
+      if (publish) {
+        await client.query(
+          `UPDATE learning_assignments SET status = 'published', published_at = NOW(), updated_at = NOW()
+           WHERE id = $1 AND status = 'draft'`, [assignmentId]
+        );
+        const recipients = await client.query(
+          `INSERT INTO learning_assignment_recipients (assignment_id, learner_id)
+           SELECT $1, learner.id FROM learners learner
+           WHERE learner.class_id = $2 AND learner.status = 'active' AND learner.user_id IS NOT NULL
+           ON CONFLICT (assignment_id, learner_id) DO NOTHING
+           RETURNING learner_id`, [assignmentId, classId]
+        );
+        const learnerUsers = recipients.rows.length
+          ? await client.query(
+            `SELECT user_id FROM learners WHERE id = ANY($1::uuid[])`,
+            [recipients.rows.map(row => row.learner_id)]
+          )
+          : { rows: [] };
+        if (learnerUsers.rows.length) {
+          await client.query(
+            `INSERT INTO user_notifications (user_id, section, message, is_read, created_at)
+             SELECT recipient, 'learning', $2, FALSE, NOW()
+             FROM unnest($1::uuid[]) AS recipient`,
+            [learnerUsers.rows.map(row => row.user_id), `New ${type.replace('_', ' ')}: ${title}`]
+          );
+        }
+      }
+      return assignmentId;
+    });
+
+    await logAudit(req.session.user.id, publish ? 'PUBLISH_LEARNING_ASSIGNMENT' : 'CREATE_LEARNING_ASSIGNMENT',
+      'learning_assignments', result, null, { class_id: classId, subject_id: subjectId, title, status: publish ? 'published' : 'draft' });
+    return res.redirect(`/learning/assignments/${result}?success=${publish ? 'published' : 'draft'}`);
+  } catch (error) {
+    await removeLearningFiles(uploadedFiles);
+    next(error);
+  }
+});
+
+router.post('/assignments/:id/publish', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const assignment = await queryOne(
+      `SELECT id, class_id, status, title, assignment_type FROM learning_assignments
+       WHERE id = $1 AND teacher_id = $2`, [req.params.id, req.session.user.id]
+    );
+    if (!assignment || assignment.status !== 'draft') return res.status(404).render('error.njk', {
+      title: 'Draft not found', code: 404, message: 'This assignment draft is unavailable.'
+    });
+    const published = await transaction(async client => {
+      await client.query(
+        `UPDATE learning_assignments SET status = 'published', published_at = NOW(), updated_at = NOW()
+         WHERE id = $1 AND status = 'draft'`, [assignment.id]
+      );
+      const recipients = await client.query(
+        `INSERT INTO learning_assignment_recipients (assignment_id, learner_id)
+         SELECT $1, learner.id FROM learners learner
+         WHERE learner.class_id = $2 AND learner.status = 'active' AND learner.user_id IS NOT NULL
+         ON CONFLICT (assignment_id, learner_id) DO NOTHING
+         RETURNING learner_id`, [assignment.id, assignment.class_id]
+      );
+      if (recipients.rowCount) {
+        const users = await client.query('SELECT user_id FROM learners WHERE id = ANY($1::uuid[])',
+          [recipients.rows.map(row => row.learner_id)]);
+        if (users.rowCount) await client.query(
+          `INSERT INTO user_notifications (user_id, section, message, is_read, created_at)
+           SELECT recipient, 'learning', $2, FALSE, NOW() FROM unnest($1::uuid[]) AS recipient`,
+          [users.rows.map(row => row.user_id), `New ${assignment.assignment_type}: ${assignment.title}`]
+        );
+      }
+      return recipients.rowCount;
+    });
+    await logAudit(req.session.user.id, 'PUBLISH_LEARNING_ASSIGNMENT', 'learning_assignments', assignment.id,
+      { status: 'draft' }, { status: 'published', recipient_count: published });
+    return res.redirect(`/learning/assignments/${assignment.id}?success=published`);
+  } catch (error) { next(error); }
+});
+
+router.get('/assignments/:id', async (req, res, next) => {
+  try {
+    const assignment = await getAssignment(req.params.id);
+    if (!assignment) return res.status(404).render('error.njk', {
+      title: 'Assignment not found', code: 404, message: 'This assignment is unavailable.'
+    });
+    const role = req.session.user.role;
+    const isTeacher = TEACHING_ROLES.includes(role) && assignment.teacher_id === req.session.user.id;
+    const isStaffReviewer = STAFF_REVIEW_ROLES.includes(role);
+    const assignmentFiles = await queryAll(
+      `SELECT id, file_name, size_bytes FROM learning_files
+       WHERE assignment_id = $1 AND file_role = 'assignment_resource' ORDER BY created_at`, [assignment.id]
+    );
+
+    if (isTeacher || isStaffReviewer) {
+      const questions = await queryAll(
+        `SELECT id, position, prompt, question_type, options, marks
+         FROM learning_assignment_questions WHERE assignment_id = $1 ORDER BY position`, [assignment.id]
+      );
+      const submissions = await queryAll(
+        `SELECT recipient.learner_id, learner.full_name AS learner_name, learner.admission_no,
+                recipient.status AS recipient_status, submission.id AS submission_id,
+                submission.answer_text, submission.answers, submission.status AS submission_status,
+                submission.submitted_at, submission.auto_score, submission.auto_feedback,
+                latest.score, latest.percentage, latest.feedback, latest.marking_method,
+                latest.released_at
+         FROM learning_assignment_recipients recipient
+         JOIN learners learner ON learner.id = recipient.learner_id
+         LEFT JOIN learning_submissions submission
+           ON submission.assignment_id = recipient.assignment_id AND submission.learner_id = recipient.learner_id
+         LEFT JOIN LATERAL (
+           SELECT score, percentage, feedback, marking_method, released_at
+           FROM learning_assignment_results result WHERE result.submission_id = submission.id
+           ORDER BY version DESC LIMIT 1
+         ) latest ON TRUE
+         WHERE recipient.assignment_id = $1
+         ORDER BY learner.full_name`, [assignment.id]
+      );
+      const submissionFiles = await queryAll(
+        `SELECT id, submission_id, file_name, size_bytes, submission_version
+         FROM learning_files WHERE assignment_id = $1 AND file_role = 'learner_submission'
+         ORDER BY created_at`, [assignment.id]
+      );
+      for (const row of submissions) row.files = submissionFiles.filter(file => file.submission_id === row.submission_id);
+      const keys = isTeacher && questions.length
+        ? await authQuery(
+          `SELECT question_id, accepted_answers, explanation
+           FROM learning_assignment_answer_keys
+           WHERE question_id = ANY($1::uuid[])`, [questions.map(question => question.id)]
+        )
+        : { rows: [] };
+      const keyMap = new Map(keys.rows.map(row => [row.question_id, row]));
+      for (const question of questions) question.answer_key = keyMap.get(question.id) || null;
+      return res.render('learning/assignment-detail.njk', {
+        title: assignment.title, assignment, assignmentFiles, questions, submissions,
+        isTeacher, isStaffReviewer, flash_success: req.query.success, flash_error: req.query.error
+      });
+    }
+
+    if (role !== 'learner') return res.status(403).render('error.njk', {
+      title: 'Access denied', code: 403, message: 'This assignment is limited to its class and teaching staff.'
+    });
+
+    const learner = await queryOne(
+      `SELECT id, full_name, class_id FROM learners WHERE user_id = $1 AND status = 'active'`, [req.session.user.id]
+    );
+    if (!learner) return res.status(404).render('error.njk', {
+      title: 'Learner profile unavailable', code: 404, message: 'Ask the school office to link this account to a learner profile.'
+    });
+    const recipient = await queryOne(
+      `SELECT id, status FROM learning_assignment_recipients WHERE assignment_id = $1 AND learner_id = $2`,
+      [assignment.id, learner.id]
+    );
+    if (!recipient || assignment.status !== 'published') return res.status(404).render('error.njk', {
+      title: 'Assignment unavailable', code: 404, message: 'This assignment is not available to this learner account.'
+    });
+    await query(
+      `UPDATE learning_assignment_recipients
+       SET status = CASE WHEN status = 'assigned' THEN 'opened' ELSE 'in_progress' END,
+           opened_at = COALESCE(opened_at, NOW()), updated_at = NOW()
+       WHERE assignment_id = $1 AND learner_id = $2`, [assignment.id, learner.id]
+    );
+    const questions = await queryAll(
+      `SELECT id, position, prompt, question_type, options, marks
+       FROM learning_assignment_questions WHERE assignment_id = $1 ORDER BY position`, [assignment.id]
+    );
+    const submission = await queryOne(
+      `SELECT id, answer_text, answers, version, status, submitted_at, auto_feedback
+       FROM learning_submissions WHERE assignment_id = $1 AND learner_id = $2`, [assignment.id, learner.id]
+    );
+    const submissionFiles = submission
+      ? await queryAll(
+        `SELECT id, file_name, size_bytes, submission_version FROM learning_files
+         WHERE submission_id = $1 ORDER BY created_at`, [submission.id]
+      )
+      : [];
+    const result = submission
+      ? await queryOne(
+        `SELECT score, max_marks, percentage, feedback, marking_method, released_at
+         FROM learning_assignment_results WHERE submission_id = $1 ORDER BY version DESC LIMIT 1`, [submission.id]
+      )
+      : null;
+    return res.render('learning/assignment-detail.njk', {
+      title: assignment.title, assignment, assignmentFiles, learner, questions, submission, submissionFiles, result,
+      isTeacher: false, flash_success: req.query.success, flash_error: req.query.error
+    });
+  } catch (error) { next(error); }
+});
+
+router.post('/assignments/:id/save', requireRole('learner'), async (req, res, next) => {
+  try {
+    const learner = await queryOne(
+      `SELECT id FROM learners WHERE user_id = $1 AND status = 'active'`, [req.session.user.id]
+    );
+    const assignment = await getAssignment(req.params.id);
+    const recipient = learner && assignment
+      ? await queryOne('SELECT id FROM learning_assignment_recipients WHERE assignment_id = $1 AND learner_id = $2', [assignment.id, learner.id])
+      : null;
+    if (!learner || !assignment || !recipient || assignment.status !== 'published') return res.sendStatus(404);
+    if (assignment.due_at && new Date() > new Date(assignment.due_at)) return res.redirect(`/learning/assignments/${assignment.id}?error=deadline-passed`);
+    let answers;
+    try { answers = req.body.answers_json ? JSON.parse(req.body.answers_json) : {}; }
+    catch { return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-answers`); }
+    if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-answers`);
+    const questionIds = await queryAll('SELECT id FROM learning_assignment_questions WHERE assignment_id = $1', [assignment.id]);
+    const allowedIds = new Set(questionIds.map(question => question.id));
+    if (Object.keys(answers).some(id => !allowedIds.has(id))) return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-answers`);
+    const existing = await queryOne('SELECT id, version, status FROM learning_submissions WHERE assignment_id = $1 AND learner_id = $2', [assignment.id, learner.id]);
+    if (existing && !['draft', 'submitted', 'late', 'returned', 'awaiting_marking', 'auto_marked', 'teacher_marked'].includes(existing.status)) {
+      return res.redirect(`/learning/assignments/${assignment.id}?error=already-finalized`);
+    }
+    const answerText = text(req.body.answer_text, 30000);
+    await transaction(async client => {
+      const version = Number(existing?.version || 0) + 1;
+      const saved = existing
+        ? await client.query(
+          `UPDATE learning_submissions SET answer_text = $2, answers = $3::jsonb, version = $4,
+             status = 'draft', auto_score = NULL, auto_feedback = '', submitted_at = NULL, updated_at = NOW()
+           WHERE id = $1 RETURNING id`, [existing.id, answerText, JSON.stringify(answers), version]
+        )
+        : await client.query(
+          `INSERT INTO learning_submissions (assignment_id, learner_id, answer_text, answers, version, status, submitted_at)
+           VALUES ($1,$2,$3,$4::jsonb,1,'draft',NULL) RETURNING id`,
+          [assignment.id, learner.id, answerText, JSON.stringify(answers)]
+        );
+      const submissionId = saved.rows[0].id;
+      await client.query(
+        `INSERT INTO learning_submission_versions (submission_id, version, answer_text, answers)
+         VALUES ($1,$2,$3,$4::jsonb)`, [submissionId, version, answerText, JSON.stringify(answers)]
+      );
+      await client.query(
+        `UPDATE learning_assignment_recipients SET status = 'in_progress', updated_at = NOW()
+         WHERE assignment_id = $1 AND learner_id = $2`, [assignment.id, learner.id]
+      );
+    });
+    return res.redirect(`/learning/assignments/${assignment.id}?success=draft-saved`);
+  } catch (error) { next(error); }
+});
+
+router.post('/assignments/:id/submit', requireRole('learner'), uploadLearningFiles.array('submission_files', 5), async (req, res, next) => {
+  const uploadedFiles = [];
+  try {
+    const learner = await queryOne(
+      `SELECT id, full_name FROM learners WHERE user_id = $1 AND status = 'active'`, [req.session.user.id]
+    );
+    const assignment = await getAssignment(req.params.id);
+    const recipient = learner && assignment
+      ? await queryOne(
+        `SELECT id FROM learning_assignment_recipients WHERE assignment_id = $1 AND learner_id = $2`,
+        [assignment.id, learner.id]
+      )
+      : null;
+    if (!learner || !assignment || !recipient || assignment.status !== 'published') {
+      return res.status(404).render('error.njk', {
+        title: 'Assignment unavailable', code: 404,
+        message: 'This assignment is not available to this learner account.'
+      });
+    }
+    const existing = await queryOne(
+      `SELECT id, version, status FROM learning_submissions WHERE assignment_id = $1 AND learner_id = $2`,
+      [assignment.id, learner.id]
+    );
+    const beforeDeadline = !assignment.due_at || new Date() <= new Date(assignment.due_at);
+    if (existing && existing.status !== 'returned' && !beforeDeadline) {
+      return res.redirect(`/learning/assignments/${assignment.id}?error=already-finalized`);
+    }
+    const answerText = text(req.body.answer_text, 30000);
+    let answers = {};
+    try { answers = req.body.answers_json ? JSON.parse(req.body.answers_json) : {}; }
+    catch { return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-answers`); }
+    if (!answers || typeof answers !== 'object' || Array.isArray(answers)) {
+      return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-answers`);
+    }
+
+    const questions = await queryAll(
+      `SELECT id, question_type, marks FROM learning_assignment_questions
+       WHERE assignment_id = $1 ORDER BY position`, [assignment.id]
+    );
+    const validQuestionIds = new Set(questions.map(question => question.id));
+    if (Object.keys(answers).some(id => !validQuestionIds.has(id))) {
+      return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-answers`);
+    }
+    const keys = assignment.auto_mark && questions.length
+      ? await authQuery(
+        `SELECT question_id, accepted_answers FROM learning_assignment_answer_keys
+         WHERE question_id = ANY($1::uuid[])`, [questions.map(question => question.id)]
+      )
+      : { rows: [] };
+    const keyMap = new Map(keys.rows.map(key => [key.question_id, key.accepted_answers]));
+    const gradedQuestions = questions.map(question => ({
+      ...question, accepted_answers: keyMap.get(question.id) || null
+    }));
+    const autoGrade = assignment.auto_mark
+      ? gradeObjectiveQuestions(gradedQuestions, answers)
+      : { gradable: false, score: null };
+    const now = new Date();
+    const isLate = assignment.due_at && now > new Date(assignment.due_at);
+    const nextVersion = Number(existing?.version || 0) + 1;
+    const submissionStatus = autoGrade.gradable && autoGrade.complete
+      ? (assignment.results_release === 'immediate' ? 'auto_marked' : 'awaiting_marking')
+      : (isLate ? 'late' : 'awaiting_marking');
+
+    const submissionId = await transaction(async client => {
+      const saved = existing
+        ? await client.query(
+          `UPDATE learning_submissions
+           SET answer_text = $3, answers = $4::jsonb, version = $5, status = $6,
+               auto_score = $7, auto_feedback = $8, submitted_at = NOW(), updated_at = NOW()
+           WHERE id = $1 AND learner_id = $2 RETURNING id`,
+          [existing.id, learner.id, answerText, JSON.stringify(answers), nextVersion, submissionStatus,
+            autoGrade.gradable && autoGrade.complete ? autoGrade.score : null,
+            autoGrade.gradable && autoGrade.complete ? 'Automatically checked. Ask your teacher about any question you would like to review.' : '']
+        )
+        : await client.query(
+          `INSERT INTO learning_submissions
+            (assignment_id, learner_id, answer_text, answers, version, status, auto_score, auto_feedback)
+           VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8) RETURNING id`,
+          [assignment.id, learner.id, answerText, JSON.stringify(answers), nextVersion, submissionStatus,
+            autoGrade.gradable && autoGrade.complete ? autoGrade.score : null,
+            autoGrade.gradable && autoGrade.complete ? 'Automatically checked. Ask your teacher about any question you would like to review.' : '']
+        );
+      const id = saved.rows[0].id;
+      await client.query(
+        `INSERT INTO learning_submission_versions (submission_id, version, answer_text, answers)
+         VALUES ($1,$2,$3,$4::jsonb)`, [id, nextVersion, answerText, JSON.stringify(answers)]
+      );
+
+      const submissionFiles = await storeLearningFiles(req.files, {
+        assignmentId: assignment.id, submissionId: id, learnerId: learner.id,
+        userId: req.session.user.id, version: nextVersion, role: 'learner_submission'
+      });
+      uploadedFiles.push(...submissionFiles);
+      for (const file of submissionFiles) {
+        await client.query(
+          `INSERT INTO learning_files
+            (assignment_id, submission_id, learner_id, uploaded_by, submission_version, file_role,
+             storage_path, file_name, content_type, size_bytes)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [file.assignment_id, file.submission_id, file.learner_id, file.uploaded_by,
+            file.submission_version, file.file_role, file.storage_path, file.file_name,
+            file.content_type, file.size_bytes]
+        );
+      }
+
+      if (autoGrade.gradable && autoGrade.complete && assignment.results_release === 'immediate') {
+        const resultVersion = await client.query(
+          `SELECT COALESCE(MAX(version), 0)::int + 1 AS next_version
+           FROM learning_assignment_results WHERE submission_id = $1`, [id]
+        );
+        await client.query(
+          `INSERT INTO learning_assignment_results
+            (submission_id, learner_id, assignment_id, class_id, subject_id, curriculum_item_id,
+             version, academic_year, term, score, max_marks, percentage, feedback, marking_method, marked_by)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'automatic',NULL)`,
+          [id, learner.id, assignment.id, assignment.class_id, assignment.subject_id,
+            assignment.curriculum_item_id, resultVersion.rows[0].next_version,
+            assignment.academic_year, assignment.term, autoGrade.score, autoGrade.maxMarks,
+            Math.round((autoGrade.score / autoGrade.maxMarks) * 10000) / 100,
+            'Automatically checked. Ask your teacher about any question you would like to review.']
+        );
+      }
+      await client.query(
+        `UPDATE learning_assignment_recipients
+         SET status = $3, updated_at = NOW()
+         WHERE assignment_id = $1 AND learner_id = $2`,
+        [assignment.id, learner.id, submissionStatus]
+      );
+      const teacher = await client.query('SELECT teacher_id FROM learning_assignments WHERE id = $1', [assignment.id]);
+      if (teacher.rows[0]) await client.query(
+        `INSERT INTO user_notifications (user_id, section, message, is_read, created_at)
+         VALUES ($1, 'learning', $2, FALSE, NOW())`,
+        [teacher.rows[0].teacher_id, `${learner.full_name} submitted ${assignment.title}`]
+      );
+      return id;
+    });
+
+    return res.redirect(`/learning/assignments/${assignment.id}?success=submitted`);
+  } catch (error) {
+    await removeLearningFiles(uploadedFiles);
+    next(error);
+  }
+});
+
+router.get('/files/:id', async (req, res, next) => {
+  try {
+    const file = await queryOne(
+      `SELECT storage_path, file_name, content_type
+       FROM learning_files WHERE id = $1`, [req.params.id]
+    );
+    if (!file) return res.sendStatus(404);
+    const object = await fileStorage.downloadPath(file.storage_path);
+    if (!object) return res.sendStatus(404);
+    res.set({
+      'Content-Type': file.content_type,
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeFileName(file.file_name))}`,
+      'Content-Length': String(object.buffer.length),
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    return res.send(object.buffer);
+  } catch (error) { next(error); }
+});
+
+router.post('/assignments/:id/submissions/:submissionId/return', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const assignment = await getAssignment(req.params.id);
+    const submission = assignment?.teacher_id === req.session.user.id
+      ? await queryOne(
+        `SELECT submission.id, submission.learner_id, learner.user_id
+         FROM learning_submissions submission JOIN learners learner ON learner.id = submission.learner_id
+         WHERE submission.id = $1 AND submission.assignment_id = $2`, [req.params.submissionId, assignment.id]
+      )
+      : null;
+    if (!submission) return res.sendStatus(404);
+    const feedback = text(req.body.feedback, 12000);
+    if (!feedback) return res.redirect(`/learning/assignments/${assignment.id}?error=feedback-required`);
+    await transaction(async client => {
+      await client.query("UPDATE learning_submissions SET status = 'returned', auto_feedback = $2, updated_at = NOW() WHERE id = $1", [submission.id, feedback]);
+      await client.query("UPDATE learning_assignment_recipients SET status = 'returned', updated_at = NOW() WHERE assignment_id = $1 AND learner_id = $2", [assignment.id, submission.learner_id]);
+      await createNotification(submission.user_id, 'learning', `Your work for ${assignment.title} was returned for improvement.`);
+    });
+    await logAudit(req.session.user.id, 'RETURN_LEARNING_SUBMISSION', 'learning_submissions', submission.id, null, { feedback_length: feedback.length });
+    return res.redirect(`/learning/assignments/${assignment.id}?success=returned`);
+  } catch (error) { next(error); }
+});
+
+router.post('/assignments/:id/submissions/:submissionId/mark', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const assignment = await getAssignment(req.params.id);
+    const owns = assignment && assignment.teacher_id === req.session.user.id;
+    const submission = owns
+      ? await queryOne(
+        `SELECT submission.id, submission.learner_id, submission.version, submission.auto_score,
+                learner.user_id AS learner_user_id
+         FROM learning_submissions submission
+         JOIN learners learner ON learner.id = submission.learner_id
+         WHERE submission.id = $1 AND submission.assignment_id = $2`, [req.params.submissionId, assignment.id]
+      )
+      : null;
+    if (!submission) return res.status(404).render('error.njk', {
+      title: 'Submission not found', code: 404, message: 'This submission is unavailable.'
+    });
+
+    const score = Number(req.body.score);
+    const feedback = text(req.body.feedback, 12000);
+    if (!Number.isFinite(score) || score < 0 || score > Number(assignment.max_marks)) {
+      return res.redirect(`/learning/assignments/${assignment.id}?error=invalid-score`);
+    }
+    const percentage = Math.round((score / Number(assignment.max_marks)) * 10000) / 100;
+    await transaction(async client => {
+      const version = await client.query(
+        `SELECT COALESCE(MAX(version), 0)::int + 1 AS next_version
+         FROM learning_assignment_results WHERE submission_id = $1`, [submission.id]
+      );
+      await client.query(
+        `INSERT INTO learning_assignment_results
+          (submission_id, learner_id, assignment_id, class_id, subject_id, curriculum_item_id,
+           version, academic_year, term, score, max_marks, percentage, feedback, marking_method, marked_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'teacher',$14)`,
+        [submission.id, submission.learner_id, assignment.id, assignment.class_id,
+          assignment.subject_id, assignment.curriculum_item_id, version.rows[0].next_version,
+          assignment.academic_year, assignment.term, score, assignment.max_marks,
+          percentage, feedback, req.session.user.id]
+      );
+      await client.query(
+        `UPDATE learning_submissions SET status = 'teacher_marked', updated_at = NOW() WHERE id = $1`,
+        [submission.id]
+      );
+      await client.query(
+        `UPDATE learning_assignment_recipients SET status = 'teacher_marked', updated_at = NOW()
+         WHERE assignment_id = $1 AND learner_id = $2`, [assignment.id, submission.learner_id]
+      );
+      await createNotification(submission.learner_user_id, 'learning', `Your work for ${assignment.title} has been marked.`);
+    });
+    await logAudit(req.session.user.id, 'MARK_LEARNING_ASSIGNMENT', 'learning_submissions', submission.id,
+      { status: 'awaiting_marking' }, { score, max_marks: assignment.max_marks, percentage });
+    return res.redirect(`/learning/assignments/${assignment.id}?success=marked`);
+  } catch (error) { next(error); }
+});
+
+router.get('/progress', requireRole('learner'), async (req, res, next) => {
+  try {
+    const learner = await queryOne(
+      `SELECT id, full_name, admission_no, class_id FROM learners
+       WHERE user_id = $1 AND status = 'active'`, [req.session.user.id]
+    );
+    if (!learner) return res.status(404).render('error.njk', {
+      title: 'Academic profile unavailable', code: 404,
+      message: 'Ask the school office to link this account to a learner profile.'
+    });
+    const [results, outcomes] = await Promise.all([
+      queryAll(
+        `SELECT DISTINCT ON (result.submission_id)
+                result.id, result.assignment_id, assignment.title, assignment.assignment_type,
+                subject.name AS subject_name, result.academic_year, result.term,
+                result.score, result.max_marks, result.percentage, result.feedback,
+                result.marking_method, result.released_at, item.item_text AS outcome_text
+         FROM learning_assignment_results result
+         JOIN learning_assignments assignment ON assignment.id = result.assignment_id
+         JOIN subjects subject ON subject.id = result.subject_id
+         LEFT JOIN curriculum_items item ON item.id = result.curriculum_item_id
+         WHERE result.learner_id = $1
+         ORDER BY result.submission_id, result.version DESC`, [learner.id]
+      ),
+      queryAll(
+        `WITH evidence AS (
+           SELECT curriculum_item_id, percentage FROM learning_assignment_results WHERE learner_id = $1 AND curriculum_item_id IS NOT NULL
+           UNION ALL
+           SELECT course.curriculum_item_id, attempt.percentage FROM learning_exercise_attempts attempt
+           JOIN learning_course_lessons lesson ON lesson.id = attempt.lesson_id
+           JOIN learning_courses course ON course.id = lesson.course_id
+           WHERE attempt.learner_id = $1 AND course.curriculum_item_id IS NOT NULL
+         )
+         SELECT item.id, item.item_text, item.subject,
+                ROUND(AVG(evidence.percentage), 1) AS average_percentage,
+                COUNT(*)::int AS assessment_count
+         FROM evidence JOIN curriculum_items item ON item.id = evidence.curriculum_item_id
+         GROUP BY item.id, item.item_text, item.subject
+         ORDER BY item.subject, item.item_text`, [learner.id]
+      )
+    ]);
+    return res.render('learning/progress.njk', { title: 'My learning progress', learner, results, outcomes });
+  } catch (error) { next(error); }
+});
+
+module.exports = router;

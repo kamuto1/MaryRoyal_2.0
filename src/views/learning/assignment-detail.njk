@@ -1,0 +1,72 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ assignment.title }} - Mary Royal School{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="gap:16px; flex-wrap:wrap; margin-bottom:20px;">
+  <div><a class="btn btn-secondary btn-sm" href="/learning/assignments">Back to assignments</a><h1 style="margin:14px 0 6px;">{{ assignment.title }}</h1><p class="subtitle">{{ assignment.class_name }} · Grade {{ assignment.grade }} · {{ assignment.subject_name }} · {{ assignment.assignment_type | title }}</p></div>
+  {% if isTeacher and assignment.status == 'draft' %}<form method="POST" action="/learning/assignments/{{ assignment.id }}/publish"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="btn btn-primary">Publish to class</button></form>{% endif %}
+</div>
+<section class="card" style="margin-bottom:20px;">
+  <div class="flex-between" style="gap:16px; flex-wrap:wrap;"><div><h2 class="card-title">Instructions</h2><p class="learning-preserve">{{ assignment.instructions }}</p></div><div><strong>{{ assignment.max_marks }} marks</strong>{% if assignment.due_at %}<p>Due {{ assignment.due_at | date('short') }}</p>{% endif %}{% if assignment.outcome_text %}<p><strong>Learning outcome</strong><br>{{ assignment.outcome_text }}</p>{% endif %}</div></div>
+  {% if assignmentFiles.length %}<div class="learning-file-list"><strong>Learning resources</strong><ul>{% for file in assignmentFiles %}<li><a href="/learning/files/{{ file.id }}">{{ file.file_name }}</a> <small>{{ (file.size_bytes / 1024) | round }} KB</small></li>{% endfor %}</ul></div>{% endif %}
+  {% if assignment.youtube_video_id %}<div style="margin-top:20px;"><h3>Watch this lesson</h3><div class="learning-video-frame"><iframe src="https://www.youtube-nocookie.com/embed/{{ assignment.youtube_video_id }}?rel=0&amp;playsinline=1" title="{{ assignment.title }} lesson video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div></div>{% endif %}
+</section>
+
+{% if isTeacher or isStaffReviewer %}
+  <section class="card">
+    <h2 class="card-title">Learner submissions <span class="badge badge-info">{{ submissions.length }}</span></h2>
+    {% if submissions.length %}<div class="table-responsive"><table class="data-table learning-table"><thead><tr><th>Learner</th><th>Status</th><th>Answers</th><th>Mark</th></tr></thead><tbody>
+    {% for submissionRow in submissions %}<tr><td>{{ submissionRow.learner_name }}<br><small>{{ submissionRow.admission_no }}</small></td><td>{{ submissionRow.submission_status | replace('_', ' ') | title if submissionRow.submission_status else submissionRow.recipient_status | title }}{% if submissionRow.submitted_at %}<br><small>{{ submissionRow.submitted_at | dateTime }}</small>{% endif %}</td><td>
+      {% if submissionRow.submission_id %}
+        {% if submissionRow.answer_text %}<p>{{ submissionRow.answer_text }}</p>{% endif %}
+        {% if submissionRow.files.length %}<ul class="learning-file-list">{% for file in submissionRow.files %}<li><a href="/learning/files/{{ file.id }}">{{ file.file_name }}</a> <small>Version {{ file.submission_version }} · {{ (file.size_bytes / 1024) | round }} KB</small></li>{% endfor %}</ul>{% endif %}
+        {% for question in questions %}<div style="margin:8px 0;"><strong>{{ question.position }}. {{ question.prompt }}</strong><br><span>{{ submissionRow.answers[question.id] or 'No answer submitted' }}</span>{% if question.answer_key %}<br><small>Answer: {{ question.answer_key.accepted_answers | join(', ') }}</small>{% endif %}</div>{% endfor %}
+      {% else %}<span class="text-muted">No submission yet</span>{% endif %}
+    </td><td>
+      {% if submissionRow.submission_id %}{% if submissionRow.score !== null and submissionRow.score !== undefined %}<p>{{ submissionRow.score }}/{{ assignment.max_marks }} · {{ submissionRow.percentage }}%</p>{% endif %}
+        {% if isTeacher %}<form method="POST" action="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/mark" class="learning-mark-form"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><label>Score<input class="form-control" type="number" name="score" min="0" max="{{ assignment.max_marks }}" step="0.01" value="{{ submissionRow.score if submissionRow.score !== null and submissionRow.score !== undefined else submissionRow.auto_score or '' }}" required></label><label>Feedback<textarea class="form-control" name="feedback" rows="2">{{ submissionRow.feedback or '' }}</textarea></label><button class="btn btn-primary btn-sm">Save mark</button><button class="btn btn-secondary btn-sm" type="submit" formaction="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/return" formnovalidate>Return for improvement</button></form>{% endif %}
+      {% endif %}
+    </td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p>No learners are assigned to this class yet.</p>{% endif %}
+  </section>
+{% else %}
+  {% if result %}<section class="card" style="margin-bottom:20px;"><h2 class="card-title">Your result</h2><p class="learning-score">{{ result.score }} / {{ result.max_marks }} · {{ result.percentage }}%</p><p>{{ result.feedback or 'Your work has been checked.' }}</p><p><small>Marked {{ result.marking_method }} · {{ result.released_at | date('short') }}</small></p></section>{% endif %}
+  {% if submission and submission.status in ['submitted', 'late', 'awaiting_marking', 'auto_marked', 'teacher_marked'] %}
+    <section class="card"><h2 class="card-title">Work submitted</h2><p>Status: {{ submission.status | replace('_', ' ') | title }}</p><p>{{ submission.auto_feedback or 'Your teacher will review your answers and return feedback here.' }}</p></section>
+    {% if submissionFiles.length %}<section class="card"><h2 class="card-title">Submitted files</h2><ul class="learning-file-list">{% for file in submissionFiles %}<li><a href="/learning/files/{{ file.id }}">{{ file.file_name }}</a> <small>Version {{ file.submission_version }} · {{ (file.size_bytes / 1024) | round }} KB</small></li>{% endfor %}</ul></section>{% endif %}
+  {% else %}
+    {% if submission and submission.status == 'returned' %}<div class="alert alert-error" role="alert"><strong>Returned for improvement</strong><p>{{ submission.auto_feedback }}</p></div>{% endif %}
+    <form method="POST" enctype="multipart/form-data" action="/learning/assignments/{{ assignment.id }}/submit" class="card form-stack" id="learner-submission-form"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><h2 class="card-title">{% if submission and submission.status == 'draft' %}Continue your draft{% else %}Complete your work{% endif %}</h2>
+      {% for question in questions %}<div class="form-group"><label for="answer-{{ question.id }}"><strong>{{ question.position }}. {{ question.prompt }}</strong> <small>({{ question.marks }} marks)</small></label>
+        {% if question.question_type == 'multiple_choice' %}<select class="form-control question-answer" id="answer-{{ question.id }}" data-question-id="{{ question.id }}"><option value="">Choose an answer</option>{% for option in question.options %}<option value="{{ option }}" {% if submission.answers[question.id] == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select>
+        {% elif question.question_type == 'multiple_response' %}<fieldset class="form-group">{% for option in question.options %}<label><input class="question-answer" type="checkbox" data-question-id="{{ question.id }}" value="{{ option }}" {% if option in (submission.answers[question.id] or []) %}checked{% endif %}> {{ option }}</label>{% endfor %}</fieldset>
+        {% elif question.question_type == 'matching' %}{% for pair in question.options %}<label>{{ pair.left }}<select class="form-control matching-answer" data-question-id="{{ question.id }}" data-match-key="{{ pair.left }}"><option value="">Choose a match</option>{% for match in question.options %}<option value="{{ match.right }}">{{ match.right }}</option>{% endfor %}</select></label>{% endfor %}
+        {% elif question.question_type == 'true_false' %}<select class="form-control question-answer" id="answer-{{ question.id }}" data-question-id="{{ question.id }}"><option value="">Choose True or False</option><option value="true">True</option><option value="false">False</option></select>
+        {% else %}<textarea class="form-control question-answer" id="answer-{{ question.id }}" data-question-id="{{ question.id }}" rows="4" maxlength="12000">{{ submission.answers[question.id] or '' }}</textarea>{% endif %}</div>
+      {% endfor %}
+      <div class="form-group"><label for="answer_text">{% if questions.length %}Additional notes or written work{% else %}Your answer{% endif %}</label><textarea id="answer_text" class="form-control" name="answer_text" rows="6" maxlength="30000">{{ submission.answer_text or '' }}</textarea></div>
+      <div class="form-group"><label for="submission_files">Attach your work</label><input id="submission_files" class="form-control" type="file" name="submission_files" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp" multiple><small>Up to 5 private files, 8 MB each. PDF, DOCX, XLSX and image formats are accepted.</small></div>
+      <input type="hidden" name="answers_json" id="answers_json"><div class="flex gap-2" style="flex-wrap:wrap;"><button class="btn btn-secondary" type="submit" formaction="/learning/assignments/{{ assignment.id }}/save">Save draft</button><button class="btn btn-primary" type="submit">Submit assignment</button></div>
+    </form>
+    <script>
+      document.getElementById('learner-submission-form').addEventListener('submit', function () {
+        var answers = {};
+        document.querySelectorAll('.question-answer').forEach(function (field) {
+          var id = field.dataset.questionId;
+          if (field.type === 'checkbox') {
+            if (!Array.isArray(answers[id])) answers[id] = [];
+            if (field.checked) answers[id].push(field.value);
+          } else answers[id] = field.value;
+        });
+        document.querySelectorAll('.matching-answer').forEach(function (field) {
+          var id = field.dataset.questionId;
+          if (!answers[id] || typeof answers[id] !== 'object' || Array.isArray(answers[id])) answers[id] = {};
+          answers[id][field.dataset.matchKey] = field.value;
+        });
+        document.getElementById('answers_json').value = JSON.stringify(answers);
+      });
+    </script>
+  {% endif %}
+{% endif %}
+{% endblock %}

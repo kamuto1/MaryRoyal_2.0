@@ -35,6 +35,25 @@ Set these for Production and Preview in the `mary-royal-2` Vercel team:
 Never expose the service role key or database URL to browser code or prefix
 them with `NEXT_PUBLIC_` / `VITE_`.
 
+## M-Pesa Daraja sandbox
+
+The parent fee statement supports sandbox STK Push. Configure these as
+server-only environment variables for Preview before testing:
+
+- `MPESA_ENVIRONMENT=sandbox`
+- `MPESA_CONSUMER_KEY`
+- `MPESA_CONSUMER_SECRET`
+- `MPESA_SHORTCODE`
+- `MPESA_PASSKEY`
+- `MPESA_CALLBACK_TOKEN` (a random 64-character hexadecimal value)
+
+The callback URL is generated from Vercel's public `VERCEL_URL`, ending in
+`/finance/mpesa/callback/<MPESA_CALLBACK_TOKEN>`. For local development, set
+`MPESA_CALLBACK_URL` to a public HTTPS URL with that exact path; localhost is
+not reachable by Safaricom. A successful callback records the M-Pesa reference
+as a payment and issues the school's sequential receipt. Do not configure
+production credentials until the sandbox flow has been verified.
+
 Vercel deploys the Express app from `src/server.js`, includes server-rendered
 templates, serves root `public/`, and schedules academic-calendar processing
 and private database backups. The application does not write persistent data to

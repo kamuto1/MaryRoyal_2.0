@@ -917,6 +917,45 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       [learnerId]
     );
 
+    const [learningResults, learningCompetencies, learningCourseHistory] = await Promise.all([
+      queryAll(
+        `SELECT DISTINCT ON (result.submission_id) assignment.title, assignment.assignment_type,
+                subject.name AS subject_name, result.academic_year, result.term, result.score,
+                result.max_marks, result.percentage, result.feedback, result.marking_method,
+                result.released_at, item.item_text AS outcome_text
+         FROM learning_assignment_results result
+         JOIN learning_assignments assignment ON assignment.id = result.assignment_id
+         JOIN subjects subject ON subject.id = result.subject_id
+         LEFT JOIN curriculum_items item ON item.id = result.curriculum_item_id
+         WHERE result.learner_id = $1
+         ORDER BY result.submission_id, result.version DESC`, [learnerId]
+      ),
+      queryAll(
+        `WITH evidence AS (
+           SELECT curriculum_item_id, percentage FROM learning_assignment_results WHERE learner_id = $1 AND curriculum_item_id IS NOT NULL
+           UNION ALL
+           SELECT course.curriculum_item_id, attempt.percentage FROM learning_exercise_attempts attempt
+           JOIN learning_course_lessons lesson ON lesson.id = attempt.lesson_id
+           JOIN learning_courses course ON course.id = lesson.course_id
+           WHERE attempt.learner_id = $1 AND course.curriculum_item_id IS NOT NULL
+         )
+         SELECT item.item_text, item.subject, ROUND(AVG(evidence.percentage), 1) AS average_percentage,
+                COUNT(*)::int AS assessment_count
+         FROM evidence JOIN curriculum_items item ON item.id = evidence.curriculum_item_id
+         GROUP BY item.id, item.item_text, item.subject
+         ORDER BY item.subject, item.item_text`, [learnerId]
+      ),
+      queryAll(
+        `SELECT course.title, course.category, enrollment.status, enrollment.completed_at,
+                certificate.certificate_code
+         FROM learning_course_enrollments enrollment
+         JOIN learning_courses course ON course.id = enrollment.course_id
+         LEFT JOIN learning_course_certificates certificate ON certificate.enrollment_id = enrollment.id
+         WHERE enrollment.learner_id = $1 AND enrollment.status <> 'withdrawn'
+         ORDER BY enrollment.enrolled_at DESC LIMIT 20`, [learnerId]
+      )
+    ]);
+
     // 5. Fee balance
     // Calculate total fees expected for learner's class vs total payments made
     const feeStructures = await queryAll(
@@ -973,6 +1012,9 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       },
       recentAttendance,
       reportCards,
+      learningResults,
+      learningCompetencies,
+      learningCourseHistory,
       feeSummary: {
         totalFeesExpected,
         totalPaid,

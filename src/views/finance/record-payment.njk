@@ -18,17 +18,27 @@
     <form method="POST" action="/finance/payments/record">
       <!-- Learner Selection -->
       <div class="form-group">
-        <label class="form-label" for="learner_id">Select learner <span style="color: var(--danger);">*</span></label>
-        <select name="learner_id" id="learner_id" class="form-control" required autofocus>
-          <option value="">-- Choose Learner by Name or Admission No --</option>
+        <label class="form-label" for="learner_search">Select learner <span aria-hidden="true">*</span></label>
+        <input
+          type="search"
+          id="learner_search"
+          name="learner_search"
+          class="form-control"
+          list="learner-options"
+          inputmode="search"
+          autocomplete="off"
+          aria-describedby="learner-search-hint"
+          value="{% if selectedLearner %}{{ selectedLearner.admission_no }} — {{ selectedLearner.full_name }} ({{ selectedLearner.class_name or 'Unassigned' }}){% elif formData and formData.learner_search %}{{ formData.learner_search }}{% else %}{% for l in learners %}{% if formData and formData.learner_id == l.id %}{{ l.admission_no }} — {{ l.full_name }} ({{ l.class_name or 'Unassigned' }}){% endif %}{% endfor %}{% endif %}"
+          placeholder="Type a learner name or admission number"
+          required
+        >
+        <datalist id="learner-options">
           {% for l in learners %}
-          <option value="{{ l.id }}" 
-            {% if (selectedLearner and selectedLearner.id == l.id) or (formData and formData.learner_id == l.id) %}selected{% endif %}>
-            {{ l.admission_no }} - {{ l.full_name }} ({{ l.class_name }})
-          </option>
+          <option value="{{ l.admission_no }} — {{ l.full_name }} ({{ l.class_name or 'Unassigned' }})" data-learner-id="{{ l.id }}"></option>
           {% endfor %}
-        </select>
-        <small style="color: var(--text-muted);">Search by admission number or learner name. Only active learners are listed.</small>
+        </datalist>
+        <input type="hidden" name="learner_id" id="learner_id" value="{{ selectedLearner.id if selectedLearner else '' }}">
+        <small class="form-hint" id="learner-search-hint">Type a name or admission number, then choose the matching active learner.</small>
       </div>
 
       <!-- Fee section -->
@@ -108,4 +118,41 @@
   </div>
 </div>
 </main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var input = document.getElementById('learner_search');
+    var learnerId = document.getElementById('learner_id');
+    var options = document.querySelectorAll('#learner-options option');
+    if (!input || !learnerId) return;
+
+    function syncSelection() {
+      var selected = null;
+      for (var i = 0; i < options.length; i += 1) {
+        if (options[i].value === input.value) {
+          selected = options[i];
+          break;
+        }
+      }
+      learnerId.value = selected ? selected.getAttribute('data-learner-id') : '';
+      input.setCustomValidity(input.value.trim() && !selected
+        ? 'Choose a learner from the matching suggestions.'
+        : '');
+    }
+
+    input.addEventListener('input', syncSelection);
+    input.addEventListener('change', syncSelection);
+    input.form.addEventListener('submit', function (event) {
+      syncSelection();
+      if (!learnerId.value) {
+        input.setCustomValidity('Choose a learner from the matching suggestions.');
+        input.reportValidity();
+        event.preventDefault();
+      }
+    });
+    syncSelection();
+  })();
+</script>
 {% endblock %}

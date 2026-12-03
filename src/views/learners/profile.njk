@@ -292,4 +292,16 @@
 </section>
 {% endif %}
 
+{% if user.role != 'parent' or learningResults.length or learningCourseHistory.length %}
+<section class="card" aria-labelledby="learning-profile-title">
+  <div class="flex-between flex-wrap gap-2" style="align-items:flex-start;">
+    <div><h3 class="card-title" id="learning-profile-title">Classroom and independent learning</h3><p class="subtitle">Released assignment results, linked learning outcomes and free course progress.</p></div>
+    {% if user.role == 'learner' %}<a class="btn btn-secondary btn-sm" href="/learning/progress">Open my learning progress</a>{% endif %}
+  </div>
+  {% if learningCompetencies.length %}<h4>Learning outcomes · evidence so far</h4><div class="table-responsive"><table class="data-table stack-cards"><thead><tr><th>Subject</th><th>Learning outcome</th><th>Assessments</th><th>Average</th></tr></thead><tbody>{% for competency in learningCompetencies %}<tr><td>{{ competency.subject }}</td><td>{{ competency.item_text }}</td><td>{{ competency.assessment_count }}</td><td>{{ competency.average_percentage }}%{% if competency.average_percentage < 60 %}<br><small>More practice may help</small>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  {% if learningResults.length %}<h4>Recent marked assignments</h4><div class="table-responsive"><table class="data-table stack-cards"><thead><tr><th>Assignment</th><th>Subject and outcome</th><th>Term</th><th>Result</th><th>Feedback</th></tr></thead><tbody>{% for result in learningResults %}<tr><td>{{ result.title }}<br><small>{{ result.assignment_type | title }} · {{ result.released_at | date('short') }}</small></td><td>{{ result.subject_name }}{% if result.outcome_text %}<br><small>{{ result.outcome_text }}</small>{% endif %}</td><td>{{ result.academic_year }} · Term {{ result.term }}</td><td><strong>{{ result.score }}/{{ result.max_marks }} · {{ result.percentage }}%</strong></td><td>{{ result.feedback or '—' }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No assignment results have been released for this learner.</p>{% endif %}
+  {% if learningCourseHistory.length %}<h4>Free courses</h4><ul class="learning-profile-courses">{% for course in learningCourseHistory %}<li><span><strong>{{ course.title }}</strong><small>{{ course.category }} · {{ course.status | title }}</small></span>{% if course.certificate_code %}<a class="btn btn-secondary btn-sm" href="/learning/certificates/{{ course.certificate_code }}">Certificate</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+
 {% endblock %}

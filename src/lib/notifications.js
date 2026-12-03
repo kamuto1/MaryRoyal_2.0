@@ -96,6 +96,14 @@ async function getUserShellState(userId, readSection = null) {
          SELECT jsonb_object_agg(section, count)
          FROM unread_counts
        ), '{}'::jsonb) AS notification_counts,
+       CASE
+         WHEN app_user_role() IN ('teacher', 'senior_teacher') THEN (
+           SELECT COUNT(*)::int
+           FROM library_book_loans
+           WHERE teacher_id = $1 AND status = 'awaiting_receipt'
+         )
+         ELSE 0
+       END AS library_pending_count,
        COALESCE((
          SELECT array_agg(privilege ORDER BY privilege)
          FROM user_privileges
@@ -103,9 +111,17 @@ async function getUserShellState(userId, readSection = null) {
        ), ARRAY[]::text[]) AS privileges`,
     [userId, readSection]
   );
+  const notificationCounts = { ...(row?.notification_counts || {}) };
+  const unreadSections = [...(row?.unread_sections || [])];
+  const libraryPendingCount = Number(row?.library_pending_count || 0);
+  if (libraryPendingCount > 0) {
+    notificationCounts.library = libraryPendingCount;
+    if (!unreadSections.includes('library')) unreadSections.push('library');
+  }
+
   return {
-    unreadSections: row?.unread_sections || [],
-    notificationCounts: row?.notification_counts || {},
+    unreadSections,
+    notificationCounts,
     privileges: row?.privileges || []
   };
 }

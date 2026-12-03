@@ -10,6 +10,10 @@
   </div>
 </header>
 
+{% if mpesaNotice %}
+  <div class="alert alert-{{ mpesaNotice.type }}" role="{% if mpesaNotice.type == 'success' %}status{% else %}alert{% endif %}">{{ mpesaNotice.text }}</div>
+{% endif %}
+
 {% if learners and learners.length %}
   {% for learner in learners %}
   <section class="card mb-3" aria-labelledby="learner-{{ learner.id }}">
@@ -23,6 +27,50 @@
         <div class="stat-value">{{ learner.balance | currency }}</div>
       </div>
     </div>
+    {% if parentRole %}
+      {% if learner.mpesaRequest %}
+        <p class="alert {% if learner.mpesaRequest.status == 'paid' %}alert-success{% else %}alert-error{% endif %}" role="status">
+          {% if learner.mpesaRequest.status == 'paid' %}
+            M-Pesa payment received: {{ learner.mpesaRequest.mpesa_receipt_number }}.
+          {% elif learner.mpesaRequest.status == 'pending' or learner.mpesaRequest.status == 'initiating' %}
+            M-Pesa request pending. Check the phone and complete the prompt.
+          {% elif learner.mpesaRequest.status == 'review' %}
+            This payment needs verification. Contact the school office before trying again.
+          {% else %}
+            The last M-Pesa request was not completed. You can try again.
+          {% endif %}
+        </p>
+      {% endif %}
+      {% if learner.balance >= 1 %}
+        {% if learner.mpesaCanPay %}
+        <form method="POST" action="/finance/mpesa/stk-push" class="grid grid-3 mb-3">
+          <input type="hidden" name="learner_id" value="{{ learner.id }}">
+          <div class="form-group">
+            <label class="form-label" for="mpesa-phone-{{ learner.id }}">M-Pesa phone number</label>
+            <input class="form-control" type="tel" id="mpesa-phone-{{ learner.id }}" name="phone"
+              value="{{ parentPhone }}" placeholder="07XX XXX XXX" autocomplete="tel" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="mpesa-amount-{{ learner.id }}">Amount (KES)</label>
+            <input class="form-control" type="number" id="mpesa-amount-{{ learner.id }}" name="amount"
+              min="1" max="{{ learner.maxPaymentAmount }}" step="1" value="{{ learner.maxPaymentAmount }}" required>
+          </div>
+          <div class="form-group">
+            <span class="form-label">&nbsp;</span>
+            <button type="submit" class="btn btn-primary" {% if not mpesaConfigured %}disabled{% endif %}>Pay with M-Pesa</button>
+          </div>
+        </form>
+        {% else %}
+          <p class="text-muted">
+            {% if learner.mpesaRequest and learner.mpesaRequest.status in ['initiating', 'pending', 'review'] %}
+              An M-Pesa request is awaiting confirmation or school review.
+            {% else %}
+              M-Pesa sandbox needs a public HTTPS callback URL before payments can be started.
+            {% endif %}
+          </p>
+        {% endif %}
+      {% endif %}
+    {% endif %}
     <div class="table-container">
       <table class="data-table stack-cards">
         <thead><tr><th>Payment date</th><th>Method</th><th>Reference</th><th>Receipt</th><th>Amount</th></tr></thead>
