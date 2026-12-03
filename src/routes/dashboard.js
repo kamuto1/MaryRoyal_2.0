@@ -242,8 +242,6 @@ router.get('/', requireAuth, async (req, res, next) => {
       Object.assign(extraData, await getTeacherDashboardData(user.id));
     } else if (role === 'learner') {
       quickLinks = [
-        { title: 'Assignments & Homework', desc: 'View and submit work from your teachers', url: '/learning/assignments', icon: 'book' },
-        { title: 'Free Courses', desc: 'Explore independent learning and practice', url: '/learning/courses', icon: 'curriculum' },
         { title: 'My Exam Results', desc: 'View end of term marks and progress', url: '/exams/my-results', icon: 'results' },
         { title: 'My Attendance', desc: 'Personal attendance record this term', url: '/attendance/learner/me', icon: 'calendar' },
         { title: 'Class Timetable', desc: 'Weekly schedule of subjects & lessons', url: '/timetable', icon: 'clock' },
@@ -258,6 +256,8 @@ router.get('/', requireAuth, async (req, res, next) => {
         );
         if (learner) {
           extraData.learner = learner;
+          stats['Admission No'] = learner.admission_no || '—';
+          stats['Class'] = learner.class_name || 'Unassigned';
           const results = await queryAll(
             `SELECT m.score, m.grade, s.name AS subject_name, e.name AS exam_name,
                     e.max_marks, e.term, e.year
@@ -268,106 +268,7 @@ router.get('/', requireAuth, async (req, res, next) => {
              ORDER BY e.year DESC, e.term DESC, m.created_at DESC`,
             [learner.id]
           );
-          const scored = results.filter((result) => result.score !== null && Number(result.max_marks || 0) > 0);
-          extraData.recentResults = results.slice(0, 5).map((result) => {
-            const maxMarks = Number(result.max_marks || 0);
-            return {
-              ...result,
-              percent: result.score === null || maxMarks <= 0
-                ? null
-                : Math.max(0, Math.min(100, Math.round((Number(result.score) / maxMarks) * 100)))
-            };
-          });
-          extraData.resultsSummary = {
-            count: results.length,
-            average: scored.length
-              ? Math.round(scored.reduce((sum, result) => sum + (Number(result.score) / Number(result.max_marks)) * 100, 0) / scored.length)
-              : null,
-            averageLabel: scored.length === null ? '—' : `${Math.round(scored.reduce((sum, result) => sum + (Number(result.score) / Number(result.max_marks)) * 100, 0) / scored.length)}%`,
-            latestExam: results[0]?.exam_name || null
-          };
-
-          const currentYear = getCurrentSchoolYear();
-          const [attendance, fees, learningSummary, recentAssignments] = await Promise.all([
-            queryOne(
-              `SELECT COUNT(*)::int AS total,
-                      COUNT(*) FILTER (WHERE ar.status = 'present')::int AS present,
-                      COUNT(*) FILTER (WHERE ar.status = 'absent')::int AS absent
-               FROM attendance_records ar
-               JOIN attendance_registers reg ON reg.id = ar.register_id
-               WHERE ar.learner_id = $1`,
-              [learner.id]
-            ),
-            queryOne(
-              `SELECT COALESCE((SELECT SUM(amount) FROM fee_structures
-                                WHERE class_id = $1 AND year = $2), 0) AS total_fee,
-                    COALESCE((SELECT SUM(amount) FROM payments
-                              WHERE learner_id = $3 AND EXTRACT(YEAR FROM payment_date) = $2), 0) AS total_paid`,
-              [learner.class_id, currentYear, learner.id]
-            ),
-            queryOne(
-              `SELECT COUNT(*) FILTER (WHERE recipient.status IN ('assigned','opened','in_progress'))::int AS pending,
-                      COUNT(*) FILTER (WHERE recipient.status = 'awaiting_marking')::int AS awaiting_marking,
-                      COUNT(*) FILTER (WHERE recipient.status = 'returned')::int AS returned,
-                      COUNT(*) FILTER (WHERE recipient.status IN ('auto_marked','teacher_marked'))::int AS marked,
-                      (SELECT COUNT(*)::int FROM learning_course_enrollments enrollment
-                       WHERE enrollment.learner_id = $1 AND enrollment.status = 'active') AS active_courses,
-                      (SELECT COUNT(*)::int FROM learning_course_enrollments enrollment
-                       WHERE enrollment.learner_id = $1 AND enrollment.status = 'completed') AS completed_courses
-               FROM learning_assignment_recipients recipient
-               JOIN learning_assignments assignment ON assignment.id = recipient.assignment_id AND assignment.status = 'published'
-               WHERE recipient.learner_id = $1`, [learner.id]
-            ),
-            queryAll(
-              `SELECT assignment.id, assignment.title, assignment.due_at, assignment.assignment_type,
-                      subject.name AS subject_name, recipient.status
-               FROM learning_assignment_recipients recipient
-               JOIN learning_assignments assignment ON assignment.id = recipient.assignment_id
-               JOIN subjects subject ON subject.id = assignment.subject_id
-               WHERE recipient.learner_id = $1 AND assignment.status = 'published'
-                 AND recipient.status IN ('assigned','opened','in_progress','returned')
-               ORDER BY assignment.due_at NULLS LAST, assignment.published_at DESC LIMIT 4`, [learner.id]
-            )
-          ]);
-          extraData.learningSummary = learningSummary || {};
-          extraData.recentLearningAssignments = recentAssignments;
-
-          // day_of_week uses 1 = Monday … 5 = Friday in the timetable engine.
-          const jsDay = new Date().getDay();
-          const todayDay = jsDay === 0 ? 7 : jsDay;
-          const schoolDay = todayDay <= 5 ? todayDay : 1;
-          const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-          const lessons = await queryAll(
-            `SELECT s.name AS subject_name, p.full_name AS teacher_name,
-                    to_char(ts.start_time, 'HH24:MI') AS start_time,
-                    to_char(ts.end_time, 'HH24:MI') AS end_time
-             FROM timetable_slots ts
-             JOIN subjects s ON s.id = ts.subject_id
-             LEFT JOIN profiles p ON p.id = ts.teacher_id
-             WHERE ts.class_id = $1 AND ts.day_of_week = $2
-             ORDER BY ts.start_time`,
-            [learner.class_id, schoolDay]
-          );
-
-          extraData.overview = {
-            admissionNo: learner.admission_no,
-            className: learner.class_name || 'Unassigned',
-            dayName: schoolDay === todayDay ? dayNames[schoolDay - 1] : 'Monday',
-            isWeekend: todayDay > 5,
-            attendanceRate: Number(attendance?.total || 0) > 0
-              ? Math.round((Number(attendance.present) / Number(attendance.total)) * 100)
-              : null,
-            attendanceLabel: Number(attendance?.total || 0) > 0
-              ? `${Math.round((Number(attendance.present) / Number(attendance.total)) * 100)}%`
-              : '—',
-            attendanceTotal: Number(attendance?.total || 0),
-            absentDays: Number(attendance?.absent || 0),
-            feeBalance: Math.max(0, Number(fees?.total_fee || 0) - Number(fees?.total_paid || 0)),
-            feeLabel: `KES ${Math.max(0, Number(fees?.total_fee || 0) - Number(fees?.total_paid || 0)).toLocaleString('en-KE')}`,
-            hasFeeStructure: Number(fees?.total_fee || 0) > 0,
-            lessons,
-            nextLesson: lessons[0] || null
-          };
+          extraData.recentResults = results.slice(0, 5);
         }
       } catch (e) {
         console.warn('Learner data failed:', e.message);
