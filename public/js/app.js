@@ -6,6 +6,198 @@
 (function () {
   'use strict';
 
+  /* Structured authoring for independent learning courses. The JSON field remains
+     the transport and no-JS fallback, while teachers work with editable lesson cards. */
+  (function initCourseBuilder() {
+    var builder = document.querySelector('[data-course-builder]');
+    if (!builder) return;
+    var json = builder.querySelector('[data-course-json]');
+    var list = builder.querySelector('[data-course-lessons]');
+    var form = builder.closest('form');
+    if (!json || !list || !form) return;
+
+    function field(label, name, value, type, options) {
+      var wrap = document.createElement('div');
+      wrap.className = 'form-group';
+      var id = 'course-' + Math.random().toString(36).slice(2);
+      var title = document.createElement('label');
+      title.htmlFor = id;
+      title.textContent = label;
+      var input;
+      if (options) {
+        input = document.createElement('select');
+        input.className = 'form-control';
+        options.forEach(function (option) {
+          var item = document.createElement('option');
+          item.value = option.value;
+          item.textContent = option.label;
+          input.appendChild(item);
+        });
+      } else if (type === 'checkbox') {
+        input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = Boolean(value);
+      } else if (type === 'textarea') {
+        input = document.createElement('textarea');
+        input.rows = 3;
+        input.maxLength = name === 'content' ? 20000 : 4000;
+        input.value = value || '';
+        input.className = 'form-control';
+      } else {
+        input = document.createElement('input');
+        input.type = type || 'text';
+        input.className = 'form-control';
+        input.value = value == null ? '' : value;
+        if (type === 'number') { input.min = '1'; input.max = '10000'; }
+      }
+      input.id = id;
+      input.dataset.courseField = name;
+      if (options && value != null) input.value = value;
+      wrap.appendChild(title);
+      wrap.appendChild(input);
+      return wrap;
+    }
+
+    function addExercise(card, data) {
+      data = data || {};
+      var exercise = document.createElement('fieldset');
+      exercise.className = 'card form-stack';
+      exercise.dataset.courseExercise = '';
+      exercise.style.marginBottom = '12px';
+      var legend = document.createElement('legend');
+      legend.textContent = 'Practice question';
+      exercise.appendChild(legend);
+      exercise.appendChild(field('Question', 'prompt', data.prompt, 'textarea'));
+      exercise.appendChild(field('Question type', 'type', data.type || 'multiple_choice', null, [
+        { value: 'multiple_choice', label: 'Multiple choice' },
+        { value: 'true_false', label: 'True or false' },
+        { value: 'fill_blank', label: 'Fill in the blank' },
+        { value: 'short_answer', label: 'Short answer' }
+      ]));
+      exercise.appendChild(field('Answer choices (separate with a new line)', 'options', (data.options || []).join('\n'), 'textarea'));
+      exercise.appendChild(field('Accepted answers (separate with a new line)', 'acceptedAnswers', (data.acceptedAnswers || []).join('\n'), 'textarea'));
+      exercise.appendChild(field('Marks', 'marks', data.marks || 1, 'number'));
+      exercise.appendChild(field('Explanation shown after practice', 'explanation', data.explanation, 'textarea'));
+      var remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'btn btn-secondary btn-sm';
+      remove.textContent = 'Remove question';
+      remove.addEventListener('click', function () { exercise.remove(); });
+      exercise.appendChild(remove);
+      card.querySelector('[data-course-exercises]').appendChild(exercise);
+    }
+
+    function addLesson(data) {
+      data = data || {};
+      var card = document.createElement('section');
+      card.className = 'card form-stack';
+      card.dataset.courseLesson = '';
+      card.style.marginBottom = '16px';
+      var heading = document.createElement('h3');
+      heading.className = 'card-title';
+      heading.textContent = 'Lesson ' + (list.children.length + 1);
+      card.appendChild(heading);
+      card.appendChild(field('Lesson title', 'title', data.title, 'text'));
+      card.appendChild(field('Learning content', 'content', data.content, 'textarea'));
+      card.appendChild(field('YouTube URL (optional)', 'youtube_url', data.youtube_url, 'url'));
+      card.appendChild(field('Estimated minutes', 'estimated_minutes', data.estimated_minutes || 15, 'number'));
+      card.appendChild(field('Required for course completion', 'required', data.required !== false, 'checkbox'));
+      var exercises = document.createElement('div');
+      exercises.dataset.courseExercises = '';
+      var exerciseTitle = document.createElement('h4');
+      exerciseTitle.textContent = 'Practice questions';
+      card.appendChild(exerciseTitle);
+      card.appendChild(exercises);
+      var controls = document.createElement('div');
+      controls.className = 'flex gap-2';
+      var add = document.createElement('button');
+      add.type = 'button'; add.className = 'btn btn-secondary btn-sm'; add.textContent = 'Add practice question';
+      add.addEventListener('click', function () { addExercise(card); });
+      var remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'btn btn-secondary btn-sm'; remove.textContent = 'Remove lesson';
+      remove.addEventListener('click', function () { card.remove(); renumber(); });
+      controls.appendChild(add); controls.appendChild(remove); card.appendChild(controls);
+      list.appendChild(card);
+      (data.exercises || []).forEach(function (exercise) { addExercise(card, exercise); });
+      renumber();
+    }
+
+    function renumber() {
+      Array.prototype.forEach.call(list.querySelectorAll('[data-course-lesson] h3'), function (heading, index) {
+        heading.textContent = 'Lesson ' + (index + 1);
+      });
+    }
+
+    function splitLines(value) {
+      return value.split(/\r?\n/).map(function (part) { return part.trim(); }).filter(Boolean);
+    }
+
+    function serialize() {
+      var lessons = Array.prototype.map.call(list.querySelectorAll('[data-course-lesson]'), function (card) {
+        var value = {};
+        card.querySelectorAll('[data-course-field]').forEach(function (input) {
+          var name = input.dataset.courseField;
+          value[name] = input.type === 'checkbox' ? input.checked : input.value.trim();
+        });
+        value.estimated_minutes = Number(value.estimated_minutes || 15);
+        value.required = Boolean(value.required);
+        value.exercises = Array.prototype.map.call(card.querySelectorAll('[data-course-exercise]'), function (exercise) {
+          var question = {};
+          exercise.querySelectorAll('[data-course-field]').forEach(function (input) {
+            question[input.dataset.courseField] = input.value.trim();
+          });
+          question.options = splitLines(question.options || '');
+          question.acceptedAnswers = splitLines(question.acceptedAnswers || '');
+          question.marks = Number(question.marks || 1);
+          return question;
+        });
+        return value;
+      });
+      json.value = JSON.stringify(lessons, null, 2);
+      return lessons;
+    }
+
+    var advanced = false;
+    var initial = [];
+    try { initial = JSON.parse(json.value || '[]'); } catch (_error) { initial = null; }
+    if (Array.isArray(initial)) {
+      initial.forEach(addLesson);
+      json.hidden = true;
+      json.required = false;
+    } else {
+      advanced = true;
+      list.hidden = true;
+      builder.querySelector('[data-add-course-lesson]').hidden = true;
+      builder.querySelector('[data-toggle-course-json]').textContent = 'Use lesson builder';
+    }
+    builder.querySelector('[data-add-course-lesson]').addEventListener('click', function () { addLesson(); });
+    builder.querySelector('[data-toggle-course-json]').addEventListener('click', function (event) {
+      if (!advanced) {
+        serialize();
+        advanced = true;
+      } else {
+        var parsed;
+        try { parsed = JSON.parse(json.value || '[]'); } catch (_error) { parsed = null; }
+        if (!Array.isArray(parsed)) {
+          json.setCustomValidity('Enter valid course JSON before returning to the lesson builder.');
+          json.reportValidity();
+          return;
+        }
+        json.setCustomValidity('');
+        list.replaceChildren();
+        parsed.forEach(addLesson);
+        advanced = false;
+      }
+      json.hidden = !advanced;
+      list.hidden = advanced;
+      builder.querySelector('[data-add-course-lesson]').hidden = advanced;
+      event.currentTarget.textContent = advanced ? 'Use lesson builder' : 'Advanced: edit course JSON';
+      json.required = advanced;
+    });
+    form.addEventListener('submit', function () {
+      if (!advanced) serialize();
+    });
+  })();
+
   /* Confirmation for destructive or bulk actions. */
   document.addEventListener('submit', function (event) {
     var form = event.target;

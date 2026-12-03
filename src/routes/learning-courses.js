@@ -145,14 +145,16 @@ router.get('/courses', async (req, res, next) => {
 router.get('/courses/manage', requireRole(...AUTHOR_ROLES), async (req, res, next) => {
   try {
     const courses = await queryAll(
-      `SELECT course.id, course.title, course.category, course.status, course.grade_min, course.grade_max,
+      `SELECT course.id, course.author_id, course.title, course.category, course.status, course.grade_min, course.grade_max,
               course.created_at, subject.name AS subject_name,
               (SELECT COUNT(*)::int FROM learning_course_lessons lesson WHERE lesson.course_id = course.id) AS lesson_count
        FROM learning_courses course LEFT JOIN subjects subject ON subject.id = course.subject_id
        WHERE course.author_id = $1 OR app_user_role() IN ('developer', 'director', 'head_teacher', 'deputy')
        ORDER BY course.updated_at DESC LIMIT 200`, [req.session.user.id]
     );
-    return res.render('learning/course-manage.njk', { title: 'Manage free courses', courses, canCreate: true });
+    const success = req.query.success === 'updated' ? 'Course changes were sent for review.'
+      : req.query.success === 'submitted' ? 'Course was submitted for review.' : null;
+    return res.render('learning/course-manage.njk', { title: 'Manage free courses', courses, canCreate: true, success });
   } catch (error) { next(error); }
 });
 
@@ -163,8 +165,58 @@ router.get('/courses/new', requireRole(...AUTHOR_ROLES), async (req, res, next) 
   } catch (error) { next(error); }
 });
 
-router.post('/courses', requireRole(...AUTHOR_ROLES), async (req, res, next) => {
+router.get('/courses/:id/edit', requireRole(...AUTHOR_ROLES), async (req, res, next) => {
   try {
+    const course = await queryOne(
+      `SELECT * FROM learning_courses WHERE id = $1 AND author_id = $2 AND status = 'pending_review'`,
+      [req.params.id, req.session.user.id]
+    );
+    if (!course) return res.status(404).render('error.njk', { title: 'Course unavailable', code: 404, message: 'Only your courses awaiting review can be edited.' });
+    const enrolled = await queryOne('SELECT EXISTS (SELECT 1 FROM learning_course_enrollments WHERE course_id = $1) AS enrolled', [course.id]);
+    if (enrolled.enrolled) return res.status(409).render('error.njk', { title: 'Course already in use', code: 409, message: 'This course has learner progress and cannot be edited in its current review state.' });
+    const [subjects, lessons, exercises] = await Promise.all([
+      queryAll('SELECT id, name FROM subjects ORDER BY name'),
+      queryAll('SELECT * FROM learning_course_lessons WHERE course_id = $1 ORDER BY position', [course.id]),
+      queryAll(
+        `SELECT exercise.lesson_id, exercise.prompt, exercise.question_type AS type, exercise.options, exercise.marks,
+                answer.accepted_answers AS "acceptedAnswers", answer.explanation
+         FROM learning_exercises exercise JOIN learning_course_lessons lesson ON lesson.id = exercise.lesson_id
+         JOIN learning_exercise_answer_keys answer ON answer.exercise_id = exercise.id
+         WHERE lesson.course_id = $1 ORDER BY lesson.position, exercise.position`, [course.id]
+      )
+    ]);
+    const lessonsJson = lessons.map(lesson => ({
+      title: lesson.title, content: lesson.content,
+      youtube_url: lesson.youtube_video_id ? `https://www.youtube.com/watch?v=${lesson.youtube_video_id}` : '',
+      estimated_minutes: lesson.estimated_minutes, required: lesson.required,
+      exercises: exercises.filter(exercise => exercise.lesson_id === lesson.id).map(({ lesson_id, ...exercise }) => ({
+        ...exercise,
+        options: typeof exercise.options === 'string' ? JSON.parse(exercise.options) : exercise.options,
+        acceptedAnswers: typeof exercise.acceptedAnswers === 'string' ? JSON.parse(exercise.acceptedAnswers) : exercise.acceptedAnswers
+      }))
+    }));
+    const values = {
+      ...course, subject_id: course.subject_id || '', curriculum_item_id: course.curriculum_item_id || '',
+      lessons_json: JSON.stringify(lessonsJson, null, 2), youtube_reviewed: lessons.every(lesson => !lesson.youtube_video_id || lesson.youtube_reviewed_by)
+    };
+    return res.render('learning/course-form.njk', {
+      title: 'Edit course', subjects, categories: COURSE_CATEGORIES, values, errors: [],
+      editingCourseId: course.id
+    });
+  } catch (error) { next(error); }
+});
+
+async function saveCourse(req, res, next, editingId = null) {
+  try {
+    let existingCourse = null;
+    if (editingId) {
+      existingCourse = await queryOne(
+        `SELECT id FROM learning_courses WHERE id = $1 AND author_id = $2 AND status = 'pending_review'`,
+        [editingId, req.session.user.id]
+      );
+      const enrolled = existingCourse && await queryOne('SELECT EXISTS (SELECT 1 FROM learning_course_enrollments WHERE course_id = $1) AS enrolled', [editingId]);
+      if (!existingCourse || enrolled.enrolled) return res.status(409).render('error.njk', { title: 'Course cannot be edited', code: 409, message: 'This course is unavailable for editing or already has learner progress.' });
+    }
     const title = clean(req.body.title, 180);
     const description = clean(req.body.description, 5000);
     const category = COURSE_CATEGORIES.includes(req.body.category) ? req.body.category : '';
@@ -175,7 +227,7 @@ router.post('/courses', requireRole(...AUTHOR_ROLES), async (req, res, next) => 
     const difficulty = ['beginner', 'intermediate', 'advanced'].includes(req.body.difficulty) ? req.body.difficulty : 'beginner';
     const duration = Number(req.body.duration_minutes || 60);
     const minPercent = Number(req.body.certificate_min_percent || 60);
-    const values = { ...req.body, title, description, category, subject_id: subjectId };
+    const values = { ...req.body, title, description, category, subject_id: subjectId, certificate_enabled: req.body.certificate_enabled === 'on' };
     const errors = [];
     if (title.length < 3 || !description || !category) errors.push('Add a course title, description and category.');
     if (![gradeMin, gradeMax].every(value => Number.isInteger(value) && value >= 3 && value <= 9) || gradeMin > gradeMax) errors.push('Choose an eligible grade range from Grade 3 to Grade 9.');
@@ -228,19 +280,40 @@ router.post('/courses', requireRole(...AUTHOR_ROLES), async (req, res, next) => 
     });
     if (errors.length) {
       const subjects = await queryAll('SELECT id, name FROM subjects ORDER BY name');
-      return res.status(422).render('learning/course-form.njk', { title: 'Create a free course', subjects, categories: COURSE_CATEGORIES, values, errors });
+      return res.status(422).render('learning/course-form.njk', { title: editingId ? 'Edit course' : 'Create a free course', subjects, categories: COURSE_CATEGORIES, values, errors, editingCourseId: editingId });
     }
 
     const courseId = await transaction(async client => {
-      const course = await client.query(
-        `INSERT INTO learning_courses (author_id, title, description, category, subject_id, curriculum_item_id,
-          grade_min, grade_max, difficulty, duration_minutes, course_kind, certificate_enabled, certificate_min_percent, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending_review') RETURNING id`,
-        [req.session.user.id, title, description, category, subjectId, curriculumItemId, gradeMin, gradeMax,
-          difficulty, duration, req.body.course_kind === 'curriculum_support' ? 'curriculum_support' : 'enrichment',
-          req.body.certificate_enabled === 'on', minPercent]
-      );
-      const id = course.rows[0].id;
+      let id = editingId;
+      if (editingId) {
+        const lockedCourse = await client.query(
+          `SELECT id FROM learning_courses WHERE id=$1 AND author_id=$2 AND status='pending_review' FOR UPDATE`,
+          [editingId, req.session.user.id]
+        );
+        const enrollment = await client.query('SELECT EXISTS (SELECT 1 FROM learning_course_enrollments WHERE course_id=$1) AS enrolled', [editingId]);
+        if (!lockedCourse.rowCount || enrollment.rows[0].enrolled) throw new Error('Course can no longer be edited because its review status changed or learners enrolled.');
+        const updated = await client.query(
+          `UPDATE learning_courses SET title=$2, description=$3, category=$4, subject_id=$5, curriculum_item_id=$6,
+             grade_min=$7, grade_max=$8, difficulty=$9, duration_minutes=$10, course_kind=$11,
+             certificate_enabled=$12, certificate_min_percent=$13, status='pending_review', published_at=NULL, updated_at=NOW()
+           WHERE id=$1 AND author_id=$14 AND status='pending_review' RETURNING id`,
+          [editingId, title, description, category, subjectId, curriculumItemId, gradeMin, gradeMax,
+            difficulty, duration, req.body.course_kind === 'curriculum_support' ? 'curriculum_support' : 'enrichment',
+            req.body.certificate_enabled === 'on', minPercent, req.session.user.id]
+        );
+        if (!updated.rowCount) throw new Error('Course can no longer be edited because its review status changed.');
+        await client.query('DELETE FROM learning_course_lessons WHERE course_id = $1', [editingId]);
+      } else {
+        const course = await client.query(
+          `INSERT INTO learning_courses (author_id, title, description, category, subject_id, curriculum_item_id,
+            grade_min, grade_max, difficulty, duration_minutes, course_kind, certificate_enabled, certificate_min_percent, status)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending_review') RETURNING id`,
+          [req.session.user.id, title, description, category, subjectId, curriculumItemId, gradeMin, gradeMax,
+            difficulty, duration, req.body.course_kind === 'curriculum_support' ? 'curriculum_support' : 'enrichment',
+            req.body.certificate_enabled === 'on', minPercent]
+        );
+        id = course.rows[0].id;
+      }
       for (const [index, lesson] of lessonRecords.entries()) {
         const insertedLesson = await client.query(
           `INSERT INTO learning_course_lessons (course_id, title, content, youtube_video_id, youtube_reviewed_by,
@@ -264,11 +337,15 @@ router.post('/courses', requireRole(...AUTHOR_ROLES), async (req, res, next) => 
       }
       return id;
     });
-    await notifyRoles(REVIEW_ROLES, 'learning', `Course submitted for review: ${title}`, req.session.user.id);
-    await logAudit(req.session.user.id, 'SUBMIT_LEARNING_COURSE', 'learning_courses', courseId, null, { title, status: 'pending_review' });
-    return res.redirect(`/learning/courses/manage?success=submitted`);
+    await notifyRoles(REVIEW_ROLES, 'learning', `${editingId ? 'Course updated and resubmitted for review' : 'Course submitted for review'}: ${title}`, req.session.user.id);
+    await logAudit(req.session.user.id, editingId ? 'UPDATE_LEARNING_COURSE' : 'SUBMIT_LEARNING_COURSE', 'learning_courses', courseId,
+      editingId ? { status: 'pending_review' } : null, { title, status: 'pending_review' });
+    return res.redirect(`/learning/courses/manage?success=${editingId ? 'updated' : 'submitted'}`);
   } catch (error) { next(error); }
-});
+}
+
+router.post('/courses', requireRole(...AUTHOR_ROLES), (req, res, next) => saveCourse(req, res, next));
+router.post('/courses/:id/edit', requireRole(...AUTHOR_ROLES), (req, res, next) => saveCourse(req, res, next, req.params.id));
 
 router.post('/courses/:id/approve', requireRole(...REVIEW_ROLES), async (req, res, next) => {
   try {
