@@ -550,6 +550,13 @@
           headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body: new URLSearchParams({ _csrf: csrf ? csrf.value : '', files_json: JSON.stringify(selectedFiles.map(function (file) { return { name: file.name, type: file.type, size: file.size }; })) })
         });
+        var tokenContentType = tokenResponse.headers.get('content-type') || '';
+        if (tokenResponse.redirected && /\/login(?:\?|$)/.test(tokenResponse.url)) {
+          throw new Error('Your session expired. Sign in again, then retry the upload.');
+        }
+        if (!tokenContentType.includes('application/json')) {
+          throw new Error('The server could not prepare a secure upload (HTTP ' + tokenResponse.status + '). Refresh the page and try again.');
+        }
         var payload = await tokenResponse.json();
         if (!tokenResponse.ok) throw new Error(payload.error || 'Could not prepare the secure upload.');
         if (!Array.isArray(payload.uploads) || payload.uploads.length !== selectedFiles.length) throw new Error('The secure upload could not be prepared for every file.');

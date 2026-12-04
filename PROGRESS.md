@@ -1,5 +1,31 @@
 # Progress Log - New Mary Royal School System
 
+## Continuation pass — 2026-12-04
+
+The in-progress learning and mobile-polish pass was verified and finished.
+
+### Verified
+| Check | Result |
+|---|---:|
+| `npm run build` | **PASS** |
+| Learning assignment integration tests | **2 files / 3 tests passed** |
+| Mobile layout Playwright spec | **6 passed, 2 skipped** |
+| Assignment duplicate-class check | **PASS**: one class option per class |
+| Assignment question editor | **PASS**: visual objective-question editor is present |
+| Question-bank migration | **PASS**: migration `094_learning_authoring_analytics.sql` applied |
+| Course withdrawal | **PASS**: withdrawal endpoint rejects attempts and keeps enrolment active |
+
+### Finished
+- Assignment authoring now has a reusable visual question editor with multiple-choice, multiple-response, true/false, short-answer, fill-in-the-blank, matching, and teacher-marked written questions.
+- Assignment publishing validates class/subject assignments and approved outcomes, verifies uploaded resources, and publishes with automatic answer-key protection.
+- Independent learning courses support review, publishing, enrolment, practice, strengths/reteaching analytics, certificates, and withdrawal protection.
+- The mobile More drawer is now compact at 360px and 390px, remains scrollable, and passes the focused navigation/layout E2E checks.
+
+### Current full-suite result
+- Full Vitest run: **506 passed, 57 failed across 84 files**.
+- The focused learning suites pass completely. Remaining failures are outside this continuation pass and include legacy CSV expectations, report-card/route access cases, and PDF address-format expectations.
+- Mobile layout is now re-verified with 6 passing checks and no horizontal overflow.
+
 ## Completion pass — 2026-11-25
 
 All pending items finished and every process re-tested over real HTTP sessions.

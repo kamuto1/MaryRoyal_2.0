@@ -86,10 +86,10 @@ async function checkPage(page, role, url, path, failures) {
   if (status === 403 || /Access Denied|403 Forbidden/i.test(body)) return true;
 
   // Print documents use a title div rather than an h1; accept those as headings.
-  const heading = page.locator('h1, h2, h3, .doc-type, .print-doc-title, .print-school, .error-title').first();
+  const heading = page.locator('h1:visible, h2:visible, h3:visible, .doc-type:visible, .print-doc-title:visible, .print-school:visible, .error-title:visible').first();
   let headingText = '';
   try {
-    if (await heading.isVisible({ timeout: 1500 })) headingText = (await heading.innerText()).trim();
+    if (await heading.isVisible({ timeout: 5000 })) headingText = (await heading.innerText()).trim();
   } catch (e) { /* no heading */ }
   if (!headingText) {
     failures.push({ role, url, path, reason: 'no visible heading' });

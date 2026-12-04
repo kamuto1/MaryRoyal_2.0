@@ -17,76 +17,42 @@
   <div class="grid grid-2 gap-3">
     <div class="form-group"><label for="title">Task title</label><input id="title" class="form-control" name="title" maxlength="180" required value="{{ values.title or '' }}" placeholder="Fractions practice"></div>
     <div class="form-group"><label for="assignment_type">Task type</label><select id="assignment_type" class="form-control" name="assignment_type"><option value="homework" {% if values.assignment_type == 'homework' %}selected{% endif %}>Homework</option><option value="classwork" {% if values.assignment_type == 'classwork' %}selected{% endif %}>Classwork</option><option value="project" {% if values.assignment_type == 'project' %}selected{% endif %}>Project</option><option value="revision" {% if values.assignment_type == 'revision' %}selected{% endif %}>Revision</option><option value="assessment" {% if values.assignment_type == 'assessment' %}selected{% endif %}>Assessment</option></select></div>
-    <div class="form-group"><label for="class_id">Class</label><select id="class_id" class="form-control" name="class_id" required><option value="">Choose a class</option>{% for target in targets %}<option value="{{ target.class_id }}" data-grade="{{ target.grade }}" {% if values.class_id == target.class_id %}selected{% endif %}>Grade {{ target.grade }} · {{ target.class_name }}</option>{% endfor %}</select></div>
+    <div class="form-group"><label for="class_id">Class</label><select id="class_id" class="form-control" name="class_id" required><option value="">Choose a class</option>{% for target in classTargets %}<option value="{{ target.class_id }}" data-grade="{{ target.grade }}" {% if values.class_id == target.class_id %}selected{% endif %}>Grade {{ target.grade }} · {{ target.class_name }}</option>{% endfor %}</select></div>
     <div class="form-group"><label for="subject_id">Subject</label><select id="subject_id" class="form-control" name="subject_id" required><option value="">Choose a subject</option>{% for target in targets %}<option value="{{ target.subject_id }}" data-class="{{ target.class_id }}" {% if values.subject_id == target.subject_id %}selected{% endif %}>{{ target.subject_name }} — Grade {{ target.grade }} {{ target.class_name }}</option>{% endfor %}</select></div>
     <div class="form-group"><label for="due_at">Due date and time</label><input id="due_at" class="form-control" type="datetime-local" name="due_at" value="{{ values.due_at or '' }}"><small>Leave empty if there is no deadline.</small></div>
     <div class="form-group"><label for="max_marks">Maximum marks</label><input id="max_marks" class="form-control" type="number" name="max_marks" min="1" step="0.01" value="{{ values.max_marks or '10' }}" required></div>
-    <div class="form-group"><label for="curriculum_item_id">CBC learning outcome</label><select id="curriculum_item_id" class="form-control" name="curriculum_item_id"><option value="">Optional — choose outcome</option>{% for outcome in outcomes %}<option value="{{ outcome.id }}" {% if values.curriculum_item_id == outcome.id %}selected{% endif %}>{{ outcome.item_text }}</option>{% endfor %}</select><small>Linking an outcome helps the system track competency and suggest practice.</small></div>
+    <div class="form-group"><label for="curriculum_item_id">CBC learning outcome</label><select id="curriculum_item_id" class="form-control" name="curriculum_item_id"><option value="">Optional — choose outcome</option>{% for outcome in outcomes %}<option value="{{ outcome.id }}" {% if values.curriculum_item_id == outcome.id %}selected{% endif %}>{{ outcome.item_text }}</option>{% endfor %}</select><small id="curriculum_outcome_status" role="status">Choose a class and subject to load matching outcomes.</small></div>
     <div class="form-group"><label for="youtube_url">YouTube lesson link</label><input id="youtube_url" class="form-control" type="url" name="youtube_url" maxlength="500" value="{{ values.youtube_url or '' }}" placeholder="https://youtu.be/…"><small>The lesson video will be highlighted on the learner’s task page. Preview it before publishing.</small><label><input type="checkbox" name="youtube_reviewed" {% if values.youtube_reviewed %}checked{% endif %}> I previewed this video and checked that it is suitable for my learners.</label></div>
   </div>
   <div class="form-group learning-resource-upload"><label for="resources">Add learning resources</label><input id="resources" class="form-control" type="file" name="resources" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp" multiple><small>Attach up to 5 private files (PDF, DOCX, XLSX or image), 8 MB each. Images are removed automatically after 7 days.</small><div class="learning-upload-progress" data-upload-progress hidden role="status" aria-live="polite"><div class="learning-upload-progress-copy"><strong data-upload-progress-label>Uploading resources</strong><span data-upload-progress-value>0%</span></div><progress max="100" value="0" data-upload-progress-bar>0%</progress></div></div>
   <div class="form-group"><label for="instructions">Instructions</label><textarea id="instructions" class="form-control" name="instructions" rows="5" maxlength="12000" required>{{ values.instructions or '' }}</textarea></div>
-  <details class="learning-assignment-optional"><summary>Questions and auto-marking (optional)</summary><div class="form-group"><label for="questions_json">Questions</label><textarea id="questions_json" class="form-control" name="questions_json" rows="7" spellcheck="false" placeholder='[{"prompt":"What is 1/2 + 1/4?","type":"multiple_choice","options":["1/4","3/4","1"],"acceptedAnswers":["3/4"],"marks":2}]'>{{ values.questions_json or '' }}</textarea><small>Question setup is optional. Accepted answers are kept private from learner accounts.</small>
-    <details style="margin-top:12px;"><summary>Reuse a question from my bank</summary><div class="grid grid-2 gap-2" style="margin-top:12px;"><div class="form-group"><label for="question_bank_item">Saved question</label><select class="form-control" id="question_bank_item"><option value="">Choose a question</option></select></div><button class="btn btn-secondary" type="button" id="add_bank_question">Add to assignment</button></div><p id="question_bank_status" class="text-muted" role="status">Choose the class and subject above to load matching questions.</p></details>
-    <label><input type="checkbox" name="save_to_bank" {% if values.save_to_bank %}checked{% endif %}> Save these questions to my reusable question bank</label>
-  </div></details>
+  <details class="learning-assignment-optional"><summary>Questions and auto-marking (optional)</summary>
+    <div class="learning-question-editor" data-question-editor>
+      <p class="learning-question-help">Add questions and answer keys here. Objective answers stay private and are marked automatically when enabled.</p>
+      <div class="learning-question-list" data-question-list></div>
+      <div class="learning-question-toolbar">
+        <button class="btn btn-secondary" type="button" id="add_assignment_question">Add a question</button>
+        <span id="question_editor_status" role="status" aria-live="polite">No questions added. Written questions are marked by a teacher.</span>
+      </div>
+      <input type="hidden" id="questions_json" name="questions_json" data-questions-json value="{{ values.questions_json or '[]' }}">
+      <details class="learning-question-bank">
+        <summary>Reuse a question from my bank</summary>
+        <div class="learning-question-bank-row">
+          <div class="form-group"><label for="question_bank_item">Saved question</label><select class="form-control" id="question_bank_item"><option value="">Choose a question</option></select></div>
+          <button class="btn btn-secondary" type="button" id="add_bank_question">Add to assignment</button>
+        </div>
+        <p id="question_bank_status" class="text-muted" role="status">Choose the class and subject above to load matching questions.</p>
+      </details>
+      <label class="checkbox-row learning-checkbox-row"><input type="checkbox" name="save_to_bank" {% if values.save_to_bank %}checked{% endif %}> Save these questions to my reusable question bank</label>
+    </div>
+  </details>
   <details class="learning-assignment-optional"><summary>Automatic marking options</summary><div class="grid grid-2 gap-3">
-    <div class="form-group"><label><input type="checkbox" name="auto_mark" {% if values.auto_mark %}checked{% endif %}> Automatically mark objective questions</label><small>Written work always goes to the teacher for review.</small></div>
+    <div class="form-group"><label class="checkbox-row learning-checkbox-row"><input type="checkbox" name="auto_mark" {% if values.auto_mark %}checked{% endif %}> Automatically mark objective questions</label><small>Written work always goes to the teacher for review.</small></div>
     <div class="form-group"><label for="results_release">Show automatic results</label><select class="form-control" id="results_release" name="results_release"><option value="after_review">After teacher review</option><option value="immediate" {% if values.results_release == 'immediate' %}selected{% endif %}>Immediately</option></select></div>
   </div></details>
   <div class="learning-upload-error" data-upload-error hidden role="alert"></div>
   <div class="flex gap-2 learning-assignment-submit"><button class="btn btn-secondary" type="submit" name="publish" value="draft">Save draft</button><button class="btn btn-primary" type="submit" name="publish" value="publish">Publish to class</button></div>
 </form>
 </main>
-<script>
-  var classField = document.getElementById('class_id');
-  var subjectField = document.getElementById('subject_id');
-  var bankSelect = document.getElementById('question_bank_item');
-  var bankStatus = document.getElementById('question_bank_status');
-  var bankItems = [];
-  function loadQuestionBank() {
-    var selectedClass = classField.value;
-    var selectedSubject = subjectField.value;
-    bankItems = [];
-    bankSelect.replaceChildren(new Option('Choose a question', ''));
-    if (!selectedClass || !selectedSubject) {
-      bankStatus.textContent = 'Choose the class and subject above to load matching questions.';
-      return;
-    }
-    bankStatus.textContent = 'Loading saved questions…';
-    var params = new URLSearchParams({ class_id: selectedClass, subject_id: selectedSubject });
-    fetch('/learning/question-bank/items?' + params.toString(), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(function (response) { if (!response.ok) throw new Error('Question bank unavailable'); return response.json(); })
-      .then(function (data) {
-        bankItems = data.items || [];
-        bankItems.forEach(function (item, index) {
-          var option = new Option(item.prompt.slice(0, 120) + ' · ' + item.marks + ' marks', String(index));
-          bankSelect.add(option);
-        });
-        bankStatus.textContent = bankItems.length ? bankItems.length + ' saved question(s) available for this subject and grade.' : 'No saved questions for this subject and grade yet.';
-      })
-      .catch(function () { bankStatus.textContent = 'Could not load the question bank. You can still enter questions below.'; });
-  }
-  classField.addEventListener('change', function () {
-    var selectedClass = this.value;
-    Array.from(subjectField.options).forEach(function (option) {
-      option.hidden = !!option.value && option.dataset.class !== selectedClass;
-      if (option.selected && option.hidden) subjectField.value = '';
-    });
-    loadQuestionBank();
-  });
-  subjectField.addEventListener('change', loadQuestionBank);
-  document.getElementById('add_bank_question').addEventListener('click', function () {
-    var item = bankItems[Number(bankSelect.value)];
-    if (!item) return;
-    var questionsField = document.getElementById('questions_json');
-    var questions = [];
-    try { questions = JSON.parse(questionsField.value || '[]'); } catch (_error) { bankStatus.textContent = 'Fix the question JSON before adding a saved question.'; return; }
-    if (!Array.isArray(questions)) { bankStatus.textContent = 'Question JSON must be a list before adding a saved question.'; return; }
-    questions.push({ prompt: item.prompt, type: item.type, options: item.options, acceptedAnswers: item.acceptedAnswers, marks: item.marks, explanation: item.explanation });
-    questionsField.value = JSON.stringify(questions, null, 2);
-    bankStatus.textContent = 'Saved question added to this assignment.';
-  });
-  if (classField.value && subjectField.value) loadQuestionBank();
-</script>
+<script src="/static/js/learning-assignment-form.js?v={{ assetVersion }}" defer></script>
 {% endblock %}

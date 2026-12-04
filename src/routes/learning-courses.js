@@ -115,10 +115,15 @@ async function refreshCourseCompletion(client, enrollment, course) {
   if (!required.rows[0].total || done.rows[0].total < required.rows[0].total) return null;
 
   const assessment = await client.query(
-    `SELECT COUNT(*)::int AS total, COALESCE(AVG(percentage), 100)::numeric(5,2) AS average
-     FROM learning_exercise_attempts attempt
-     JOIN learning_course_lessons lesson ON lesson.id = attempt.lesson_id
-     WHERE lesson.course_id = $1 AND attempt.learner_id = $2`, [course.id, enrollment.learner_id]
+    `WITH best_lesson_attempts AS (
+       SELECT lesson.id, MAX(attempt.percentage) AS percentage
+       FROM learning_course_lessons lesson
+       JOIN learning_exercise_attempts attempt ON attempt.lesson_id = lesson.id AND attempt.learner_id = $2
+       WHERE lesson.course_id = $1
+       GROUP BY lesson.id
+     )
+     SELECT COUNT(*)::int AS total, COALESCE(AVG(percentage), 100)::numeric(5,2) AS average
+     FROM best_lesson_attempts`, [course.id, enrollment.learner_id]
   );
   if (Number(assessment.rows[0].average) < Number(course.certificate_min_percent)) return null;
 
@@ -157,7 +162,7 @@ router.get('/courses', async (req, res, next) => {
                  WHERE lesson.course_id = course.id AND progress.enrollment_id = enrollment.id AND progress.completed_at IS NOT NULL) AS completed_lessons
          FROM learning_courses course
          LEFT JOIN subjects subject ON subject.id = course.subject_id
-         LEFT JOIN learning_course_enrollments enrollment ON enrollment.course_id = course.id AND enrollment.learner_id = $1 AND enrollment.status <> 'withdrawn'
+         LEFT JOIN learning_course_enrollments enrollment ON enrollment.course_id = course.id AND enrollment.learner_id = $1
          WHERE course.status = 'published'
            AND course.grade_min >= $2 AND course.grade_max <= $3
          ORDER BY (enrollment.id IS NOT NULL) DESC, course.title`,
@@ -572,19 +577,48 @@ router.get('/courses/:id', async (req, res, next) => {
        LEFT JOIN learning_course_certificates certificate ON certificate.enrollment_id = enrollment.id
        WHERE enrollment.course_id = $1 AND enrollment.learner_id = $2`, [course.id, learner.id]
     ) : null;
-    const lessons = await queryAll(
-      `SELECT lesson.id, lesson.title, lesson.position, lesson.estimated_minutes, lesson.required,
-              progress.completed_at, (SELECT COUNT(*)::int FROM learning_exercises exercise WHERE exercise.lesson_id = lesson.id) AS exercise_count
-       FROM learning_course_lessons lesson LEFT JOIN learning_lesson_progress progress
-         ON progress.lesson_id = lesson.id AND progress.enrollment_id = $2
-       WHERE lesson.course_id = $1 ORDER BY lesson.position`, [course.id, enrollment?.id || null]
-    );
+    const canViewInsights = isAuthor || reviewer;
+    const [lessons, courseInsights] = await Promise.all([
+      queryAll(
+        `SELECT lesson.id, lesson.title, lesson.position, lesson.estimated_minutes, lesson.required,
+                progress.completed_at, (SELECT COUNT(*)::int FROM learning_exercises exercise WHERE exercise.lesson_id = lesson.id) AS exercise_count
+         FROM learning_course_lessons lesson LEFT JOIN learning_lesson_progress progress
+           ON progress.lesson_id = lesson.id AND progress.enrollment_id = $2
+         WHERE lesson.course_id = $1 ORDER BY lesson.position`, [course.id, enrollment?.id || null]
+      ),
+      canViewInsights ? queryAll(
+        `WITH latest_practice AS (
+           SELECT DISTINCT ON (attempt.learner_id, attempt.lesson_id)
+                  attempt.learner_id, attempt.lesson_id, attempt.percentage
+           FROM learning_exercise_attempts attempt
+           JOIN learning_course_lessons course_lesson ON course_lesson.id = attempt.lesson_id
+           WHERE course_lesson.course_id = $1
+           ORDER BY attempt.learner_id, attempt.lesson_id, attempt.created_at DESC, attempt.id DESC
+         )
+         SELECT lesson.id AS lesson_id, lesson.title AS lesson_title,
+                COALESCE(item.item_text, lesson.title) AS outcome_text,
+                COUNT(practice.learner_id)::int AS learner_count,
+                ROUND(AVG(practice.percentage), 1) AS average_percentage,
+                COUNT(practice.learner_id) FILTER (WHERE practice.percentage < 50)::int AS needs_support_learners,
+                COUNT(practice.learner_id) FILTER (WHERE practice.percentage >= 75)::int AS strong_learners
+         FROM learning_course_lessons lesson
+         JOIN learning_courses course ON course.id = lesson.course_id
+         LEFT JOIN curriculum_items item
+           ON item.id = COALESCE(lesson.curriculum_item_id, course.curriculum_item_id)
+         LEFT JOIN latest_practice practice ON practice.lesson_id = lesson.id
+         WHERE lesson.course_id = $1
+         GROUP BY lesson.id, lesson.title, item.item_text
+         HAVING COUNT(practice.learner_id) > 0
+         ORDER BY lesson.position`, [course.id]
+      ) : Promise.resolve([])
+    ]);
     const completedCount = lessons.filter(lesson => lesson.completed_at).length;
     const completion = lessons.length ? Math.round(completedCount * 100 / lessons.length) : 0;
     const streak = learner ? await getLearningStreak(learner.id) : 0;
     return res.render('learning/course-detail.njk', {
       title: course.title, course, lessons, learner, enrollment, completion, streak,
-      isAuthor, canReview: reviewer && course.status === 'pending_review'
+      isAuthor, canReview: reviewer && course.status === 'pending_review',
+      canViewInsights, courseInsights
     });
   } catch (error) { next(error); }
 });
@@ -601,7 +635,10 @@ router.post('/courses/:id/enroll', requireRole('learner'), async (req, res, next
     const enrollment = await transaction(async client => {
       const saved = await client.query(
         `INSERT INTO learning_course_enrollments (course_id, learner_id, last_accessed_at)
-         VALUES ($1,$2,NOW()) ON CONFLICT (course_id, learner_id) DO UPDATE SET status = 'active', last_accessed_at = NOW()
+         VALUES ($1,$2,NOW()) ON CONFLICT (course_id, learner_id) DO UPDATE SET
+           status = CASE WHEN learning_course_enrollments.status = 'withdrawn' THEN 'active'
+                         ELSE learning_course_enrollments.status END,
+           last_accessed_at = NOW()
          RETURNING id`, [course.id, learner.id]
       );
       await recordActivity(client, learner.id, 'course_enrollment', course.id);
@@ -613,12 +650,11 @@ router.post('/courses/:id/enroll', requireRole('learner'), async (req, res, next
 });
 
 router.post('/courses/:id/withdraw', requireRole('learner'), async (req, res, next) => {
-  try {
-    const learner = await getLearner(req.session.user.id);
-    if (!learner) return res.sendStatus(404);
-    await query("UPDATE learning_course_enrollments SET status = 'withdrawn' WHERE course_id = $1 AND learner_id = $2", [req.params.id, learner.id]);
-    return res.redirect('/learning/courses');
-  } catch (error) { next(error); }
+  return res.status(403).render('error.njk', {
+    title: 'Course completion required',
+    code: 403,
+    message: 'Course withdrawal is not available. Complete the required lessons to finish your course.'
+  });
 });
 
 router.get('/courses/:courseId/lessons/:lessonId', async (req, res, next) => {

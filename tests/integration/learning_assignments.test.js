@@ -13,6 +13,21 @@ afterAll(async () => {
 });
 
 describe('learning assignments', () => {
+  it('shows each assigned class once and provides a visual question editor', async () => {
+    const teacher = await authenticateTestUser('teacher');
+    const page = await teacher.get('/learning/assignments/new');
+    expect(page.status, page.text).toBe(200);
+    const classSelect = page.text.match(/<select id="class_id"[\s\S]*?<\/select>/)?.[0];
+    expect(classSelect).toBeTruthy();
+    const classIds = [...classSelect.matchAll(/<option value="([^"]+)"/g)]
+      .map((option) => option[1])
+      .filter(Boolean);
+    expect(classIds.length).toBeGreaterThan(0);
+    expect(new Set(classIds).size).toBe(classIds.length);
+    expect(page.text).toContain('data-question-editor');
+    expect(page.text).not.toContain('<textarea id="questions_json"');
+  });
+
   it('publishes homework, protects answer keys, auto-marks a learner submission and releases a profile result', async () => {
     const teacher = await authenticateTestUser('teacher');
     const teacherProfile = await authQueryOne("SELECT id FROM profiles WHERE username = 'teacher'");

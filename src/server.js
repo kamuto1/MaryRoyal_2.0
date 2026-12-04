@@ -58,7 +58,7 @@ const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const PDFJS_VERSION = require('pdfjs-dist/package.json').version;
 app.locals.pdfjsStaticPath = `/static/pdfjs/${PDFJS_VERSION}`;
 const assetVersionHash = crypto.createHash('sha256');
-for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/scheme-pdf-preview.js']) {
+for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/exams.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/learning-assignment-form.js', 'js/scheme-pdf-preview.js']) {
   assetVersionHash.update(file).update('\0');
   try { assetVersionHash.update(fs.readFileSync(path.join(PUBLIC_DIR, file))); }
   catch { assetVersionHash.update('missing'); }
@@ -520,6 +520,14 @@ app.use((err, req, res, next) => {
   const reference = 'MRS-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
   console.error(reference, err.stack);
   if (res.headersSent || res.writableEnded) return next(err);
+  if (req.accepts('json') && !req.accepts('html')) {
+    return res.status(500).json({
+      error: process.env.NODE_ENV === 'production'
+        ? `An unexpected error occurred. Quote reference ${reference} when contacting the school office.`
+        : err.message,
+      reference
+    });
+  }
   res.status(500).render('error.njk', {
     title: 'Server Error',
     message: process.env.NODE_ENV === 'production'

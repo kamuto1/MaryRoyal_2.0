@@ -14,16 +14,49 @@
       {% if learner %}<p class="learning-course-streak">{{ icon('award', 'b-icon', 17) }} {{ streak }} day{% if streak != 1 %}s{% endif %} learning streak · Keep it going</p>{% endif %}
     </div>
     <aside class="learning-course-action-panel">
-      {% if learner and enrollment %}
+      {% if learner and enrollment and enrollment.status != 'withdrawn' %}
       <div class="learning-completion-stat"><strong>{{ completion }}%</strong><span>course complete</span></div>
       <div class="learning-progress-track" role="progressbar" aria-label="Course completion" aria-valuenow="{{ completion }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ completion }}%"></span></div>
       {% if enrollment.certificate_code %}<a class="btn btn-primary" href="/learning/certificates/{{ enrollment.certificate_code }}">View certificate</a>{% endif %}
-      <form method="POST" action="/learning/courses/{{ course.id }}/withdraw"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="btn btn-secondary btn-sm">Withdraw from course</button></form>
-      {% elif learner %}<p class="learning-action-hint">Free to join. Learn at your own pace.</p><form method="POST" action="/learning/courses/{{ course.id }}/enroll"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="btn btn-primary">Enrol for free</button></form>
+      {% if not enrollment.certificate_code %}<p class="learning-action-hint">Complete each required lesson to finish this course.</p>{% endif %}
+      {% elif learner %}<p class="learning-action-hint">{% if enrollment and enrollment.status == 'withdrawn' %}Continue this course and complete the required lessons.{% else %}Free to join. Learn at your own pace.{% endif %}</p><form method="POST" action="/learning/courses/{{ course.id }}/enroll"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="btn btn-primary">{% if enrollment and enrollment.status == 'withdrawn' %}Continue course{% else %}Enrol for free{% endif %}</button></form>
       {% endif %}
       {% if canReview %}<form method="POST" action="/learning/courses/{{ course.id }}/approve"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="btn btn-primary">Approve and publish</button></form>{% endif %}
     </aside>
   </section>
+
+  {% if canViewInsights %}
+  <section class="learning-course-section learning-course-insights" aria-labelledby="course-outcomes-title">
+    <div class="learning-course-section-head">
+      <div>
+        <p class="learning-eyebrow">Course outcomes</p>
+        <h2 id="course-outcomes-title">Strengths and reteaching needs</h2>
+        <p>Each learner is counted once per lesson, using their latest practice result.</p>
+      </div>
+    </div>
+    {% if courseInsights.length %}
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead><tr><th>Outcome / lesson</th><th>Learners assessed</th><th>Latest average</th><th>Strengths</th><th>Needs reteaching</th><th>Next step</th></tr></thead>
+        <tbody>
+          {% for insight in courseInsights %}
+          <tr>
+            <td><strong>{{ insight.outcome_text }}</strong><small class="learning-insight-lesson">{{ insight.lesson_title }}</small></td>
+            <td>{{ insight.learner_count }}</td>
+            <td>{{ insight.average_percentage }}%</td>
+            <td>{{ insight.strong_learners }}</td>
+            <td>{% if insight.needs_support_learners %}<span class="learning-insight-needs">{{ insight.needs_support_learners }} learner{% if insight.needs_support_learners != 1 %}s{% endif %}</span>{% else %}None identified{% endif %}</td>
+            <td><a href="/learning/courses/{{ course.id }}/lessons/{{ insight.lesson_id }}">Review lesson for reteaching</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="learning-empty-state"><h3>No practice evidence yet</h3><p>Insights appear after learners complete practice questions in this course.</p></div>
+    {% endif %}
+  </section>
+  {% endif %}
 
   <section class="learning-course-section" aria-labelledby="course-lessons-title">
     <div class="learning-course-section-head"><div><p class="learning-eyebrow">Your learning path</p><h2 id="course-lessons-title">Course lessons</h2><p>{% if lessons.length %}{{ lessons.length }} short lesson{% if lessons.length != 1 %}s{% endif %} · Go at your own pace{% else %}Lessons will appear here when the course is ready.{% endif %}</p></div></div>
@@ -34,7 +67,7 @@
         <span class="learning-lesson-number" aria-hidden="true">{% if lesson.completed_at %}{{ icon('check', 'b-icon', 17) }}{% else %}{{ loop.index }}{% endif %}</span>
         <div class="learning-lesson-copy"><strong>{{ lesson.title }}</strong><small>{{ lesson.estimated_minutes }} min · {{ 'Required' if lesson.required else 'Optional' }}{% if lesson.exercise_count %} · {{ lesson.exercise_count }} practice questions{% endif %}</small></div>
         {% if lesson.completed_at %}<span class="badge badge-info">Completed</span>{% endif %}
-        {% if enrollment or isAuthor or canReview %}<a class="btn btn-secondary btn-sm" href="/learning/courses/{{ course.id }}/lessons/{{ lesson.id }}">{% if lesson.completed_at %}Review{% else %}Open lesson{% endif %}</a>{% else %}<span class="text-muted learning-enrol-hint">Enrol to open</span>{% endif %}
+        {% if (enrollment and enrollment.status != 'withdrawn') or isAuthor or canReview %}<a class="btn btn-secondary btn-sm" href="/learning/courses/{{ course.id }}/lessons/{{ lesson.id }}">{% if lesson.completed_at %}Review{% else %}Open lesson{% endif %}</a>{% else %}<span class="text-muted learning-enrol-hint">Enrol to open</span>{% endif %}
       </li>
       {% endfor %}
     </ol>

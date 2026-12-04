@@ -1405,10 +1405,10 @@ body.auth .auth-login { margin: 0 auto; }
   width: min(72vw, 260px);
   min-width: min(220px, 72vw);
   max-width: 260px;
-  height: min(70vh, 560px, calc(100vh - var(--topbar-h) - 80px - env(safe-area-inset-bottom)));
-  height: min(70dvh, 560px, calc(100dvh - var(--topbar-h) - 80px - env(safe-area-inset-bottom)));
-  max-height: min(70vh, 560px);
-  max-height: min(70dvh, 560px);
+  height: min(70vh, 530px, calc(100vh - var(--topbar-h) - 80px - env(safe-area-inset-bottom)));
+  height: min(70dvh, 530px, calc(100dvh - var(--topbar-h) - 80px - env(safe-area-inset-bottom)));
+  max-height: min(70vh, 530px);
+  max-height: min(70dvh, 530px);
   border-radius: var(--radius-lg);
 }
 .nav-sheet-panel .sidebar-section { margin-bottom: 8px; }

@@ -48,6 +48,8 @@
     <article><span>Highest · lowest</span><strong>{% if performance.highest == null %}—{% else %}{{ performance.highest }} · {{ performance.lowest }}{% endif %}</strong></article>
   </section>
 
+  <p class="exam-mark-instructions">Enter a score for each learner. Press Enter to move to the next score; save when your changes are ready.</p>
+
   <form method="POST" action="/exams/{{ exam.id }}/marks" id="mark-editor-form">
     <input type="hidden" name="class_id" value="{{ targetClass.id }}">
     <input type="hidden" name="subject_id" value="{{ targetSubject.id }}">

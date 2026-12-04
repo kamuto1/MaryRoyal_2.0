@@ -139,8 +139,15 @@ async function renderAssignmentForm(res, user, values = {}, errors = [], status 
     Promise.resolve(getCurrentSchoolYear()),
     getCurrentTerm()
   ]);
-  const grade = Number(values.grade || targets[0]?.grade || 0);
-  const subjectName = values.subject_name || targets.find(item => item.subject_id === values.subject_id)?.subject_name;
+  const classTargets = [...new Map(targets.map(target => [
+    target.class_id,
+    { class_id: target.class_id, class_name: target.class_name, grade: target.grade }
+  ])).values()];
+  const selectedTarget = targets.find(item =>
+    item.class_id === values.class_id && item.subject_id === values.subject_id
+  );
+  const grade = Number(values.grade || selectedTarget?.grade || 0);
+  const subjectName = values.subject_name || selectedTarget?.subject_name;
   const outcomes = grade && subjectName
     ? await queryAll(
       `SELECT id, item_text FROM curriculum_items
@@ -150,7 +157,7 @@ async function renderAssignmentForm(res, user, values = {}, errors = [], status 
     )
     : [];
   return res.status(status).render('learning/assignment-form.njk', {
-    title: 'Create learning task', targets, outcomes, year, term, values, errors
+    title: 'Create learning task', targets, classTargets, outcomes, year, term, values, errors
   });
 }
 
@@ -308,6 +315,25 @@ router.get('/assignments/new', requireRole(...TEACHING_ROLES), async (req, res, 
       canCreate: false, flash_error: 'No class and subject assignments are linked to your account yet.'
     });
     return renderAssignmentForm(res, req.session.user);
+  } catch (error) { next(error); }
+});
+
+router.get('/assignments/outcomes', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const targets = await getTeacherTargets(req.session.user);
+    const target = targets.find(item =>
+      item.class_id === req.query.class_id && item.subject_id === req.query.subject_id
+    );
+    if (!target) return res.status(403).json({ error: 'Choose a class and subject from your teaching assignments.' });
+    const outcomes = await queryAll(
+      `SELECT id, item_text
+       FROM curriculum_items
+       WHERE grade = $1 AND lower(subject) = lower($2) AND item_type = 'outcome'
+         AND approved_at IS NOT NULL AND superseded_at IS NULL
+       ORDER BY item_text`,
+      [target.grade, target.subject_name]
+    );
+    return res.json({ outcomes });
   } catch (error) { next(error); }
 });
 
