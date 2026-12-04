@@ -17,12 +17,16 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
 
   const expectedHrefs = ['/dashboard', '/attendance', '/learning/courses/manage'];
-  for (const width of [360, 390]) {
+  for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 740 });
     const layout = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       navOverflow: document.querySelector('.bottom-tabs').scrollWidth - document.querySelector('.bottom-tabs').clientWidth,
+      navHeight: document.querySelector('.bottom-tabs').getBoundingClientRect().height,
       tabs: [...document.querySelectorAll('.bottom-tabs > a')].map(link => link.getAttribute('href')),
+      labelsFit: [...document.querySelectorAll(
+        '.bottom-tabs > a > span:not(.tab-badge), .bottom-tabs > details > summary > span:not(.more-tab-icon):not(.more-tab-dot)'
+      )].map(label => label.scrollWidth <= label.clientWidth),
       targets: [...document.querySelectorAll('.bottom-tabs > a, .bottom-tabs > details > summary')]
         .map(target => {
           const rect = target.getBoundingClientRect();
@@ -36,7 +40,9 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
 
     expect(layout.overflow, `horizontal overflow at ${width}px`).toBe(0);
     expect(layout.navOverflow, `navigation overflow at ${width}px`).toBe(0);
+    expect(layout.navHeight, `navigation height at ${width}px`).toBeLessThanOrEqual(50);
     expect(layout.tabs).toEqual(expectedHrefs);
+    expect(layout.labelsFit, `all navigation labels fit at ${width}px`).toEqual([true, true, true, true]);
     expect(layout.targets).toHaveLength(4);
     for (const target of layout.targets) {
       expect(target.width, `tab width at ${width}px`).toBeGreaterThanOrEqual(44);
@@ -54,6 +60,21 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page.getByRole('navigation', { name: 'More navigation' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Courses' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Curriculum assistant' })).toBeVisible();
+  await expect(page.locator('.nav-sheet-panel .sidebar-heading').first()).toHaveCSS('text-align', 'center');
+  await expect(page.locator('.nav-sheet-close span')).toBeHidden();
+  const closeSize = await page.locator('.nav-sheet-close').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  });
+  expect(closeSize.width, 'close control stays compact').toBeLessThanOrEqual(48);
+  expect(closeSize.height, 'close control remains easy to tap').toBeGreaterThanOrEqual(40);
+  const logoutSize = await page.locator('.nav-sheet-logout-form').evaluate(form => {
+    const rect = form.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  });
+  expect(logoutSize.width, 'sign-out action stays compact').toBeLessThanOrEqual(164);
+  expect(logoutSize.height, 'sign-out form stays compact').toBeLessThanOrEqual(62);
+  await expect(page.locator('.nav-sheet-logout')).toHaveCSS('background-color', 'rgb(0, 46, 168)');
   await expect(page.locator('.nav-sheet-panel'))
     .toHaveCSS('transform', 'none');
   await expect(page.locator('.topbar-logout-form')).toBeVisible();
@@ -76,13 +97,13 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
-    expect(panelLayout.width, `panel width at ${width}px`).toBeLessThanOrEqual(280);
+    expect(panelLayout.width, `panel width at ${width}px`).toBeLessThanOrEqual(260);
     expect(panelLayout.height, `panel height at ${width}px`)
-      .toBeGreaterThanOrEqual(panelLayout.viewportHeight - panelLayout.top - 2);
-    expect(Math.abs(panelLayout.top - panelLayout.headerHeight), `panel begins below the blue header at ${width}px`)
-      .toBeLessThanOrEqual(2);
-    expect(panelLayout.bottom, `panel reaches the bottom of the viewport at ${width}px`)
-      .toBeGreaterThanOrEqual(panelLayout.viewportHeight - 2);
+      .toBeLessThanOrEqual(Math.min(panelLayout.viewportHeight * 0.7, 560));
+    expect(panelLayout.top, `panel stays below the header at ${width}px`)
+      .toBeGreaterThan(panelLayout.headerHeight);
+    expect(panelLayout.bottom, `panel floats above the bottom navigation at ${width}px`)
+      .toBeLessThanOrEqual(panelLayout.viewportHeight - 60);
     expect(panelLayout.right, `panel right edge at ${width}px`).toBeLessThanOrEqual(panelLayout.viewportWidth + 1);
     expect(panelLayout.overflow, `horizontal overflow at ${width}px`).toBe(0);
   }
