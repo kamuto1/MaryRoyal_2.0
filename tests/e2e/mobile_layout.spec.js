@@ -23,6 +23,10 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       navOverflow: document.querySelector('.bottom-tabs').scrollWidth - document.querySelector('.bottom-tabs').clientWidth,
       navHeight: document.querySelector('.bottom-tabs').getBoundingClientRect().height,
+      iconSize: document.querySelector('.bottom-tabs .b-icon').getBoundingClientRect().width,
+      labelFontSize: Number.parseFloat(getComputedStyle(
+        document.querySelector('.bottom-tabs a > span:not(.tab-badge)')
+      ).fontSize),
       tabs: [...document.querySelectorAll('.bottom-tabs > a')].map(link => link.getAttribute('href')),
       labelsFit: [...document.querySelectorAll(
         '.bottom-tabs > a > span:not(.tab-badge), .bottom-tabs > details > summary > span:not(.more-tab-icon):not(.more-tab-dot)'
@@ -40,7 +44,10 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
 
     expect(layout.overflow, `horizontal overflow at ${width}px`).toBe(0);
     expect(layout.navOverflow, `navigation overflow at ${width}px`).toBe(0);
-    expect(layout.navHeight, `navigation height at ${width}px`).toBeLessThanOrEqual(50);
+    expect(layout.navHeight, `navigation height at ${width}px`).toBeGreaterThanOrEqual(60);
+    expect(layout.navHeight, `navigation height at ${width}px`).toBeLessThanOrEqual(80);
+    expect(layout.iconSize, `navigation icon size at ${width}px`).toBeGreaterThanOrEqual(22);
+    expect(layout.labelFontSize, `navigation label size at ${width}px`).toBeGreaterThanOrEqual(11);
     expect(layout.tabs).toEqual(expectedHrefs);
     expect(layout.labelsFit, `all navigation labels fit at ${width}px`).toEqual([true, true, true, true]);
     expect(layout.targets).toHaveLength(4);

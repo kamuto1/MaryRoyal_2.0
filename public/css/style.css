@@ -2504,7 +2504,7 @@ body.auth .auth-login { margin: 0 auto; }
   .bottom-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    height: calc(48px + env(safe-area-inset-bottom));
+    height: calc(64px + env(safe-area-inset-bottom));
     overflow-x: hidden;
     overscroll-behavior-x: none;
   }
@@ -2512,23 +2512,23 @@ body.auth .auth-login { margin: 0 auto; }
   .bottom-tabs .more-tab {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    gap: 1px;
+    min-height: 56px;
+    gap: 3px;
     padding-inline: 2px;
   }
-  .bottom-tabs .b-icon { width: 16px; height: 16px; }
+  .bottom-tabs .b-icon { width: 22px; height: 22px; }
   .bottom-tabs a > span:not(.tab-badge),
   .bottom-tabs .more-tab > span:not(.more-tab-icon):not(.more-tab-dot) {
     max-width: 100%;
     overflow: visible;
-    font-size: .58rem;
-    line-height: 1.1;
+    font-size: .75rem;
+    line-height: 1.15;
     text-overflow: clip;
     white-space: nowrap;
   }
   .bottom-tabs .more-tab-icon {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     border: 0;
     border-radius: 0;
     background: transparent;
