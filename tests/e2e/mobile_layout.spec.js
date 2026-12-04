@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { login } = require('./auth-helper.cjs');
 
-test('mobile shell keeps four role tabs, touch targets, theme, and More navigation usable', async ({ page }) => {
+test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer usable', async ({ page }) => {
   await login(page, 'teacher');
   await expect(page).toHaveURL(/\/dashboard$/);
   if (page.viewportSize().width >= 900) {
@@ -11,6 +11,10 @@ test('mobile shell keeps four role tabs, touch targets, theme, and More navigati
   }
   await expect(page.locator('.bottom-tabs')).toBeVisible();
   await page.goto('/dashboard');
+  await page.evaluate(() => window.localStorage.setItem('mrs-theme', 'dark'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
 
   const expectedHrefs = ['/dashboard', '/curriculum/assistant', '/attendance', '/learning/courses/manage'];
   for (const width of [360, 390]) {
@@ -48,52 +52,52 @@ test('mobile shell keeps four role tabs, touch targets, theme, and More navigati
   await expect(page.getByRole('navigation', { name: 'More navigation' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Courses' })).toBeVisible();
   await expect(page.locator('.nav-sheet-panel'))
-    .toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+    .toHaveCSS('transform', 'none');
+  await expect(page.locator('.topbar-logout-form')).toBeVisible();
+  await expect(page.locator('.nav-sheet-panel').getByRole('button', { name: 'Sign out' })).toHaveCount(0);
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 740 });
     const panelLayout = await page.evaluate(() => {
       const panel = document.querySelector('.nav-sheet-panel');
-      const tabs = document.querySelector('.bottom-tabs');
       const panelRect = panel.getBoundingClientRect();
-      const tabsRect = tabs.getBoundingClientRect();
-      const riseAnimation = panel.getAnimations().find(animation => animation.animationName === 'nav-sheet-rise');
       return {
         width: panelRect.width,
         height: panelRect.height,
+        top: panelRect.top,
+        right: panelRect.right,
         viewportHeight: window.innerHeight,
+        viewportWidth: window.innerWidth,
         bottom: panelRect.bottom,
-        tabsTop: tabsRect.top,
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        animationName: getComputedStyle(panel).animationName,
-        animationStart: riseAnimation?.effect.getKeyframes()[0].transform,
       };
     });
-    expect(panelLayout.width, `panel width at ${width}px`).toBeLessThanOrEqual(280);
-    expect(panelLayout.height, `panel height at ${width}px`).toBeGreaterThanOrEqual(panelLayout.viewportHeight * 0.8 - 1);
-    expect(panelLayout.bottom, `panel bottom at ${width}px`).toBeLessThanOrEqual(panelLayout.tabsTop - 8);
+    expect(panelLayout.width, `panel width at ${width}px`).toBeLessThanOrEqual(320);
+    expect(panelLayout.height, `panel height at ${width}px`).toBeGreaterThanOrEqual(panelLayout.viewportHeight - 1);
+    expect(panelLayout.top, `panel top at ${width}px`).toBeLessThanOrEqual(1);
+    expect(panelLayout.right, `panel right edge at ${width}px`).toBeLessThanOrEqual(panelLayout.viewportWidth + 1);
     expect(panelLayout.overflow, `horizontal overflow at ${width}px`).toBe(0);
-    expect(panelLayout.animationName).toBe('nav-sheet-rise');
-    expect(panelLayout.animationStart).toContain('100%');
   }
 
   const scrollTarget = page.locator('[data-scroll-fade-target]');
   const scrollBounds = await scrollTarget.boundingBox();
-  const cdp = await page.context().newCDPSession(page);
   const touchX = Math.round(scrollBounds.x + scrollBounds.width / 2);
-  const touchStartY = Math.round(scrollBounds.y + scrollBounds.height * 0.75);
   const touchPoint = y => ({ x: touchX, y, id: 1, radiusX: 2, radiusY: 2, force: 1 });
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [touchPoint(touchStartY)],
-  });
-  for (const distance of [60, 120, 180, 240]) {
+  const swipe = async (startY, direction) => {
+    const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [touchPoint(touchStartY - distance)],
+      type: 'touchStart',
+      touchPoints: [touchPoint(startY)],
     });
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await cdp.detach();
+    for (const distance of [60, 120, 180, 240]) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [touchPoint(startY + direction * distance)],
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  };
+  await swipe(Math.round(scrollBounds.y + scrollBounds.height * 0.75), -1);
   const scrollMetrics = await scrollTarget.evaluate(node => {
     const panel = node.closest('.nav-sheet-panel');
     return {
@@ -108,19 +112,16 @@ test('mobile shell keeps four role tabs, touch targets, theme, and More navigati
     await expect(layer).toHaveCSS('opacity', '1');
   }
 
-  const themeToggle = page.locator('[data-theme-toggle]');
-  await expect(themeToggle).toBeVisible();
-  const initialTheme = await page.locator('html').getAttribute('data-theme');
-  await themeToggle.click();
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme', initialTheme);
-  await expect(themeToggle).toHaveAttribute('aria-pressed', String(initialTheme !== 'dark'));
-  if (await page.locator('html').getAttribute('data-theme') !== 'dark') await themeToggle.click();
-  const darkTileIcon = await page.locator('.dash-tile:not(.dash-tile--feature) .dash-tile-icon').first().evaluate(icon => ({
-    background: getComputedStyle(icon).backgroundColor,
-    color: getComputedStyle(icon).color,
-  }));
-  expect(darkTileIcon.background).toBe('rgb(220, 231, 255)');
-  expect(darkTileIcon.color).toBe('rgb(0, 46, 168)');
+  await swipe(Math.round(scrollBounds.y + scrollBounds.height * 0.25), 1);
+  const reverseScrollTop = await scrollTarget.evaluate(node => node.scrollTop);
+  expect(reverseScrollTop, 'a downward swipe should scroll back toward the start of the menu')
+    .toBeLessThan(scrollMetrics.scrollTop);
+
+  await scrollTarget.evaluate(node => { node.scrollTop = 0; });
+  const documentTimeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await swipe(Math.round(scrollBounds.y + 30), 1);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTimeOrigin);
 
   await page.keyboard.press('Escape');
   await expect(moreMenu).not.toHaveAttribute('open', '');

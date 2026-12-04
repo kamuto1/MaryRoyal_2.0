@@ -825,55 +825,6 @@
     schedule(1000 + Math.round(Math.random() * 10000));
   })();
 
-  (function initThemeToggle() {
-    var root = document.documentElement;
-    var toggle = document.querySelector('[data-theme-toggle]');
-    var status = toggle && toggle.querySelector('[data-theme-status]');
-    var themeColor = document.querySelector('meta[name="theme-color"]');
-    var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-
-    function syncTheme() {
-      var isDark = root.dataset.theme === 'dark';
-      if (toggle) {
-        toggle.hidden = false;
-        toggle.setAttribute('aria-pressed', String(isDark));
-      }
-      if (status) status.textContent = isDark ? 'On' : 'Off';
-      if (themeColor) themeColor.setAttribute('content', isDark ? '#0B1020' : '#002EA8');
-    }
-
-    function applyTheme(theme, preference, persist) {
-      root.dataset.theme = theme;
-      root.dataset.themePreference = preference;
-      if (persist) {
-        try {
-          window.localStorage.setItem('mrs-theme', theme);
-        } catch (error) {
-          console.error('Unable to save the colour theme preference.', error);
-        }
-      }
-      syncTheme();
-    }
-
-    if (toggle) {
-      toggle.addEventListener('click', function () {
-        applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', 'stored', true);
-      });
-    }
-
-    if (media) {
-      var followSystemTheme = function (event) {
-        if (root.dataset.themePreference === 'system') {
-          applyTheme(event.matches ? 'dark' : 'light', 'system', false);
-        }
-      };
-      if (media.addEventListener) media.addEventListener('change', followSystemTheme);
-      else if (media.addListener) media.addListener(followSystemTheme);
-    }
-
-    syncTheme();
-  })();
-
   (function initMoreMenu() {
     document.querySelectorAll('[data-more-menu]').forEach(function (menu) {
       var summary = menu.querySelector('summary');

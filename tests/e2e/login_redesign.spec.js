@@ -21,6 +21,13 @@ test('school-branded login renders cleanly on desktop and mobile', async ({ page
   expect(mobileWidth).toBe(0);
   const mobileColumns = await page.locator('.auth-wrap').evaluate((node) => getComputedStyle(node).gridTemplateColumns);
   expect(mobileColumns.trim().split(/\s+/)).toHaveLength(1);
+  const verticalLayout = await page.evaluate(() => ({
+    top: document.querySelector('.auth-login').getBoundingClientRect().top,
+    bottom: document.querySelector('.auth-privacy').getBoundingClientRect().bottom,
+    viewportHeight: window.innerHeight,
+  }));
+  expect(verticalLayout.top).toBeGreaterThan(0);
+  expect(verticalLayout.bottom).toBeLessThan(verticalLayout.viewportHeight);
 
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 740 });

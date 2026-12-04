@@ -5,23 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#002EA8">
   <script>
-    (function () {
-      var savedTheme = null;
-      try {
-        savedTheme = window.localStorage.getItem('mrs-theme');
-      } catch (error) {
-        console.error('Unable to read the saved colour theme.', error);
-      }
-      var hasSavedTheme = savedTheme === 'dark' || savedTheme === 'light';
-      var isLoginPage = window.location.pathname === '/login';
-      var theme = isLoginPage
-        ? 'light'
-        : hasSavedTheme
-          ? savedTheme
-          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-      document.documentElement.dataset.theme = theme;
-      document.documentElement.dataset.themePreference = isLoginPage ? 'forced' : hasSavedTheme ? 'stored' : 'system';
-    })();
+    document.documentElement.dataset.theme = 'light';
+    document.documentElement.dataset.themePreference = 'forced';
   </script>
   <title>{% block title %}Mary Royal School{% endblock %}</title>
   <link rel="icon" type="image/png" href="/static/img/favicon.png">
@@ -72,13 +57,6 @@
             <h2 class="text-headline" id="navSheetTitle">Menu</h2>
             <button type="button" class="nav-sheet-close" aria-label="Close menu" data-nav-sheet-close><span>Close</span>{{ icon('close', 'b-icon', 20) }}</button>
           </div>
-          <div class="nav-sheet-account">
-            <span class="avatar" aria-hidden="true">{{ (user.full_name or 'U').split(' ')[0][0] }}{{ (user.full_name or '').split(' ')[1][0] if (user.full_name or '').split(' ')[1] else '' }}</span>
-            <span class="nav-sheet-account-copy">
-              <strong>{{ user.full_name }}</strong>
-              <span>{{ user.role | replace('_', ' ') | title }}</span>
-            </span>
-          </div>
           <div class="nav-sheet-scroll-area" data-scroll-fade>
             <nav class="nav-sheet-navigation" aria-label="More navigation" data-scroll-fade-target>
               {% include "partials/nav.njk" %}
@@ -88,15 +66,6 @@
               <span class="nav-sheet-fade-blur" data-scroll-fade-layer></span>
               <span class="nav-sheet-fade-surface" data-scroll-fade-layer></span>
             </div>
-          </div>
-          <div class="nav-sheet-controls">
-            <button type="button" class="nav-sheet-theme" aria-pressed="false" data-theme-toggle hidden>
-              <span>Dark mode</span>
-              <span class="nav-sheet-theme-state" data-theme-status>Off</span>
-            </button>
-            <form method="POST" action="/logout" class="nav-sheet-logout-form">
-              <button type="submit" class="nav-sheet-logout">{{ icon('logout', 'b-icon', 18) }} Sign out</button>
-            </form>
           </div>
         </section>
       </div>
