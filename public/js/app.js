@@ -571,9 +571,37 @@
     })();
   });
 
+  var logoutDialog = document.getElementById('logoutConfirmDialog');
+  var pendingLogoutForm = null;
+
+  if (logoutDialog) {
+    logoutDialog.addEventListener('close', function () {
+      var form = pendingLogoutForm;
+      pendingLogoutForm = null;
+      if (logoutDialog.returnValue !== 'confirm' || !form || !form.isConnected) return;
+      form.dataset.logoutConfirmed = 'true';
+      form.requestSubmit();
+    });
+  }
+
   /* Confirmation for destructive or bulk actions. */
   document.addEventListener('submit', function (event) {
     var form = event.target;
+    if (form.matches('form[data-confirm-signout]')) {
+      if (form.dataset.logoutConfirmed === 'true') {
+        delete form.dataset.logoutConfirmed;
+        return;
+      }
+      if (!logoutDialog || typeof logoutDialog.showModal !== 'function') {
+        if (!window.confirm('Are you sure? You will be signed out of your account.')) event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      pendingLogoutForm = form;
+      logoutDialog.returnValue = '';
+      logoutDialog.showModal();
+      return;
+    }
     if (form.matches('form[data-confirm]') && !window.confirm(form.getAttribute('data-confirm'))) {
       event.preventDefault();
     }

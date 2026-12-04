@@ -16,11 +16,12 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
 
-  const expectedHrefs = ['/dashboard', '/curriculum/assistant', '/attendance', '/learning/courses/manage'];
+  const expectedHrefs = ['/dashboard', '/attendance', '/learning/courses/manage'];
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 740 });
     const layout = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      navOverflow: document.querySelector('.bottom-tabs').scrollWidth - document.querySelector('.bottom-tabs').clientWidth,
       tabs: [...document.querySelectorAll('.bottom-tabs > a')].map(link => link.getAttribute('href')),
       targets: [...document.querySelectorAll('.bottom-tabs > a, .bottom-tabs > details > summary')]
         .map(target => {
@@ -34,8 +35,9 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
     }));
 
     expect(layout.overflow, `horizontal overflow at ${width}px`).toBe(0);
+    expect(layout.navOverflow, `navigation overflow at ${width}px`).toBe(0);
     expect(layout.tabs).toEqual(expectedHrefs);
-    expect(layout.targets).toHaveLength(5);
+    expect(layout.targets).toHaveLength(4);
     for (const target of layout.targets) {
       expect(target.width, `tab width at ${width}px`).toBeGreaterThanOrEqual(44);
       expect(target.height, `tab height at ${width}px`).toBeGreaterThanOrEqual(44);
@@ -51,10 +53,12 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(moreMenu).toHaveAttribute('open', '');
   await expect(page.getByRole('navigation', { name: 'More navigation' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Courses' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Curriculum assistant' })).toBeVisible();
   await expect(page.locator('.nav-sheet-panel'))
     .toHaveCSS('transform', 'none');
   await expect(page.locator('.topbar-logout-form')).toBeVisible();
-  await expect(page.locator('.nav-sheet-panel').getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+  await expect(page.locator('.nav-sheet-logout-form')).toBeVisible();
+  await expect(page.locator('.nav-sheet-logout')).toHaveAccessibleName('Sign out');
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 740 });
     const panelLayout = await page.evaluate(() => {
@@ -64,6 +68,7 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
         width: panelRect.width,
         height: panelRect.height,
         top: panelRect.top,
+        headerHeight: document.querySelector('.topbar').getBoundingClientRect().height,
         right: panelRect.right,
         viewportHeight: window.innerHeight,
         viewportWidth: window.innerWidth,
@@ -71,9 +76,13 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
-    expect(panelLayout.width, `panel width at ${width}px`).toBeLessThanOrEqual(320);
-    expect(panelLayout.height, `panel height at ${width}px`).toBeGreaterThanOrEqual(panelLayout.viewportHeight - 1);
-    expect(panelLayout.top, `panel top at ${width}px`).toBeLessThanOrEqual(1);
+    expect(panelLayout.width, `panel width at ${width}px`).toBeLessThanOrEqual(280);
+    expect(panelLayout.height, `panel height at ${width}px`)
+      .toBeGreaterThanOrEqual(panelLayout.viewportHeight - panelLayout.top - 2);
+    expect(Math.abs(panelLayout.top - panelLayout.headerHeight), `panel begins below the blue header at ${width}px`)
+      .toBeLessThanOrEqual(2);
+    expect(panelLayout.bottom, `panel reaches the bottom of the viewport at ${width}px`)
+      .toBeGreaterThanOrEqual(panelLayout.viewportHeight - 2);
     expect(panelLayout.right, `panel right edge at ${width}px`).toBeLessThanOrEqual(panelLayout.viewportWidth + 1);
     expect(panelLayout.overflow, `horizontal overflow at ${width}px`).toBe(0);
   }
@@ -126,24 +135,38 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await page.keyboard.press('Escape');
   await expect(moreMenu).not.toHaveAttribute('open', '');
   await expect(moreTrigger).toBeFocused();
+
+  const logoutDialog = page.getByRole('alertdialog', { name: 'Are you sure?' });
+  await page.locator('.topbar-logout').click();
+  await expect(logoutDialog).toBeVisible();
+  await expect(logoutDialog).toContainText('You will be signed out of your account.');
+  await logoutDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(logoutDialog).toBeHidden();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  await moreTrigger.click();
+  await page.locator('.nav-sheet-logout').click();
+  await expect(logoutDialog).toBeVisible();
+  await logoutDialog.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login/);
 });
 
-test('all roles see only their four mobile destinations without overflow', async ({ page }) => {
+test('all roles see only their three primary mobile destinations without overflow', async ({ page }) => {
   test.skip(page.viewportSize().width >= 900, 'Role-specific mobile navigation is hidden on desktop.');
   test.setTimeout(120000);
 
   const roles = [
-    { username: 'teacher', hrefs: ['/dashboard', '/curriculum/assistant', '/attendance', '/learning/courses/manage'] },
-    { username: 'seniorteacher', hrefs: ['/dashboard', '/curriculum/assistant', '/attendance', '/learning/courses/manage'] },
-    { username: 'headteacher', hrefs: ['/dashboard', '/curriculum/dashboard', '/exams', '/staff'] },
-    { username: 'deputy', hrefs: ['/dashboard', '/exams', '/attendance/dashboard', '/exams/results'] },
-    { username: 'director', hrefs: ['/dashboard', '/exams/results', '/staff', '/finance'] },
-    { username: 'secretary', hrefs: ['/dashboard', '/learners', '/finance', '/learners/admissions'] },
-    { username: 'accountant', hrefs: ['/dashboard', '/finance', '/payroll', '/staff'] },
-    { username: 'dev', hrefs: ['/dashboard', '/curriculum', '/dev', '/audit'] },
-    { username: 'staff', hrefs: ['/dashboard', '/leave', '/welfare/member', '/support'] },
-    { username: 'learner', hrefs: ['/dashboard', '/exams/my-results', '/timetable', '/learners/profile'] },
-    { username: 'parent', hrefs: ['/dashboard', '/learning/assignments', '/finance/my-statement', '/exams/my-results'] },
+    { username: 'teacher', hrefs: ['/dashboard', '/attendance', '/learning/courses/manage'] },
+    { username: 'seniorteacher', hrefs: ['/dashboard', '/attendance', '/learning/courses/manage'] },
+    { username: 'headteacher', hrefs: ['/dashboard', '/curriculum/dashboard', '/exams'] },
+    { username: 'deputy', hrefs: ['/dashboard', '/exams', '/attendance/dashboard'] },
+    { username: 'director', hrefs: ['/dashboard', '/exams/results', '/finance'] },
+    { username: 'secretary', hrefs: ['/dashboard', '/learners', '/finance'] },
+    { username: 'accountant', hrefs: ['/dashboard', '/finance', '/payroll'] },
+    { username: 'dev', hrefs: ['/dashboard', '/curriculum', '/dev'] },
+    { username: 'staff', hrefs: ['/dashboard', '/leave', '/welfare/member'] },
+    { username: 'learner', hrefs: ['/dashboard', '/exams/my-results', '/learning/courses'] },
+    { username: 'parent', hrefs: ['/dashboard', '/learning/assignments', '/finance/my-statement'] },
   ];
 
   for (const role of roles) {

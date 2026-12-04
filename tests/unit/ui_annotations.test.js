@@ -109,12 +109,13 @@ describe('Owner UI annotations', () => {
   });
 
   it('shows a bounded responsive blurred side navigation sheet', () => {
-    const css = read('src/public/css/style.css');
+    const css = read('public/css/style.css');
     const sheet = css.match(/\.nav-sheet \{[\s\S]*?\}/);
     const panel = css.match(/\.nav-sheet-panel \{[\s\S]*?\}/);
     expect(sheet[0]).toContain('backdrop-filter: blur(');
-    expect(panel[0]).toContain('width: min(72vw, 340px)');
-    expect(panel[0]).toContain('max-width: 340px');
+    expect(sheet[0]).toContain('inset: var(--topbar-h) 0 0');
+    expect(panel[0]).toContain('width: min(78vw, 280px)');
+    expect(panel[0]).toContain('max-width: 280px');
     expect(panel[0]).toContain('inset: 0 0 0 auto');
   });
 

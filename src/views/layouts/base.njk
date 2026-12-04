@@ -31,7 +31,7 @@
       <span class="avatar" aria-hidden="true">{{ (user.full_name or 'U').split(' ')[0][0] }}{{ (user.full_name or '').split(' ')[1][0] if (user.full_name or '').split(' ')[1] else '' }}</span>
       <span>{{ user.full_name }}</span>
     </span>
-    <form method="POST" action="/logout" class="topbar-logout-form"><button type="submit" class="topbar-logout">{{ icon('logout', 'b-icon', 15) }}<span class="sr-only">Sign out</span><span class="nowrap" aria-hidden="true">Sign out</span></button></form>
+    <form method="POST" action="/logout" class="topbar-logout-form" data-confirm-signout><button type="submit" class="topbar-logout">{{ icon('logout', 'b-icon', 15) }}<span class="sr-only">Sign out</span><span class="nowrap" aria-hidden="true">Sign out</span></button></form>
   </header>
 
   <nav class="sidebar" aria-label="Main navigation">
@@ -67,6 +67,9 @@
               <span class="nav-sheet-fade-surface" data-scroll-fade-layer></span>
             </div>
           </div>
+          <form method="POST" action="/logout" class="nav-sheet-logout-form" data-confirm-signout>
+            <button type="submit" class="nav-sheet-logout">{{ icon('logout', 'b-icon', 18) }}<span>Sign out</span></button>
+          </form>
         </section>
       </div>
     </details>
@@ -118,6 +121,17 @@
       {% block content %}{% endblock %}
     </div>
   </main>
+
+  <dialog id="logoutConfirmDialog" class="logout-confirm-dialog" role="alertdialog" aria-labelledby="logoutConfirmTitle" aria-describedby="logoutConfirmMessage">
+    <form method="dialog">
+      <h2 class="text-title-3" id="logoutConfirmTitle">Are you sure?</h2>
+      <p id="logoutConfirmMessage">You will be signed out of your account.</p>
+      <div class="logout-confirm-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary">Cancel</button>
+        <button type="submit" value="confirm" class="btn btn-danger">Sign out</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/static/js/app.min.js?v={{ assetVersion }}" defer></script>
   {% if user %}

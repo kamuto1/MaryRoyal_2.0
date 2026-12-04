@@ -12,52 +12,42 @@
 
 {% if user.role == 'teacher' or user.role == 'senior_teacher' %}
   {{ tab('/dashboard', 'home', 'Today') }}
-  {{ tab('/curriculum/assistant', 'search', 'Curriculum') }}
   {{ tab('/attendance', 'attendance', 'Attendance') }}
   {{ tab('/learning/courses/manage', 'curriculum', 'Courses') }}
 {% elif user.role == 'head_teacher' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/curriculum/dashboard', 'chart-line', 'Coverage') }}
   {{ tab('/exams', 'exams', 'Exams') }}
-  {{ tab('/staff', 'staff', 'Staff') }}
 {% elif user.role == 'deputy' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/exams', 'exams', 'Exams') }}
   {{ tab('/attendance/dashboard', 'attendance', 'Attendance') }}
-  {{ tab('/exams/results', 'results', 'Results') }}
 {% elif user.role == 'director' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/exams/results', 'results', 'Reports') }}
-  {{ tab('/staff', 'staff', 'Staff') }}
   {{ tab('/finance', 'finance', 'Finance') }}
 {% elif user.role == 'secretary' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/learners', 'learners', 'Learners') }}
   {{ tab('/finance', 'fees', 'Fees') }}
-  {{ tab('/learners/admissions', 'admissions', 'Admissions') }}
 {% elif user.role == 'accountant' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/finance', 'fees', 'Fees') }}
   {{ tab('/payroll', 'payroll', 'Payroll') }}
-  {{ tab('/staff', 'staff', 'Staff') }}
 {% elif user.role == 'developer' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/curriculum', 'curriculum', 'Curriculum') }}
   {{ tab('/dev', 'dev', 'Dev') }}
-  {{ tab('/audit', 'audit', 'Audit') }}
 {% elif user.role == 'non_teaching_staff' %}
   {{ tab('/dashboard', 'home', 'Today') }}
   {{ tab('/leave', 'leave', 'Leave') }}
   {{ tab('/welfare/member', 'wallet', 'Welfare') }}
-  {{ tab('/support', 'help', 'Support') }}
 {% elif user.role == 'learner' %}
   {{ tab('/dashboard', 'home', 'Today') }}
   {{ tab('/exams/my-results', 'results', 'Results') }}
-  {{ tab('/timetable', 'timetable', 'Timetable') }}
-  {{ tab('/learners/profile', 'user', 'Profile') }}
+  {{ tab('/learning/courses', 'curriculum', 'Courses') }}
 {% elif user.role == 'parent' %}
   {{ tab('/dashboard', 'home', 'Today') }}
   {{ tab('/learning/assignments', 'book', 'Assignments') }}
   {{ tab('/finance/my-statement', 'fees', 'Fees') }}
-  {{ tab('/exams/my-results', 'results', 'Results') }}
 {% endif %}
