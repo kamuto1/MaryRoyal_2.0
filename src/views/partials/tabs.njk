@@ -2,7 +2,8 @@
 {% macro tab(href, iconName, label) %}
 {% set sec = href.replace('/', '').split('/')[0] if href else '' %}
 {% set unreadCount = notificationCounts[sec] if notificationCounts else 0 %}
-<a href="{{ href }}" class="{{ 'active' if currentPath == href or (currentPath and href != '/dashboard' and currentPath.startsWith(href + '/')) else '' }}" data-notification-link="{{ sec }}">
+{% set active = currentPath == href or (currentPath and href != '/dashboard' and currentPath.startsWith(href + '/')) %}
+<a href="{{ href }}" class="{{ 'active' if active else '' }}" data-notification-link="{{ sec }}"{% if active %} aria-current="page"{% endif %}>
   {{ icon(iconName, 'b-icon', 20) }}
   <span>{{ label }}</span>
   <span class="tab-badge" data-notification-badge="{{ sec }}" aria-label="{{ unreadCount }} unread notifications"{% if not unreadCount %} hidden{% endif %}>{{ unreadCount if unreadCount and unreadCount < 10 else ('9+' if unreadCount) }}</span>
@@ -11,10 +12,9 @@
 
 {% if user.role == 'teacher' or user.role == 'senior_teacher' %}
   {{ tab('/dashboard', 'home', 'Today') }}
-  {{ tab('/curriculum/assistant', 'search', 'Curriculum assistant') }}
+  {{ tab('/curriculum/assistant', 'search', 'Curriculum') }}
   {{ tab('/attendance', 'attendance', 'Attendance') }}
-  {{ tab('/exams/marks', 'marks', 'Marks') }}
-  {{ tab('/lesson-plans', 'lesson-plans', 'Plans') }}
+  {{ tab('/learning/courses/manage', 'curriculum', 'Courses') }}
 {% elif user.role == 'head_teacher' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/curriculum/dashboard', 'chart-line', 'Coverage') }}
@@ -25,7 +25,6 @@
   {{ tab('/exams', 'exams', 'Exams') }}
   {{ tab('/attendance/dashboard', 'attendance', 'Attendance') }}
   {{ tab('/exams/results', 'results', 'Results') }}
-  {{ tab('/library', 'book', 'Library') }}
 {% elif user.role == 'director' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/exams/results', 'results', 'Reports') }}
@@ -45,6 +44,12 @@
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/curriculum', 'curriculum', 'Curriculum') }}
   {{ tab('/dev', 'dev', 'Dev') }}
+  {{ tab('/audit', 'audit', 'Audit') }}
+{% elif user.role == 'non_teaching_staff' %}
+  {{ tab('/dashboard', 'home', 'Today') }}
+  {{ tab('/leave', 'leave', 'Leave') }}
+  {{ tab('/welfare/member', 'wallet', 'Welfare') }}
+  {{ tab('/support', 'help', 'Support') }}
 {% elif user.role == 'learner' %}
   {{ tab('/dashboard', 'home', 'Today') }}
   {{ tab('/exams/my-results', 'results', 'Results') }}

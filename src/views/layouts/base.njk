@@ -4,6 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#002EA8">
+  <script>
+    (function () {
+      var savedTheme = null;
+      try {
+        savedTheme = window.localStorage.getItem('mrs-theme');
+      } catch (error) {
+        console.error('Unable to read the saved colour theme.', error);
+      }
+      var hasSavedTheme = savedTheme === 'dark' || savedTheme === 'light';
+      var isLoginPage = window.location.pathname === '/login';
+      var theme = isLoginPage
+        ? 'light'
+        : hasSavedTheme
+          ? savedTheme
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.themePreference = isLoginPage ? 'forced' : hasSavedTheme ? 'stored' : 'system';
+    })();
+  </script>
   <title>{% block title %}Mary Royal School{% endblock %}</title>
   <link rel="icon" type="image/png" href="/static/img/favicon.png">
   <link rel="stylesheet" href="/static/css/style.min.css?v=5-{{ assetVersion }}">
@@ -14,8 +33,6 @@
   <a class="sr-only" href="#main">Skip to main content</a>
 
   {% if user %}
-  <input type="checkbox" id="navToggle" class="nav-toggle" aria-hidden="true" autocomplete="off">
-
   <header class="topbar">
     {% if currentPath != '/dashboard' %}<a href="{{ backHref }}" class="mobile-back" aria-label="Go back"><span>Back</span>{{ icon('arrow-left', 'b-icon', 16) }}</a>{% endif %}
     <a href="/dashboard" class="topbar-brand" aria-label="Mary Royal School home">
@@ -42,27 +59,75 @@
 
   <nav class="bottom-tabs" aria-label="Quick navigation">
     {% include "partials/tabs.njk" %}
-    <label for="navToggle" class="more-tab" aria-label="Open full menu">
-      <span class="more-tab-icon">{{ icon('menu', 'b-icon', 20) }}</span>
-      <span>More</span>
-      <span class="more-tab-dot" data-notification-dot aria-label="Unread notifications"{% if not (unreadSections and unreadSections.length) %} hidden{% endif %}></span>
-    </label>
-  </nav>
-
-  <div class="nav-sheet">
-    <label for="navToggle" class="nav-sheet-backdrop" aria-label="Close menu"></label>
-    <div class="nav-sheet-panel">
-      <div class="nav-sheet-title">
-        <span class="text-headline">Menu</span>
-        <label for="navToggle" class="nav-sheet-close" aria-label="Close menu"><span>Close</span>{{ icon('close', 'b-icon', 20) }}</label>
+    <details class="more-menu" data-more-menu>
+      <summary class="more-tab" aria-label="Open More menu">
+        <span class="more-tab-icon">{{ icon('menu', 'b-icon', 20) }}</span>
+        <span>More</span>
+        <span class="more-tab-dot" data-notification-dot aria-label="Unread notifications"{% if not (unreadSections and unreadSections.length) %} hidden{% endif %}></span>
+      </summary>
+      <div class="nav-sheet">
+        <button type="button" class="nav-sheet-backdrop" aria-label="Close More menu" tabindex="-1" data-nav-sheet-close></button>
+        <section class="nav-sheet-panel" aria-labelledby="navSheetTitle">
+          <div class="nav-sheet-title">
+            <h2 class="text-headline" id="navSheetTitle">Menu</h2>
+            <button type="button" class="nav-sheet-close" aria-label="Close menu" data-nav-sheet-close><span>Close</span>{{ icon('close', 'b-icon', 20) }}</button>
+          </div>
+          <div class="nav-sheet-account">
+            <span class="avatar" aria-hidden="true">{{ (user.full_name or 'U').split(' ')[0][0] }}{{ (user.full_name or '').split(' ')[1][0] if (user.full_name or '').split(' ')[1] else '' }}</span>
+            <span class="nav-sheet-account-copy">
+              <strong>{{ user.full_name }}</strong>
+              <span>{{ user.role | replace('_', ' ') | title }}</span>
+            </span>
+          </div>
+          <div class="nav-sheet-scroll-area" data-scroll-fade>
+            <nav class="nav-sheet-navigation" aria-label="More navigation" data-scroll-fade-target>
+              {% include "partials/nav.njk" %}
+            </nav>
+            <div class="nav-sheet-fade" aria-hidden="true">
+              <span class="nav-sheet-fade-soft" data-scroll-fade-layer></span>
+              <span class="nav-sheet-fade-blur" data-scroll-fade-layer></span>
+              <span class="nav-sheet-fade-surface" data-scroll-fade-layer></span>
+            </div>
+          </div>
+          <div class="nav-sheet-controls">
+            <button type="button" class="nav-sheet-theme" aria-pressed="false" data-theme-toggle hidden>
+              <span>Dark mode</span>
+              <span class="nav-sheet-theme-state" data-theme-status>Off</span>
+            </button>
+            <form method="POST" action="/logout" class="nav-sheet-logout-form">
+              <button type="submit" class="nav-sheet-logout">{{ icon('logout', 'b-icon', 18) }} Sign out</button>
+            </form>
+          </div>
+        </section>
       </div>
-      {% include "partials/nav.njk" %}
-    </div>
-  </div>
+    </details>
+  </nav>
   {% endif %}
 
   <main class="main-content" id="main">
     <div class="content-area">
+      {% if user and currentPath and currentPath.startsWith('/learning') %}
+      <nav class="learning-nav" aria-label="Learning workspace">
+        <span class="learning-nav-label">{{ icon('book', 'b-icon', 16) }} Learning</span>
+        <div class="learning-nav-links">
+          {% if user.role in ['learner', 'parent'] %}
+          <a href="/learning/assignments" class="{{ 'active' if currentPath.startsWith('/learning/assignments') }}" {% if currentPath.startsWith('/learning/assignments') %}aria-current="page"{% endif %}>Assignments</a>
+          {% endif %}
+          {% if user.role == 'learner' %}
+          <a href="/learning/courses" class="{{ 'active' if currentPath.startsWith('/learning/courses') }}" {% if currentPath.startsWith('/learning/courses') %}aria-current="page"{% endif %}>Explore courses</a>
+          <a href="/learning/progress" class="{{ 'active' if currentPath == '/learning/progress' }}" {% if currentPath == '/learning/progress' %}aria-current="page"{% endif %}>My progress</a>
+          {% elif user.role in ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'] %}
+          <a href="/learning/courses/manage" class="{{ 'active' if currentPath.startsWith('/learning/courses') }}" {% if currentPath.startsWith('/learning/courses') %}aria-current="page"{% endif %}>Courses</a>
+          <a href="/learning/assignments" class="{{ 'active' if currentPath.startsWith('/learning/assignments') }}" {% if currentPath.startsWith('/learning/assignments') %}aria-current="page"{% endif %}>Assignments</a>
+          <a href="/learning/analytics" class="{{ 'active' if currentPath == '/learning/analytics' }}" {% if currentPath == '/learning/analytics' %}aria-current="page"{% endif %}>Analytics</a>
+          {% if user.role in ['teacher', 'senior_teacher'] %}
+          <a href="/learning/question-bank" class="{{ 'active' if currentPath == '/learning/question-bank' }}" {% if currentPath == '/learning/question-bank' %}aria-current="page"{% endif %}>Question bank</a>
+          {% endif %}
+          {% endif %}
+        </div>
+      </nav>
+      {% endif %}
+
       {% if flash_success or flash_error %}
       <div class="toast-stack" aria-live="polite">
         {% if flash_success %}
@@ -131,13 +196,6 @@
     })();
   </script>
   {% endif %}
-  <script>
-    // Ensure nav drawer is never open on fresh page load (browser may restore checkbox state)
-    (function () {
-      var t = document.getElementById('navToggle');
-      if (t) t.checked = false;
-    })();
-  </script>
   <script>
     // Keep outcome messages visible long enough to read, pausing while engaged.
     (function () {

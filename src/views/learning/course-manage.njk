@@ -1,8 +1,8 @@
 {% extends "layouts/base.njk" %}
-{% block title %}Manage free courses - Mary Royal School{% endblock %}
+{% block title %}Manage courses - Mary Royal School{% endblock %}
 {% block content %}
-<main class="learning-manage">
-  <header class="learning-manage-head"><div><p class="learning-eyebrow">Teacher workspace · Independent learning</p><h1>Free courses</h1><p class="subtitle">Create short lessons for your learners, or open a saved course to review it.</p></div><div class="flex gap-2"><a class="btn btn-secondary" href="/learning/analytics">Learning analytics</a><a class="btn btn-primary" href="/learning/courses/new">Create course</a></div></header>
+<div class="learning-manage">
+  <header class="learning-manage-head learning-page-hero"><div class="learning-page-hero-copy"><p class="learning-eyebrow">Teacher workspace · Independent learning</p><h1>Courses</h1><p class="subtitle">Build short, curriculum-linked lessons and share them with your learners.</p></div><div class="learning-manage-actions"><a class="btn btn-secondary" href="/learning/analytics">Learning analytics</a><a class="btn btn-primary" href="/learning/courses/new">Create course</a></div></header>
 
   {% if reviewer %}
   <section class="learning-course-section" aria-labelledby="course-review-title">
@@ -15,5 +15,5 @@
     <div class="learning-course-section-head"><div><p class="learning-eyebrow">Your workspace</p><h2 id="my-courses-title">Your courses</h2><p>Open a saved course to view its lessons and current review status.</p></div></div>
     {% if courses.length %}<div class="learning-manage-list">{% for course in courses %}<article class="card learning-manage-card"><div class="learning-manage-card-head"><div><h3 class="card-title"><a href="/learning/courses/{{ course.id }}">{{ course.title }}</a></h3><p>{{ course.category }} · Grades {{ course.grade_min }}–{{ course.grade_max }} · {{ course.lesson_count }} lessons{% if course.subject_name %} · {{ course.subject_name }}{% endif %}</p></div><span class="badge {% if course.status == 'published' %}badge-info{% elif course.status == 'pending_review' %}badge-warning{% endif %}">{{ course.status | replace('_', ' ') | title }}</span></div><div class="flex gap-2">{% if course.author_id == user.id and course.status == 'pending_review' %}<a class="btn btn-secondary" href="/learning/courses/{{ course.id }}/edit">Edit and resubmit</a>{% endif %}<a class="btn btn-secondary" href="/learning/courses/{{ course.id }}">Open course</a></div></article>{% endfor %}</div>{% else %}<section class="card learning-empty"><h3>No courses created yet</h3><p>Add a short video or written lesson and connect it to an approved curriculum outcome.</p><a class="btn btn-primary" href="/learning/courses/new">Create a free course</a></section>{% endif %}
   </section>
-</main>
+</div>
 {% endblock %}

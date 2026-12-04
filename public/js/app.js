@@ -824,4 +824,121 @@
     });
     schedule(1000 + Math.round(Math.random() * 10000));
   })();
+
+  (function initThemeToggle() {
+    var root = document.documentElement;
+    var toggle = document.querySelector('[data-theme-toggle]');
+    var status = toggle && toggle.querySelector('[data-theme-status]');
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+    function syncTheme() {
+      var isDark = root.dataset.theme === 'dark';
+      if (toggle) {
+        toggle.hidden = false;
+        toggle.setAttribute('aria-pressed', String(isDark));
+      }
+      if (status) status.textContent = isDark ? 'On' : 'Off';
+      if (themeColor) themeColor.setAttribute('content', isDark ? '#0B1020' : '#002EA8');
+    }
+
+    function applyTheme(theme, preference, persist) {
+      root.dataset.theme = theme;
+      root.dataset.themePreference = preference;
+      if (persist) {
+        try {
+          window.localStorage.setItem('mrs-theme', theme);
+        } catch (error) {
+          console.error('Unable to save the colour theme preference.', error);
+        }
+      }
+      syncTheme();
+    }
+
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark', 'stored', true);
+      });
+    }
+
+    if (media) {
+      var followSystemTheme = function (event) {
+        if (root.dataset.themePreference === 'system') {
+          applyTheme(event.matches ? 'dark' : 'light', 'system', false);
+        }
+      };
+      if (media.addEventListener) media.addEventListener('change', followSystemTheme);
+      else if (media.addListener) media.addListener(followSystemTheme);
+    }
+
+    syncTheme();
+  })();
+
+  (function initMoreMenu() {
+    document.querySelectorAll('[data-more-menu]').forEach(function (menu) {
+      var summary = menu.querySelector('summary');
+      var scrollTarget = menu.querySelector('[data-scroll-fade-target]');
+      var fadeLayers = menu.querySelectorAll('[data-scroll-fade-layer]');
+      if (!summary) return;
+
+      function closeMenu() {
+        menu.open = false;
+        summary.focus();
+      }
+
+      menu.querySelectorAll('[data-nav-sheet-close]').forEach(function (button) {
+        button.addEventListener('click', closeMenu);
+      });
+
+      menu.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && menu.open) {
+          event.preventDefault();
+          closeMenu();
+        }
+      });
+
+      function updateScrollFade() {
+        var opacity = scrollTarget ? Math.min(scrollTarget.scrollTop / 24, 1) : 0;
+        fadeLayers.forEach(function (layer) { layer.style.opacity = String(opacity); });
+      }
+
+      if (scrollTarget) {
+        scrollTarget.addEventListener('scroll', updateScrollFade, { passive: true });
+        menu.addEventListener('toggle', function () {
+          if (menu.open) window.requestAnimationFrame(updateScrollFade);
+        });
+        updateScrollFade();
+      }
+    });
+  })();
+
+  (function initMobileTableCards() {
+    document.querySelectorAll('table').forEach(function (table) {
+      if (table.matches('.no-mobile-cards, .class-register-grid') || !table.tHead || table.tHead.rows.length !== 1) return;
+      var headers = Array.prototype.slice.call(table.tHead.rows[0].cells);
+      if (!headers.length || headers.some(function (cell) { return cell.colSpan !== 1 || cell.rowSpan !== 1; })) return;
+
+      var rows = Array.prototype.slice.call(table.tBodies).reduce(function (allRows, body) {
+        return allRows.concat(Array.prototype.slice.call(body.rows));
+      }, []);
+      if (!rows.length) return;
+      var eligible = rows.every(function (row) {
+        var cells = Array.prototype.slice.call(row.cells);
+        return cells.length === headers.length && cells.every(function (cell) {
+          return cell.tagName === 'TD' && cell.colSpan === 1 && cell.rowSpan === 1;
+        });
+      });
+      if (!eligible) return;
+
+      table.classList.add('stack-cards');
+      var labels = headers.map(function (cell) {
+        return cell.textContent.replace(/\s+/g, ' ').trim() || cell.getAttribute('aria-label') || 'Details';
+      });
+      rows.forEach(function (row) {
+        Array.prototype.forEach.call(row.cells, function (cell, index) {
+          if (!cell.hasAttribute('data-label')) cell.setAttribute('data-label', labels[index]);
+        });
+      });
+    });
+  })();
 })();

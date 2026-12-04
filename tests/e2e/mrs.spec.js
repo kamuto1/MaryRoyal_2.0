@@ -103,6 +103,11 @@ test.describe('Mary Royal School System E2E Suite', () => {
     await expect(page).toHaveURL(/.*dashboard/);
     await expect(page.locator('h1').filter({ hasText: 'Brian Ouma' }).first()).toBeVisible();
 
+    await page.goto('/exams/my-results');
+    await expect(page.locator('h1')).toHaveText('My report cards');
+    await expect(page.getByRole('heading', { name: 'Available report cards' })).toBeVisible();
+    await expect(page.locator('.data-table tbody tr')).not.toHaveCount(0);
+
     // Check cannot edit profile
     await page.goto('/learners');
     // Learner is restricted from staff learner list

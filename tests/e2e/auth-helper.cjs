@@ -13,6 +13,7 @@ async function login(page, username, password = 'password') {
   await page.fill('input[name="username"]', username);
   await page.fill('input[name="password"]', password);
   await page.click('button[type="submit"]');
+  await page.waitForURL(url => url.pathname !== '/login', { timeout: 10000 });
 
   if (page.url().includes('/setup-2fa')) {
     const secret = (await page.locator('#totp-manual-key').textContent())?.trim();
