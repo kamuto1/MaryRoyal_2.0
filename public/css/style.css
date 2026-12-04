@@ -1065,8 +1065,8 @@ th.sortable a { color: inherit; display: inline-flex; align-items: center; gap: 
   font-size: .85rem; pointer-events: auto;
   animation: toast-in .2s ease-out;
 }
-.toast-success { border-left-color: var(--green-600); }
-.toast-success > .b-icon { color: var(--green-600); }
+.toast-success { border-left-color: var(--accent-600); }
+.toast-success > .b-icon { color: var(--accent-600); }
 .toast-error { border-left-color: var(--red-600); }
 .toast-error > .b-icon { color: var(--red-600); }
 .toast-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
