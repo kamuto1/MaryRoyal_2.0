@@ -106,6 +106,59 @@
 .scheme-document-header { padding-bottom: .8rem; border-bottom: 1px solid var(--separator); }
 .scheme-document-card h3 { line-height: 1.35; }
 .scheme-document-card p { line-height: 1.45; }
+.scheme-review-intro {
+  border: 1px solid var(--accent-100);
+  border-inline-start: 4px solid var(--accent-600);
+  border-radius: var(--radius-lg);
+  background: var(--accent-50);
+}
+.scheme-document-library {
+  border-color: var(--accent-100);
+  background: var(--bg-primary);
+}
+.scheme-document-card {
+  min-height: 172px;
+  padding: 1rem;
+  background: var(--bg-primary);
+}
+.scheme-document-card .btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+}
+.scheme-document-card--pending {
+  background: var(--amber-50);
+  border-inline-start-color: var(--amber-600);
+}
+.scheme-document-card--approved {
+  background: var(--green-50);
+  border-inline-start-color: var(--green-600);
+}
+.stack-cards td strong {
+  color: var(--accent-800);
+  font-size: .95rem;
+}
+@media (max-width: 640px) {
+  .scheme-document-grid { grid-template-columns: 1fr; }
+  .scheme-document-card { min-height: 0; }
+  .scheme-document-card-meta { width: 100%; }
+  .scheme-document-card h3 { font-size: 1rem; }
+  .stack-cards td[data-label="Subject"] {
+    padding-top: 4px !important;
+  }
+  .stack-cards td[data-label="Actions"] {
+    display: grid;
+    gap: 8px;
+  }
+  .stack-cards td[data-label="Actions"] > div {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stack-cards td[data-label="Actions"] .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
 @media (max-width: 820px) {
   .scheme-header { align-items: flex-start; flex-direction: column; }
   .scheme-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -58,7 +58,7 @@ const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const PDFJS_VERSION = require('pdfjs-dist/package.json').version;
 app.locals.pdfjsStaticPath = `/static/pdfjs/${PDFJS_VERSION}`;
 const assetVersionHash = crypto.createHash('sha256');
-for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/exams.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/learning-assignment-form.js', 'js/scheme-pdf-preview.js']) {
+for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/exams.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/learning-assignment-form.js', 'js/scheme-pdf-preview.js', 'js/live-classroom.js']) {
   assetVersionHash.update(file).update('\0');
   try { assetVersionHash.update(fs.readFileSync(path.join(PUBLIC_DIR, file))); }
   catch { assetVersionHash.update('missing'); }
@@ -81,7 +81,13 @@ app.use(helmet({
       imgSrc: ["'self'", "data:"],
       // PDF forms send signed uploads directly to private Supabase Storage,
       // so allow only the configured project origin.
-      connectSrc: ["'self'", ...(supabaseConnectOrigin ? [supabaseConnectOrigin] : [])],
+      connectSrc: [
+        "'self'",
+        ...(supabaseConnectOrigin ? [supabaseConnectOrigin] : []),
+        'https://api.realtime.cloudflare.com',
+        'wss://realtime.cloudflare.com'
+      ],
+      workerSrc: ["'self'", 'blob:'],
       // Inline PDF viewers need both frame-src and object-src; object-src
       // defaults to 'none' in Helmet and Chrome then blocks the PDF plugin.
       frameSrc: ["'self'", 'https://www.youtube-nocookie.com'],
@@ -474,6 +480,7 @@ const academicCalendarRoutes = require('./routes/academic-calendar');
 const notificationRoutes = require('./routes/notifications');
 const learningRoutes = require('./routes/learning');
 const learningCourseRoutes = require('./routes/learning-courses');
+const liveClassroomRoutes = require('./routes/live-classrooms');
 
 app.use('/', authRoutes);
 app.use('/dashboard', dashboardRoutes);
@@ -488,6 +495,7 @@ app.use('/finance', financeRoutes);
 app.use('/library', libraryRoutes);
 app.use('/learning', learningRoutes);
 app.use('/learning', learningCourseRoutes);
+app.use('/learning/live', liveClassroomRoutes);
 app.use('/leave', leaveRoutes);
 app.use('/feedback', feedbackRoutes);
 app.use('/complaints', complaintsRoutes);

@@ -2,7 +2,7 @@
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { transform } = require('esbuild');
+const { build, transform } = require('esbuild');
 
 const root = path.resolve(__dirname, '..');
 const assets = [
@@ -14,15 +14,29 @@ const assets = [
   ['public/css/scheme-review.css', 'css'],
   ['public/css/leave-mobile.css', 'css'],
   ['public/js/app.js', 'js'],
-  ['public/js/scheme-pdf-preview.js', 'js']
+  ['public/js/scheme-pdf-preview.js', 'js'],
+  ['public/js/live-classroom.js', 'js']
 ];
 
 async function main() {
   for (const [relativePath, loader] of assets) {
     const sourcePath = path.join(root, relativePath);
+    const outputPath = sourcePath.replace(/\.(css|js)$/i, '.min.$1');
+    if (relativePath === 'public/js/live-classroom.js') {
+      await build({
+        entryPoints: [sourcePath],
+        outfile: outputPath,
+        bundle: true,
+        minify: true,
+        platform: 'browser',
+        format: 'iife',
+        target: ['es2020'],
+        legalComments: 'none'
+      });
+      continue;
+    }
     const source = await fs.readFile(sourcePath, 'utf8');
     const result = await transform(source, { loader, minify: true, legalComments: 'none' });
-    const outputPath = sourcePath.replace(/\.(css|js)$/i, '.min.$1');
     await fs.writeFile(outputPath, result.code);
   }
 }

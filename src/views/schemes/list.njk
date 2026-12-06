@@ -142,7 +142,7 @@
           </td>
           <td data-label="Actions">
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <a href="/schemes/{{ s.id }}" class="btn btn-sm {% if canReview and s.status in ['submitted', 'pending_approval'] %}btn-primary{% else %}btn-outline{% endif %}" style="min-height: 32px; padding: 0.2rem 0.5rem;">{% if canReview and s.status in ['submitted', 'pending_approval'] %}Review scheme{% elif readOnlyReviewer %}View{% else %}View / Edit{% endif %}</a>
+              <a href="/schemes/{{ s.id }}" class="btn btn-sm {% if canReview and s.status in ['submitted', 'pending_approval'] %}btn-primary{% else %}btn-outline{% endif %}">{% if canReview and s.status in ['submitted', 'pending_approval'] %}Review scheme{% elif readOnlyReviewer %}View{% else %}View / Edit{% endif %}</a>
               {% if s.status == 'saved' %}
                 <a href="/schemes/{{ s.id }}/print" class="btn btn-sm btn-primary" style="min-height: 32px; padding: 0.2rem 0.5rem;" target="_blank">{{ icon('print', 'b-icon', 14) }} Print</a>
               {% endif %}

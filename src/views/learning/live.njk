@@ -1,0 +1,94 @@
+{% extends "layouts/base.njk" %}
+{% block title %}Live classes - Mary Royal School{% endblock %}
+{% block content %}
+<div class="learning-live-page">
+  <header class="learning-live-header">
+    <div>
+      <p class="learning-eyebrow">Learning workspace · Live teaching</p>
+      <h1>Live classes</h1>
+      <p class="subtitle">Meet with your class for a live lesson, with secure access through school accounts.</p>
+    </div>
+    <span class="learning-live-status"><span aria-hidden="true"></span> Live classroom</span>
+  </header>
+
+  {% if errorMessage %}
+  <div class="learning-live-error" role="alert">{{ errorMessage }}</div>
+  {% endif %}
+
+  {% if canHost %}
+  <section class="card learning-live-create" aria-labelledby="live-create-title">
+    <div class="learning-live-section-heading">
+      <span class="learning-live-step" aria-hidden="true">1</span>
+      <div>
+        <h2 id="live-create-title">Start a live lesson</h2>
+        <p>Choose an assigned class and learning area. Learners in that class will see the lesson here.</p>
+      </div>
+    </div>
+    {% if classOptions.length %}
+    <form method="POST" action="/learning/live" class="learning-live-create-form">
+      <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+      <div class="form-group">
+        <label for="live-title">Lesson title</label>
+        <input class="form-control" id="live-title" name="title" maxlength="180" required minlength="3" placeholder="For example, Introduction to fractions">
+      </div>
+      <div class="form-group">
+        <label for="live-class-subject">Class and learning area</label>
+        <select class="form-control" id="live-class-subject" name="class_subject" required>
+          <option value="">Choose a class and subject</option>
+          {% for item in classOptions %}
+          <option value="{{ item.class_id }}:{{ item.subject_id }}">{{ item.class_label }} · {{ item.subject_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-primary learning-live-start-button" type="submit">Start live lesson</button>
+    </form>
+    {% else %}
+    <div class="learning-live-empty-inline">
+      <strong>No teaching assignments are available.</strong>
+      <p>Ask the school administrator to assign your classes and subjects before starting a live lesson.</p>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="learning-live-list-section" aria-labelledby="live-list-title">
+    <div class="learning-live-section-heading">
+      <span class="learning-live-step learning-live-step-secondary" aria-hidden="true">{% if canHost %}2{% else %}1{% endif %}</span>
+      <div>
+        <h2 id="live-list-title">{% if user.role == 'learner' %}Your class live lessons{% else %}Recent live lessons{% endif %}</h2>
+        <p>{% if user.role == 'learner' %}Join a lesson started by your teacher. Only learners in your class can enter.{% else %}Open a live lesson to join or review its status.{% endif %}</p>
+      </div>
+    </div>
+
+    {% if liveClassrooms.length %}
+    <div class="learning-live-list">
+      {% for meeting in liveClassrooms %}
+      <article class="card learning-live-card{% if meeting.status == 'live' %} is-live{% else %} is-ended{% endif %}">
+        <div class="learning-live-card-main">
+          <div class="learning-live-card-title">
+            <h3>{{ meeting.title }}</h3>
+            <span class="badge {% if meeting.status == 'live' %}badge-success{% else %}badge-info{% endif %}">
+              {% if meeting.status == 'live' %}Live now{% else %}Ended{% endif %}
+            </span>
+          </div>
+          <p>{{ meeting.class_name }} · Grade {{ meeting.grade }} · {{ meeting.subject_name }}</p>
+          <small>{% if user.role == 'learner' %}Teacher: {{ meeting.teacher_name }} · {% endif %}Started {{ meeting.started_at | dateTime }}</small>
+        </div>
+        {% if meeting.status == 'live' %}
+        <a class="btn btn-primary" href="/learning/live/{{ meeting.id }}">Join lesson</a>
+        {% else %}
+        <span class="learning-live-ended-label">This lesson has ended</span>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <section class="card learning-live-empty">
+      <span class="learning-live-empty-icon" aria-hidden="true">{{ icon('video', 'b-icon', 24) }}</span>
+      <h3>{% if user.role == 'learner' %}No live lessons right now{% else %}No recent live lessons{% endif %}</h3>
+      <p>{% if user.role == 'learner' %}When your teacher starts a lesson for your class, it will appear here. Keep this page open or check back shortly.{% else %}Start a lesson above and your class can join from their school accounts.{% endif %}</p>
+    </section>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

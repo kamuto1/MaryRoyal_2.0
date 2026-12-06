@@ -1,5 +1,6 @@
 'use strict';
 
+
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /** Validate browser request origin for state-changing form submissions. */

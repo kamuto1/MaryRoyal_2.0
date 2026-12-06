@@ -207,7 +207,57 @@ function assignmentFlash(code) {
   })[String(code || '')] || null;
 }
 
-router.get('/', (req, res) => res.redirect('/learning/assignments'));
+router.get('/', (req, res) => {
+  const role = req.session.user.role;
+  const modules = [];
+  const canManageCourses = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'].includes(role);
+  const canViewAssignments = ['teacher', 'senior_teacher', 'learner', 'parent'].includes(role);
+  const canJoinLiveClasses = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer', 'learner'].includes(role);
+
+  if (role === 'learner' || canManageCourses) {
+    modules.push({
+      href: role === 'learner' ? '/learning/courses' : '/learning/courses/manage',
+      icon: 'curriculum',
+      title: 'Courses',
+      description: role === 'learner'
+        ? 'Explore self-paced courses and continue where you left off.'
+        : 'Create, manage and review courses for independent learning.',
+      action: role === 'learner' ? 'Explore courses' : 'Open courses'
+    });
+  }
+  if (canViewAssignments) {
+    modules.push({
+      href: '/learning/assignments',
+      icon: 'book',
+      title: 'Assignments & homework',
+      description: role === 'teacher' || role === 'senior_teacher'
+        ? 'Create classroom work and review learner submissions.'
+        : 'See classwork, homework, due dates and feedback in one place.',
+      action: role === 'teacher' || role === 'senior_teacher' ? 'Manage assignments' : 'View assignments'
+    });
+  }
+  if (canJoinLiveClasses) {
+    modules.push({
+      href: '/learning/live',
+      icon: 'video',
+      title: 'Live classes',
+      description: role === 'learner'
+        ? 'Join a live lesson started by your teacher.'
+        : 'Teach live and meet securely with learners in your classes.',
+      action: role === 'learner' ? 'Join a lesson' : 'Open live classes'
+    });
+  }
+
+  if (!modules.length) {
+    return res.status(403).render('error.njk', {
+      title: 'E-learning',
+      code: 403,
+      message: 'E-learning is not available for this account.'
+    });
+  }
+
+  return res.render('learning/index.njk', { title: 'E-learning', modules });
+});
 
 router.get('/assignments', async (req, res, next) => {
   try {

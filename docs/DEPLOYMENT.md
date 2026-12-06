@@ -9,6 +9,29 @@
 > [!WARNING]
 > **BLOCKER NOTED**: A staging target server (host/IP) and remote SSH/cloud credentials have **not** been provided. In strict adherence to Stage F constraints, no remote deployment has been executed, and no external DNS domain points to the application. All deployment configurations and checklists are prepared below for instantaneous activation once credentials are furnished.
 
+## Local development: live classroom
+
+The classroom uses Cloudflare RealtimeKit for live audio and video. Create a **RealtimeKit app** in the Cloudflare dashboard and create an API token with **Realtime > Realtime Admin** permissions. Copy the account ID and RealtimeKit app ID into `.env.local`, and keep the API token server-side:
+
+> The separate **Serverless SFU** product uses an App ID and App Secret with `rtc.live.cloudflare.com`. Those credentials and its Echo demo are not compatible with this RealtimeKit integration.
+
+```powershell
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_REALTIMEKIT_APP_ID=
+CLOUDFLARE_API_TOKEN=
+CLOUDFLARE_REALTIMEKIT_TEACHER_PRESET=group-call-host
+CLOUDFLARE_REALTIMEKIT_LEARNER_PRESET=group-call-participant
+```
+
+The default app presets are used for teachers and learners; configure them in the RealtimeKit dashboard to allow the media controls required by the classroom. Keep `CLOUDFLARE_API_TOKEN` on the server and grant it Realtime permissions. Then run:
+
+```powershell
+npm run db:migrate
+npm run dev
+```
+
+Open `http://localhost:3000/learning/live` while signed in as a teacher or learner. Teachers can start a lesson for an assigned class and subject; learners in that class can join with their microphone and camera off. The server issues short-lived participant tokens and deactivates the RealtimeKit meeting when the teacher ends the lesson.
+
 ---
 
 ## 1. Staging Deployment Checklist
@@ -35,11 +58,16 @@ cp .env.example .env.staging
 # 3. Bring up PostgreSQL database and application containers
 docker compose -f docker-compose.staging.yml --env-file .env.staging up -d --build
 
-# 4. Run automated database migrations (001 through 047)
+# 4. Run all pending database migrations
 docker compose -f docker-compose.staging.yml exec app node src/db/migrate.js
 
 # 5. Do not load demo fixtures into staging or production.
-# For disposable local testing only, set ALLOW_DEMO_SEED=true and run npm run db:seed.
+# For a disposable local database only:
+#   set ALLOW_DEMO_SEED=true
+#   npm run db:seed
+#   npm run db:seed-learning-demo
+# The learning seed is idempotent and adds an auto-marked assignment, course
+# practice evidence, a reusable question, and a sample library loan.
 
 # 6. Verify container health status
 docker compose -f docker-compose.staging.yml ps

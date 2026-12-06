@@ -16,7 +16,7 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('[data-theme-toggle]')).toHaveCount(0);
 
-  const expectedHrefs = ['/dashboard', '/attendance', '/learning/courses/manage'];
+  const expectedHrefs = ['/dashboard', '/attendance', '/learning'];
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 740 });
     const layout = await page.evaluate(() => ({
@@ -60,12 +60,12 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
 
   const moreMenu = page.locator('[data-more-menu]');
   const moreTrigger = moreMenu.locator('summary');
-  await expect(page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('link', { name: 'Courses' }))
-    .toHaveAttribute('href', '/learning/courses/manage');
+  await expect(page.getByRole('navigation', { name: 'Quick navigation' }).getByRole('link', { name: 'E-learning' }))
+    .toHaveAttribute('href', '/learning');
   await moreTrigger.click();
   await expect(moreMenu).toHaveAttribute('open', '');
   await expect(page.getByRole('navigation', { name: 'More navigation' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Courses' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'E-learning' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Curriculum assistant' })).toBeVisible();
   await expect(page.locator('.nav-sheet-panel .sidebar-heading').first()).toHaveCSS('text-align', 'center');
   await expect(page.locator('.nav-sheet-close span')).toBeHidden();
@@ -184,8 +184,8 @@ test('all roles see only their three primary mobile destinations without overflo
   test.setTimeout(120000);
 
   const roles = [
-    { username: 'teacher', hrefs: ['/dashboard', '/attendance', '/learning/courses/manage'] },
-    { username: 'seniorteacher', hrefs: ['/dashboard', '/attendance', '/learning/courses/manage'] },
+    { username: 'teacher', hrefs: ['/dashboard', '/attendance', '/learning'] },
+    { username: 'seniorteacher', hrefs: ['/dashboard', '/attendance', '/learning'] },
     { username: 'headteacher', hrefs: ['/dashboard', '/curriculum/dashboard', '/exams'] },
     { username: 'deputy', hrefs: ['/dashboard', '/exams', '/attendance/dashboard'] },
     { username: 'director', hrefs: ['/dashboard', '/exams/results', '/finance'] },
@@ -193,8 +193,8 @@ test('all roles see only their three primary mobile destinations without overflo
     { username: 'accountant', hrefs: ['/dashboard', '/finance', '/payroll'] },
     { username: 'dev', hrefs: ['/dashboard', '/curriculum', '/dev'] },
     { username: 'staff', hrefs: ['/dashboard', '/leave', '/welfare/member'] },
-    { username: 'learner', hrefs: ['/dashboard', '/exams/my-results', '/learning/courses'] },
-    { username: 'parent', hrefs: ['/dashboard', '/learning/assignments', '/finance/my-statement'] },
+    { username: 'learner', hrefs: ['/dashboard', '/exams/my-results', '/learning'] },
+    { username: 'parent', hrefs: ['/dashboard', '/learning', '/finance/my-statement'] },
   ];
 
   for (const role of roles) {
@@ -216,16 +216,27 @@ test('all roles see only their three primary mobile destinations without overflo
 test('learning library and course management fit mobile screens', async ({ page }) => {
   test.skip(page.viewportSize().width >= 900, 'Learning mobile layout checks run on the mobile project.');
   await login(page, 'learner');
+  await page.goto('/learning');
+  await expect(page.getByRole('heading', { name: 'E-learning' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Explore courses' })).toHaveAttribute('href', '/learning/courses');
+  await expect(page.getByRole('link', { name: 'View assignments' })).toHaveAttribute('href', '/learning/assignments');
+  await expect(page.getByRole('link', { name: 'Join a lesson' })).toHaveAttribute('href', '/learning/live');
   await page.goto('/learning/courses');
   await expect(page.getByRole('heading', { name: 'My Learning' })).toBeVisible();
 
-  for (const width of [360, 390]) {
+  for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 740 });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow, `learning library overflow at ${width}px`).toBe(0);
-    const navLinkHeights = await page.locator('.learning-nav-links a')
-      .evaluateAll(links => links.map(link => link.getBoundingClientRect().height));
-    for (const height of navLinkHeights) {
+    const layout = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      topbarColor: getComputedStyle(document.querySelector('.topbar')).backgroundColor,
+      learningNavColor: getComputedStyle(document.querySelector('.learning-nav')).backgroundColor,
+      navLinkHeights: [...document.querySelectorAll('.learning-nav-links a')]
+        .map(link => link.getBoundingClientRect().height),
+    }));
+    expect(layout.overflow, `learning library overflow at ${width}px`).toBe(0);
+    expect(layout.learningNavColor, `E-learning navigation matches the top bar at ${width}px`)
+      .toBe(layout.topbarColor);
+    for (const height of layout.navLinkHeights) {
       expect(height, `learning navigation target at ${width}px`).toBeGreaterThanOrEqual(44);
     }
     const courseAction = page.locator('.learning-course-cta').first();

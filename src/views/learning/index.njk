@@ -1,0 +1,24 @@
+{% extends "layouts/base.njk" %}
+{% block title %}E-learning - Mary Royal School{% endblock %}
+{% block content %}
+<section class="learning-hub" aria-labelledby="learning-hub-title">
+  <header class="learning-hub-heading">
+    <p class="learning-eyebrow">One place for classroom and independent learning</p>
+    <h1 id="learning-hub-title">E-learning</h1>
+    <p class="subtitle">Choose what you need and pick up right where learning happens.</p>
+  </header>
+
+  <div class="learning-hub-grid" aria-label="E-learning areas">
+    {% for module in modules %}
+    <article class="card learning-hub-card" aria-labelledby="learning-hub-card-{{ loop.index }}">
+      <span class="learning-hub-icon" aria-hidden="true">{{ icon(module.icon, 'b-icon', 22) }}</span>
+      <div class="learning-hub-card-copy">
+        <h2 id="learning-hub-card-{{ loop.index }}">{{ module.title }}</h2>
+        <p>{{ module.description }}</p>
+      </div>
+      <a class="btn btn-primary learning-hub-action" href="{{ module.href }}">{{ module.action }}</a>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

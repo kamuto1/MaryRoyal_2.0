@@ -13,7 +13,7 @@
 {% if user.role == 'teacher' or user.role == 'senior_teacher' %}
   {{ tab('/dashboard', 'home', 'Today') }}
   {{ tab('/attendance', 'attendance', 'Attendance') }}
-  {{ tab('/learning/courses/manage', 'curriculum', 'Courses') }}
+  {{ tab('/learning', 'book', 'E-learning') }}
 {% elif user.role == 'head_teacher' %}
   {{ tab('/dashboard', 'home', 'Home') }}
   {{ tab('/curriculum/dashboard', 'chart-line', 'Coverage') }}
@@ -45,9 +45,9 @@
 {% elif user.role == 'learner' %}
   {{ tab('/dashboard', 'home', 'Today') }}
   {{ tab('/exams/my-results', 'results', 'Results') }}
-  {{ tab('/learning/courses', 'curriculum', 'Courses') }}
+  {{ tab('/learning', 'book', 'E-learning') }}
 {% elif user.role == 'parent' %}
   {{ tab('/dashboard', 'home', 'Today') }}
-  {{ tab('/learning/assignments', 'book', 'Assignments') }}
+  {{ tab('/learning', 'book', 'E-learning') }}
   {{ tab('/finance/my-statement', 'fees', 'Fees') }}
 {% endif %}

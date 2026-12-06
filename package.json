@@ -13,12 +13,14 @@
     "db:migrate": "node src/db/migrate.js",
     "db:bootstrap-developer": "node scripts/bootstrap-developer.js",
     "db:seed": "node src/db/seed.js",
+    "db:seed-learning-demo": "node scripts/seed-learning-demo.js",
     "db:reset": "node src/db/reset.js",
     "db:curriculum-rebuild": "node scripts/rebuild_curriculum.js",
     "db:import-curriculum": "node scripts/import_curriculum_csv.js",
     "db:import-curriculum-markdown": "node scripts/import_curriculum_markdown.js"
   },
   "dependencies": {
+    "@cloudflare/realtimekit": "^2.2.0",
     "@internationalized/date": "^3.12.1",
     "@napi-rs/canvas": "^0.1.80",
     "@remixicon/react": "^4.9.0",

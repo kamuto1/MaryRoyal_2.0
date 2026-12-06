@@ -79,22 +79,28 @@
   <main class="main-content" id="main">
     <div class="content-area">
       {% if user and currentPath and currentPath.startsWith('/learning') %}
-      <nav class="learning-nav" aria-label="Learning workspace">
-        <span class="learning-nav-label">{{ icon('book', 'b-icon', 16) }} Learning</span>
+      <nav class="learning-nav" aria-label="E-learning">
+        <span class="learning-nav-label">{{ icon('book', 'b-icon', 16) }} E-learning</span>
         <div class="learning-nav-links">
-          {% if user.role in ['learner', 'parent'] %}
-          <a href="/learning/assignments" class="{{ 'active' if currentPath.startsWith('/learning/assignments') }}" {% if currentPath.startsWith('/learning/assignments') %}aria-current="page"{% endif %}>Assignments</a>
+          <a href="/learning" class="{{ 'active' if currentPath == '/learning' }}" {% if currentPath == '/learning' %}aria-current="page"{% endif %}>Overview</a>
+          {% if user.role == 'learner' or user.role in ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'] %}
+          {% set courseHref = '/learning/courses' if user.role == 'learner' else '/learning/courses/manage' %}
+          <a href="{{ courseHref }}" class="{{ 'active' if currentPath.startsWith('/learning/courses') }}" {% if currentPath.startsWith('/learning/courses') %}aria-current="page"{% endif %}>Courses</a>
+          {% endif %}
+          {% if user.role in ['teacher', 'senior_teacher', 'learner', 'parent'] %}
+          <a href="/learning/assignments" class="{{ 'active' if currentPath.startsWith('/learning/assignments') }}" {% if currentPath.startsWith('/learning/assignments') %}aria-current="page"{% endif %}>Assignments &amp; homework</a>
+          {% endif %}
+          {% if user.role in ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer', 'learner'] %}
+          <a href="/learning/live" class="{{ 'active' if currentPath.startsWith('/learning/live') }}" {% if currentPath.startsWith('/learning/live') %}aria-current="page"{% endif %}>Live classes</a>
           {% endif %}
           {% if user.role == 'learner' %}
-          <a href="/learning/courses" class="{{ 'active' if currentPath.startsWith('/learning/courses') }}" {% if currentPath.startsWith('/learning/courses') %}aria-current="page"{% endif %}>Explore courses</a>
           <a href="/learning/progress" class="{{ 'active' if currentPath == '/learning/progress' }}" {% if currentPath == '/learning/progress' %}aria-current="page"{% endif %}>My progress</a>
-          {% elif user.role in ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'] %}
-          <a href="/learning/courses/manage" class="{{ 'active' if currentPath.startsWith('/learning/courses') }}" {% if currentPath.startsWith('/learning/courses') %}aria-current="page"{% endif %}>Courses</a>
-          <a href="/learning/assignments" class="{{ 'active' if currentPath.startsWith('/learning/assignments') }}" {% if currentPath.startsWith('/learning/assignments') %}aria-current="page"{% endif %}>Assignments</a>
+          {% endif %}
+          {% if user.role in ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'] %}
           <a href="/learning/analytics" class="{{ 'active' if currentPath == '/learning/analytics' }}" {% if currentPath == '/learning/analytics' %}aria-current="page"{% endif %}>Analytics</a>
+          {% endif %}
           {% if user.role in ['teacher', 'senior_teacher'] %}
           <a href="/learning/question-bank" class="{{ 'active' if currentPath == '/learning/question-bank' }}" {% if currentPath == '/learning/question-bank' %}aria-current="page"{% endif %}>Question bank</a>
-          {% endif %}
           {% endif %}
         </div>
       </nav>

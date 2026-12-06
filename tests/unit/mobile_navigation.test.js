@@ -9,8 +9,8 @@ const views = new nunjucks.Environment(
 views.addGlobal('icon', () => '');
 
 const roleTabs = {
-  teacher: ['/dashboard', '/attendance', '/learning/courses/manage'],
-  senior_teacher: ['/dashboard', '/attendance', '/learning/courses/manage'],
+  teacher: ['/dashboard', '/attendance', '/learning'],
+  senior_teacher: ['/dashboard', '/attendance', '/learning'],
   head_teacher: ['/dashboard', '/curriculum/dashboard', '/exams'],
   deputy: ['/dashboard', '/exams', '/attendance/dashboard'],
   director: ['/dashboard', '/exams/results', '/finance'],
@@ -18,8 +18,8 @@ const roleTabs = {
   accountant: ['/dashboard', '/finance', '/payroll'],
   developer: ['/dashboard', '/curriculum', '/dev'],
   non_teaching_staff: ['/dashboard', '/leave', '/welfare/member'],
-  learner: ['/dashboard', '/exams/my-results', '/learning/courses'],
-  parent: ['/dashboard', '/learning/assignments', '/finance/my-statement'],
+  learner: ['/dashboard', '/exams/my-results', '/learning'],
+  parent: ['/dashboard', '/learning', '/finance/my-statement'],
 };
 
 describe('role-specific mobile navigation', () => {
