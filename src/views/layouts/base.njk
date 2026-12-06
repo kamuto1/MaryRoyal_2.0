@@ -80,7 +80,6 @@
     <div class="content-area">
       {% if user and currentPath and currentPath.startsWith('/learning') %}
       <nav class="learning-nav" aria-label="E-learning">
-        <span class="learning-nav-label">{{ icon('book', 'b-icon', 16) }} E-learning</span>
         <div class="learning-nav-links">
           <a href="/learning" class="{{ 'active' if currentPath == '/learning' }}" {% if currentPath == '/learning' %}aria-current="page"{% endif %}>Overview</a>
           {% if user.role == 'learner' or user.role in ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'] %}

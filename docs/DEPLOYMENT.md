@@ -19,8 +19,8 @@ The classroom uses Cloudflare RealtimeKit for live audio and video. Create a **R
 CLOUDFLARE_ACCOUNT_ID=
 CLOUDFLARE_REALTIMEKIT_APP_ID=
 CLOUDFLARE_API_TOKEN=
-CLOUDFLARE_REALTIMEKIT_TEACHER_PRESET=group-call-host
-CLOUDFLARE_REALTIMEKIT_LEARNER_PRESET=group-call-participant
+CLOUDFLARE_REALTIMEKIT_TEACHER_PRESET=group_call_host
+CLOUDFLARE_REALTIMEKIT_LEARNER_PRESET=group_call_participant
 ```
 
 The default app presets are used for teachers and learners; configure them in the RealtimeKit dashboard to allow the media controls required by the classroom. Keep `CLOUDFLARE_API_TOKEN` on the server and grant it Realtime permissions. Then run:

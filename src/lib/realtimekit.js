@@ -11,8 +11,8 @@ function getRealtimeKitConfig() {
     accountId: (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim(),
     appId: (process.env.CLOUDFLARE_REALTIMEKIT_APP_ID || '').trim(),
     apiToken: (process.env.CLOUDFLARE_API_TOKEN || '').trim(),
-    teacherPreset: (process.env.CLOUDFLARE_REALTIMEKIT_TEACHER_PRESET || 'group-call-host').trim(),
-    learnerPreset: (process.env.CLOUDFLARE_REALTIMEKIT_LEARNER_PRESET || 'group-call-participant').trim()
+    teacherPreset: (process.env.CLOUDFLARE_REALTIMEKIT_TEACHER_PRESET || 'group_call_host').trim(),
+    learnerPreset: (process.env.CLOUDFLARE_REALTIMEKIT_LEARNER_PRESET || 'group_call_participant').trim()
   };
 
   if (!config.accountId || !config.appId || !config.apiToken) {

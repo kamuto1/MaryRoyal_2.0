@@ -78,13 +78,14 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", "data:"],
+      imgSrc: ["'self'", "data:", 'blob:'],
       // PDF forms send signed uploads directly to private Supabase Storage,
       // so allow only the configured project origin.
       connectSrc: [
         "'self'",
         ...(supabaseConnectOrigin ? [supabaseConnectOrigin] : []),
         'https://api.realtime.cloudflare.com',
+        'wss://api.realtime.cloudflare.com',
         'wss://realtime.cloudflare.com'
       ],
       workerSrc: ["'self'", 'blob:'],

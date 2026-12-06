@@ -19,8 +19,8 @@ let meetingEnded = false;
 vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', accountId);
 vi.stubEnv('CLOUDFLARE_REALTIMEKIT_APP_ID', appId);
 vi.stubEnv('CLOUDFLARE_API_TOKEN', 'test-cloudflare-api-token');
-vi.stubEnv('CLOUDFLARE_REALTIMEKIT_TEACHER_PRESET', 'group-call-host');
-vi.stubEnv('CLOUDFLARE_REALTIMEKIT_LEARNER_PRESET', 'group-call-participant');
+vi.stubEnv('CLOUDFLARE_REALTIMEKIT_TEACHER_PRESET', 'group_call_host');
+vi.stubEnv('CLOUDFLARE_REALTIMEKIT_LEARNER_PRESET', 'group_call_participant');
 vi.stubGlobal('fetch', vi.fn(async (input, init = {}) => {
   const url = new URL(String(input));
   const method = init.method || 'GET';
@@ -112,6 +112,8 @@ describe('live classrooms', () => {
     expect(teacherPage.text).toContain('data-is-host="true"');
     expect(teacherPage.headers['content-security-policy']).toContain('wss://realtime.cloudflare.com');
     expect(teacherPage.headers['content-security-policy']).toContain('https://api.realtime.cloudflare.com');
+    expect(teacherPage.headers['content-security-policy']).toContain('wss://api.realtime.cloudflare.com');
+    expect(teacherPage.headers['content-security-policy']).toContain("img-src 'self' data: blob:");
     expect(teacherPage.text).toContain('/static/js/live-classroom.min.js');
 
     const teacherTokenResponse = await teacher.post(`/learning/live/${meetingId}/token`)
@@ -123,7 +125,7 @@ describe('live classrooms', () => {
 
     const teacherParticipantCall = apiCalls.find((call) => call.path.endsWith('/participants'));
     expect(teacherParticipantCall.body).toMatchObject({
-      preset_name: 'group-call-host',
+      preset_name: 'group_call_host',
       name: expect.any(String),
       token: { expires_on: expect.any(String) }
     });
@@ -142,7 +144,7 @@ describe('live classrooms', () => {
     expect(learnerTokenResponse.status, learnerTokenResponse.text).toBe(200);
     expect(learnerTokenResponse.body).toEqual({ token: 'participant-token-2' });
     const learnerParticipantCall = apiCalls.filter((call) => call.path.endsWith('/participants'))[1];
-    expect(learnerParticipantCall.body.preset_name).toBe('group-call-participant');
+    expect(learnerParticipantCall.body.preset_name).toBe('group_call_participant');
 
     const otherClassLearner = await authQueryOne(
       `SELECT profile.username

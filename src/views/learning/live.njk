@@ -71,7 +71,7 @@
               {% if meeting.status == 'live' %}Live now{% else %}Ended{% endif %}
             </span>
           </div>
-          <p>{{ meeting.class_name }} · Grade {{ meeting.grade }} · {{ meeting.subject_name }}</p>
+          <p>{{ meeting.class_label }} · {{ meeting.subject_name }}</p>
           <small>{% if user.role == 'learner' %}Teacher: {{ meeting.teacher_name }} · {% endif %}Started {{ meeting.started_at | dateTime }}</small>
         </div>
         {% if meeting.status == 'live' %}

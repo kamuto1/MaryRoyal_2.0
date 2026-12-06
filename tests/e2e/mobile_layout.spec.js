@@ -223,6 +223,7 @@ test('learning library and course management fit mobile screens', async ({ page 
   await expect(page.getByRole('link', { name: 'Join a lesson' })).toHaveAttribute('href', '/learning/live');
   await page.goto('/learning/courses');
   await expect(page.getByRole('heading', { name: 'My Learning' })).toBeVisible();
+  await expect(page.locator('.learning-nav-label')).toHaveCount(0);
 
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 740 });
@@ -230,12 +231,16 @@ test('learning library and course management fit mobile screens', async ({ page 
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       topbarColor: getComputedStyle(document.querySelector('.topbar')).backgroundColor,
       learningNavColor: getComputedStyle(document.querySelector('.learning-nav')).backgroundColor,
+      navLinksOverflow: document.querySelector('.learning-nav-links').scrollWidth
+        - document.querySelector('.learning-nav-links').clientWidth,
       navLinkHeights: [...document.querySelectorAll('.learning-nav-links a')]
         .map(link => link.getBoundingClientRect().height),
     }));
     expect(layout.overflow, `learning library overflow at ${width}px`).toBe(0);
     expect(layout.learningNavColor, `E-learning navigation matches the top bar at ${width}px`)
       .toBe(layout.topbarColor);
+    expect(layout.navLinksOverflow, `learning navigation should wrap without scrolling at ${width}px`)
+      .toBe(0);
     for (const height of layout.navLinkHeights) {
       expect(height, `learning navigation target at ${width}px`).toBeGreaterThanOrEqual(44);
     }

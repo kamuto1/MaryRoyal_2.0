@@ -252,17 +252,6 @@ html [hidden] { display: none !important; }
   color: var(--text-on-accent);
   box-shadow: var(--shadow-xs);
 }
-.learning-nav-label {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 7px;
-  padding-inline: 8px;
-  color: var(--text-on-accent);
-  font-size: .82rem;
-  font-weight: 750;
-}
-.learning-nav-label .b-icon { color: var(--text-on-accent); }
 .learning-nav-links {
   display: flex;
   flex: 1 1 auto;
@@ -720,16 +709,12 @@ html [hidden] { display: none !important; }
 .learning-analytics-page .data-table td small { display: block; margin-top: 4px; color: var(--text-tertiary); }
 
 @media (max-width: 720px) {
-  .learning-nav { align-items: center; flex-direction: row; gap: 6px; padding: 6px; }
-  .learning-nav-label { gap: 5px; padding-inline: 6px; font-size: .76rem; }
+  .learning-nav { align-items: center; gap: 6px; padding: 6px; }
   .learning-nav-links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: thin;
-    scroll-snap-type: x proximity;
+    flex-wrap: wrap;
+    overflow: visible;
   }
-  .learning-nav-links a { justify-content: center; padding-inline: 10px; white-space: nowrap; scroll-snap-align: start; }
+  .learning-nav-links a { justify-content: center; padding-inline: 10px; white-space: nowrap; }
   .learning-page-hero { align-items: flex-start; flex-direction: column; padding: 21px; }
   .learning-streak { align-self: flex-start; }
   .learning-course-filters { grid-template-columns: 1fr; gap: 8px; }

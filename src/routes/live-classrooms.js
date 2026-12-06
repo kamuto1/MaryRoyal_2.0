@@ -22,6 +22,14 @@ function liveClassroomFailureMessage() {
     : 'The live classroom service is temporarily unavailable. Please try again later.';
 }
 
+function formatClassLabel(className, grade) {
+  const normalizedName = String(className || '').trim();
+  const nameGrade = normalizedName.match(/^grade\s*(\d+)(?!\d)/i)?.[1];
+  return Number(nameGrade) === Number(grade)
+    ? normalizedName
+    : `Grade ${grade} · ${normalizedName}`;
+}
+
 async function getClassOptions(user) {
   const params = [];
   let scope = '';
@@ -39,19 +47,15 @@ async function getClassOptions(user) {
      ORDER BY class.grade, class.name, subject.name`,
     params
   );
-  return options.map((item) => {
-     const className = String(item.class_name || '').trim();
-     const nameGrade = className.match(/^grade\s*(\d+)(?!\d)/i)?.[1];
-     const classLabel = Number(nameGrade) === Number(item.grade)
-       ? className
-       : `Grade ${item.grade} · ${className}`;
-     return { ...item, class_label: classLabel };
-  });
+  return options.map((item) => ({
+    ...item,
+    class_label: formatClassLabel(item.class_name, item.grade)
+  }));
 }
 
 async function getLiveClassrooms(user) {
   if (user.role === 'learner') {
-    return queryAll(
+    const meetings = await queryAll(
       `SELECT meeting.id, meeting.title, meeting.status, meeting.started_at,
               classroom.name AS class_name, classroom.grade, subject.name AS subject_name,
               meeting.teacher_name
@@ -67,6 +71,10 @@ async function getLiveClassrooms(user) {
        ORDER BY meeting.started_at DESC`,
       [user.id]
     );
+    return meetings.map((meeting) => ({
+      ...meeting,
+      class_label: formatClassLabel(meeting.class_name, meeting.grade)
+    }));
   }
 
   const scope = LEADERSHIP_ROLES.includes(user.role)
@@ -81,7 +89,7 @@ async function getLiveClassrooms(user) {
              AND (assignment.teacher_id = $1 OR assigned_class.class_teacher_id = $1)
          )
        )`;
-  return queryAll(
+  const meetings = await queryAll(
     `SELECT meeting.id, meeting.title, meeting.status, meeting.started_at, meeting.ended_at,
             classroom.name AS class_name, classroom.grade, subject.name AS subject_name,
             meeting.teacher_name
@@ -93,6 +101,10 @@ async function getLiveClassrooms(user) {
      LIMIT 50`,
     [user.id]
   );
+  return meetings.map((meeting) => ({
+    ...meeting,
+    class_label: formatClassLabel(meeting.class_name, meeting.grade)
+  }));
 }
 
 async function renderLivePage(res, user, { errorMessage = '', status = 200 } = {}) {
