@@ -2612,6 +2612,16 @@ body.auth .auth-login { margin: 0 auto; }
     background: transparent;
     box-shadow: none;
   }
+  .bottom-tabs .tab-badge {
+    top: 2px;
+    right: calc(50% - 25px);
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    font-size: .75rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Dark blue navigation and page headers */
