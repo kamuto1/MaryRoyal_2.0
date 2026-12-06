@@ -110,6 +110,8 @@ describe('live classrooms', () => {
     const teacherPage = await teacher.get(`/learning/live/${meetingId}`);
     expect(teacherPage.status, teacherPage.text).toBe(200);
     expect(teacherPage.text).toContain('data-is-host="true"');
+    expect(teacherPage.text).toContain('data-live-audio-unlock');
+    expect(teacherPage.text).toContain('data-live-controls');
     expect(teacherPage.headers['content-security-policy']).toContain('wss://realtime.cloudflare.com');
     expect(teacherPage.headers['content-security-policy']).toContain('https://api.realtime.cloudflare.com');
     expect(teacherPage.headers['content-security-policy']).toContain('wss://api.realtime.cloudflare.com');
@@ -138,6 +140,11 @@ describe('live classrooms', () => {
     const learnerPage = await learner.get(`/learning/live/${meetingId}`);
     expect(learnerPage.status, learnerPage.text).toBe(200);
     expect(learnerPage.text).toContain('data-is-host="false"');
+    expect(learnerPage.text).toContain('data-teacher-name=');
+    expect(learnerPage.text).toContain('data-live-screen');
+    expect(learnerPage.text).toContain('data-live-hand');
+    expect(learnerPage.text).toContain('✋ Raise hand');
+    expect(learnerPage.text).toContain('🔊 Enable lesson sound');
     const learnerTokenResponse = await learner.post(`/learning/live/${meetingId}/token`)
       .set('Accept', 'application/json')
       .send({});

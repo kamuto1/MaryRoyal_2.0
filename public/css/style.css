@@ -1505,6 +1505,7 @@ body.auth .auth-login { margin: 0 auto; }
   font-size: .78rem;
 }
 .nav-sheet-panel .nav-sheet-logout:hover { background: var(--accent-700); }
+
 .nav-sheet-panel .sidebar-nav a.active { background: var(--accent-50); color: var(--accent-700); }
 .nav-sheet-panel:focus-within { border-color: var(--accent-300); }
 
@@ -2714,7 +2715,40 @@ body:not(.auth) .header-action .btn-outline:hover {
 .nav-sheet-panel .sidebar-nav a.active .b-icon { color: var(--accent-800); }
 .nav-sheet-panel .nav-sheet-logout {
   border: 1px solid var(--accent-300);
-  background: var(--accent-600);
+  background: var(--accent-800);
   color: var(--text-on-accent);
 }
 .nav-sheet-panel .nav-sheet-logout:hover { background: var(--accent-700); }
+
+/* Deepen the school shell while keeping its navigation labels high contrast. */
+.topbar { background: var(--accent-800); }
+.topbar .mobile-back { color: var(--text-on-accent); }
+@media (min-width: 900px) {
+  .sidebar { background: var(--accent-800); }
+}
+.nav-sheet-panel { background: var(--accent-800); }
+.bottom-tabs {
+  background: var(--accent-900);
+  border-top-color: var(--accent-700);
+}
+.bottom-tabs a,
+.bottom-tabs .more-tab { color: var(--text-on-accent); }
+.bottom-tabs a .b-icon { color: var(--accent-200); }
+.bottom-tabs a:hover,
+.bottom-tabs a:hover .b-icon,
+.bottom-tabs .more-tab:hover { color: var(--text-on-accent); }
+.bottom-tabs a.active {
+  border-radius: var(--radius);
+  background: var(--accent-700);
+  color: var(--text-on-accent);
+}
+.bottom-tabs a.active .b-icon { color: var(--text-on-accent); }
+.bottom-tabs .more-tab-icon {
+  background: transparent;
+  color: var(--text-on-accent);
+  border-color: transparent;
+  box-shadow: none;
+}
+.more-tab-dot,
+.bottom-tabs .tab-badge { box-shadow: 0 0 0 2px var(--accent-900); }
+.nav-sheet-panel .nav-sheet-logout { background: var(--accent-700); }

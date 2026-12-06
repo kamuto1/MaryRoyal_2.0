@@ -10,6 +10,8 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
     return;
   }
   await expect(page.locator('.bottom-tabs')).toBeVisible();
+  await expect(page.locator('.topbar')).toHaveCSS('background-color', 'rgb(0, 26, 94)');
+  await expect(page.locator('.bottom-tabs')).toHaveCSS('background-color', 'rgb(0, 18, 66)');
   await page.goto('/dashboard');
   await page.evaluate(() => window.localStorage.setItem('mrs-theme', 'dark'));
   await page.reload();
@@ -81,7 +83,7 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   });
   expect(logoutSize.width, 'sign-out action stays compact').toBeLessThanOrEqual(164);
   expect(logoutSize.height, 'sign-out form stays compact').toBeLessThanOrEqual(62);
-  await expect(page.locator('.nav-sheet-logout')).toHaveCSS('background-color', 'rgb(0, 46, 168)');
+  await expect(page.locator('.nav-sheet-logout')).toHaveCSS('background-color', 'rgb(0, 34, 123)');
   await expect(page.locator('.nav-sheet-panel'))
     .toHaveCSS('transform', 'none');
   await expect(page.locator('.topbar-logout-form')).toBeVisible();

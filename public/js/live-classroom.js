@@ -7,6 +7,7 @@ if (root) {
   const cameraButton = root.querySelector('[data-live-camera]');
   const screenButton = root.querySelector('[data-live-screen]');
   const handButton = root.querySelector('[data-live-hand]');
+  const audioUnlockButton = root.querySelector('[data-live-audio-unlock]');
   const leaveButton = root.querySelector('[data-live-leave]');
   const endForm = root.querySelector('[data-live-end-form]');
   const endDialog = root.querySelector('[data-live-end-dialog]');
@@ -17,10 +18,14 @@ if (root) {
   const statusLabel = root.querySelector('[data-room-status-label]');
   const roomIndicator = root.querySelector('[data-room-indicator]');
   const participantCount = root.querySelector('[data-participant-count]');
+  const handStatus = root.querySelector('[data-live-hand-status]');
   const videoGrid = root.querySelector('[data-video-grid]');
   const localTile = root.querySelector('[data-local-tile]');
   const localMedia = root.querySelector('[data-local-media]');
+  const localAudioStatus = root.querySelector('[data-local-audio-status]');
+  const localHandBadge = root.querySelector('[data-local-hand-badge]');
   const isHost = root.dataset.isHost === 'true';
+  const teacherName = (root.dataset.teacherName || '').trim().toLocaleLowerCase();
 
   let meeting = null;
   let localVideo = null;
@@ -28,9 +33,11 @@ if (root) {
   let screenSharing = false;
   let ending = false;
   let leaving = false;
-  let audioPlaybackWarningShown = false;
+  let audioPlaybackBlocked = false;
   const videoTiles = new Map();
   const remoteAudio = new Map();
+  const watchedParticipants = new Set();
+  const raisedHands = new Map();
 
   function setFeedback(message) {
     if (feedback) feedback.textContent = message;
@@ -59,8 +66,34 @@ if (root) {
 
   function updateParticipantCount() {
     if (!participantCount) return;
-    const count = meeting ? meeting.participants.count + 1 : 0;
+    const count = meeting ? meeting.participants.joined.toArray().length + 1 : 0;
     participantCount.textContent = `${count} ${count === 1 ? 'person' : 'people'} in lesson`;
+  }
+
+  function renderRaisedHands() {
+    if (localHandBadge) localHandBadge.hidden = !handRaised;
+    for (const entry of videoTiles.values()) {
+      if (!entry.local && !entry.screenShare && entry.handBadge) {
+        entry.handBadge.hidden = !raisedHands.has(entry.participant.id);
+      }
+    }
+    if (!handStatus) return;
+    const names = [...raisedHands.values()];
+    if (handRaised) names.unshift('You');
+    handStatus.hidden = names.length === 0;
+    if (names.length === 1) {
+      handStatus.textContent = `✋ ${names[0]} has their hand up.`;
+    } else if (names.length > 1) {
+      handStatus.textContent = `✋ Hands raised: ${names.join(', ')}.`;
+    } else {
+      handStatus.textContent = '';
+    }
+  }
+
+  function showAudioPlaybackHelp() {
+    audioPlaybackBlocked = true;
+    if (audioUnlockButton) audioUnlockButton.hidden = false;
+    setFeedback('You are connected, but lesson sound needs your permission. Choose “Enable lesson sound” to hear your teacher.');
   }
 
   function setPlaceholder(tile, visible) {
@@ -86,8 +119,10 @@ if (root) {
     }
 
     const displayName = participant.name || (local ? 'You' : 'Participant');
+    const isTeacher = !local && !screenShare && (participant.isHost
+      || (Boolean(teacherName) && participant.name?.trim().toLocaleLowerCase() === teacherName));
     const tile = document.createElement('article');
-    tile.className = `learning-live-tile${local ? ' is-local' : ''}${screenShare ? ' is-screen-share' : ''}`;
+    tile.className = `learning-live-tile${local ? ' is-local' : ''}${screenShare ? ' is-screen-share' : ''}${isTeacher ? ' is-teacher' : ''}`;
     tile.dataset.participantId = identity;
     const media = document.createElement('div');
     media.className = 'learning-live-media';
@@ -108,11 +143,20 @@ if (root) {
     const name = document.createElement('span');
     name.className = 'learning-live-name';
     name.textContent = screenShare ? `${displayName} — shared screen` : displayName;
+    const audioStatus = document.createElement('span');
+    audioStatus.className = 'learning-live-media-status';
+    audioStatus.textContent = participant.audioEnabled ? '🎙 Mic on' : '🔇 Mic off';
+    const handBadge = document.createElement('span');
+    handBadge.className = 'learning-live-hand-badge';
+    handBadge.textContent = '✋';
+    handBadge.hidden = true;
+    handBadge.setAttribute('aria-hidden', 'true');
     const video = createVideoElement(screenShare ? `Screen shared by ${displayName}` : `Video from ${displayName}`);
     media.append(video);
-    tile.append(media, placeholder, name);
-    videoGrid.append(tile);
-    const entry = { key, participant, tile, media, video, local, screenShare };
+    tile.append(media, placeholder, audioStatus, handBadge, name);
+    if (isTeacher) videoGrid.prepend(tile);
+    else videoGrid.append(tile);
+    const entry = { key, participant, tile, media, video, local, screenShare, audioStatus, handBadge, registered: false };
     videoTiles.set(key, entry);
     return entry;
   }
@@ -120,25 +164,58 @@ if (root) {
   function removeTile(key) {
     const entry = videoTiles.get(key);
     if (!entry) return;
-    if (entry.screenShare) entry.participant.deregisterScreenshareVideoElement(entry.video);
-    else entry.participant.deregisterVideoElement(entry.video);
+    if (entry.registered) {
+      if (entry.screenShare) entry.participant.deregisterScreenshareVideoElement(entry.video);
+      else entry.participant.deregisterVideoElement(entry.video);
+    }
     entry.tile.remove();
     videoTiles.delete(key);
   }
 
-  function syncActiveParticipants() {
+  function syncParticipantVideo(participant) {
+    const entry = makeTile(participant, false);
+    if (!entry.registered) {
+      participant.registerVideoElement(entry.video);
+      entry.registered = true;
+    }
+    setPlaceholder(entry.tile, !participant.videoEnabled);
+    if (entry.audioStatus) entry.audioStatus.textContent = participant.audioEnabled ? '🎙 Mic on' : '🔇 Mic off';
+    if (entry.handBadge) entry.handBadge.hidden = !raisedHands.has(participant.id);
+  }
+
+  function watchParticipant(participant) {
+    if (watchedParticipants.has(participant.id)) return;
+    watchedParticipants.add(participant.id);
+    participant
+      .on('videoUpdate', () => syncParticipantVideo(participant))
+      .on('audioUpdate', () => {
+        syncParticipantVideo(participant);
+        syncRemoteAudio(participant);
+      })
+      .on('screenShareUpdate', () => {
+        syncScreenShare(participant);
+        syncRemoteAudio(participant);
+      });
+  }
+
+  function syncJoinedParticipants() {
     if (!meeting) return;
     const activeKeys = new Set();
-    for (const participant of meeting.participants.active.toArray()) {
+    for (const participant of meeting.participants.joined.toArray()) {
       const key = `${participant.id}:camera`;
       activeKeys.add(key);
-      const entry = makeTile(participant, false);
-      participant.registerVideoElement(entry.video);
-      setPlaceholder(entry.tile, !participant.videoEnabled);
+      watchParticipant(participant);
+      syncParticipantVideo(participant);
+      syncRemoteAudio(participant);
+      syncScreenShare(participant);
     }
     for (const [key, entry] of videoTiles) {
-      if (!entry.local && !entry.screenShare && !activeKeys.has(key)) removeTile(key);
+      if (!entry.local && !entry.screenShare && !activeKeys.has(key)) {
+        watchedParticipants.delete(entry.participant.id);
+        removeTile(key);
+      }
     }
+    if (!isHost && localTile) videoGrid.append(localTile);
   }
 
   function syncScreenShare(participant, local = false) {
@@ -147,7 +224,10 @@ if (root) {
       return;
     }
     const entry = makeTile(participant, local, true);
-    participant.registerScreenshareVideoElement(entry.video);
+    if (!entry.registered) {
+      participant.registerScreenshareVideoElement(entry.video);
+      entry.registered = true;
+    }
     setPlaceholder(entry.tile, false);
   }
 
@@ -178,10 +258,7 @@ if (root) {
     remoteAudio.set(key, audio);
     audio.play().catch((error) => {
       console.warn('Browser did not start live classroom audio automatically:', error);
-      if (!audioPlaybackWarningShown) {
-        audioPlaybackWarningShown = true;
-        setFeedback('You are connected. If you cannot hear the lesson, check your browser audio playback settings.');
-      }
+      showAudioPlaybackHelp();
     });
   }
 
@@ -210,22 +287,23 @@ if (root) {
   function updateMediaButtons() {
     if (microphoneButton) {
       const enabled = Boolean(meeting?.self.audioEnabled);
-      microphoneButton.textContent = enabled ? 'Turn microphone off' : 'Turn microphone on';
+      microphoneButton.textContent = enabled ? '🎙 Mute mic' : '🎙 Turn mic on';
       microphoneButton.setAttribute('aria-pressed', String(enabled));
+      if (localAudioStatus) localAudioStatus.textContent = enabled ? '🎙 Mic on' : '🔇 Mic off';
     }
     if (cameraButton) {
       const enabled = Boolean(meeting?.self.videoEnabled);
-      cameraButton.textContent = enabled ? 'Turn camera off' : 'Turn camera on';
+      cameraButton.textContent = enabled ? '📷 Turn camera off' : '📷 Turn camera on';
       cameraButton.setAttribute('aria-pressed', String(enabled));
       setPlaceholder(localTile, !enabled);
     }
     if (screenButton) {
       screenSharing = Boolean(meeting?.self.screenShareEnabled);
-      screenButton.textContent = screenSharing ? 'Stop sharing screen' : 'Share screen';
+      screenButton.textContent = screenSharing ? '🖥 Stop sharing' : '🖥 Share screen';
       screenButton.setAttribute('aria-pressed', String(screenSharing));
     }
     if (handButton) {
-      handButton.textContent = handRaised ? 'Lower hand' : 'Raise hand';
+      handButton.textContent = handRaised ? '✋ Lower hand' : '✋ Raise hand';
       handButton.setAttribute('aria-pressed', String(handRaised));
     }
   }
@@ -234,29 +312,30 @@ if (root) {
     for (const button of [microphoneButton, cameraButton, screenButton, handButton, leaveButton]) {
       if (button) button.disabled = !enabled;
     }
-    if (joinButton) joinButton.disabled = enabled;
-    if (joinButton) joinButton.textContent = enabled ? 'Joined' : 'Join lesson';
+    if (joinButton) {
+      joinButton.disabled = false;
+      joinButton.hidden = enabled;
+      joinButton.textContent = 'Join lesson';
+    }
+    const controls = root.querySelector('[data-live-controls]');
+    if (controls) controls.classList.toggle('is-joined', enabled);
   }
 
   function registerMeetingEvents(activeMeeting) {
-    activeMeeting.participants.active
-      .on('participantJoined', syncActiveParticipants)
-      .on('participantLeft', syncActiveParticipants);
     activeMeeting.participants.joined
       .on('participantJoined', (participant) => {
+        watchParticipant(participant);
+        syncParticipantVideo(participant);
         syncRemoteAudio(participant);
         syncScreenShare(participant);
         updateParticipantCount();
       })
       .on('participantLeft', (participant) => {
         removeRemoteParticipant(participant);
+        watchedParticipants.delete(participant.id);
+        raisedHands.delete(participant.id);
+        renderRaisedHands();
         updateParticipantCount();
-      })
-      .on('videoUpdate', syncActiveParticipants)
-      .on('audioUpdate', syncRemoteAudio)
-      .on('screenShareUpdate', (participant) => {
-        syncScreenShare(participant);
-        syncRemoteAudio(participant);
       });
     activeMeeting.participants.audioSubscribed
       .on('participantJoined', syncRemoteAudio)
@@ -264,14 +343,28 @@ if (root) {
         removeRemoteAudio(`${participant.id}:audio`);
       });
     activeMeeting.participants.on('broadcastedMessage', ({ type, payload, peerId }) => {
-      if (type !== 'HAND_RAISE' || payload?.raised !== true || peerId === activeMeeting.self.peerId) return;
-      setFeedback(`${payload.name || 'A learner'} raised their hand.`);
+      if (type !== 'HAND_RAISE' || peerId === activeMeeting.self.peerId) return;
+      if (payload?.raised === true) raisedHands.set(peerId, String(payload.name || 'A learner'));
+      else raisedHands.delete(peerId);
+      renderRaisedHands();
     });
+    activeMeeting.self
+      .on('audioUpdate', updateMediaButtons)
+      .on('videoUpdate', updateMediaButtons)
+      .on('screenShareUpdate', () => {
+        syncScreenShare(activeMeeting.self, true);
+        updateMediaButtons();
+      });
     activeMeeting.self.on('roomLeft', ({ state }) => {
       if (meeting !== activeMeeting || leaving || ending) return;
       clearMediaElements(activeMeeting);
+      watchedParticipants.clear();
+      raisedHands.clear();
+      handRaised = false;
+      renderRaisedHands();
       meeting = null;
       setControlsEnabled(false);
+      updateMediaButtons();
       updateParticipantCount();
       if (state === 'ended') {
         setConnectionStatus('Lesson ended', 'ended');
@@ -304,6 +397,11 @@ if (root) {
     }
     for (const key of videoTiles.keys()) removeTile(key);
     for (const key of remoteAudio.keys()) removeRemoteAudio(key);
+    audioPlaybackBlocked = false;
+    if (audioUnlockButton) {
+      audioUnlockButton.hidden = true;
+      audioUnlockButton.disabled = false;
+    }
     setPlaceholder(localTile, true);
   }
 
@@ -339,11 +437,7 @@ if (root) {
       registerLocalVideo(activeMeeting);
       setControlsEnabled(true);
       setConnectionStatus('Connected', 'connected');
-      syncActiveParticipants();
-      for (const participant of activeMeeting.participants.joined.toArray()) {
-        syncRemoteAudio(participant);
-        syncScreenShare(participant);
-      }
+      syncJoinedParticipants();
       updateParticipantCount();
 
       const mediaResults = await Promise.allSettled([
@@ -356,7 +450,7 @@ if (root) {
         for (const result of mediaResults) {
           if (result.status === 'rejected') console.warn('Live classroom media device could not start:', result.reason);
         }
-      } else {
+      } else if (!audioPlaybackBlocked) {
         setFeedback(isHost
           ? 'You are live. Learners in this class can join while the lesson is open.'
           : 'You are listening. Your microphone and camera stay off until you turn them on.');
@@ -374,6 +468,7 @@ if (root) {
           console.error('Could not clean up the failed RealtimeKit connection:', cleanupError);
         }
       }
+      updateMediaButtons();
       setConnectionStatus('Could not connect');
       joinButton.disabled = false;
       joinButton.textContent = 'Try joining again';
@@ -400,11 +495,24 @@ if (root) {
     const activeMeeting = meeting;
     leaving = true;
     try {
+      if (handRaised) {
+        try {
+          await activeMeeting.participants.broadcastMessage('HAND_RAISE', {
+            raised: false,
+            name: root.dataset.userName || 'A learner'
+          });
+        } catch (error) {
+          console.warn('Could not lower the raised hand before leaving:', error);
+        }
+      }
       await activeMeeting.leave();
       meeting = null;
       clearMediaElements(activeMeeting);
+      watchedParticipants.clear();
+      raisedHands.clear();
       handRaised = false;
       screenSharing = false;
+      renderRaisedHands();
       setControlsEnabled(false);
       updateMediaButtons();
       setConnectionStatus('Left lesson');
@@ -418,6 +526,28 @@ if (root) {
     }
   }
 
+  async function enableLessonSound() {
+    if (!meeting || !audioUnlockButton) return;
+    audioUnlockButton.disabled = true;
+    try {
+      const audioElements = [...remoteAudio.values()];
+      if (audioElements.length === 0) {
+        setFeedback('No lesson audio is available yet. Sound will play when your teacher or a classmate speaks.');
+        return;
+      }
+      await Promise.all(audioElements.map((audio) => audio.play()));
+      audioPlaybackBlocked = false;
+      audioUnlockButton.hidden = true;
+      setFeedback('Lesson sound is on. You can hear your teacher and classmates.');
+    } catch (error) {
+      console.error('Could not enable live classroom sound:', error);
+      showAudioPlaybackHelp();
+      showError('Sound is still blocked. Check your device volume and browser audio permissions, then try again.');
+    } finally {
+      audioUnlockButton.disabled = false;
+    }
+  }
+
   async function toggleHand() {
     if (!meeting || !handButton) return;
     const nextState = !handRaised;
@@ -427,6 +557,7 @@ if (root) {
     });
     handRaised = nextState;
     updateMediaButtons();
+    renderRaisedHands();
     setFeedback(handRaised ? 'Your hand is raised. The teacher can see your request.' : 'Your hand is lowered.');
   }
 
@@ -483,6 +614,7 @@ if (root) {
     syncScreenShare(meeting.self, true);
   }, 'Could not change screen sharing.'));
   handButton?.addEventListener('click', () => runControl(toggleHand, 'Could not update your raised hand.'));
+  audioUnlockButton?.addEventListener('click', enableLessonSound);
   leaveButton?.addEventListener('click', leaveLesson);
   endForm?.addEventListener('submit', (event) => {
     if (!endDialog) return;

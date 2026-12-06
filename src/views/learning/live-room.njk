@@ -1,4 +1,5 @@
 {% extends "layouts/base.njk" %}
+{% block bodyClass %}live-classroom-page{% endblock %}
 {% block title %}{{ meeting.title }} - Live class{% endblock %}
 {% block content %}
 <main class="learning-live-room" data-live-room
@@ -7,13 +8,14 @@
       data-end-url="/learning/live/{{ meeting.id }}/end"
       data-is-host="{{ 'true' if isHost else 'false' }}"
       data-user-name="{{ user.full_name }}"
+      data-teacher-name="{{ meeting.teacher_name }}"
       data-return-url="/learning/live">
   <header class="learning-live-room-header">
     <div>
       <a class="learning-back-link" href="/learning/live">{{ icon('arrow-left', 'b-icon', 16) }} Back to live classes</a>
       <p class="learning-eyebrow">{{ meeting.class_name }} · Grade {{ meeting.grade }} · {{ meeting.subject_name }}</p>
       <h1>{{ meeting.title }}</h1>
-      <p class="learning-live-teacher">Teacher: {{ meeting.teacher_name }}</p>
+      <p class="learning-live-teacher">{% if isHost %}You are teaching{% else %}Your teacher: {{ meeting.teacher_name }}{% endif %}</p>
     </div>
     <span class="learning-live-room-indicator{% if not isLive %} is-ended{% endif %}" data-room-indicator>
       <span aria-hidden="true"></span>
@@ -32,25 +34,29 @@
         <div class="learning-live-media" data-local-media></div>
         <div class="learning-live-placeholder">
           <span class="learning-live-avatar" aria-hidden="true">{{ (user.full_name or 'U').split(' ')[0][0] }}{{ (user.full_name or '').split(' ')[1][0] if (user.full_name or '').split(' ')[1] else '' }}</span>
-          <span>{% if isHost %}Your camera will appear here{% else %}Join to turn on your camera{% endif %}</span>
+          <span>{% if isHost %}Your camera will appear here{% else %}Your camera is off. Turn it on whenever you are ready.{% endif %}</span>
         </div>
+        <span class="learning-live-media-status" data-local-audio-status>🔇 Mic off</span>
+        <span class="learning-live-hand-badge" data-local-hand-badge hidden aria-hidden="true">✋</span>
         <span class="learning-live-name">{{ user.full_name }} <small>(You)</small></span>
       </article>
     </div>
+    <button class="btn btn-secondary learning-live-audio-unlock" type="button" data-live-audio-unlock hidden>🔊 Enable lesson sound</button>
   </section>
 
   <p class="learning-live-feedback" role="status" aria-live="polite" data-live-feedback>
-    {% if isHost %}Start by joining with your microphone and camera. Learners in this class can join while the lesson is live.{% else %}Join when you are ready. Your microphone and camera will be requested only after you choose to join.{% endif %}
+    {% if isHost %}Join with your microphone and camera. Your class can join as soon as you are connected.{% else %}Join to see and hear your teacher. Your microphone and camera stay off until you turn them on.{% endif %}
   </p>
+  <p class="learning-live-hand-status" role="status" aria-live="polite" data-live-hand-status hidden></p>
   <p class="learning-live-error" role="alert" data-live-error hidden></p>
 
-  <div class="learning-live-controls" role="group" aria-label="Live lesson controls">
+  <div class="learning-live-controls" role="group" aria-label="Live lesson controls" data-live-controls>
     <button class="btn btn-primary" type="button" data-live-join>Join lesson</button>
-    <button class="btn btn-secondary" type="button" data-live-microphone disabled aria-pressed="false">Turn microphone off</button>
-    <button class="btn btn-secondary" type="button" data-live-camera disabled aria-pressed="false">Turn camera off</button>
-    <button class="btn btn-secondary" type="button" data-live-screen disabled aria-pressed="false">Share screen</button>
+    <button class="btn btn-secondary" type="button" data-live-microphone disabled aria-pressed="false">🎙 Turn mic on</button>
+    <button class="btn btn-secondary" type="button" data-live-camera disabled aria-pressed="false">📷 Turn camera on</button>
+    <button class="btn btn-secondary" type="button" data-live-screen disabled aria-pressed="false">🖥 Share screen</button>
     {% if user.role == 'learner' %}
-    <button class="btn btn-secondary" type="button" data-live-hand disabled aria-pressed="false">Raise hand</button>
+    <button class="btn btn-secondary" type="button" data-live-hand disabled aria-pressed="false">✋ Raise hand</button>
     {% endif %}
     <button class="btn btn-outline" type="button" data-live-leave disabled>Leave lesson</button>
     {% if isHost %}
