@@ -727,6 +727,13 @@ html [hidden] { display: none !important; }
   .learning-lesson-row { grid-template-columns: 36px minmax(0, 1fr) auto !important; }
   .learning-lesson-row .badge { display: none; }
 }
+@media (max-width: 899px) {
+  .learning-nav {
+    position: sticky;
+    top: var(--topbar-h);
+    z-index: 55;
+  }
+}
 @media (max-width: 640px) {
   .learning-question-fields,
   .learning-question-bank-row { grid-template-columns: minmax(0, 1fr); }
