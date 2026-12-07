@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#002EA8">
+  <meta name="theme-color" content="#FFFFFF">
   <script>
     document.documentElement.dataset.theme = 'light';
     document.documentElement.dataset.themePreference = 'forced';
@@ -19,7 +19,6 @@
 
   {% if user %}
   <header class="topbar">
-    {% if currentPath != '/dashboard' %}<a href="{{ backHref }}" class="mobile-back" aria-label="Go back"><span>Back</span>{{ icon('arrow-left', 'b-icon', 16) }}</a>{% endif %}
     <a href="/dashboard" class="topbar-brand" aria-label="Mary Royal School home">
       <img src="/static/img/logo-sm.png" alt="" class="topbar-crest" width="34" height="34">
       <span>

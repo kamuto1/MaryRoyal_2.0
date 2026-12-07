@@ -77,9 +77,11 @@ async function getLiveClassrooms(user) {
     }));
   }
 
-  const scope = LEADERSHIP_ROLES.includes(user.role)
-    ? ''
-    : `AND (
+  const params = [];
+  let scope = '';
+  if (!LEADERSHIP_ROLES.includes(user.role)) {
+    params.push(user.id);
+    scope = `AND (
          meeting.teacher_id = $1
          OR EXISTS (
            SELECT 1 FROM class_subjects assignment
@@ -89,6 +91,7 @@ async function getLiveClassrooms(user) {
              AND (assignment.teacher_id = $1 OR assigned_class.class_teacher_id = $1)
          )
        )`;
+  }
   const meetings = await queryAll(
     `SELECT meeting.id, meeting.title, meeting.status, meeting.started_at, meeting.ended_at,
             classroom.name AS class_name, classroom.grade, subject.name AS subject_name,
@@ -99,7 +102,7 @@ async function getLiveClassrooms(user) {
      WHERE meeting.started_at > NOW() - INTERVAL '7 days' ${scope}
      ORDER BY (meeting.status = 'live') DESC, meeting.started_at DESC
      LIMIT 50`,
-    [user.id]
+    params
   );
   return meetings.map((meeting) => ({
     ...meeting,
@@ -163,10 +166,18 @@ function canEndMeeting(meeting, user) {
 }
 
 router.get('/', requireAuth, requireRole(...HOST_ROLES, 'learner'), async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
   try {
-    return await renderLivePage(res, req.session.user);
+    const response = await renderLivePage(res, req.session.user);
+    outcome = 'success';
+    return response;
   } catch (error) {
     return next(error);
+  } finally {
+    const role = req.session.user.role;
+    metric('live_classrooms.listed', 1, { outcome, role });
+    metric('live_classrooms.list_duration_ms', performance.now() - startedAt, { outcome, role });
   }
 });
 

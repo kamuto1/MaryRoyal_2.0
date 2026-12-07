@@ -186,6 +186,13 @@ describe('live classrooms', () => {
     expect(response.status).toBe(302);
   });
 
+  it('lets deputy management accounts open the live classes page', async () => {
+    const deputy = await authenticateTestUser('deputy');
+    const response = await deputy.get('/learning/live');
+    expect(response.status, response.text).toBe(200);
+    expect(response.text).toContain('Live classes');
+  });
+
   it('requires explicit Cloudflare settings in every environment', () => {
     vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
     expect(() => getRealtimeKitConfig()).toThrow('Cloudflare RealtimeKit server settings are required.');
