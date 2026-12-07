@@ -3,56 +3,55 @@
 {% block title %}Attendance Dashboard - Mary Royal School{% endblock %}
 
 {% block content %}
-<div class="flex-between" style="margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+<header class="flex-between flex-wrap gap-2 page-header attendance-dashboard-heading">
   <div>
     <h1>Attendance Oversight Dashboard</h1>
-    <p style="color: var(--text-muted); margin-bottom: 0;">Live attendance from saved class registers. Daily figures are for {{ targetDate }}.</p>
+    <p>Live attendance from saved class registers. Daily figures are for {{ targetDate }}.</p>
   </div>
-  <div class="flex gap-2">
+  <div class="flex gap-2 attendance-dashboard-actions">
     <a href="/attendance" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Take Class Register</a>
     {% if canViewClassRegisters %}
     <a href="/attendance/class-register" class="btn btn-primary">{{ icon('download', 'b-icon', 15) }} Class Register PDFs</a>
     {% endif %}
   </div>
-</div>
+</header>
 
-<!-- Overview Stats Grid -->
-<div class="grid grid-3" style="margin-bottom: 24px;">
-  <div class="card" style="margin-bottom: 0;">
+<div class="grid grid-3 attendance-dashboard-stats">
+  <div class="card attendance-kpi">
     <h3 class="card-title">Attendance Rate · {{ targetDate }}</h3>
-    <div style="font-size: 36px; font-weight: 800; color: {% if todaySummary.rate >= 80 %}var(--success){% elif todaySummary.rate >= 60 %}var(--warning){% else %}var(--danger){% endif %};">
+    <div class="attendance-kpi-value {% if todaySummary.rate >= 80 %}is-good{% elif todaySummary.rate >= 60 %}is-warn{% else %}is-alert{% endif %}">
       {{ todaySummary.rate }}%
     </div>
-    <p style="color: var(--text-muted); font-size: 13px; margin-top: 4px; margin-bottom: 0;">
+    <p class="attendance-kpi-note">
       {{ todaySummary.presentCount }} present · {{ todaySummary.absentCount }} absent · {{ todaySummary.sickCount }} sick
     </p>
   </div>
 
-  <div class="card" style="margin-bottom: 0;">
+  <div class="card attendance-kpi">
     <h3 class="card-title">Registers Unmarked on {{ targetDate }}</h3>
-    <div style="font-size: 36px; font-weight: 800; color: {% if missingRegisterToday.length == 0 %}var(--success){% else %}var(--danger){% endif %};">
+    <div class="attendance-kpi-value {% if missingRegisterToday.length == 0 %}is-good{% else %}is-alert{% endif %}">
       {{ missingRegisterToday.length }}
     </div>
-    <p style="color: var(--text-muted); font-size: 13px; margin-top: 4px; margin-bottom: 0;">
+    <p class="attendance-kpi-note">
       {% if missingRegisterToday.length == 0 %}All class registers completed.{% else %}Classes pending a register on this date.{% endif %}
     </p>
   </div>
 
-  <div class="card" style="margin-bottom: 0;">
+  <div class="card attendance-kpi attendance-date-filter">
     <h3 class="card-title">Choose a date</h3>
-    <form method="GET" action="/attendance/dashboard" class="flex gap-2" style="margin-top: 8px;">
-      <input type="date" name="date" class="form-control" value="{{ targetDate }}" style="min-height: 38px;">
+    <form method="GET" action="/attendance/dashboard" class="flex gap-2 attendance-date-filter-form">
+      <input type="date" name="date" class="form-control" value="{{ targetDate }}">
       <button type="submit" class="btn btn-primary btn-sm">Filter</button>
     </form>
-    <small style="color: var(--text-muted); display: block; margin-top: 6px;">Daily totals use this date; class rates use the seven days ending here.</small>
+    <small class="attendance-kpi-note">Daily totals use this date; class rates use the seven days ending here.</small>
   </div>
 </div>
 
 <!-- Classes Missing Register Today -->
 {% if missingRegisterToday.length > 0 %}
-<div class="card" style="border-left: 4px solid var(--danger);">
-  <h3 class="card-title" style="color: var(--danger);">{{ icon('alert', 'b-icon', 18) }} Classes With No Register Marked Today</h3>
-  <div class="table-responsive" style="margin-bottom: 0;">
+<div class="card attendance-missing-register">
+  <h3 class="card-title attendance-missing-heading">{{ icon('alert', 'b-icon', 18) }} Classes With No Register Marked Today</h3>
+  <div class="table-responsive">
     <table>
       <thead>
         <tr>

@@ -1,5 +1,9 @@
 .curriculum-workspace { max-width: 1440px; margin: 0 auto; padding-bottom: 2rem; }
-.cw-page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-bottom: 1rem; }
+.cw-page-head {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem;
+  margin-bottom: 1rem; padding: 1.1rem 1.25rem; border: 1px solid var(--accent-100);
+  border-inline-start: 4px solid var(--accent-600); border-radius: var(--radius-lg); background: var(--accent-50);
+}
 .cw-page-head h1 { margin: .35rem 0 .25rem; color: var(--accent-800); font-size: clamp(1.6rem, 3vw, 2rem); }
 .cw-intro { max-width: 68ch; margin: 0; color: var(--text-secondary); }
 .cw-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -121,10 +125,12 @@
   padding: .9rem 1.1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--bg-primary) 0%, var(--accent-50) 100%);
+  border-color: var(--accent-100);
+  border-inline-start: 4px solid var(--accent-600);
+  background: var(--accent-50);
   box-shadow: var(--shadow-xs);
 }
-.cw-assistant-heading .cw-kicker { display: block; margin-bottom: .15rem; color: var(--accent-600); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; }
+.cw-assistant-heading .cw-kicker { display: block; margin-bottom: .15rem; color: var(--accent-700); font-size: .82rem; font-weight: 650; }
 .cw-assistant-heading h2 { margin: 0; color: var(--accent-800); font-size: 1.25rem; }
 .cw-assistant-heading p { margin: .12rem 0 0; color: var(--text-secondary); font-size: .8rem; }
 .cw-scheme-review-status { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .65rem; font-size: .8rem; }

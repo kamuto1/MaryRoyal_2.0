@@ -1,8 +1,12 @@
 .exam-workspace { width: min(100%, 1320px); margin-inline: auto; container-type: inline-size; }
-.exam-page-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.exam-page-heading {
+  display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px;
+  margin-bottom: 22px; padding: 18px 20px; border: 1px solid var(--accent-100);
+  border-inline-start: 4px solid var(--accent-600); border-radius: 16px; background: var(--accent-50);
+}
 .exam-page-heading h1 { margin: 0; font-size: clamp(1.55rem, 3vw, 2rem); }
 .exam-page-heading .subtitle { margin: 6px 0 0; max-width: 72ch; color: var(--text-secondary); }
-.exam-eyebrow { margin: 0 0 5px; color: var(--accent-700); font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.exam-eyebrow { margin: 0 0 5px; color: var(--accent-700); font-size: .82rem; font-weight: 650; }
 .exam-heading-actions,.exam-session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .exam-launcher { display: grid; grid-template-columns: minmax(210px, .7fr) minmax(0, 1.8fr); gap: 22px; align-items: center; padding: 20px; border: 1px solid var(--accent-700); border-inline-start: 4px solid var(--accent-300); border-radius: 14px; background: var(--accent-700); color: var(--text-on-accent); box-shadow: var(--shadow-sm); }
 .exam-launcher-copy { display: flex; align-items: flex-start; gap: 12px; }
@@ -38,7 +42,7 @@
 .exam-switcher { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(220px, 1fr) auto; align-items: end; gap: 12px; margin: 18px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-primary); }
 .exam-switcher-hint { grid-column: 1 / -1; margin-top: -5px; color: var(--text-secondary); font-size: .78rem; }
 .exam-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
-.exam-stat-grid article { display: grid; gap: 5px; min-width: 0; padding: 13px 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-primary); }
+.exam-stat-grid article { display: grid; gap: 5px; min-width: 0; padding: 13px 15px; border: 1px solid var(--border); border-block-start: 3px solid var(--accent-500); border-radius: 12px; background: var(--bg-primary); }
 .exam-stat-grid span { color: var(--text-secondary); font-size: .78rem; font-weight: 650; }
 .exam-stat-grid strong { color: var(--accent-800); font-size: 1.25rem; line-height: 1.2; }
 .exam-stat-grid small { color: var(--text-secondary); font-size: .78rem; font-weight: 500; }
@@ -80,7 +84,7 @@
 .report-signatures i { display: block; width: 100%; max-width: 300px; height: 1px; margin-top: 24px; background: var(--border-strong); }
 .report-stage-summaries { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
 .report-stage-card { display: grid; gap: 4px; min-width: 0; padding: 11px 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--bg-primary); }
-.report-stage-card span { color: var(--text-secondary); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.report-stage-card span { color: var(--text-secondary); font-size: .78rem; font-weight: 650; }
 .report-stage-card strong { color: var(--accent-800); font-size: 1.05rem; }
 .report-stage-card small,.report-results-table td small { display: block; color: var(--text-secondary); font-size: .72rem; }
 .report-section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }

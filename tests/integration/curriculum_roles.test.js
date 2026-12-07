@@ -52,6 +52,27 @@ describe('Curriculum role matrix', () => {
     }
   });
 
+  it('hides curriculum CSV upload controls from the Deputy while preserving downloads', async () => {
+    const deputy = await loginAs('deputy');
+    const assistant = await deputy.get('/curriculum/assistant');
+    expect(assistant.status).toBe(200);
+    expect(assistant.text).not.toContain('/curriculum/upload-scheme');
+    expect(assistant.text).toContain('/curriculum/grade-csv');
+
+    for (const path of ['/curriculum', '/curriculum/items']) {
+      let page = await deputy.get(path);
+      if (page.status === 302) page = await deputy.get(page.headers.location);
+      expect(page.status, `deputy ${path}`).toBe(200);
+      expect(page.text, `deputy ${path}`).not.toContain('/curriculum/upload-scheme');
+      expect(page.text, `deputy ${path}`).not.toContain('Upload grade curriculum CSV');
+    }
+
+    const developer = await loginAs('dev');
+    const developerAssistant = await developer.get('/curriculum/assistant');
+    expect(developerAssistant.status).toBe(200);
+    expect(developerAssistant.text).toContain('/curriculum/upload-scheme');
+  });
+
   it('allows only Developer/HT/Deputy/ST to approve or return a scheme', async () => {
     const id = fx.pending ? fx.pending.id : '00000000-0000-0000-0000-000000000000';
     for (const role of ['dev', 'headteacher', 'deputy', 'seniorteacher']) {

@@ -1,7 +1,11 @@
 .scheme-workspace { max-width: 1180px; margin: 0 auto; padding-bottom: 2rem; }
-.scheme-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-bottom: 1rem; }
+.scheme-header {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem;
+  margin-bottom: 1rem; padding: 1.1rem 1.25rem; border: 1px solid var(--accent-100);
+  border-inline-start: 4px solid var(--accent-600); border-radius: var(--radius-lg); background: var(--accent-50);
+}
 .scheme-header h1 { margin: .35rem 0 .25rem; color: var(--accent-800); font-size: clamp(1.5rem, 3vw, 2rem); }
-.scheme-kicker { margin: .75rem 0 0; color: var(--accent-700); font-size: .78rem; font-weight: 700; }
+.scheme-kicker { margin: .75rem 0 0; color: var(--accent-700); font-size: .82rem; font-weight: 650; }
 .scheme-subtitle { margin: 0; color: var(--text-secondary); }
 .scheme-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .scheme-header-actions form { margin: 0; }

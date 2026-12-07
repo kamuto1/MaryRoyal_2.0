@@ -8,10 +8,10 @@
 
 {% block content %}
 <main class="finance-page">
-<div class="flex-between flex-wrap gap-2 finance-heading" style="margin-bottom: 20px;">
+<div class="flex-between flex-wrap gap-2 finance-heading">
   <div>
     <h1>Fee Management & Finance</h1>
-    <p style="color: var(--text-muted); margin-bottom: 0;">Academic Year {{ currentYear }} Financial Summary & Tracking</p>
+    <p>Academic year {{ currentYear }} financial summary and tracking</p>
   </div>
   <div class="flex gap-2 flex-wrap">
     <a href="/finance/payments/record" class="btn btn-primary">{{ icon('plus', 'b-icon', 15) }} Record Payment</a>
@@ -19,8 +19,7 @@
   </div>
 </div>
 
-<!-- Navigation Tabs (Board UI) -->
-<div class="flex gap-2 finance-nav" style="border-bottom: 1px solid var(--border-color); margin-bottom: 24px; overflow-x: auto; padding-bottom: 8px; max-width: 100%; min-width: 0;">
+<nav class="flex gap-2 finance-nav" aria-label="Finance sections">
   <a href="/finance" class="btn btn-sm {% if not viewTab or viewTab == 'overview' %}btn-primary{% else %}btn-secondary{% endif %}">
     {{ icon('dashboard', 'b-icon', 14) }} Overview
   </a>
@@ -35,40 +34,39 @@
   <a href="/finance/reports" class="btn btn-sm {% if viewTab == 'reports' %}btn-primary{% else %}btn-secondary{% endif %}">
     {{ icon('reports', 'b-icon', 14) }} Reports
   </a>
-</div>
+</nav>
 
 {% if not viewTab or viewTab == 'overview' %}
-<!-- Financial KPI Cards (Board UI) -->
-<div class="grid grid-3" style="margin-bottom: 24px;">
-  <div class="card" style="display: flex; justify-content: space-between; align-items: flex-start;">
+<div class="grid grid-3 finance-summary-grid">
+  <div class="card finance-kpi">
     <div>
-      <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Total Expected</div>
-      <div style="font-size: 24px; font-weight: 700; color: #0F172A; margin-top: 4px;">{{ totalExpected | currency }}</div>
-      <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Active grades &amp; terms</div>
+      <div class="finance-kpi-label">Total expected</div>
+      <div class="finance-kpi-value">{{ totalExpected | currency }}</div>
+      <div class="finance-kpi-meta">Active grades and terms</div>
     </div>
   </div>
 
-  <div class="card" style="display: flex; justify-content: space-between; align-items: flex-start;">
+  <div class="card finance-kpi">
     <div>
-      <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Total Collected</div>
-      <div style="font-size: 24px; font-weight: 700; color: #065F46; margin-top: 4px;">{{ totalCollected | currency }}</div>
-      <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Verified payments for {{ currentYear }}</div>
+      <div class="finance-kpi-label">Total collected</div>
+      <div class="finance-kpi-value finance-kpi-value--collected">{{ totalCollected | currency }}</div>
+      <div class="finance-kpi-meta">Verified payments for {{ currentYear }}</div>
     </div>
   </div>
 
   {% if user.role != 'secretary' %}
-  <div class="card" style="display: flex; justify-content: space-between; align-items: flex-start;">
+  <div class="card finance-kpi">
     <div>
-      <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em;">Outstanding Balance</div>
-      <div style="font-size: 24px; font-weight: 700; color: #991B1B; margin-top: 4px;">{{ totalOutstanding | currency }}</div>
-      <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Total pending collection</div>
+      <div class="finance-kpi-label">Outstanding balance</div>
+      <div class="finance-kpi-value finance-kpi-value--outstanding">{{ totalOutstanding | currency }}</div>
+      <div class="finance-kpi-meta">Total pending collection</div>
     </div>
   </div>
   {% endif %}
 </div>
 
 <!-- Class Breakdown -->
-<div class="card" style="margin-bottom: 24px;">
+<div class="card finance-class-breakdown">
   <div class="card-title">Fee Summary by Class</div>
   <div class="table-responsive">
     <table>

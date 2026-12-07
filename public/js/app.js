@@ -203,17 +203,13 @@
         var iframe = document.createElement('iframe');
         iframe.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=0&playsinline=1&controls=1&enablejsapi=1&origin=' + encodeURIComponent(window.location.origin) + '&rel=0';
         iframe.dataset.learningVideo = '';
-        iframe.title = 'Autoplay preview of lesson video';
+        iframe.title = 'YouTube lesson video preview';
         iframe.allow = 'autoplay; encrypted-media; picture-in-picture; web-share';
         iframe.allowFullscreen = true;
         iframe.loading = 'lazy';
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
         frame.appendChild(iframe);
         preview.appendChild(frame);
-        var soundHint = document.createElement('small');
-        soundHint.className = 'learning-video-hint';
-        soundHint.textContent = 'Tap once to turn on sound. You can use the YouTube controls to adjust volume.';
-        preview.appendChild(soundHint);
       }
       videoInput.addEventListener('input', updatePreview);
       updatePreview();

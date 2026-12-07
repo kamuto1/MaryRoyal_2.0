@@ -60,6 +60,7 @@ function highlightFor(pages, item) {
 const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
 const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const CSV_UPLOAD_ROLES = ['developer', 'deputy'];
+const CSV_UPLOAD_VISIBLE_ROLES = ['developer'];
 const LESSON_EDIT_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'teacher'];
 const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const VERIFY_ROLES = ['developer', 'head_teacher', 'deputy'];
@@ -515,7 +516,7 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
       statusFilter,
       gradeFilter,
       canUpload: UPLOAD_ROLES.includes(role),
-      canUploadCsv: CSV_UPLOAD_ROLES.includes(role),
+      canUploadCsv: CSV_UPLOAD_VISIBLE_ROLES.includes(role),
       canReview: APPROVE_ROLES.includes(role) || VERIFY_ROLES.includes(role),
       canApproveSource: VERIFY_ROLES.includes(role),
       flash: ['approved', 'rejected'].includes(req.query.flash) ? req.query.flash : '',
@@ -1510,7 +1511,8 @@ async function getCurriculumAssistantView(req, query = req.query) {
     sourceCsvAvailable,
     canUpload: role === 'developer',
     canEditLesson: LESSON_EDIT_ROLES.includes(role),
-    canUploadCsv: CSV_UPLOAD_ROLES.includes(role),
+    canUploadCsv: CSV_UPLOAD_VISIBLE_ROLES.includes(role),
+    canDownloadCsv: CSV_UPLOAD_ROLES.includes(role),
     canManageApproval,
     canReviewPending,
     subjectApproval,

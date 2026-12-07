@@ -57,9 +57,11 @@
       <h2 id="scheme-title" data-assistant-subject-title>{{ selectedScheme.subject }}</h2>
       <p class="cw-intro" data-assistant-eye-note{% if selectedScheme.grade != 0 %} hidden{% endif %}>This shared Early Years curriculum group covers Playgroup (PG), PP1 and PP2.</p>
       <p data-assistant-curriculum-summary>{{ selectedScheme.year }} curriculum · {{ schemeStats.lessons }} lesson entries across {{ termCount }} terms</p>
-      {% if canUploadCsv %}
+      {% if canDownloadCsv or canUploadCsv %}
       <div class="cw-actions">
+        {% if canDownloadCsv %}
         <a data-assistant-download href="/curriculum/grade-csv?grade_year={{ selectedScheme.grade }}:{{ selectedScheme.year }}" class="btn btn-outline">Download current grade CSV</a>
+        {% endif %}
         {% if canUploadCsv %}<a data-assistant-upload href="/curriculum/upload-scheme" class="btn btn-primary">Upload revised CSV</a>{% endif %}
       </div>
       {% endif %}

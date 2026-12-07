@@ -1,10 +1,9 @@
 /* ==========================================================================
-   Mary Royal Junior School — BoardUI design system
+   Mary Royal School — shared visual system
    --------------------------------------------------------------------------
-   A server-rendered adaptation of the BoardUI design language:
-   semantic colour tokens, a fixed type scale, rounded surfaces, hairline
-   borders and a calm spacing rhythm. Royal blue (#002EA8) is the accent.
-   No framework, no icon font, no external asset. Keep this file under 20 KB.
+   A server-rendered system guided by the school's Figma library: cool slate
+   surfaces, dark ink, clear status colours and the established royal blue.
+   No framework, icon font or external asset.
    ========================================================================== */
 
 :root {
@@ -21,22 +20,22 @@
   --accent-900: #001242;
 
   /* Surfaces */
-  --bg-full: #F5F7FC;
+  --bg-full: #F2F5FA;
   --bg-primary: #FFFFFF;
-  --bg-secondary: #F4F6FB;
-  --bg-tertiary: #E8EEFB;
+  --bg-secondary: #F6F8FC;
+  --bg-tertiary: #E8EEF7;
 
   /* Text */
-  --text-primary: #1A1A1A;
-  --text-secondary: #46506A;
-  --text-tertiary: #6B7488;
-  --text-placeholder: #97A0B4;
+  --text-primary: #16213C;
+  --text-secondary: #48556C;
+  --text-tertiary: #647188;
+  --text-placeholder: #8B96A9;
   --text-on-accent: #FFFFFF;
 
   /* Borders */
-  --border: #DFE5F0;
-  --border-strong: #C7D1E4;
-  --separator: #EDF0F6;
+  --border: #D8E0EB;
+  --border-strong: #C5D0E0;
+  --separator: #E6EBF2;
 
   /* Status */
   --green-50: #E8F6EE;
@@ -52,29 +51,29 @@
   --red-700: #8F1B12;
 
   /* Elevation & shape */
-  --shadow-xs: 0 1px 2px rgba(16, 24, 40, .05);
-  --shadow-sm: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04);
-  --shadow-md: 0 8px 24px rgba(16, 24, 40, .08);
+  --shadow-xs: 0 1px 2px rgba(19, 31, 61, .05);
+  --shadow-sm: 0 1px 3px rgba(19, 31, 61, .08), 0 1px 2px rgba(19, 31, 61, .04);
+  --shadow-md: 0 8px 24px rgba(19, 31, 61, .1);
   --radius-sm: 6px;
   --radius: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   --sidebar-w: 248px;
-  --topbar-h: 58px;
+  --topbar-h: 62px;
 
   /* Legacy token aliases — older screens still reference these names. Mapping
      them here keeps every page on the same palette without touching markup. */
   --royal-blue: #002EA8;
   --royal-blue-dark: #00227B;
-  --text-muted: #6B7488;
-  --text-color: #1A1A1A;
-  --text: #1A1A1A;
-  --border-color: #DFE5F0;
-  --card-bg: #F4F6FB;
+  --text-muted: var(--text-tertiary);
+  --text-color: var(--text-primary);
+  --text: var(--text-primary);
+  --border-color: var(--border);
+  --card-bg: var(--bg-secondary);
   --white: #FFFFFF;
   --danger: #B42318;
   --success: #0D7A3E;
@@ -86,10 +85,10 @@
   --color-success: #0D7A3E;
   --color-warning: #A45B08;
   --color-info: #2F55D4;
-  --color-text: #1A1A1A;
-  --color-text-muted: #6B7488;
-  --color-border: #DFE5F0;
-  --color-bg: #F5F7FC;
+  --color-text: var(--text-primary);
+  --color-text-muted: var(--text-tertiary);
+  --color-border: var(--border);
+  --color-bg: var(--bg-full);
   --color-white: #FFFFFF;
 }
 
@@ -232,7 +231,7 @@ hr { border: 0; border-top: 1px solid var(--separator); margin: 20px 0; }
   .topbar-logout { gap: 4px; padding-right: 7px; padding-left: 7px; }
   .topbar-logout .nowrap { display: none; }
 }
-.topbar-sub { display: block; font-size: .68rem; font-weight: 500; color: color-mix(in srgb, var(--text-on-accent) 72%, transparent); letter-spacing: .05em; text-transform: uppercase; }
+.topbar-sub { display: block; font-size: .72rem; font-weight: 500; color: color-mix(in srgb, var(--text-on-accent) 78%, transparent); }
 .topbar-spacer { flex: 1; }
 .topbar-user {
   display: inline-flex; align-items: center; gap: 8px;
@@ -459,8 +458,8 @@ body.auth .content-area { padding: 20px; max-width: none; }
 .back-link:hover { color: var(--accent-600); text-decoration: none; }
 .section-title {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin: 24px 0 10px; font-size: .82rem; font-weight: 700;
-  letter-spacing: .06em; text-transform: uppercase; color: var(--text-tertiary);
+  min-height: 44px; margin: 24px 0 10px; font-size: .9rem; font-weight: 700;
+  color: var(--text-primary);
 }
 
 /* --------------------------------------------------------------- cards */
@@ -497,7 +496,7 @@ body.auth .content-area { padding: 20px; max-width: none; }
   border-radius: var(--radius-lg); padding: 13px 14px; box-shadow: var(--shadow-xs);
 }
 .stat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.stat-label { font-size: .72rem; font-weight: 650; color: var(--text-tertiary); letter-spacing: .02em; text-transform: uppercase; }
+.stat-label { font-size: .78rem; font-weight: 650; color: var(--text-secondary); }
 .stat-value { font-size: 1.5rem; font-weight: 750; line-height: 1.15; letter-spacing: -.02em; margin-top: 3px; }
 .stat-meta { font-size: .72rem; color: var(--text-tertiary); margin-top: 2px; }
 .stat-icon {
@@ -678,7 +677,7 @@ select.form-control { padding-right: 30px; }
   }
   .completed-curriculum-table td::before {
     display: block; margin-bottom: 4px; color: var(--text-tertiary); content: attr(data-label);
-    font-size: .63rem; font-weight: 750; letter-spacing: .045em; text-transform: uppercase;
+    font-size: .72rem; font-weight: 650;
   }
   .completed-curriculum-table .completed-curriculum-date { grid-column: 1; grid-row: 1; }
   .completed-curriculum-table .completed-curriculum-week { grid-column: 2; grid-row: 1; }
@@ -718,14 +717,14 @@ select.form-control { padding-right: 30px; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .82rem; }
 th, td { padding: 10px 12px; border-bottom: 1px solid var(--separator); vertical-align: middle; }
 th {
-  background: var(--bg-secondary); color: var(--text-tertiary);
-  font-size: .68rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  background: var(--bg-secondary); color: var(--text-secondary);
+  font-size: .76rem; font-weight: 700;
   white-space: nowrap; border-bottom: 1px solid var(--border);
 }
 td { color: var(--text-secondary); }
 td strong, td b { color: var(--text-primary); }
 tr:last-child td { border-bottom: 0; }
-tbody tr:hover td { background: #FAFBFE; }
+tbody tr:hover td { background: var(--bg-secondary); }
 .table-compact th, .table-compact td { padding: 7px 9px; }
 .num, td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-actions { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
@@ -984,8 +983,8 @@ th.sortable a { color: inherit; display: inline-flex; align-items: center; gap: 
   .stack-cards td:last-child { border-bottom: 0; }
   .stack-cards td::before {
     content: attr(data-label); display: block;
-    font-size: .64rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .05em; color: var(--text-tertiary); margin-bottom: 2px;
+    font-size: .72rem; font-weight: 650;
+    color: var(--text-secondary); margin-bottom: 3px;
   }
   .stack-cards td .btn { min-height: 32px; }
   .record-of-work { padding: 12px !important; }
@@ -1049,11 +1048,11 @@ body:not(.auth) .table-responsive {
 }
 body:not(.auth) .data-table th {
   border-bottom: 1px solid var(--border);
-  background: var(--bg-secondary);
+  background: var(--bg-tertiary);
   color: var(--text-secondary);
   font-size: .76rem;
   font-weight: 750;
-  text-transform: uppercase;
+  text-transform: none;
 }
 body:not(.auth) .data-table tbody tr {
   transition: background-color .16s ease;
@@ -1357,7 +1356,7 @@ body.auth .auth-login { margin: 0 auto; }
   body.auth main.content-area, body.auth .content-area { padding: clamp(16px, 4vw, 24px); }
 }
 
-/* Shared BoardUI-inspired finish for role dashboards and data pages. */
+/* Shared finish for role dashboards and data pages. */
 .page-header {
   align-items: center;
   padding: 0 0 16px;
@@ -1603,7 +1602,7 @@ body.auth .auth-login { margin: 0 auto; }
 }
 
 /* ==========================================================================
-   Role dashboards — deliberate BoardUI-style language (SSR / plain CSS)
+   Role dashboards — deliberate, school-specific visual language (SSR / plain CSS)
    --------------------------------------------------------------------------
    Scoped to .dash so unrelated screens keep their existing presentation.
    Every colour resolves to a semantic token declared in :root; each role
@@ -1634,8 +1633,7 @@ body.auth .auth-login { margin: 0 auto; }
 }
 .dash-head-copy { flex: 1 1 280px; }
 .dash-eyebrow {
-  margin: 0 0 6px; color: var(--dash-accent); font-size: .7rem; font-weight: 750;
-  letter-spacing: .1em; text-transform: uppercase;
+  margin: 0 0 6px; color: var(--dash-accent); font-size: .82rem; font-weight: 650;
 }
 .dash-title {
   margin: 0; color: var(--text-primary); font-size: clamp(1.35rem, 2.2vw, 1.75rem);
@@ -1678,12 +1676,12 @@ body.auth .auth-login { margin: 0 auto; }
 }
 .dash-stat {
   padding: 14px; background: var(--bg-primary); border: 1px solid var(--border);
+  border-block-start: 3px solid var(--dash-accent);
   border-radius: 16px; box-shadow: var(--shadow-xs);
 }
 .dash-stat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .dash-stat-label {
-  color: var(--text-tertiary); font-size: .71rem; font-weight: 750;
-  letter-spacing: .05em; line-height: 1.35; text-transform: uppercase;
+  color: var(--text-secondary); font-size: .78rem; font-weight: 650; line-height: 1.35;
 }
 .dash-stat-icon {
   display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
@@ -1733,7 +1731,7 @@ body.auth .auth-login { margin: 0 auto; }
 .fee-schedule-heading-copy { min-width: 0; }
 .fee-schedule-heading h1 { margin: 4px 0 6px; text-wrap: balance; }
 .fee-schedule-heading p { max-width: 720px; margin: 0; color: var(--text-muted); text-wrap: pretty; }
-.fee-schedule-eyebrow { color: var(--accent-700); font-size: .72rem; font-weight: 750; text-transform: uppercase; }
+.fee-schedule-eyebrow { color: var(--accent-700); font-size: .82rem; font-weight: 650; }
 .fee-schedule-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .fee-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
 .fee-summary-card { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-primary); }
@@ -2024,6 +2022,30 @@ body.auth .auth-login { margin: 0 auto; }
 @media (prefers-reduced-motion: reduce) { .dash-tile { transition: none; } .dash-tile:hover { transform: none; } }
 
 /* ------------------------------------------------ class attendance registers */
+.attendance-dashboard-heading { flex-wrap: wrap; gap: 12px; }
+.attendance-dashboard-heading > div:first-child { flex: 1 1 360px; }
+.attendance-dashboard-actions { flex-wrap: wrap; }
+.attendance-dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 24px; }
+.attendance-kpi { display: flex; flex-direction: column; gap: 4px; margin-bottom: 0; }
+.attendance-kpi .card-title { margin-bottom: 2px; }
+.attendance-kpi-value { color: var(--text-primary); font-size: clamp(1.75rem, 4vw, 2.25rem); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.attendance-kpi-value.is-good { color: var(--green-700); }
+.attendance-kpi-value.is-warn { color: var(--amber-600); }
+.attendance-kpi-value.is-alert { color: var(--red-700); }
+.attendance-kpi-note { margin: 4px 0 0; color: var(--text-secondary); font-size: .82rem; }
+.attendance-date-filter-form { align-items: center; margin-top: 8px; }
+.attendance-date-filter-form .form-control { min-height: 42px; }
+.attendance-missing-register { border-color: var(--red-100); border-inline-start: 4px solid var(--red-600); }
+.attendance-missing-heading { color: var(--red-700) !important; }
+@media (min-width: 980px) {
+  .attendance-dashboard-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .attendance-date-filter { grid-column: auto; }
+}
+@media (max-width: 639px) {
+  .attendance-date-filter { grid-column: 1 / -1; }
+  .attendance-dashboard-actions { width: 100%; }
+  .attendance-dashboard-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
 .register-export-actions, .register-preview-heading {
   display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px;
 }
@@ -2506,9 +2528,9 @@ body.auth .auth-login { margin: 0 auto; }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --dash-tile-icon-background: #DCE7FF;
-  --dash-tile-icon-color: #002EA8;
-  --dash-tile-icon-accountant-color: #006B3C;
+  --dash-tile-icon-background: var(--accent-100);
+  --dash-tile-icon-color: var(--accent-800);
+  --dash-tile-icon-accountant-color: var(--green-700);
   --accent-50: #1B284E;
   --accent-100: #25345F;
   --accent-200: #334677;
@@ -2521,7 +2543,7 @@ body.auth .auth-login { margin: 0 auto; }
   --accent-900: #C2CCFF;
   --bg-full: #0B1020;
   --bg-primary: #141B31;
-  --bg-secondary: #141B31;
+  --bg-secondary: #1A233D;
   --bg-tertiary: #202943;
   --text-primary: #E8ECF8;
   --text-secondary: #C6CEE0;
@@ -2627,13 +2649,13 @@ body.auth .auth-login { margin: 0 auto; }
   }
 }
 
-/* Dark blue navigation and page headers */
+/* Royal-blue navigation and page headers */
 body:not(.auth) .page-header,
 body:not(.auth) .header-action {
-  border-color: var(--accent-700);
-  background: var(--accent-700);
+  border-color: var(--accent-600);
+  background: var(--accent-600);
   color: var(--text-on-accent);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 6px 18px rgba(0, 46, 168, .14);
 }
 body:not(.auth) .page-header h1,
 body:not(.auth) .header-action h1,
@@ -2668,4 +2690,66 @@ body:not(.auth) .header-action .btn-outline:hover {
   border-color: var(--accent-100);
   background: var(--accent-100);
   color: var(--accent-900);
+}
+
+/* Figma-guided surfaces and simpler navigation hierarchy */
+body:not(.auth) .page-header,
+body:not(.auth) .header-action {
+  min-height: 88px;
+  padding: 20px 24px;
+  border-radius: var(--radius-xl);
+}
+body:not(.auth) .page-header h1,
+body:not(.auth) .header-action h1 {
+  font-size: clamp(1.45rem, 2vw, 1.8rem);
+  line-height: 1.15;
+}
+.sidebar-heading {
+  font-size: .72rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-tertiary);
+}
+.stat-label {
+  letter-spacing: 0;
+  text-transform: none;
+}
+body:not(.auth) .data-table th {
+  background: var(--bg-tertiary);
+  letter-spacing: 0;
+  text-transform: none;
+}
+body:not(.auth) .card,
+body:not(.auth) .stat,
+body:not(.auth) .quick-action {
+  border-color: var(--border);
+  box-shadow: var(--shadow-xs);
+}
+.form-control,
+body:not(.auth) .form-control {
+  border-radius: 8px;
+}
+@media (max-width: 899px) {
+  .bottom-tabs {
+    background: var(--accent-50);
+    border-top-color: var(--accent-100);
+  }
+  .bottom-tabs a.active,
+  .bottom-tabs details[open] .more-tab {
+    color: var(--accent-800);
+  }
+  .nav-sheet-logout {
+    min-height: 48px;
+    border-color: var(--accent-700);
+    border-radius: var(--radius);
+    background: var(--accent-700);
+    color: var(--text-on-accent);
+  }
+  .nav-sheet-logout:hover {
+    background: var(--accent-800);
+    color: var(--text-on-accent);
+  }
+  .learning-dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
