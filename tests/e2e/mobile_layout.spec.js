@@ -86,7 +86,8 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   });
   expect(logoutSize.width, 'sign-out action stays compact').toBeLessThanOrEqual(164);
   expect(logoutSize.height, 'sign-out form stays compact').toBeLessThanOrEqual(62);
-  await expect(page.locator('.nav-sheet-logout')).toHaveCSS('background-color', 'rgb(244, 246, 251)');
+  await expect(page.locator('.nav-sheet-logout')).toHaveCSS('background-color', 'rgb(0, 26, 94)');
+  await expect(page.locator('.nav-sheet-logout')).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect(page.locator('.nav-sheet-panel'))
     .toHaveCSS('transform', 'none');
   await expect(page.locator('.topbar-logout-form')).toBeHidden();

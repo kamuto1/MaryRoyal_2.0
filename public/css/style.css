@@ -1501,10 +1501,10 @@ body.auth .auth-login { margin: 0 auto; }
 }
 .nav-sheet-panel .nav-sheet-logout {
   width: 100%; min-height: 44px; border: 0; border-radius: 999px;
-  background: var(--bg-secondary); color: var(--text-primary);
+  background: var(--accent-800); color: var(--text-on-accent);
   font-size: .78rem;
 }
-.nav-sheet-panel .nav-sheet-logout:hover { background: var(--bg-tertiary); }
+.nav-sheet-panel .nav-sheet-logout:hover { background: var(--accent-700); color: var(--text-on-accent); }
 
 .nav-sheet-panel .sidebar-nav a.active { background: var(--accent-100); color: var(--accent-700); }
 .nav-sheet-panel:focus-within { border-color: var(--accent-300); }
