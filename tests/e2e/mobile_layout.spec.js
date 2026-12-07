@@ -189,7 +189,7 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page).toHaveURL(/\/login/);
 });
 
-test('all roles see only their three primary mobile destinations without overflow', async ({ page }) => {
+test('all roles see two-column dashboard shortcuts and primary mobile destinations without overflow', async ({ page }) => {
   test.skip(page.viewportSize().width >= 900, 'Role-specific mobile navigation is hidden on desktop.');
   test.setTimeout(120000);
 
@@ -216,9 +216,16 @@ test('all roles see only their three primary mobile destinations without overflo
       const layout = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         hrefs: [...document.querySelectorAll('.bottom-tabs > a')].map(link => link.getAttribute('href')),
+        shortcutColumns: (() => {
+          const grid = document.querySelector('.dash-tiles');
+          return grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : null;
+        })(),
       }));
       expect(layout.overflow, `${role.username} overflow at ${width}px`).toBe(0);
       expect(layout.hrefs, `${role.username} tabs`).toEqual(role.hrefs);
+      if (layout.shortcutColumns !== null) {
+        expect(layout.shortcutColumns, `${role.username} shortcuts at ${width}px`).toBe(2);
+      }
     }
   }
 });

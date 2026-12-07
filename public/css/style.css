@@ -2493,8 +2493,7 @@ body.auth .auth-login { margin: 0 auto; }
   body:not(.auth) .dash .dash-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   body:not(.auth) .dash .dash-actions .btn { width: 100%; min-height: 44px; }
   body:not(.auth) .dash-tile { min-height: 64px; padding: 14px; }
-  body:not(.auth) .dash--teacher .dash-tiles,
-  body:not(.auth) .dash--learner .dash-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body:not(.auth) .dash-row-side { width: 100%; justify-content: flex-start; }
   .nav-sheet-panel { padding-inline: 14px; }
 }
