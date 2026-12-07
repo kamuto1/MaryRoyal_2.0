@@ -35,6 +35,12 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
       labelsFit: [...document.querySelectorAll(
         '.bottom-tabs > a > span:not(.tab-badge), .bottom-tabs > details > summary > span:not(.more-tab-icon):not(.more-tab-dot)'
       )].map(label => label.scrollWidth <= label.clientWidth),
+      teacherTileColumns: getComputedStyle(document.querySelector('.dash--teacher .dash-tiles'))
+        .gridTemplateColumns.split(' ').length,
+      teacherTileCount: document.querySelectorAll('.dash--teacher .dash-tiles > .dash-tile').length,
+      teacherFeatureColumnEnd: getComputedStyle(
+        document.querySelector('.dash--teacher .dash-tile--feature')
+      ).gridColumnEnd,
       targets: [...document.querySelectorAll('.bottom-tabs > a, .bottom-tabs > details > summary')]
         .map(target => {
           const rect = target.getBoundingClientRect();
@@ -54,6 +60,9 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
     expect(layout.labelFontSize, `navigation label size at ${width}px`).toBeGreaterThanOrEqual(11);
     expect(layout.tabs).toEqual(expectedHrefs);
     expect(layout.labelsFit, `all navigation labels fit at ${width}px`).toEqual([true, true, true, true]);
+    expect(layout.teacherTileColumns, `teacher shortcuts use two columns at ${width}px`).toBe(2);
+    expect(layout.teacherTileCount).toBe(5);
+    expect(layout.teacherFeatureColumnEnd).toBe('-1');
     expect(layout.targets).toHaveLength(4);
     for (const target of layout.targets) {
       expect(target.width, `tab width at ${width}px`).toBeGreaterThanOrEqual(44);
