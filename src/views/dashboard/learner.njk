@@ -24,7 +24,7 @@
     </div>
     <div class="dash-tiles">
       {% for link in quickLinks %}
-      <a href="{{ link.url }}" class="dash-tile">
+      <a href="{{ link.url }}" class="dash-tile{% if loop.first %} dash-tile--feature{% endif %}">
         <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
         <span>
           <span class="dash-tile-title">{{ link.title }}</span>

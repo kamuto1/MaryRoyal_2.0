@@ -223,9 +223,29 @@ test('all roles see only their three primary mobile destinations without overflo
   }
 });
 
-test('learning library and course management fit mobile screens', async ({ page }) => {
-  test.skip(page.viewportSize().width >= 900, 'Learning mobile layout checks run on the mobile project.');
+test('learner shortcuts and learning pages fit mobile screens', async ({ page }) => {
+  test.skip(page.viewportSize().width >= 900, 'Learner mobile layout checks run on the mobile project.');
   await login(page, 'learner');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Quick actions' })).toBeVisible();
+
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    const tileLayout = await page.locator('.dash--learner .dash-tiles').evaluate(grid => {
+      const feature = grid.querySelector('.dash-tile--feature');
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+        count: grid.querySelectorAll(':scope > .dash-tile').length,
+        featureColumnEnd: getComputedStyle(feature).gridColumnEnd,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(tileLayout.columns, `learner shortcuts use two columns at ${width}px`).toBe(2);
+    expect(tileLayout.count).toBe(7);
+    expect(tileLayout.featureColumnEnd).toBe('-1');
+    expect(tileLayout.overflow, `learner dashboard overflow at ${width}px`).toBe(0);
+  }
+
   await page.goto('/learning');
   await expect(page.getByRole('heading', { name: 'E-learning' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Explore courses' })).toHaveAttribute('href', '/learning/courses');
