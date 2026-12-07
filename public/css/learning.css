@@ -322,10 +322,10 @@ body.live-classroom-page .learning-nav { display: none; }
   gap: 10px;
   margin-bottom: 20px;
   padding: 7px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent-800);
   border-radius: var(--radius-xl);
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  background: var(--accent-800);
+  color: var(--text-on-accent);
   box-shadow: var(--shadow-xs);
 }
 .learning-nav-links {
@@ -343,16 +343,16 @@ body.live-classroom-page .learning-nav { display: none; }
   padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius);
-  color: var(--text-secondary);
+  color: var(--text-on-accent);
   font-size: .85rem;
   font-weight: 650;
   text-decoration: none;
 }
-.learning-nav-links a:hover { background: var(--bg-secondary); color: var(--text-primary); }
+.learning-nav-links a:hover { background: var(--accent-700); color: var(--text-on-accent); }
 .learning-nav-links a.active {
-  border-color: var(--accent-100);
-  background: var(--accent-50);
-  color: var(--accent-700);
+  border-color: var(--accent-300);
+  background: var(--accent-700);
+  color: var(--text-on-accent);
 }
 .learning-nav-links a:focus-visible,
 .learning-course-card a:focus-visible,
@@ -360,7 +360,7 @@ body.live-classroom-page .learning-nav { display: none; }
   outline: 2px solid var(--accent-600);
   outline-offset: 2px;
 }
-.learning-nav-links a:focus-visible { outline-color: var(--accent-600); }
+.learning-nav-links a:focus-visible { outline-color: var(--text-on-accent); }
 
 .learning-hub { max-width: 1160px; margin-inline: auto; }
 .learning-hub-heading { margin-bottom: 20px; }

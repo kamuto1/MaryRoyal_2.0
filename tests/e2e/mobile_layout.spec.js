@@ -7,11 +7,12 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page).toHaveURL(/\/dashboard$/);
   if (page.viewportSize().width >= 900) {
     await expect(page.locator('.bottom-tabs')).toBeHidden();
+    await expect(page.locator('.topbar-logout-form')).toBeVisible();
     return;
   }
   await expect(page.locator('.bottom-tabs')).toBeVisible();
   await expect(page.locator('.mobile-back')).toHaveCount(0);
-  await expect(page.locator('.topbar')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.topbar')).toHaveCSS('background-color', 'rgb(0, 46, 168)');
   await expect(page.locator('.bottom-tabs')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.goto('/dashboard');
   await page.evaluate(() => window.localStorage.setItem('mrs-theme', 'dark'));
@@ -71,6 +72,7 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'E-learning' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'More navigation' }).getByRole('link', { name: 'Curriculum assistant' })).toBeVisible();
   await expect(page.locator('.nav-sheet-panel .sidebar-heading').first()).toHaveCSS('text-align', 'center');
+  await expect(page.locator('.nav-sheet-panel')).toHaveCSS('background-color', 'rgb(238, 243, 255)');
   await expect(page.locator('.nav-sheet-close span')).toBeHidden();
   const closeSize = await page.locator('.nav-sheet-close').evaluate(button => {
     const rect = button.getBoundingClientRect();
@@ -87,8 +89,9 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(page.locator('.nav-sheet-logout')).toHaveCSS('background-color', 'rgb(244, 246, 251)');
   await expect(page.locator('.nav-sheet-panel'))
     .toHaveCSS('transform', 'none');
-  await expect(page.locator('.topbar-logout-form')).toBeVisible();
+  await expect(page.locator('.topbar-logout-form')).toBeHidden();
   await expect(page.locator('.nav-sheet-logout-form')).toBeVisible();
+  await expect(page.locator('form[data-confirm-signout]:visible')).toHaveCount(1);
   await expect(page.locator('.nav-sheet-logout')).toHaveAccessibleName('Sign out');
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 740 });
@@ -108,12 +111,12 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
       };
     });
     expect(panelLayout.width, `panel width at ${width}px`).toBeLessThanOrEqual(260);
-    expect(panelLayout.height, `panel height at ${width}px`)
-      .toBeLessThanOrEqual(Math.min(panelLayout.viewportHeight * 0.7, 560));
-    expect(panelLayout.top, `panel stays below the header at ${width}px`)
-      .toBeGreaterThan(panelLayout.headerHeight);
-    expect(panelLayout.bottom, `panel floats above the bottom navigation at ${width}px`)
-      .toBeLessThanOrEqual(panelLayout.viewportHeight - 60);
+    expect(panelLayout.height, `panel fills the screen below the header at ${width}px`)
+      .toBeCloseTo(panelLayout.viewportHeight - panelLayout.headerHeight, 0);
+    expect(panelLayout.top, `panel starts below the header at ${width}px`)
+      .toBeCloseTo(panelLayout.headerHeight, 0);
+    expect(panelLayout.bottom, `panel reaches the bottom of the screen at ${width}px`)
+      .toBeCloseTo(panelLayout.viewportHeight, 0);
     expect(panelLayout.right, `panel right edge at ${width}px`).toBeLessThanOrEqual(panelLayout.viewportWidth + 1);
     expect(panelLayout.overflow, `horizontal overflow at ${width}px`).toBe(0);
   }
@@ -168,16 +171,10 @@ test('mobile shell keeps role tabs, light mode, sign-out, and the More drawer us
   await expect(moreTrigger).toBeFocused();
 
   const logoutDialog = page.getByRole('alertdialog', { name: 'Are you sure?' });
-  await page.locator('.topbar-logout').click();
-  await expect(logoutDialog).toBeVisible();
-  await expect(logoutDialog).toContainText('You will be signed out of your account.');
-  await logoutDialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(logoutDialog).toBeHidden();
-  await expect(page).toHaveURL(/\/dashboard$/);
-
   await moreTrigger.click();
   await page.locator('.nav-sheet-logout').click();
   await expect(logoutDialog).toBeVisible();
+  await expect(logoutDialog).toContainText('You will be signed out of your account.');
   await logoutDialog.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 });
@@ -240,8 +237,10 @@ test('learning library and course management fit mobile screens', async ({ page 
         .map(link => link.getBoundingClientRect().height),
     }));
     expect(layout.overflow, `learning library overflow at ${width}px`).toBe(0);
-    expect(layout.learningNavColor, `E-learning navigation matches the top bar at ${width}px`)
-      .toBe(layout.topbarColor);
+    expect(layout.topbarColor, `Header remains royal blue at ${width}px`)
+      .toBe('rgb(0, 46, 168)');
+    expect(layout.learningNavColor, `E-learning navigation remains deep blue at ${width}px`)
+      .toBe('rgb(0, 26, 94)');
     expect(layout.navLinksOverflow, `learning navigation should wrap without scrolling at ${width}px`)
       .toBe(0);
     for (const height of layout.navLinkHeights) {
