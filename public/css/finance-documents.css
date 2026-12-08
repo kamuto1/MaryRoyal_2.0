@@ -1,7 +1,8 @@
 .finance-page{max-width:1440px;margin-inline:auto}
-.finance-heading{align-items:center;margin-bottom:20px;padding:1.25rem 1.5rem;border:1px solid var(--accent-100);border-inline-start:4px solid var(--accent-600);border-radius:16px;background:var(--accent-50);box-shadow:none}
-.finance-heading h1{margin:0;color:var(--accent-800)}
-.finance-heading p{margin:.35rem 0 0;color:var(--text-secondary)}
+.finance-heading{align-items:center;margin-bottom:20px;padding:1.25rem 1.5rem;border:1px solid var(--accent-600);border-inline-start:4px solid var(--accent-600);border-radius:16px;background:var(--accent-600);color:var(--text-on-accent);box-shadow:none}
+.finance-heading h1,.finance-heading p{color:var(--text-on-accent)}
+.finance-heading h1{margin:0}
+.finance-heading p{margin:.35rem 0 0;opacity:.88}
 .finance-nav{max-width:100%;min-width:0;margin-bottom:24px;overflow-x:auto;border:0!important;padding:6px!important;border-radius:14px;background:var(--card-bg);box-shadow:0 2px 10px rgba(15,35,80,.06)}
 .finance-nav .btn{border-radius:10px;white-space:nowrap}
 .finance-page .grid-3>.card{border-radius:16px;border:1px solid var(--border-color);border-block-start:3px solid var(--accent-500);box-shadow:var(--shadow-xs)}
@@ -16,9 +17,12 @@
 .finance-page .card-title{color:var(--royal-blue);font-weight:750}
 .finance-page .table-responsive{border-radius:12px}
 .finance-payment-wrap{max-width:720px;margin:0 auto}
-.finance-payment-heading{margin-bottom:18px;padding:1rem 1.25rem;border:1px solid var(--border-color);border-radius:14px;background:var(--card-bg)}
-.finance-payment-heading h1{margin:0;color:var(--royal-blue)}
-.finance-payment-heading p{margin:.35rem 0 0}
+.finance-payment-heading{align-items:center;margin-bottom:18px;padding:1rem 1.25rem;border:1px solid var(--accent-600);border-inline-start:4px solid var(--accent-600);border-radius:16px;background:var(--accent-600);color:var(--text-on-accent)}
+.finance-payment-heading h1,.finance-payment-heading p{color:var(--text-on-accent)}
+.finance-payment-heading h1{margin:0}
+.finance-payment-heading p{margin:.35rem 0 0;opacity:.88}
+.finance-heading .btn-primary,.finance-heading .btn-secondary,.finance-payment-heading .btn-primary,.finance-payment-heading .btn-secondary{border-color:var(--bg-primary);background:var(--bg-primary);color:var(--accent-800)}
+.finance-heading .btn-primary:hover,.finance-heading .btn-secondary:hover,.finance-payment-heading .btn-primary:hover,.finance-payment-heading .btn-secondary:hover{border-color:var(--accent-100);background:var(--accent-100);color:var(--accent-800)}
 .finance-payment-card{padding:24px;border-radius:16px;box-shadow:0 5px 22px rgba(15,35,80,.06)}
 .finance-payment-card .form-group{margin-bottom:18px}
 .finance-payment-card .form-hint{margin-top:6px;color:var(--text-muted)}

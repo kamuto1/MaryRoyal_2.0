@@ -588,10 +588,13 @@ describe('/feedback/manage — management access parity', () => {
     expect(res.status).toBe(200);
   });
 
-  it('developer gets 200 (developer allowed in feedback/manage)', async () => {
+  it('developer gets 403 from /feedback/manage', async () => {
     const agent = await loginAs('dev');
     const res = await agent.get('/feedback/manage');
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(403);
+    const update = await agent.post('/feedback/00000000-0000-4000-8000-000000000000/status')
+      .type('form').send({ status: 'read' });
+    expect(update.status).toBe(403);
   });
 
   it('teacher gets 403 from /feedback/manage', async () => {

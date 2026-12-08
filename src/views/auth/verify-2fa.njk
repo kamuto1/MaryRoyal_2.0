@@ -3,58 +3,63 @@
 {% block title %}Two-Factor Authentication - {{ schoolName }}{% endblock %}
 
 {% block content %}
-<div style="max-width: 420px; margin: 40px auto; padding: 0 10px;">
-  <div class="card" style="background: var(--card-bg, #E8EEFB); border-radius: 8px; border: 1px solid var(--border, #D0D8E8); padding: 32px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); text-align: center;">
-    
-    <div style="margin-bottom: 16px;">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#002EA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 56px; height: 56px; margin: 0 auto; display: block;">
-        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-      </svg>
+<div class="auth-wrap auth-login auth-2fa">
+  <aside class="auth-panel auth-learner-panel" aria-label="Mary Royal School learner">
+    <img class="auth-learner-image" src="/static/img/learner-auth.svg" alt="A learner reading a book at school">
+    <div class="auth-learner-caption">
+      <p class="auth-form-kicker">MARY ROYAL SCHOOL</p>
+      <h2>Learn. Grow. Shine.</h2>
+      <p>One secure step keeps your school community connected.</p>
     </div>
+  </aside>
 
-    <h1 style="font-size: 20px; font-weight: 700; color: #002EA8; margin-bottom: 8px;">Two-Factor Authentication</h1>
-    <p style="font-size: 14px; color: #555555; margin-bottom: 24px;">
-      Enter the 6-digit verification code from your authenticator app (Google Authenticator, Microsoft Authenticator, or Authy).
-    </p>
-
-    {% if error %}
-    <div style="background: #F8D7DA; color: #721C24; border: 1px solid #F5C6CB; border-radius: 6px; padding: 12px 14px; margin-bottom: 20px; font-size: 14px; text-align: left;">
-      {{ error }}
-    </div>
-    {% endif %}
-
-    <form method="POST" action="/verify-2fa" style="text-align: left;">
-      <div style="margin-bottom: 24px;">
-        <label for="token" style="display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; color: #1A1A1A;">6-Digit Security Code</label>
-        <input 
-          type="text" 
-          id="token" 
-          name="token" 
-          pattern="[0-9]{6}" 
-          maxlength="6" 
-          required 
-          autofocus 
-          inputmode="numeric" 
-          autocomplete="one-time-code"
-          placeholder="123456" 
-          style="width: 100%; min-height: 48px; padding: 10px 12px; font-size: 22px; letter-spacing: 6px; text-align: center; border: 1px solid #BAC7D5; border-radius: 6px; background: #FFFFFF; box-sizing: border-box;"
-        >
+  <section class="auth-form-panel" aria-labelledby="verify-title">
+    <div class="auth-card">
+      <div class="auth-form-brand">
+        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        <span>Mary Royal School</span>
+      </div>
+      <div class="auth-form-heading">
+        <p class="auth-form-kicker">Secure sign in</p>
+        <h1 id="verify-title">Two-factor verification</h1>
+        <p>Enter the 6-digit code from your authenticator app.</p>
       </div>
 
-      <button 
-        type="submit" 
-        style="width: 100%; min-height: 48px; background: #002EA8; color: #FFFFFF; border: none; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.2s;"
-      >
-        Verify Code
-      </button>
+      {% if error %}
+      <div class="alert alert-danger" role="alert">{{ icon('warning', 'b-icon', 16) }}<div>{{ error }}</div></div>
+      {% endif %}
 
-    </form>
+      <form method="POST" action="/verify-2fa">
+        <div class="form-group">
+          <label class="form-label" for="token">6-digit security code</label>
+          <input class="form-control auth-code-input" type="text" id="token" name="token"
+            pattern="[0-9]{6}" maxlength="6" required autofocus inputmode="numeric"
+            autocomplete="one-time-code" placeholder="000000">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Verify code</button>
+      </form>
 
-    <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #D0D8E8; font-size: 13px;">
-      <form method="POST" action="/logout" data-confirm-signout><button class="link-button" type="submit">Back to Login / Switch User</button></form>
+      {% if user and user.role in ['director', 'developer', 'head_teacher', 'accountant'] and user.totp_enabled %}
+      <details class="auth-recovery">
+        <summary>Lost access to your authenticator?</summary>
+        <p>Confirm your password to set up a replacement. Your current code remains active until the new one is verified.</p>
+        <form method="POST" action="/reset-2fa">
+          <div class="form-group">
+            <label class="form-label" for="reset-password">Account password</label>
+            <input class="form-control" type="password" id="reset-password" name="password"
+              required autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-secondary btn-block">Set up a new authenticator</button>
+        </form>
+      </details>
+      {% endif %}
+
+      <div class="auth-foot">
+        <form method="POST" action="/logout" data-confirm-signout>
+          <button class="link-button" type="submit">Back to login or switch user</button>
+        </form>
+      </div>
     </div>
-
-  </div>
+  </section>
 </div>
 {% endblock %}

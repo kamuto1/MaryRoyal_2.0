@@ -3,6 +3,13 @@
 {% block title %}Examinations{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/exams.min.css?v={{ assetVersion }}">{% endblock %}
 
+{% macro assessmentStageName(exam) %}
+  {% if exam.assessment_stage == 'custom' %}{{ exam.assessment_stage_label }}
+  {% elif exam.assessment_stage == 'opening' %}Opening exams
+  {% elif exam.assessment_stage == 'end_term' %}End term exams
+  {% else %}Midterm exams{% endif %}
+{% endmacro %}
+
 {% block content %}
 <main class="exam-workspace">
   <header class="exam-page-heading">
@@ -33,7 +40,7 @@
         <label for="quick-exam">Exam</label>
         <select id="quick-exam" name="exam_id" class="form-control" required>
           {% for exam in exams %}
-          <option value="{{ exam.id }}"{% if loop.first %} selected{% endif %}>{{ exam.name }} · {% if exam.assessment_stage == 'opening' %}Opening{% elif exam.assessment_stage == 'end_term' %}End term{% else %}Midterm{% endif %} · Term {{ exam.term }} · {{ exam.year }}</option>
+          <option value="{{ exam.id }}"{% if loop.first %} selected{% endif %}>{{ exam.name }} · {{ assessmentStageName(exam) }} · Term {{ exam.term }} · {{ exam.year }}</option>
           {% endfor %}
         </select>
       </div>
@@ -72,7 +79,7 @@
           <span class="exam-status-dot exam-status-dot--{{ exam.status }}" aria-hidden="true"></span>
           <div>
             <h3>{{ exam.name }}</h3>
-            <p>{% if exam.assessment_stage == 'opening' %}Opening exams{% elif exam.assessment_stage == 'end_term' %}End term exams{% else %}Midterm exams{% endif %} · Term {{ exam.term }} · {{ exam.year }} · Maximum {{ exam.max_marks }}</p>
+            <p>{{ assessmentStageName(exam) }} · Term {{ exam.term }} · {{ exam.year }} · Maximum {{ exam.max_marks }}</p>
           </div>
         </div>
         <span class="badge {% if exam.status == 'active' %}badge-success{% elif exam.status == 'closed' %}badge-danger{% else %}badge-warning{% endif %}">{{ exam.status | capitalize }}</span>

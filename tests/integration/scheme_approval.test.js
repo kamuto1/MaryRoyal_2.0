@@ -59,6 +59,20 @@ describe('One-step scheme approval', () => {
     expect(page.text).not.toContain('name="outcomes_');
   });
 
+  it('hides the teacher column and keeps pending schemes ahead of newer saved work', async () => {
+    const saved = await authQueryOne(
+      `INSERT INTO schemes (teacher_id, subject_id, class_id, grade, term, year, status)
+       SELECT teacher_id, subject_id, class_id, grade, 1, 2099, 'saved' FROM schemes WHERE id=$1 RETURNING id`,
+      [pending.id]
+    );
+    ids.push(saved.id);
+    const verifier = await loginAs('headteacher');
+    const page = await verifier.get('/schemes');
+    expect(page.status).toBe(200);
+    expect(page.text).not.toContain('<th>Teacher</th>');
+    expect(page.text.indexOf(`/schemes/${pending.id}`)).toBeLessThan(page.text.indexOf(`/schemes/${saved.id}`));
+  });
+
   it('saves inquiry questions and assessment with the other weekly fields', async () => {
     const owner = await authQueryOne(`SELECT id FROM profiles WHERE username='headteacher'`);
     const draft = await authQueryOne(

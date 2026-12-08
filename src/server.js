@@ -10,14 +10,29 @@ const cookieParser = require('cookie-parser');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { pool, runWithSecurityContext } = require('./db/connection');
+const { metric } = require('@vercel/functions');
+const {
+  pool, runWithSecurityContext, isRequestAuditRecorded
+} = require('./db/connection');
 const { getUserShellState } = require('./lib/notifications');
 const { verifyRequestOrigin } = require('./middleware/csrf');
+const { logAudit } = require('./middleware/auth');
 const { getCurrentSchoolYear } = require('./lib/school-year');
 const { gradeLabel } = require('./lib/grade-label');
 const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
 const { runAcademicCalendarAutomation } = require('./lib/academic-calendar');
 const fileStorage = require('./lib/file-storage');
+const AUDITED_WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function getAuditRoute(req) {
+  const matchedPath = Array.isArray(req.route?.path)
+    ? req.route.path.find(routePath => typeof routePath === 'string')
+    : req.route?.path;
+  const routeSegments = String(matchedPath || req.path).split('/').filter(Boolean);
+  const requestSegments = String(req.originalUrl || req.path).split('?')[0].split('/').filter(Boolean);
+  const prefixSegments = requestSegments.slice(0, Math.max(0, requestSegments.length - routeSegments.length));
+  return `/${[...prefixSegments, ...routeSegments].join('/')}`;
+}
 
 function isAuthorizedCronRequest(req) {
   const expected = process.env.CRON_SECRET || '';
@@ -179,7 +194,43 @@ app.use(verifyRequestOrigin);
 
 // Apply the authenticated principal to every route query for PostgreSQL RLS.
 app.use((req, res, next) => {
-  runWithSecurityContext(req.session?.user || null, next);
+  const user = req.session?.user || null;
+  runWithSecurityContext(user, () => {
+    // Anonymous submissions must not be correlated with the authenticated sender.
+    const isAnonymousMessageSubmission = req.method === 'POST'
+      && ['/feedback', '/messages'].includes(req.path);
+    if (user && AUDITED_WRITE_METHODS.has(req.method) && !isAnonymousMessageSubmission) {
+      const originalEnd = res.end;
+      let auditPending = false;
+      res.end = function (...args) {
+        if (auditPending || res.statusCode >= 400 || isRequestAuditRecorded()) {
+          return originalEnd.apply(this, args);
+        }
+
+        auditPending = true;
+        const startedAt = performance.now();
+        let outcome = 'success';
+        logAudit(user.id, 'SYSTEM_ACTIVITY', 'system_activity', null, null, {
+          method: req.method,
+          route: getAuditRoute(req),
+          status: res.statusCode
+        }).then(() => {
+          metric('system.activity_audit.logged', 1, { outcome });
+        }).catch(error => {
+          outcome = 'error';
+          metric('system.activity_audit.logged', 1, { outcome });
+          console.error('Unable to record system activity audit:', error.message);
+        }).finally(() => {
+          metric('system.activity_audit.duration_ms', performance.now() - startedAt, { outcome });
+          originalEnd.apply(res, args);
+        });
+
+        return this;
+      };
+    }
+
+    next();
+  });
 });
 
 // Never let a browser restore an authenticated page from its back-forward

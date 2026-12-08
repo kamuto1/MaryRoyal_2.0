@@ -283,8 +283,16 @@ describe('Leave and Audit log layout pages (Section 4)', () => {
     if (!directorCookie) return;
     const r = await getWithSession('/audit', directorCookie);
     expect(r.status).toBe(200);
-    expect(r.body).toContain('grid-template-columns');
+    expect(r.body).toContain('audit-filter-grid');
     expect(r.body).toContain('Target Table');
+    expect(r.body).not.toContain('Record ID');
+
+    const detailPath = r.body.match(/href="(\/audit\/[0-9a-f-]{36})"/i)?.[1];
+    expect(detailPath).toBeTruthy();
+    const detail = await getWithSession(detailPath, directorCookie);
+    expect(detail.status).toBe(200);
+    expect(detail.body).toContain('Before');
+    expect(detail.body).toContain('After');
   });
 });
 

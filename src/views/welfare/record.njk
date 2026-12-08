@@ -7,11 +7,11 @@
   <div>
     <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
     <h1>Record welfare contributions</h1>
-    <p class="subtitle">As the Record Welfare privilege holder, you record contributions and loan repayments for members.</p>
+    <p class="subtitle">Choose a member and enter the amount. The current month and recording date are filled in automatically.</p>
   </div>
 </div>
 
-<div class="grid grid-2">
+<div class="grid grid-2 welfare-record-grid">
   <section class="card">
     <div class="card-header"><h2>{{ icon('plus', 'b-icon', 17) }} New contribution</h2></div>
     <form method="POST" action="/welfare/contribute">
@@ -20,7 +20,7 @@
         <select class="form-control" id="member_id" name="member_id" required>
           <option value="">-- Select member --</option>
           {% for m in members %}
-          <option value="{{ m.id }}">{{ m.full_name }} ({{ m.role | replace('_',' ') | title }})</option>
+          <option value="{{ m.id }}" {% if m.id == selectedMemberId %}selected{% endif %}>{{ m.full_name }} ({{ m.role | replace('_',' ') | title }})</option>
           {% endfor %}
         </select>
       </div>
@@ -30,8 +30,10 @@
       </div>
       <div class="form-group">
         <label class="form-label" for="month">Month</label>
-        <input class="form-control" type="month" id="month" name="month" required>
+        <input class="form-control" type="month" id="month" name="month" value="{{ currentMonth }}" required>
+        <small class="form-hint">Defaults to {{ currentMonth }}. Change it if this contribution is for another month.</small>
       </div>
+      <p class="welfare-record-date">Recorded date: <strong>{{ currentDate }}</strong> (set automatically)</p>
       <button type="submit" class="btn btn-primary">{{ icon('save', 'b-icon', 15) }} Record contribution</button>
     </form>
   </section>

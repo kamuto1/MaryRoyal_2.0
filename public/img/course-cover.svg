@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title description">
+  <title id="title">Books and pencil</title>
+  <desc id="description">An open book and pencil for independent learning</desc>
+  <rect width="640" height="360" rx="28" fill="#E4EBF7"/>
+  <circle cx="512" cy="82" r="44" fill="#CBD7EB"/>
+  <path d="M92 264c44-24 96-26 155-7 27 9 49 23 73 38 24-15 46-29 73-38 59-19 111-17 155 7v39c-46-22-99-22-155-4-28 9-51 26-73 41-22-15-45-32-73-41-56-18-109-18-155 4z" fill="#08275E"/>
+  <path d="M108 152c52-20 99-17 142 2 28 12 48 30 70 46v98c-23-15-45-29-72-38-48-17-94-17-140 2z" fill="#FFFFFF"/>
+  <path d="M532 152c-52-20-99-17-142 2-28 12-48 30-70 46v98c23-15 45-29 72-38 48-17 94-17 140 2z" fill="#FFFFFF"/>
+  <path d="M320 198v101M141 178c37-11 72-10 103 3M141 211c37-11 72-10 103 3M141 244c37-11 72-10 103 3M499 178c-37-11-72-10-103 3M499 211c-37-11-72-10-103 3M499 244c-37-11-72-10-103 3" fill="none" stroke="#8AA6D1" stroke-linecap="round" stroke-width="8"/>
+  <path d="m414 75 84 84-26 26-84-84z" fill="#244F92"/>
+  <path d="m388 101 26-26 84 84-26 26z" fill="#557DB4"/>
+  <path d="m388 101-14 40 40-14z" fill="#08275E"/>
+  <path d="m486 159 12 12-26 26-12-12z" fill="#CBD7EB"/>
+</svg>

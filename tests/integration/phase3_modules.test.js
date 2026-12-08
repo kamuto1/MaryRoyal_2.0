@@ -369,6 +369,25 @@ describe('Stage E: Phase 3 Modules Verification', () => {
       const reviewRes = await dirAgent.get('/feedback/manage');
       expect(reviewRes.status).toBe(200);
       expect(reviewRes.text).toContain('playground security');
+
+      const feedback = await authQueryOne(
+        `SELECT id, status FROM feedback_submissions WHERE body = $1`,
+        ['Anonymous suggestion to improve playground security.']
+      );
+      expect(feedback.status).toBe('unread');
+      expect(reviewRes.text).toContain('Mark as read');
+      expect(reviewRes.text).not.toContain('>Update</button>');
+
+      const markedRead = await dirAgent
+        .post(`/feedback/${feedback.id}/status`)
+        .type('form')
+        .send({ status: 'read' });
+      expect(markedRead.status).toBe(302);
+      const updatedFeedback = await authQueryOne(
+        `SELECT status FROM feedback_submissions WHERE id = $1`,
+        [feedback.id]
+      );
+      expect(updatedFeedback.status).toBe('read');
     });
   });
 
@@ -402,6 +421,12 @@ describe('Stage E: Phase 3 Modules Verification', () => {
 
     it('Head Teacher updates complaint status and action is audited', async () => {
       const htAgent = await loginAs('headteacher');
+
+      const managePage = await htAgent.get('/complaints');
+      expect(managePage.status).toBe(200);
+      expect(managePage.text).toContain('data-complaint-status');
+      expect(managePage.text).toContain('Changing a complaint status saves immediately.');
+      expect(managePage.text).not.toContain('>Save</button>');
 
       const updateRes = await htAgent
         .post(`/complaints/${testComplaintId}/status`)

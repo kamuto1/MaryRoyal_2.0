@@ -59,11 +59,11 @@ function highlightFor(pages, item) {
 
 const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
 const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
-const CSV_UPLOAD_ROLES = ['developer', 'deputy'];
-const CSV_UPLOAD_VISIBLE_ROLES = ['developer'];
+const CSV_UPLOAD_ROLES = ['developer', 'deputy', 'director'];
+const CSV_UPLOAD_VISIBLE_ROLES = ['developer', 'director'];
 const LESSON_EDIT_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'teacher'];
 const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
-const VERIFY_ROLES = ['developer', 'head_teacher', 'deputy'];
+const VERIFY_ROLES = ['developer', 'head_teacher', 'deputy', 'director'];
 const APPROVE_ROLES = ['developer', 'head_teacher'];
 const PROGRESS_ROLES = ['developer', 'head_teacher', 'deputy', 'director', 'teacher', 'senior_teacher'];
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
@@ -72,6 +72,9 @@ const CURRICULUM_DOWNLOAD_ROLES = [...new Set([...CSV_UPLOAD_ROLES, ...TEACHING_
 
 function canApproveCurriculumSource(source, user) {
   if (!source || !user || !VERIFY_ROLES.includes(user.role) || source.status !== 'pending') return false;
+  if (user.role === 'director') {
+    return source.source_type === 'school_scheme' && source.uploaded_by !== user.id;
+  }
   const uploaderRole = source.uploaded_by_role || '';
   if (uploaderRole === 'senior_teacher') return user.role === 'deputy';
   if (uploaderRole === 'deputy') return user.role === 'head_teacher';
@@ -491,7 +494,7 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
        LEFT JOIN profiles p ON cs.uploaded_by = p.id
        LEFT JOIN curriculum_schemes scheme ON scheme.source_id = cs.id
        WHERE ${clauses.join(' AND ')}
-       ORDER BY cs.created_at DESC`,
+       ORDER BY (cs.status = 'pending') DESC, cs.created_at DESC`,
       params
     );
     for (const source of sources) {

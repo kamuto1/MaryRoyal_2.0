@@ -293,8 +293,8 @@
 
 ## DEC-053: Director attendance view-only and dashboard/staff display
 - **Date**: 2026-11-22
-- Status: Active — owner instruction recorded from the browser annotation.
-- **Decision**: The Director may open any class attendance register but has view-only access: no status marking, confirmation or amendment. A Deputy or Head Teacher marks, confirms and amends registers (DEC-041 otherwise unchanged). The Director dashboard offers "Financial statements" as a tab alongside Overview and Audit logs. The staff directory omits Username, Phone, Basic Salary and KRA PIN columns; those details remain on the individual staff profile.
+- Status: Partly superseded by DEC-067; dashboard and staff-display decisions remain active.
+- **Decision**: The Director may operate attendance registers under the broader Director operational-access decision in DEC-067. The Director dashboard offers "Financial statements" as a tab alongside Overview and Audit logs. The staff directory omits Username, Phone, Basic Salary and KRA PIN columns; those details remain on the individual staff profile.
 - **Reason**: Owner UI annotation on 2026-11-22; reduces unnecessary exposure of staff and payroll fields in the list view.
 
 ## DEC-054: Staff roles, welfare, curriculum and UI defaults (owner review 2026-11-22)
@@ -441,6 +441,12 @@
 - Status: Active
 - **Decision**: Term status is calculated from school-entered dates using the Africa/Nairobi school date. Automatic annual progression is disabled until the Director or Head Teacher enters all three sequential term dates and explicitly enables it. After Term 3, learners move only to an unambiguous next class, Grade 9 learners are graduated, and unresolved placements remain in a leadership review queue.
 - **Reason**: No official term dates were provided. Requiring confirmed dates and explicit opt-in prevents invented calendar assumptions or unexpected learner moves.
+
+## DEC-067: Director Operational Access and Authenticator Recovery
+- **Date**: 2026-12-08
+- Status: Active
+- **Decision**: The Director may access operational routes available to school users, including marking, confirming and amending attendance registers. Confirmed attendance amendments continue to require a reason and audit record. Developer-only system controls remain restricted. Actions remain attributed to the Director; this does not impersonate a learner, parent or staff member. A privileged user may replace a lost authenticator after confirming their account password; the previous authenticator remains active until the replacement code is verified.
+- **Reason**: The school requested that the Director be able to carry out school operations directly and recover access to scan a replacement authenticator.
 | School template and calendar | 13 teaching weeks per term, no break weeks until the calendar is provided | **DEFAULT-IN-USE** |
 | Lesson timing | DEC-043 split 15/65/20; the 5/30/5 alternative is not applied | **DEFAULT-IN-USE** / DEC-060 |
 | Local AI hardware | Not needed for this build; rule-based path runs on the local machine | Out of scope |

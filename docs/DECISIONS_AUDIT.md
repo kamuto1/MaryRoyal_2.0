@@ -139,3 +139,13 @@ Second owner review 2026-11-22 added as **DEC-054**: auto welfare enrolment for 
 Owner UI annotation 2026-11-22 added as **DEC-053**: Director attendance view-only (partly supersedes DEC-041), Financial statements as a Director dashboard tab, and removal of Username/Phone/Basic Salary/KRA PIN columns from the staff list.
 
 Still-open owner decisions not touched: **DEC-011, DEC-013, DEC-014, DEC-016**. Blockers: missing local KICD PDFs for several learning areas; missing `docs/pilot/feedback_from_MRS.pdf`; missing staging host/credentials (no deploy). Curriculum assistance uses deterministic application code and does not need an AI provider key.
+
+## Director operational access 2026-12-08 (DEC-067)
+
+The Director may operate school-wide attendance and learning workflows, including
+creating and publishing assignments, marking and returning submissions, and
+using a personal question bank. Developer-only system controls remain restricted,
+and actions stay attributed to the Director rather than impersonating another
+user. DEC-053's attendance view-only restriction is superseded; its dashboard
+and staff-directory display decisions remain active. Authenticator replacement
+still requires the account password and verification of the new code.

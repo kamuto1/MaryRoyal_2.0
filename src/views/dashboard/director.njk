@@ -138,5 +138,43 @@
       </section>
     </div>
   </section>
+
+  <section class="dash-section" aria-label="Recent system activity">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Recent system activity</h2>
+        <p class="dash-section-note">Actions recorded across staff and school modules</p>
+      </div>
+      <a href="/audit" class="dash-card-link">View full audit log {{ icon('arrow-right', 'b-icon', 12) }}</a>
+    </div>
+    {% if recentActivity and recentActivity.length > 0 %}
+    <ul class="dash-list">
+      {% for activity in recentActivity %}
+      <li class="dash-row">
+        <div class="dash-row-main">
+          <div class="dash-row-title">
+            {{ activity.actor_name }}
+            <span class="muted">({{ activity.actor_role | replace('_', ' ') }})</span>
+          </div>
+          <div class="dash-row-meta">
+            {% if activity.table_name == 'system_activity' %}
+              {{ activity.after_data.method }} {{ activity.after_data.route }}
+            {% else %}
+              {{ activity.action | replace('_', ' ') | capitalize }} &middot; {{ activity.table_name or 'system' }}
+            {% endif %}
+          </div>
+        </div>
+        <div class="dash-row-side">{{ activity.created_at | date('short') }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="dash-empty">
+      <p class="dash-empty-title">No activity recorded yet</p>
+      <p class="dash-empty-copy">System actions will appear here as staff work in the school system.</p>
+      <a href="/audit" class="btn btn-secondary">Open audit log</a>
+    </div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

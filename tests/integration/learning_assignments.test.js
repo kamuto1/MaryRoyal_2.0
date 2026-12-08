@@ -4,8 +4,10 @@ import { authQuery, authQueryOne, queryAll, runWithSecurityContext } from '../..
 
 const title = `Learning workflow ${Date.now()}`;
 let assignmentId;
+let activityAuditId;
 
 afterAll(async () => {
+  if (activityAuditId) await authQuery('DELETE FROM audit_log WHERE id = $1', [activityAuditId]);
   if (!assignmentId) return;
   await authQuery("DELETE FROM audit_log WHERE table_name = 'learning_assignments' AND record_id = $1", [assignmentId]);
   await authQuery('DELETE FROM learning_assignment_results WHERE assignment_id = $1', [assignmentId]);
@@ -99,6 +101,22 @@ describe('learning assignments', () => {
     });
     expect(savedDraft.status).toBe(302);
     expect((await authQueryOne('SELECT status FROM learning_submissions WHERE assignment_id = $1 AND learner_id = $2', [assignmentId, target.learner_id])).status).toBe('draft');
+
+    const activityAudit = await authQueryOne(
+      `SELECT id, after_data FROM audit_log
+       WHERE actor_id = $1 AND action = 'SYSTEM_ACTIVITY' AND table_name = 'system_activity'
+         AND after_data->>'route' = '/learning/assignments/:id/save'
+       ORDER BY created_at DESC LIMIT 1`,
+      [learnerProfile.user_id]
+    );
+    expect(activityAudit).toBeTruthy();
+    expect(activityAudit.after_data).toMatchObject({ method: 'POST', status: 302 });
+    activityAuditId = activityAudit.id;
+
+    const director = await authenticateTestUser('director');
+    const directorAudit = await director.get(`/audit?actor_id=${learnerProfile.user_id}&table_name=system_activity`);
+    expect(directorAudit.status).toBe(200);
+    expect(directorAudit.text).toContain('/learning/assignments/:id/save');
 
     const submitted = await learner.post(`/learning/assignments/${assignmentId}/submit`).type('form').send({
       answer_text: '',

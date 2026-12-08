@@ -18,10 +18,8 @@
   <div class="page-actions">
     <a href="/curriculum/assistant" class="btn btn-primary">Curriculum Assistant</a>
     <a href="/curriculum/assistant?term=1" class="btn btn-secondary">Browse lessons by week</a>
-    {% if canUpload %}
     {% if canUploadCsv %}<a href="/curriculum/upload-scheme" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Upload grade curriculum CSV</a>{% endif %}
-    <a href="/curriculum/upload" class="btn btn-outline">Upload curriculum design</a>
-    {% endif %}
+    {% if canUpload %}<a href="/curriculum/upload" class="btn btn-outline">Upload curriculum design</a>{% endif %}
   </div>
 </header>
 

@@ -54,6 +54,11 @@ describe('free independent learning', () => {
     courseId = course.id;
     expect(course.status).toBe('pending_review');
 
+    const pendingDetail = await teacher.get(`/learning/courses/${courseId}`);
+    expect(pendingDetail.status).toBe(200);
+    expect(pendingDetail.text).toContain('/img/course-cover.svg');
+    expect(pendingDetail.text).toContain(`href="/learning/courses/${courseId}/edit">Edit course</a>`);
+
     const headTeacher = await authenticateTestUser('headteacher');
     expect((await headTeacher.post(`/learning/courses/${courseId}/approve`).type('form').send({})).status).toBe(302);
     expect((await authQueryOne('SELECT status FROM learning_courses WHERE id = $1', [courseId])).status).toBe('published');

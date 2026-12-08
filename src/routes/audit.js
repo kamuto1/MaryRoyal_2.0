@@ -59,7 +59,7 @@ router.get('/', requireAuth, requireRole('director', 'developer'), async (req, r
     // List logs
     const dataParams = [...params, limit, offset];
     const logs = await queryAll(
-      `SELECT a.id, a.action, a.table_name, a.record_id, a.before_data, a.after_data, a.created_at,
+      `SELECT a.id, a.action, a.table_name, a.before_data, a.after_data, a.created_at,
               p.full_name AS actor_name, p.role AS actor_role, p.username AS actor_username
        FROM audit_log a
        JOIN profiles p ON a.actor_id = p.id
@@ -98,6 +98,32 @@ router.get('/', requireAuth, requireRole('director', 'developer'), async (req, r
     });
   } catch (err) {
     next(err);
+  }
+});
+
+router.get('/:id', requireAuth, requireRole('director', 'developer'), async (req, res, next) => {
+  try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) {
+      return res.sendStatus(404);
+    }
+
+    const item = await queryOne(
+      `SELECT a.action, a.table_name, a.before_data, a.after_data, a.created_at,
+              p.full_name AS actor_name, p.role AS actor_role, p.username AS actor_username
+       FROM audit_log a
+       JOIN profiles p ON a.actor_id = p.id
+       WHERE a.id = $1`,
+      [req.params.id]
+    );
+
+    if (!item) return res.sendStatus(404);
+
+    return res.render('audit/detail.njk', {
+      title: 'Audit Change Details',
+      item
+    });
+  } catch (err) {
+    return next(err);
   }
 });
 

@@ -1,5 +1,18 @@
 # Progress Log - New Mary Royal School System
 
+## Director access pass — 2026-12-08
+
+### Finished
+- Added Director access to school-wide assignment management and learning-task authoring, publishing, marking and returning submissions.
+- Extended the Director's question bank workspace while keeping each user's saved questions scoped to their own account.
+- Recorded the broader operational-access decision; developer-only system controls and identity-bound learner/parent actions remain restricted.
+- Kept authenticator replacement password-protected and pending verification before replacing the current secret.
+
+### Verification
+- Focused Director, attendance and authentication suites: **4 files / 20 tests passed**.
+- `node --check` for the modified route files and `git diff --check`: **PASS**.
+- Custom metrics added: `learning.assignments.created`, `learning.assignments.published`, `learning.submissions.marked`, and `learning.submissions.returned` (each with a duration metric and outcome tag).
+
 ## Continuation pass — 2026-12-04
 
 The in-progress learning and mobile-polish pass was verified and finished.

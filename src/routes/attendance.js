@@ -137,15 +137,6 @@ function accessDenied(res, message) {
   return res.status(403).render('error.njk', { title: 'Access Denied', code: 403, message });
 }
 
-// The Director observes registers but never writes them (owner instruction,
-// recorded in DEC-053). Managers who may amend are Deputy and Head Teacher.
-function denyDirectorWrite(req, res, next) {
-  if (req.session?.user?.role === 'director') {
-    return accessDenied(res, 'Directors have view only access to attendance registers.');
-  }
-  return next();
-}
-
 // DEC-054: the Secretary observes and downloads registers but never marks them.
 function denySecretaryWrite(req, res, next) {
   if (req.session?.user?.role === 'secretary') {
@@ -632,7 +623,6 @@ router.get('/:classId', requireAuth, requireRole(...STAFF_ROLES), async (req, re
     const user = req.session.user;
     const isClassTeacher = classItem.class_teacher_id === user.id;
     const isManager = MANAGER_ROLES.includes(user.role);
-    const directorViewOnly = user.role === 'director';
     const secretaryViewOnly = user.role === 'secretary';
 
     if (TEACHER_ROLES.includes(user.role) && !isClassTeacher) {
@@ -669,6 +659,15 @@ router.get('/:classId', requireAuth, requireRole(...STAFF_ROLES), async (req, re
 
     const isConfirmed = !!(existingRegister && existingRegister.confirmed_at);
     const isSubmitted = !!(existingRegister && existingRegister.submitted_at);
+    const canEdit = !secretaryViewOnly && !isConfirmed && (isClassTeacher || isManager);
+    const canConfirm = isManager && !isConfirmed && isSubmitted;
+    const canAmend = isManager && isConfirmed;
+    if (canEdit) {
+      learners.forEach(learner => {
+        if (!learner.status) learner.status = 'present';
+      });
+    }
+
     const presentCount = learners.filter(learner => learner.status === 'present').length;
     const absentCount = learners.filter(learner => learner.status === 'absent').length;
     const sickCount = learners.filter(learner => learner.status === 'sick').length;
@@ -693,10 +692,9 @@ router.get('/:classId', requireAuth, requireRole(...STAFF_ROLES), async (req, re
       isConfirmed,
       isClassTeacher,
       isManager,
-      canEdit: !directorViewOnly && !secretaryViewOnly && !isConfirmed && (isClassTeacher || isManager),
-      canConfirm: !directorViewOnly && isManager && !isConfirmed && isSubmitted,
-      canAmend: !directorViewOnly && isManager && isConfirmed,
-      directorViewOnly,
+      canEdit,
+      canConfirm,
+      canAmend,
       secretaryViewOnly,
       flash_success: req.query.saved
         ? 'Attendance register saved successfully!'
@@ -711,7 +709,7 @@ router.get('/:classId', requireAuth, requireRole(...STAFF_ROLES), async (req, re
 // POST /attendance/:classId - Class teacher saves / re-edits a register.
 // A submitted register stays editable until a manager confirms it.
 // ---------------------------------------------------------------------------
-router.post('/:classId', requireAuth, requireRole(...STAFF_ROLES), denyDirectorWrite, denySecretaryWrite, async (req, res, next) => {
+router.post('/:classId', requireAuth, requireRole(...STAFF_ROLES), denySecretaryWrite, async (req, res, next) => {
   try {
     const classId = req.params.classId;
     const { date, attendance } = req.body; // attendance is an object { [learnerId]: 'present' | 'absent' }
@@ -804,7 +802,7 @@ router.post('/:classId', requireAuth, requireRole(...STAFF_ROLES), denyDirectorW
 // POST /attendance/:classId/amend - Manager amendment of a confirmed register.
 // Requires a mandatory reason; the class teacher can never use this route.
 // ---------------------------------------------------------------------------
-router.post('/:classId/amend', requireAuth, requireRole(...MANAGER_ROLES), denyDirectorWrite, async (req, res, next) => {
+router.post('/:classId/amend', requireAuth, requireRole(...MANAGER_ROLES), async (req, res, next) => {
   try {
     const classId = req.params.classId;
     const registerDate = req.body.date || new Date().toISOString().split('T')[0];
@@ -877,7 +875,7 @@ router.post('/:classId/amend', requireAuth, requireRole(...MANAGER_ROLES), denyD
 // POST /attendance/:classId/confirm — Deputy/HT/Director confirms a register.
 // After confirmation only /amend (with a reason) can change the marks.
 // ---------------------------------------------------------------------------
-router.post('/:classId/confirm', requireAuth, requireRole(...MANAGER_ROLES), denyDirectorWrite, async (req, res, next) => {
+router.post('/:classId/confirm', requireAuth, requireRole(...MANAGER_ROLES), async (req, res, next) => {
   try {
     const classId = req.params.classId;
     const registerDate = req.body.date || new Date().toISOString().split('T')[0];

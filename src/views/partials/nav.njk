@@ -42,6 +42,7 @@
       { href: '/exams', icon: 'results', label: 'Results & reports' }
     ]},
     { label: 'Personal', items: [
+      { href: '/messages', icon: 'chat', label: 'Private message to leadership' },
       { href: '/leave', icon: 'leave', label: 'Leave' },
       { href: '/support', icon: 'help', label: 'Developer support', section: 'support' },
       { href: '/welfare/member', icon: 'wallet', label: 'Staff welfare' },
@@ -92,7 +93,8 @@
       { href: '/learners/admissions', icon: 'admissions', label: 'Admissions' },
       { href: '/staff', icon: 'staff', label: 'Staff' },
       { href: '/classes', icon: 'classes', label: 'Classes' },
-      { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' }
+      { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' },
+      { href: '/messages', icon: 'chat', label: 'Private message inbox' }
     ]}
   ] %}
 
@@ -133,28 +135,42 @@
       { href: '/dashboard', icon: 'home', label: 'School overview' },
       { href: '/curriculum/dashboard', icon: 'chart-line', label: 'Academic progress' }
     ]},
+    { label: 'People', items: [
+      { href: '/staff', icon: 'staff', label: 'Staff' },
+      { href: '/learners', icon: 'learners', label: 'Learners' },
+      { href: '/classes', icon: 'classes', label: 'Classes' },
+      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions' },
+      { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' }
+    ]},
     { label: 'Academics', items: [
       { href: '/diary', icon: 'chat', label: 'Parent diary' },
       { href: '/diary/records', icon: 'records', label: 'Diary records' },
       { href: '/learning', icon: 'book', label: 'E-learning' },
+      { href: '/learning/assignments', icon: 'book', label: 'Assignments & homework' },
+      { href: '/learning/courses/manage', icon: 'curriculum', label: 'Course management' },
       { href: '/exams', icon: 'exams', label: 'Examinations' },
       { href: '/exams', icon: 'results', label: 'Results & reports' },
+      { href: '/curriculum', icon: 'curriculum', label: 'Curriculum designs' },
       { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
-      { href: '/curriculum/archive', icon: 'records', label: 'Archived curriculum' },
       { href: '/schemes', icon: 'schemes', label: 'Schemes of work' },
+      { href: '/lesson-plans', icon: 'records', label: 'Lesson plans' },
       { href: '/lesson-plans/records/submissions', icon: 'records', label: 'Weekly records' },
       { href: '/attendance', icon: 'attendance', label: 'Attendance' },
       { href: '/academic-calendar', icon: 'calendar-check', label: 'Term dates & progression' }
     ]},
-    { label: 'People', items: [
-      { href: '/staff', icon: 'staff', label: 'Staff' },
-      { href: '/learners', icon: 'learners', label: 'Learners' },
-      { href: '/learners/admissions', icon: 'admissions', label: 'Admissions' },
-      { href: '/accounts/new-parent', icon: 'parent', label: 'Parent accounts' }
+    { label: 'School operations', items: [
+      { href: '/leave', icon: 'leave', label: 'Staff leave' },
+      { href: '/complaints', icon: 'complaints', label: 'Complaints & inquiries' },
+      { href: '/feedback/manage', icon: 'feedback', label: 'Anonymous feedback' },
+      { href: '/messages', icon: 'chat', label: 'Messages' },
+      { href: '/timetable', icon: 'timetable', label: 'Timetables' },
+      { href: '/library', icon: 'book', label: 'Library' },
+      { href: '/welfare', icon: 'wallet', label: 'Welfare scheme' }
     ]},
     { label: 'Institution', items: [
       { href: '/finance', icon: 'finance', label: 'Finance' },
-      { href: '/welfare', icon: 'wallet', label: 'Welfare scheme' },
+      { href: '/finance/reports', icon: 'results', label: 'Financial statements' },
+      { href: '/payroll', icon: 'finance', label: 'Payroll' },
       { href: '/audit', icon: 'audit', label: 'Audit trail' },
       { href: '/pilot', icon: 'bookmark', label: 'Pilot report' },
       { href: '/support', icon: 'help', label: 'Developer support', section: 'support' }

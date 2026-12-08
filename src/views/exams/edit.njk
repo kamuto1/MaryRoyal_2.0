@@ -30,7 +30,18 @@
         <option value="opening"{% if data.assessment_stage == 'opening' %} selected{% endif %}>Opening exams</option>
         <option value="mid_term"{% if data.assessment_stage == 'mid_term' %} selected{% endif %}>Midterm exams</option>
         <option value="end_term"{% if data.assessment_stage == 'end_term' %} selected{% endif %}>End term exams</option>
+        <option value="custom"{% if data.assessment_stage == 'custom' %} selected{% endif %}>Custom assessment</option>
       </select>
+      <details class="exam-custom-stage"{% if data.assessment_stage == 'custom' %} open{% endif %}>
+        <summary>+ Add another assessment type</summary>
+        <div class="form-group">
+          <label for="assessment_stage_label">Custom assessment name</label>
+          <input id="assessment_stage_label" name="assessment_stage_label" class="form-control"
+                 value="{{ data.assessment_stage_label or '' }}" maxlength="80"
+                 aria-describedby="assessment-stage-help">
+          <small id="assessment-stage-help">For example, “Mid-year assessment” or “Mock exam”.</small>
+        </div>
+      </details>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -64,4 +75,20 @@
     </div>
   </form>
 </section>
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  <script>
+    (function () {
+      var stage = document.getElementById('assessment_stage');
+      var customStage = document.querySelector('.exam-custom-stage');
+      if (!stage || !customStage) return;
+      stage.addEventListener('change', function () {
+        customStage.open = stage.value === 'custom';
+      });
+      customStage.addEventListener('toggle', function () {
+        if (customStage.open) stage.value = 'custom';
+      });
+    })();
+  </script>
 {% endblock %}

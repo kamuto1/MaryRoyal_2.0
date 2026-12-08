@@ -11,10 +11,10 @@
   </div>
 </div>
 
-<div class="card" style="max-width: 720px; margin: 0 auto;">
-  <div style="display: flex; gap: 0.25rem; margin-bottom: 1.5rem;">
+<div class="card lesson-plan-assistant-card">
+  <div class="lesson-assistant-progress" role="progressbar" aria-label="Lesson plan setup progress" aria-valuenow="{{ step }}" aria-valuemin="1" aria-valuemax="6">
     {% for n in [1, 2, 3, 4, 5, 6] %}
-      <div style="flex: 1; height: 6px; border-radius: 3px; background: {% if n <= step %}var(--color-primary, #2b5faa){% else %}#e2e8f0{% endif %};" title="Step {{ n }}"></div>
+      <span class="lesson-assistant-progress-segment{% if n <= step %} is-complete{% endif %}"></span>
     {% endfor %}
   </div>
 
@@ -29,12 +29,15 @@
     <form method="POST" action="{{ action }}">
       <input type="hidden" name="step" value="1">
       {% if classes.length %}
-        {% for c in classes %}
-          <label class="choice-option" style="display: block; border: 1px solid #d5dce6; border-radius: 8px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer;">
-            <input type="radio" name="class_id" value="{{ c.id }}" required {% if state.class_id == c.id %}checked{% endif %}>
-            <strong>{{ c.name }}</strong> (Grade {{ c.grade }})
-          </label>
-        {% endfor %}
+        <div class="form-group">
+          <label for="class_id">Class and grade</label>
+          <select class="form-control" id="class_id" name="class_id" required>
+            <option value="">Choose your class</option>
+            {% for c in classes %}
+            <option value="{{ c.id }}"{% if state.class_id == c.id %} selected{% endif %}>Grade {{ c.grade }} · {{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
         <button type="submit" class="btn btn-primary" style="margin-top: 0.75rem;">Continue to subject</button>
       {% else %}
         <p>No classes are assigned to you yet. Ask the Head Teacher to allocate a class.</p>
@@ -49,16 +52,24 @@
     <form method="POST" action="{{ action }}">
       <input type="hidden" name="step" value="2">
       <input type="hidden" name="class_id" value="{{ state.class_id }}">
-      {% for s in subjects %}
-        <label class="choice-option" style="display: block; border: 1px solid #d5dce6; border-radius: 8px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer;">
-          <input type="radio" name="subject_id" value="{{ s.id }}" required {% if state.subject_id == s.id %}checked{% endif %}>
-          <strong>{{ s.name }}</strong>
-        </label>
-      {% endfor %}
-      <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
-        <button type="submit" class="btn btn-primary">Continue to lesson</button>
-        <a href="/lesson-plans/assistant?step=1" class="btn btn-outline">Back</a>
-      </div>
+      {% if subjects.length %}
+        <div class="form-group">
+          <label for="subject_id">Learning area</label>
+          <select class="form-control" id="subject_id" name="subject_id" required>
+            <option value="">Choose a learning area</option>
+            {% for s in subjects %}
+            <option value="{{ s.id }}"{% if state.subject_id == s.id %} selected{% endif %}>{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
+          <button type="submit" class="btn btn-primary">Continue to lesson</button>
+          <a href="/lesson-plans/assistant?step=1&class_id={{ state.class_id }}" class="btn btn-outline">Back</a>
+        </div>
+      {% else %}
+        <p>No learning areas are assigned to this class yet. Ask the Head Teacher to update class assignments.</p>
+        <a href="/lesson-plans/assistant?step=1&class_id={{ state.class_id }}" class="btn btn-outline">Choose another class</a>
+      {% endif %}
     </form>
   {% endif %}
 

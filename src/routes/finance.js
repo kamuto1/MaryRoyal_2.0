@@ -588,7 +588,12 @@ async function renderRecordPaymentForm(res, { formData = {}, error = null } = {}
     selectedLearner: learners.find((learner) => learner.id === learnerId) || null,
     feeSections: RECORD_PAYMENT_FEE_SECTIONS,
     formData,
-    today: new Date().toISOString().split('T')[0],
+    today: new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Nairobi',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date()),
     flash_error: error
   });
 }

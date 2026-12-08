@@ -3,6 +3,7 @@ const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const OTPAuth = require('otpauth');
 const QRCode = require('qrcode');
+const { metric } = require('@vercel/functions');
 const { query, queryOne, authQuery, authQueryOne } = require('../db/connection');
 const { requireAuth } = require('../middleware/auth');
 const TWO_FA_ROLES = ['developer', 'director', 'head_teacher', 'accountant'];
@@ -32,6 +33,17 @@ const twoFactorLimiter = rateLimit({
   legacyHeaders: false,
   handler: (_req, res) => res.status(429).render('auth/verify-2fa.njk', {
     error: 'Too many verification attempts. Please wait 15 minutes and try again.'
+  })
+});
+
+const twoFactorResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 1000 : 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => req.session?.user?.id || req.ip,
+  handler: (_req, res) => res.status(429).render('auth/verify-2fa.njk', {
+    error: 'Too many reset attempts. Please wait 15 minutes and try again.'
   })
 });
 
@@ -71,6 +83,8 @@ router.post('/login', loginLimiter, async (req, res) => {
     });
   }
 
+  const startedAt = performance.now();
+  let outcome = 'error';
   try {
     // 1. Fetch profile by username, email, email prefix, or phone number
     const rawInput = username.trim().toLowerCase();
@@ -222,7 +236,76 @@ router.get('/verify-2fa', requireAuth, (req, res) => {
   if (req.session.user.totp_verified) {
     return res.redirect('/dashboard');
   }
+  res.set('Cache-Control', 'no-store');
   res.render('auth/verify-2fa.njk', { error: null });
+});
+
+// ---------------------------------------------------------------------------
+// POST /reset-2fa - Re-enrol only after confirming the account password.
+// The old secret remains active until the replacement code is verified.
+// ---------------------------------------------------------------------------
+router.post('/reset-2fa', requireAuth, twoFactorResetLimiter, async (req, res, next) => {
+  const user = req.session.user;
+  if (!TWO_FA_ROLES.includes(user.role) || user.totp_verified || !user.totp_enabled) {
+    return res.status(403).render('error.njk', {
+      title: 'Authenticator reset unavailable',
+      message: 'Sign in again before changing your authenticator.',
+      code: 403
+    });
+  }
+
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  if (!password) {
+    return res.status(400).render('auth/verify-2fa.njk', {
+      error: 'Enter your account password to continue.'
+    });
+  }
+
+  const startedAt = performance.now();
+  let outcome = 'error';
+  try {
+    const profile = await authQueryOne(
+      'SELECT password_hash FROM profiles WHERE id = $1 AND status = $2',
+      [user.id, 'active']
+    );
+    const passwordResult = profile && await authQueryOne(
+      'SELECT ($1 = crypt($2, $1)) AS valid',
+      [profile.password_hash, password]
+    );
+    if (!passwordResult?.valid) {
+      outcome = 'password_invalid';
+      return res.status(401).render('auth/verify-2fa.njk', {
+        error: 'Password was not accepted. Please try again.'
+      });
+    }
+
+    const secret = new OTPAuth.Secret({ size: 20 });
+    const totp = new OTPAuth.TOTP({
+      issuer: 'Mary Royal School',
+      label: user.username,
+      algorithm: 'SHA1',
+      digits: 6,
+      period: 30,
+      secret
+    });
+
+    req.session.pendingTotpSecret = secret.base32;
+    req.session.totpResetAuthorizedAt = Date.now();
+    const qrDataUrl = await QRCode.toDataURL(totp.toString());
+    outcome = 'success';
+    res.set('Cache-Control', 'no-store');
+    return res.render('auth/setup-2fa.njk', {
+      qrDataUrl,
+      secretKey: secret.base32,
+      resetMode: true,
+      error: null
+    });
+  } catch (err) {
+    return next(err);
+  } finally {
+    metric('auth.totp_reset.started', 1, { outcome });
+    metric('auth.totp_reset.duration_ms', performance.now() - startedAt, { outcome });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -265,6 +348,8 @@ router.post('/verify-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
       });
     }
 
+    delete req.session.pendingTotpSecret;
+    delete req.session.totpResetAuthorizedAt;
     // Upgrade legacy plaintext TOTP secrets in place after a successful proof.
     if (!isEncryptedTotpSecret(profile.totp_secret)) {
       await query('UPDATE profiles SET totp_secret = $1 WHERE id = $2', [encryptTotpSecret(profile.totp_secret), userId]);
@@ -289,9 +374,28 @@ router.get('/setup-2fa', requireAuth, async (req, res) => {
     return res.redirect('/dashboard');
   }
 
+  const resetAuthorizedAt = req.session.totpResetAuthorizedAt;
+  const resetMode = Number.isFinite(resetAuthorizedAt)
+    && Date.now() - resetAuthorizedAt < 10 * 60 * 1000;
+  if (req.session.user.totp_verified && req.session.user.totp_enabled) {
+    return res.redirect('/dashboard');
+  }
+  if (req.session.user.totp_enabled && !resetMode) {
+    delete req.session.pendingTotpSecret;
+    delete req.session.totpResetAuthorizedAt;
+    return res.redirect('/verify-2fa');
+  }
+  if (resetAuthorizedAt && !resetMode) {
+    delete req.session.pendingTotpSecret;
+    delete req.session.totpResetAuthorizedAt;
+    return res.redirect('/verify-2fa');
+  }
+
   try {
     res.set('Cache-Control', 'no-store');
-    const secret = new OTPAuth.Secret({ size: 20 });
+    const secret = resetMode
+      ? OTPAuth.Secret.fromBase32(req.session.pendingTotpSecret)
+      : new OTPAuth.Secret({ size: 20 });
     const totp = new OTPAuth.TOTP({
       issuer: 'Mary Royal School',
       label: req.session.user.username,
@@ -310,6 +414,7 @@ router.get('/setup-2fa', requireAuth, async (req, res) => {
     res.render('auth/setup-2fa.njk', {
       qrDataUrl,
       secretKey: secret.base32,
+      resetMode,
       error: null
     });
   } catch (err) {
@@ -327,7 +432,15 @@ router.post('/setup-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
   const { token } = req.body;
   const userId = req.session.user.id;
   const pendingSecret = req.session.pendingTotpSecret;
+  const resetAuthorizedAt = req.session.totpResetAuthorizedAt;
+  const resetMode = Number.isFinite(resetAuthorizedAt)
+    && Date.now() - resetAuthorizedAt < 10 * 60 * 1000;
 
+  if (req.session.user.totp_enabled && !resetMode) {
+    delete req.session.pendingTotpSecret;
+    delete req.session.totpResetAuthorizedAt;
+    return res.redirect('/verify-2fa');
+  }
   if (!pendingSecret) {
     return res.redirect('/setup-2fa');
   }
@@ -347,6 +460,7 @@ router.post('/setup-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
       return res.render('auth/setup-2fa.njk', {
         qrDataUrl,
         secretKey: pendingSecret,
+        resetMode,
         error: 'Please enter a valid 6-digit code.'
       });
     } catch {
@@ -371,19 +485,30 @@ router.post('/setup-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
       return res.render('auth/setup-2fa.njk', {
         qrDataUrl,
         secretKey: pendingSecret,
+        resetMode,
         error: 'Invalid code. Please scan the QR code and try again.'
       });
     }
 
     // Save the secret to the database and enable 2FA
-    await query(
+    await authQuery(
       `UPDATE profiles
        SET totp_secret = $1, totp_enabled = TRUE
        WHERE id = $2`,
       [encryptTotpSecret(pendingSecret), userId]
     );
 
+    if (resetMode) {
+      await authQuery(
+        `INSERT INTO audit_log (actor_id, action, table_name, record_id, after_data)
+         VALUES ($1, 'RESET_TOTP', 'profiles', $1, $2)`,
+        [userId, JSON.stringify({ totp_enabled: true })]
+      );
+    }
+
     delete req.session.pendingTotpSecret;
+    delete req.session.totpResetAuthorizedAt;
+    req.session.user.totp_enabled = true;
     req.session.user.totp_verified = true;
     return res.redirect('/dashboard');
 

@@ -526,17 +526,21 @@ body.live-classroom-page .learning-nav { display: none; }
 .learning-course-card:hover { border-color: var(--accent-300); box-shadow: var(--shadow-md); transform: translateY(-2px); }
 .learning-course-card[hidden] { display: none; }
 .learning-course-art {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 76px;
+  min-height: 144px;
   padding: 14px 18px;
+  overflow: hidden;
   border-bottom: 1px solid var(--accent-100);
   background: var(--accent-50);
   color: var(--accent-700);
 }
+.learning-course-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.learning-course-art span,.learning-course-art small { position: relative; }
 .learning-course-art span { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid var(--accent-100); border-radius: var(--radius-lg); background: var(--bg-primary); }
-.learning-course-art small { color: var(--accent-700); font-size: .68rem; font-weight: 800; }
+.learning-course-art small { padding: 5px 8px; border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--accent-700); font-size: .68rem; font-weight: 800; }
 .learning-course-card-content { display: flex; flex: 1; flex-direction: column; gap: 11px; padding: 18px; }
 .learning-course-card-top { align-items: center; justify-content: flex-start; }
 .learning-grade-label { color: var(--text-tertiary); font-size: .78rem; font-weight: 700; }
@@ -868,10 +872,17 @@ body.live-classroom-page .learning-nav { display: none; }
   border-radius: var(--radius-lg);
 }
 .learning-manage-card {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
   border: 1px solid var(--border);
   border-inline-start: 4px solid var(--accent-500);
   box-shadow: var(--shadow-xs);
 }
+.learning-manage-cover { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius); object-fit: cover; background: var(--accent-50); }
+.learning-manage-card-main { min-width: 0; }
+.learning-course-cover { display: block; width: 100%; max-height: 190px; margin-bottom: 18px; border: 1px solid var(--accent-100); border-radius: var(--radius-lg); object-fit: cover; }
 .learning-review-card {
   border-inline-start-color: var(--amber-600);
   background: var(--amber-50);
@@ -951,6 +962,7 @@ body:not(.auth) .learning-analytics-table.stack-cards td .badge { align-self: fl
 @media (max-width: 640px) {
   .learning-authoring-panel { padding: 16px; }
   .learning-authoring-head { padding: 18px; }
+  .learning-manage-card { grid-template-columns: 84px minmax(0, 1fr); gap: 10px; padding: 12px; }
   .learning-manage-card .flex,
   .learning-review-card .flex { width: 100%; }
   .learning-manage-card .flex .btn,

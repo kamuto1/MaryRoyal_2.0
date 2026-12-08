@@ -19,6 +19,7 @@ describe('Payment learner search', () => {
     expect(page.text).toContain('id="learner_search"');
     expect(page.text).toContain('list="learner-options"');
     expect(page.text).toContain(`data-learner-id="${learner.id}"`);
+    expect(page.text).toMatch(/id="payment_date"[^>]*value="\d{4}-\d{2}-\d{2}"/);
 
     const invalidAmount = await accountant.post('/finance/payments/record').type('form').send({
       learner_id: learner.id,

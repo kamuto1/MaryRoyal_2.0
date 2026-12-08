@@ -41,6 +41,33 @@ describe('Owner UI annotations', () => {
     expect(header[0]).toContain('<th>Full Name</th>');
   });
 
+  it('gives the staff directory a branded header and tinted row styling', () => {
+    const html = read('src/views/staff/list.njk');
+    const css = read('public/css/style.css');
+    expect(html).toContain('class="staff-directory-table stack-cards"');
+    expect(css).toMatch(/\.staff-directory-table thead th \{[\s\S]*?background: var\(--accent-700\)/);
+    expect(css).toContain('.staff-directory-table tbody tr:nth-child(even)');
+  });
+
+  it('places Academics after People in the Director sidebar', () => {
+    const nav = read('src/views/partials/nav.njk');
+    const directorGroups = nav.split("{% elif role == 'director' %}")[1]
+      .split("{% elif role == 'secretary' %}")[0];
+    const labels = [...directorGroups.matchAll(/\{ label: '([^']+)'/g)].map((match) => match[1]);
+    expect(labels.slice(0, 4)).toEqual(['Overview', 'People', 'Academics', 'School operations']);
+  });
+
+  it('presents anonymous feedback as a message with a separate right-aligned action', () => {
+    const html = read('src/views/feedback/manage.njk');
+    const css = read('public/css/style.css');
+    expect(html).toContain('feedback-card__sender');
+    expect(html).toContain('feedback-card__message');
+    expect(html.indexOf('feedback-card__footer')).toBeGreaterThan(html.indexOf('feedback-card__message'));
+    expect(css).toContain('.feedback-card__footer');
+    expect(css).toMatch(/\.feedback-card__footer \{[\s\S]*?justify-content: flex-end/);
+    expect(css).toContain('background: var(--accent-50)');
+  });
+
   it('uses a responsive branded login split layout and password visibility toggle', () => {
     const html = read('src/views/auth/login.njk');
     expect(html).toContain('data-password-toggle');

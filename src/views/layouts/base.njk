@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#002EA8">
+  <meta name="theme-color" content="#0C3478">
   <script>
     document.documentElement.dataset.theme = 'light';
     document.documentElement.dataset.themePreference = 'forced';
@@ -14,10 +14,11 @@
   <link rel="stylesheet" href="/static/css/learning.min.css?v={{ assetVersion }}">
   {% block head %}{% endblock %}
 </head>
-<body class="{% block bodyClass %}{% endblock %}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications{% endif %}>
+{% set isAuthChallenge = currentPath in ['/verify-2fa', '/setup-2fa', '/reset-2fa'] %}
+<body class="{% block bodyClass %}{% if isAuthChallenge %}auth auth-challenge{% endif %}{% endblock %}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications{% endif %}>
   <a class="sr-only" href="#main">Skip to main content</a>
 
-  {% if user %}
+  {% if user and not isAuthChallenge %}
   <header class="topbar">
     <a href="/dashboard" class="topbar-brand" aria-label="Mary Royal School home">
       <img src="/static/img/logo-sm.png" alt="" class="topbar-crest" width="34" height="34">
@@ -33,7 +34,7 @@
     <form method="POST" action="/logout" class="topbar-logout-form" data-confirm-signout><button type="submit" class="topbar-logout">{{ icon('logout', 'b-icon', 15) }}<span class="sr-only">Sign out</span><span class="nowrap" aria-hidden="true">Sign out</span></button></form>
   </header>
 
-  <nav class="sidebar" aria-label="Main navigation">
+  <nav class="sidebar" aria-label="Main navigation" data-nav-scroll-area="sidebar" data-nav-scroll-user="{{ user.id }}">
     {% include "partials/nav.njk" %}
     <div class="sidebar-foot">
       {{ icon('school', 'b-icon', 14) }}
@@ -56,7 +57,7 @@
             <h2 class="text-headline" id="navSheetTitle">Menu</h2>
             <button type="button" class="nav-sheet-close" aria-label="Close menu" data-nav-sheet-close><span>Close</span>{{ icon('close', 'b-icon', 20) }}</button>
           </div>
-          <div class="nav-sheet-scroll-area" data-scroll-fade>
+          <div class="nav-sheet-scroll-area" data-scroll-fade data-nav-scroll-area="mobile" data-nav-scroll-user="{{ user.id }}">
             <nav class="nav-sheet-navigation" aria-label="More navigation" data-scroll-fade-target>
               {% include "partials/nav.njk" %}
             </nav>
@@ -139,6 +140,31 @@
 
   <script src="/static/js/app.min.js?v={{ assetVersion }}" defer></script>
   {% if user %}
+  <script>
+    (function () {
+      var areas = document.querySelectorAll('[data-nav-scroll-area]');
+      if (!areas.length) return;
+
+      var key = 'mrs-nav-scroll-' + areas[0].getAttribute('data-nav-scroll-user');
+      function savePositions() {
+        areas.forEach(function (area) {
+          var areaKey = key + ':' + area.getAttribute('data-nav-scroll-area');
+          sessionStorage.setItem(areaKey, String(area.scrollTop));
+        });
+      }
+
+      areas.forEach(function (area) {
+        var areaKey = key + ':' + area.getAttribute('data-nav-scroll-area');
+        var savedPosition = Number(sessionStorage.getItem(areaKey));
+        if (Number.isFinite(savedPosition)) area.scrollTop = savedPosition;
+        area.addEventListener('click', function (event) {
+          if (event.target.closest('a[href]')) savePositions();
+        }, true);
+      });
+
+      window.addEventListener('pagehide', savePositions);
+    })();
+  </script>
   <form id="idleLogoutForm" method="POST" action="/logout" hidden>
     <input type="hidden" name="reason" value="idle">
   </form>

@@ -1,6 +1,6 @@
 // Authentication and authorization middleware
 
-const { queryOne, authQuery } = require('../db/connection');
+const { queryOne, authQuery, markRequestAuditRecorded } = require('../db/connection');
 const TWO_FA_ROLES = ['developer', 'director', 'head_teacher', 'accountant'];
 const WELFARE_STAFF_ROLES = [
   'teacher', 'senior_teacher', 'deputy', 'head_teacher',
@@ -24,7 +24,7 @@ async function requireAuth(req, res, next) {
   // Privileged users must complete TOTP before reaching any protected route,
   // not only the dashboard. Complete a forced password change first.
   const user = req.session.user;
-  const isTwoFactorPage = path === '/verify-2fa' || path === '/setup-2fa';
+  const isTwoFactorPage = path === '/verify-2fa' || path === '/setup-2fa' || path === '/reset-2fa';
   const isPasswordChangePage = path === '/accounts/change-password';
   if (TWO_FA_ROLES.includes(user.role) && !user.totp_verified
       && !isTwoFactorPage && !isPasswordChangePage && path !== '/logout') {
@@ -63,7 +63,10 @@ function requireRole(...roles) {
     if (!req.session?.user) {
       return res.redirect('/login');
     }
-    if (!roles.includes(req.session.user.role)) {
+    const role = req.session.user.role;
+    const directorHasOperationalAccess = role === 'director'
+      && roles.some(allowedRole => allowedRole !== 'developer');
+    if (!roles.includes(role) && !directorHasOperationalAccess) {
       // Keep role details out of the response: a denied user only needs to know
       // that access is limited, never which roles are allowed in.
       return res.status(403).render('error.njk', {
@@ -147,6 +150,7 @@ async function logAudit(actorId, action, tableName, recordId, beforeData, afterD
      beforeData ? JSON.stringify(beforeData) : null,
      afterData ? JSON.stringify(afterData) : null]
   );
+  markRequestAuditRecorded();
 }
 
 async function hasTeachingAssignment(teacherId, classId, subjectId) {

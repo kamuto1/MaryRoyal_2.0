@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
+const { metric } = require('@vercel/functions');
 const { query, queryAll, queryOne, authQuery, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { createNotification, notifyUsers } = require('../lib/notifications');
@@ -13,6 +14,24 @@ const fileStorage = require('../lib/file-storage');
 
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
 const STAFF_REVIEW_ROLES = ['developer', 'director', 'head_teacher', 'deputy'];
+const ASSIGNMENT_AUTHOR_ROLES = [...TEACHING_ROLES, 'director'];
+
+function measured(name, handler) {
+  return async (req, res, next) => {
+    const startedAt = performance.now();
+    let outcome = 'error';
+
+    try {
+      const result = await handler(req, res, value => { outcome = value; });
+      return result;
+    } catch (error) {
+      return next(error);
+    } finally {
+      metric(name, 1, { outcome });
+      metric(`${name}.duration_ms`, performance.now() - startedAt, { outcome });
+    }
+  };
+}
 
 function text(value, maxLength) {
   return String(value ?? '').trim().slice(0, maxLength);
@@ -89,6 +108,16 @@ function parseRubric(value) {
 }
 
 async function getTeacherTargets(user) {
+  if (user.role === 'director') {
+    return queryAll(
+      `SELECT DISTINCT class.id AS class_id, class.name AS class_name, class.grade,
+              subject.id AS subject_id, subject.name AS subject_name
+       FROM class_subjects assignment
+       JOIN classes class ON class.id = assignment.class_id
+       JOIN subjects subject ON subject.id = assignment.subject_id
+       ORDER BY class.grade, class.name, subject.name`
+    );
+  }
   return queryAll(
     `SELECT DISTINCT c.id AS class_id, c.name AS class_name, c.grade,
             s.id AS subject_id, s.name AS subject_name
@@ -170,7 +199,7 @@ const LEARNING_UPLOAD_TYPES = new Map([
 
 router.use(requireAuth);
 
-router.post('/assignments/resource-upload-token', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.post('/assignments/resource-upload-token', requireRole(...ASSIGNMENT_AUTHOR_ROLES), async (req, res, next) => {
   try {
     let files;
     try { files = JSON.parse(String(req.body.files_json || '[]')); } catch { files = null; }
@@ -211,7 +240,7 @@ router.get('/', (req, res) => {
   const role = req.session.user.role;
   const modules = [];
   const canManageCourses = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'].includes(role);
-  const canViewAssignments = ['teacher', 'senior_teacher', 'learner', 'parent'].includes(role);
+  const canViewAssignments = ['teacher', 'senior_teacher', 'learner', 'parent', 'director'].includes(role);
   const canJoinLiveClasses = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer', 'learner'].includes(role);
 
   if (role === 'learner' || canManageCourses) {
@@ -262,7 +291,8 @@ router.get('/', (req, res) => {
 router.get('/assignments', async (req, res, next) => {
   try {
     const role = req.session.user.role;
-    if (TEACHING_ROLES.includes(role)) {
+    if (TEACHING_ROLES.includes(role) || role === 'director') {
+      const schoolWide = role === 'director';
       const assignments = await queryAll(
         `SELECT assignment.id, assignment.title, assignment.assignment_type, assignment.status,
                 assignment.due_at, assignment.published_at, assignment.academic_year, assignment.term,
@@ -276,10 +306,10 @@ router.get('/assignments', async (req, res, next) => {
          LEFT JOIN learning_assignment_recipients recipient ON recipient.assignment_id = assignment.id
          LEFT JOIN learning_submissions submission ON submission.assignment_id = assignment.id
            AND submission.learner_id = recipient.learner_id
-         WHERE assignment.teacher_id = $1
+         WHERE ($2::boolean OR assignment.teacher_id = $1)
          GROUP BY assignment.id, class.name, class.grade, subject.name
          ORDER BY CASE WHEN assignment.status = 'draft' THEN 0 ELSE 1 END,
-                  assignment.due_at NULLS LAST, assignment.created_at DESC`, [req.session.user.id]
+                  assignment.due_at NULLS LAST, assignment.created_at DESC`, [req.session.user.id, schoolWide]
       );
       return res.render('learning/assignments.njk', {
         title: 'Assignments and homework', assignments, role,
@@ -357,7 +387,7 @@ router.get('/assignments', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.get('/assignments/new', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.get('/assignments/new', requireRole(...ASSIGNMENT_AUTHOR_ROLES), async (req, res, next) => {
   try {
     const targets = await getTeacherTargets(req.session.user);
     if (!targets.length) return res.render('learning/assignments.njk', {
@@ -368,7 +398,7 @@ router.get('/assignments/new', requireRole(...TEACHING_ROLES), async (req, res, 
   } catch (error) { next(error); }
 });
 
-router.get('/assignments/outcomes', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.get('/assignments/outcomes', requireRole(...ASSIGNMENT_AUTHOR_ROLES), async (req, res, next) => {
   try {
     const targets = await getTeacherTargets(req.session.user);
     const target = targets.find(item =>
@@ -387,7 +417,7 @@ router.get('/assignments/outcomes', requireRole(...TEACHING_ROLES), async (req, 
   } catch (error) { next(error); }
 });
 
-router.get('/question-bank', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.get('/question-bank', requireRole(...ASSIGNMENT_AUTHOR_ROLES), async (req, res, next) => {
   try {
     const subjectId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(req.query.subject_id || ''))
       ? req.query.subject_id
@@ -419,15 +449,15 @@ router.get('/question-bank', requireRole(...TEACHING_ROLES), async (req, res, ne
   } catch (error) { next(error); }
 });
 
-router.get('/question-bank/items', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.get('/question-bank/items', requireRole(...ASSIGNMENT_AUTHOR_ROLES), async (req, res, next) => {
   try {
     const { subject_id: subjectId, class_id: classId } = req.query;
     const target = await queryOne(
       `SELECT 1 FROM class_subjects assignment JOIN classes class ON class.id = assignment.class_id
        WHERE assignment.class_id = $1 AND assignment.subject_id = $2
-         AND (assignment.teacher_id = $3 OR class.class_teacher_id = $3)
-         AND app_can_teach_subject(class.id, assignment.subject_id)`,
-      [classId, subjectId, req.session.user.id]
+        AND ($4::boolean OR ((assignment.teacher_id = $3 OR class.class_teacher_id = $3)
+          AND app_can_teach_subject(class.id, assignment.subject_id)))`,
+      [classId, subjectId, req.session.user.id, req.session.user.role === 'director']
     );
     if (!target) return res.sendStatus(403);
     const items = await queryAll(
@@ -442,7 +472,7 @@ router.get('/question-bank/items', requireRole(...TEACHING_ROLES), async (req, r
   } catch (error) { next(error); }
 });
 
-router.post('/question-bank', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.post('/question-bank', requireRole(...ASSIGNMENT_AUTHOR_ROLES), async (req, res, next) => {
   try {
     const [subjectId, gradeRaw] = String(req.body.subject_grade || '').split(':');
     const grade = Number(gradeRaw);
@@ -494,7 +524,7 @@ router.post('/question-bank', requireRole(...TEACHING_ROLES), async (req, res, n
   }
 });
 
-router.post('/question-bank/:id/delete', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.post('/question-bank/:id/delete', requireRole(...ASSIGNMENT_AUTHOR_ROLES), async (req, res, next) => {
   try {
     const deleted = await queryOne(
       `DELETE FROM learning_question_bank_items WHERE id = $1 AND teacher_id = $2 RETURNING id`,
@@ -571,7 +601,8 @@ router.get('/analytics', requireRole(...TEACHING_ROLES, ...STAFF_REVIEW_ROLES), 
   } catch (error) { next(error); }
 });
 
-router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.array('resources', 5), async (req, res, next) => {
+router.post('/assignments', requireRole(...ASSIGNMENT_AUTHOR_ROLES), uploadLearningFiles.array('resources', 5),
+  measured('learning.assignments.created', async (req, res, setOutcome) => {
   const uploadedFiles = [];
   try {
     const title = text(req.body.title, 180);
@@ -666,9 +697,9 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
          FROM classes class JOIN subjects subject ON subject.id = $2
          JOIN class_subjects assignment ON assignment.class_id = class.id AND assignment.subject_id = subject.id
          WHERE class.id = $1
-           AND (assignment.teacher_id = $3 OR class.class_teacher_id = $3)
-           AND app_can_teach_subject(class.id, subject.id)`,
-        [classId, subjectId, req.session.user.id]
+           AND ($4::boolean OR ((assignment.teacher_id = $3 OR class.class_teacher_id = $3)
+             AND app_can_teach_subject(class.id, subject.id)))`,
+        [classId, subjectId, req.session.user.id, req.session.user.role === 'director']
       )
       : null;
     if (classId && subjectId && !target) errors.push('That class and subject are outside your teaching assignments.');
@@ -804,20 +835,24 @@ router.post('/assignments', requireRole(...TEACHING_ROLES), uploadLearningFiles.
       'learning_assignments', result, null, { class_id: classId, subject_id: subjectId, title, status: publish ? 'published' : 'draft' }); }
     catch (error) { console.warn('Assignment saved but audit logging failed:', error.message); }
     req.session.learningResourceUploads = issuedUploads.filter(item => !resourcePaths.includes(item.storage_path));
+    setOutcome('success');
     return res.redirect(`/learning/assignments/${result}?success=${publish ? 'published' : 'draft'}`);
   } catch (error) {
     await removeLearningFiles(uploadedFiles);
     const removedPaths = new Set(uploadedFiles.map(file => file.storage_path));
     req.session.learningResourceUploads = (req.session.learningResourceUploads || []).filter(item => !removedPaths.has(item.storage_path));
-    next(error);
+    setOutcome('error');
+    throw error;
   }
-});
+}));
 
-router.post('/assignments/:id/publish', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.post('/assignments/:id/publish', requireRole(...ASSIGNMENT_AUTHOR_ROLES),
+  measured('learning.assignments.published', async (req, res, setOutcome) => {
   try {
     const assignment = await queryOne(
       `SELECT id, class_id, status, title, assignment_type FROM learning_assignments
-       WHERE id = $1 AND teacher_id = $2`, [req.params.id, req.session.user.id]
+       WHERE id = $1 AND ($2::boolean OR teacher_id = $3)`,
+      [req.params.id, req.session.user.role === 'director', req.session.user.id]
     );
     if (!assignment || assignment.status !== 'draft') return res.status(404).render('error.njk', {
       title: 'Draft not found', code: 404, message: 'This assignment draft is unavailable.'
@@ -847,9 +882,13 @@ router.post('/assignments/:id/publish', requireRole(...TEACHING_ROLES), async (r
     });
     await logAudit(req.session.user.id, 'PUBLISH_LEARNING_ASSIGNMENT', 'learning_assignments', assignment.id,
       { status: 'draft' }, { status: 'published', recipient_count: published });
+    setOutcome('success');
     return res.redirect(`/learning/assignments/${assignment.id}?success=published`);
-  } catch (error) { next(error); }
-});
+  } catch (error) {
+    setOutcome('error');
+    throw error;
+  }
+}));
 
 router.get('/assignments/:id', async (req, res, next) => {
   try {
@@ -1233,10 +1272,13 @@ router.get('/files/:id', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post('/assignments/:id/submissions/:submissionId/return', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.post('/assignments/:id/submissions/:submissionId/return', requireRole(...TEACHING_ROLES),
+  measured('learning.submissions.returned', async (req, res, setOutcome) => {
   try {
     const assignment = await getAssignment(req.params.id);
-    const submission = assignment?.teacher_id === req.session.user.id
+    const canManage = assignment
+      && (assignment.teacher_id === req.session.user.id || req.session.user.role === 'director');
+    const submission = canManage
       ? await queryOne(
         `SELECT submission.id, submission.learner_id, learner.user_id
          FROM learning_submissions submission JOIN learners learner ON learner.id = submission.learner_id
@@ -1252,15 +1294,21 @@ router.post('/assignments/:id/submissions/:submissionId/return', requireRole(...
       await createNotification(submission.user_id, 'learning', `Your work for ${assignment.title} was returned for improvement.`);
     });
     await logAudit(req.session.user.id, 'RETURN_LEARNING_SUBMISSION', 'learning_submissions', submission.id, null, { feedback_length: feedback.length });
+    setOutcome('success');
     return res.redirect(`/learning/assignments/${assignment.id}?success=returned`);
-  } catch (error) { next(error); }
-});
+  } catch (error) {
+    setOutcome('error');
+    throw error;
+  }
+}));
 
-router.post('/assignments/:id/submissions/:submissionId/mark', requireRole(...TEACHING_ROLES), async (req, res, next) => {
+router.post('/assignments/:id/submissions/:submissionId/mark', requireRole(...TEACHING_ROLES),
+  measured('learning.submissions.marked', async (req, res, setOutcome) => {
   try {
     const assignment = await getAssignment(req.params.id);
-    const owns = assignment && assignment.teacher_id === req.session.user.id;
-    const submission = owns
+    const canManage = assignment
+      && (assignment.teacher_id === req.session.user.id || req.session.user.role === 'director');
+    const submission = canManage
       ? await queryOne(
         `SELECT submission.id, submission.learner_id, submission.version, submission.auto_score,
                 learner.user_id AS learner_user_id
@@ -1340,9 +1388,13 @@ router.post('/assignments/:id/submissions/:submissionId/mark', requireRole(...TE
     });
     await logAudit(req.session.user.id, 'MARK_LEARNING_ASSIGNMENT', 'learning_submissions', submission.id,
       { status: 'awaiting_marking' }, { score, max_marks: assignment.max_marks, percentage });
+    setOutcome('success');
     return res.redirect(`/learning/assignments/${assignment.id}?success=marked`);
-  } catch (error) { next(error); }
-});
+  } catch (error) {
+    setOutcome('error');
+    throw error;
+  }
+}));
 
 router.get('/progress', requireRole('learner'), async (req, res, next) => {
   try {

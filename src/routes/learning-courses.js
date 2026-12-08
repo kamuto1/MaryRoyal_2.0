@@ -206,7 +206,7 @@ router.get('/courses/manage', requireRole(...AUTHOR_ROLES), async (req, res, nex
               (SELECT COUNT(*)::int FROM learning_course_lessons lesson WHERE lesson.course_id = course.id) AS lesson_count
        FROM learning_courses course LEFT JOIN subjects subject ON subject.id = course.subject_id
        WHERE course.author_id = $1
-       ORDER BY course.updated_at DESC LIMIT 200`, [req.session.user.id]
+       ORDER BY (course.status = 'pending_review') DESC, course.updated_at DESC LIMIT 200`, [req.session.user.id]
     ), reviewer ? queryAll(
       `SELECT course.id, course.author_id, course.title, course.category, course.status, course.grade_min, course.grade_max,
               course.created_at, subject.name AS subject_name,
@@ -563,6 +563,11 @@ router.get('/courses/:id', async (req, res, next) => {
     const isAuthor = course.author_id === req.session.user.id;
     const reviewer = REVIEW_ROLES.includes(req.session.user.role);
     if (course.status !== 'published' && !isAuthor && !reviewer) return res.status(404).render('error.njk', { title: 'Course not found', code: 404, message: 'This course is unavailable.' });
+    const canEditCourse = isAuthor && course.status === 'pending_review'
+      && !((await queryOne(
+        'SELECT EXISTS (SELECT 1 FROM learning_course_enrollments WHERE course_id = $1) AS enrolled',
+        [course.id]
+      )).enrolled);
     if (learner) {
       const learnerGrade = Number(learner.grade);
       const courseMinBand = learnerBand(course.grade_min);
@@ -618,6 +623,7 @@ router.get('/courses/:id', async (req, res, next) => {
     return res.render('learning/course-detail.njk', {
       title: course.title, course, lessons, learner, enrollment, completion, streak,
       isAuthor, canReview: reviewer && course.status === 'pending_review',
+      canEditCourse,
       canViewInsights, courseInsights
     });
   } catch (error) { next(error); }

@@ -45,9 +45,14 @@ describe('Private developer support', () => {
     secondUser = await authenticateTestUser('parent');
     developer = await authenticateTestUser('dev');
 
+    const newRequestPage = await agent.get('/support?new=1');
+    expect(newRequestPage.text).toContain('Subject');
+    expect(newRequestPage.text).toContain('What do you need help with?');
+    expect(newRequestPage.text).not.toContain('support-priority');
+    expect(newRequestPage.text).not.toContain('Urgency');
+
     const response = await agent.post('/support').send({
       subject: 'Cannot open my timetable',
-      priority: 'urgent',
       body: 'The timetable page gives me an error when I sign in.'
     });
     expect(response.status).toBe(302);
@@ -62,7 +67,7 @@ describe('Private developer support', () => {
     );
     expect(stored).toMatchObject({
       requester_id: requesterId,
-      priority: 'urgent',
+      priority: 'normal',
       status: 'open'
     });
 

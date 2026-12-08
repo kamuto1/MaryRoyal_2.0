@@ -7,7 +7,9 @@
   <div>
     <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
     <h1>Complaints & Inquiries</h1>
-    <p class="subtitle">Direct communication channel to the Head Teacher and Director.</p>
+    <p class="subtitle">
+      {% if isManager %}Direct communication channel. Changing a complaint status saves immediately.{% else %}Direct communication channel to the Head Teacher and Director.{% endif %}
+    </p>
   </div>
   <div>
     <a href="/complaints/new" class="btn btn-primary">+ Submit Complaint</a>
@@ -18,7 +20,7 @@
 
 
 <div class="table-container">
-  <table class="data-table stack-cards">
+  <table class="data-table stack-cards complaints-table">
     <thead>
       <tr>
         <th>Date</th>
@@ -61,13 +63,12 @@
           </td>
           {% if isManager %}
             <td data-label="Action">
-              <form method="POST" action="/complaints/{{ item.id }}/status" style="display: flex; gap: 0.5rem; align-items: center;">
-                <select name="status" class="form-control" style="font-size: 0.85rem; height: 36px; padding: 0.25rem 0.5rem;">
+              <form method="POST" action="/complaints/{{ item.id }}/status" class="complaint-status-form">
+                <select name="status" class="form-control" data-complaint-status aria-label="Update status for {{ item.complainant_name }}; changes save automatically">
                   <option value="pending" {% if item.status == 'pending' %}selected{% endif %}>Pending</option>
                   <option value="reviewed" {% if item.status == 'reviewed' %}selected{% endif %}>Reviewed</option>
                   <option value="resolved" {% if item.status == 'resolved' %}selected{% endif %}>Resolved</option>
                 </select>
-                <button type="submit" class="btn btn-sm btn-outline" style="min-height: 36px;">Save</button>
               </form>
             </td>
           {% endif %}
@@ -76,4 +77,15 @@
     </tbody>
   </table>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if isManager %}
+<script>
+  document.addEventListener('change', function (event) {
+    var statusSelect = event.target.closest('[data-complaint-status]');
+    if (statusSelect && statusSelect.form) statusSelect.form.requestSubmit();
+  });
+</script>
+{% endif %}
 {% endblock %}

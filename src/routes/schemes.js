@@ -129,7 +129,8 @@ router.get('/', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teac
       sql += ` AND (s.teacher_id = $1 OR s.status IN ('submitted', 'pending_approval'))`;
     }
 
-    sql += ` ORDER BY s.year DESC, s.term DESC, s.created_at DESC`;
+    sql += ` ORDER BY (s.status IN ('submitted', 'pending_approval')) DESC,
+      s.year DESC, s.term DESC, s.created_at DESC`;
     const schemes = await queryAll(sql, params);
 
     const documentClauses = [];

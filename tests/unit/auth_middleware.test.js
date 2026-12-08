@@ -1,11 +1,29 @@
 import { describe, it, expect, vi } from 'vitest';
-const { requireAuth } = require('../../src/middleware/auth');
+const { requireAuth, requireRole } = require('../../src/middleware/auth');
 
 function response() {
   return { redirect: vi.fn((url) => url) };
 }
 
 describe('shared authentication gate', () => {
+  it('lets the Director use operational routes without granting developer-only routes', () => {
+    const req = { session: { user: { role: 'director' } } };
+    const next = vi.fn();
+    const res = {
+      ...response(),
+      status: vi.fn(() => res),
+      render: vi.fn()
+    };
+
+    requireRole('teacher')(req, res, next);
+    expect(next).toHaveBeenCalledOnce();
+
+    const developerOnlyNext = vi.fn();
+    requireRole('developer')(req, res, developerOnlyNext);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(developerOnlyNext).not.toHaveBeenCalled();
+  });
+
   it('requires TOTP for privileged routes, not only the dashboard', () => {
     const req = {
       session: { user: { role: 'accountant', totp_enabled: true, totp_verified: false } },

@@ -113,6 +113,19 @@ function inferAssessmentStage(name) {
   return 'mid_term';
 }
 
+function assessmentStageFromInput(value, label, name) {
+  if (value === 'custom') {
+    return {
+      stage: 'custom',
+      label: typeof label === 'string' ? label.trim() : ''
+    };
+  }
+  return {
+    stage: ['opening', 'mid_term', 'end_term'].includes(value) ? value : inferAssessmentStage(name),
+    label: null
+  };
+}
+
 /**
  * GET /exams
  * List exams. Accessible to all staff.
@@ -401,8 +414,9 @@ router.get('/new', requireAuth, requireRole('deputy', 'head_teacher', 'senior_te
 const handleCreateExam = async (req, res, next) => {
   try {
     const { name, term, year, max_marks } = req.body;
-    const assessmentStage = ['opening', 'mid_term', 'end_term'].includes(req.body.assessment_stage)
-      ? req.body.assessment_stage : inferAssessmentStage(name);
+    const { stage: assessmentStage, label: assessmentStageLabel } = assessmentStageFromInput(
+      req.body.assessment_stage, req.body.assessment_stage_label, name
+    );
     const termNum = parseInt(term, 10);
     const yearNum = parseInt(year, 10);
     const maxMarksNum = parseInt(max_marks, 10) || 100;
@@ -412,6 +426,9 @@ const handleCreateExam = async (req, res, next) => {
     if (!termNum || termNum < 1 || termNum > 3) errors.push('Term must be 1, 2, or 3.');
     if (!yearNum || yearNum < 2020 || yearNum > 2100) errors.push('Valid academic year is required.');
     if (!maxMarksNum || maxMarksNum < 1 || maxMarksNum > 500) errors.push('Maximum marks must be between 1 and 500.');
+    if (assessmentStage === 'custom' && (!assessmentStageLabel || assessmentStageLabel.length > 80)) {
+      errors.push('Enter a custom assessment type between 1 and 80 characters.');
+    }
 
     if (errors.length > 0) {
       if (req.headers.accept && req.headers.accept.includes('text/html') && req.path === '/new') {
@@ -426,10 +443,10 @@ const handleCreateExam = async (req, res, next) => {
     }
 
     const result = await queryOne(
-      `INSERT INTO exams (name, term, year, assessment_stage, max_marks, status, created_by)
-       VALUES ($1, $2, $3, $4, $5, 'active', $6)
+      `INSERT INTO exams (name, term, year, assessment_stage, assessment_stage_label, max_marks, status, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, 'active', $7)
        RETURNING id`,
-      [name.trim(), termNum, yearNum, assessmentStage, maxMarksNum, req.session.user.id]
+      [name.trim(), termNum, yearNum, assessmentStage, assessmentStageLabel, maxMarksNum, req.session.user.id]
     );
 
     await logAudit(req.session.user.id, 'create', 'exams', result.id, null, {
@@ -437,6 +454,7 @@ const handleCreateExam = async (req, res, next) => {
       term: termNum,
       year: yearNum,
       assessment_stage: assessmentStage,
+      assessment_stage_label: assessmentStageLabel,
       max_marks: maxMarksNum
     });
 
@@ -479,14 +497,18 @@ router.post('/:examId/edit', requireAuth, requireRole(...EXAM_MANAGEMENT_ROLES),
     const year = Number.parseInt(req.body.year, 10);
     const maxMarks = Number.parseInt(req.body.max_marks, 10);
     const status = String(req.body.status || '');
-    const assessmentStage = ['opening', 'mid_term', 'end_term'].includes(req.body.assessment_stage)
-      ? req.body.assessment_stage : inferAssessmentStage(name);
+    const { stage: assessmentStage, label: assessmentStageLabel } = assessmentStageFromInput(
+      req.body.assessment_stage, req.body.assessment_stage_label, name
+    );
     const errors = [];
     if (!name) errors.push('Exam title is required.');
     if (!Number.isInteger(term) || term < 1 || term > 3) errors.push('Term must be 1, 2, or 3.');
     if (!Number.isInteger(year) || year < 2020 || year > 2100) errors.push('Valid academic year is required.');
     if (!Number.isInteger(maxMarks) || maxMarks < 1 || maxMarks > 500) errors.push('Maximum marks must be between 1 and 500.');
     if (!['active', 'closed', 'draft'].includes(status)) errors.push('Choose a valid exam status.');
+    if (assessmentStage === 'custom' && (!assessmentStageLabel || assessmentStageLabel.length > 80)) {
+      errors.push('Enter a custom assessment type between 1 and 80 characters.');
+    }
 
     if (Number.isInteger(maxMarks) && maxMarks >= 1 && maxMarks <= 500) {
       const highest = await queryOne(
@@ -498,7 +520,10 @@ router.post('/:examId/edit', requireAuth, requireRole(...EXAM_MANAGEMENT_ROLES),
       }
     }
 
-    const data = { ...req.body, name, term, year, assessment_stage: assessmentStage, max_marks: maxMarks, status };
+    const data = {
+      ...req.body, name, term, year, assessment_stage: assessmentStage,
+      assessment_stage_label: assessmentStageLabel, max_marks: maxMarks, status
+    };
     if (errors.length) {
       return res.status(400).render('exams/edit.njk', {
         title: `Edit ${current.name}`, exam: current, data, errors
@@ -507,9 +532,9 @@ router.post('/:examId/edit', requireAuth, requireRole(...EXAM_MANAGEMENT_ROLES),
 
     const updated = await queryOne(
       `UPDATE exams SET name=$2, term=$3, year=$4, assessment_stage=$5,
-                        max_marks=$6, status=$7, updated_at=NOW()
+                        assessment_stage_label=$6, max_marks=$7, status=$8, updated_at=NOW()
        WHERE id=$1 RETURNING *`,
-      [current.id, name, term, year, assessmentStage, maxMarks, status]
+      [current.id, name, term, year, assessmentStage, assessmentStageLabel, maxMarks, status]
     );
     await logAudit(req.session.user.id, 'update', 'exams', current.id, current, updated);
     res.redirect(`/exams?success=${encodeURIComponent(`Exam "${name}" updated successfully.`)}`);

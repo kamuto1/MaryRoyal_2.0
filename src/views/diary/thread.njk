@@ -8,7 +8,7 @@
     <a href="/diary" style="color:#002EA8;text-decoration:none;font-size:.85rem;">&larr; Back to Diary Inbox</a>
   </div>
   <h1 class="text-headline">{{ message.subject }}</h1>
-  <p class="text-body" style="color:#555;">
+  <p class="text-body">
     Sent by <strong>{{ message.sender_name }}</strong> ({{ message.sender_role }}) on {{ message.sent_at | date('short') }}
     {% if message.class_name %}· <span class="badge badge-info">{{ message.class_name }}</span>{% endif %}
   </p>

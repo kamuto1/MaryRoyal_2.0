@@ -89,7 +89,7 @@
             name="payment_date" 
             id="payment_date" 
             class="form-control" 
-            value="{{ formData.payment_date if formData else today }}" 
+            value="{{ formData.payment_date if formData and formData.payment_date else today }}"
             required
           />
         </div>

@@ -10,6 +10,8 @@ import app from '../../src/server';
 import { authQuery, authQueryOne } from '../../src/db/connection';
 
 const TEST_DATE = '2099-03-07';
+const DIRECTOR_TEST_DATE = '2099-03-08';
+const AUTO_PRESENT_TEST_DATE = '2099-03-09';
 
 async function loginAs(username, password = 'password') {
   return authenticateTestUser(username, password);
@@ -44,19 +46,36 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (fx.class?.id) {
-    const regs = await authQuery(
-      `SELECT id FROM attendance_registers WHERE class_id = $1 AND date = $2`, [fx.class.id, TEST_DATE]
-    );
-    for (const r of regs.rows) {
-      await authQuery(`DELETE FROM attendance_records WHERE register_id = $1`, [r.id]);
-      await authQuery(`DELETE FROM attendance_amendments WHERE register_id = $1`, [r.id]);
-      await authQuery(`DELETE FROM audit_log WHERE record_id = $1`, [r.id]);
+    for (const date of [TEST_DATE, DIRECTOR_TEST_DATE, AUTO_PRESENT_TEST_DATE]) {
+      const regs = await authQuery(
+        `SELECT id FROM attendance_registers WHERE class_id = $1 AND date = $2`, [fx.class.id, date]
+      );
+      for (const r of regs.rows) {
+        await authQuery(`DELETE FROM attendance_records WHERE register_id = $1`, [r.id]);
+        await authQuery(`DELETE FROM attendance_amendments WHERE register_id = $1`, [r.id]);
+        await authQuery(`DELETE FROM audit_log WHERE record_id = $1`, [r.id]);
+      }
+      await authQuery(`DELETE FROM attendance_registers WHERE class_id = $1 AND date = $2`, [fx.class.id, date]);
     }
-    await authQuery(`DELETE FROM attendance_registers WHERE class_id = $1 AND date = $2`, [fx.class.id, TEST_DATE]);
   }
 });
 
 describe('Attendance edit rules', () => {
+  it('defaults unmarked learners to present on an editable register', async () => {
+    const teacher = await loginAs('teacher');
+    const res = await teacher.get(`/attendance/${fx.class.id}?date=${AUTO_PRESENT_TEST_DATE}`);
+    expect(res.status).toBe(200);
+
+    const learners = await authQuery(
+      `SELECT id FROM learners WHERE class_id = $1 AND status = 'active'`, [fx.class.id]
+    );
+    expect(learners.rows.length).toBeGreaterThan(0);
+    expect((res.text.match(/name="attendance\[[^"]+\]" id="att_input_[^"]+" value="present"/g) || []).length)
+      .toBe(learners.rows.length);
+    expect(res.text).toContain(`id="presentCount">${learners.rows.length}</strong>`);
+    expect(res.text).toContain('id="unmarkedCount">0</strong>');
+  });
+
   it('class teacher can re-edit a submitted register; audit records old/new status, time and name', async () => {
     const teacher = await loginAs('teacher');
     const first = await teacher.post(`/attendance/${fx.class.id}`).type('form').send({
@@ -119,23 +138,27 @@ describe('Attendance edit rules', () => {
     expect(res.text).toContain('Subject teachers');
   });
 
-  it('the Director can view a register but cannot mark, confirm or amend it', async () => {
+  it('the Director can mark, confirm and amend a register', async () => {
     const director = await loginAs('director');
-    const view = await director.get(`/attendance/${fx.class.id}?date=${TEST_DATE}`);
+    const view = await director.get(`/attendance/${fx.class.id}?date=${DIRECTOR_TEST_DATE}`);
     expect(view.status).toBe(200);
-    expect(view.text).not.toContain('Save Register');
-    expect(view.text).not.toContain('Mark All Present');
-    expect(view.text).not.toContain('Confirm register');
+    expect(view.text).toMatch(/Save (Register|changes)/);
+    expect(view.text).toContain('Mark All Present');
 
     const marked = await director.post(`/attendance/${fx.class.id}`).type('form').send({
-      date: TEST_DATE, attendance: {}
+      date: DIRECTOR_TEST_DATE, attendance: Object.fromEntries(await learnerStatuses())
     });
-    expect(marked.status).toBe(403);
-    expect(marked.text).toContain('view only');
-    expect((await director.post(`/attendance/${fx.class.id}/confirm`).type('form').send({ date: TEST_DATE })).status).toBe(403);
-    expect((await director.post(`/attendance/${fx.class.id}/amend`).type('form').send({
-      date: TEST_DATE, reason: 'Director amendment'
-    })).status).toBe(403);
+    expect(marked.status).toBe(302);
+
+    const confirmed = await director.post(`/attendance/${fx.class.id}/confirm`).type('form').send({ date: DIRECTOR_TEST_DATE });
+    expect(confirmed.status).toBe(302);
+
+    const amended = await director.post(`/attendance/${fx.class.id}/amend`).type('form').send({
+      date: DIRECTOR_TEST_DATE,
+      reason: 'Director verified against the register',
+      attendance: Object.fromEntries(await learnerStatuses())
+    });
+    expect(amended.status).toBe(302);
   });
 
   it('after confirmation the class teacher is refused and the view is read-only', async () => {

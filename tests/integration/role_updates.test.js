@@ -42,10 +42,27 @@ async function createStaff(head, role, extra = {}) {
 }
 
 describe('DEC-054 role updates', () => {
+  it('puts Overview first and preserves sidebar scroll across page loads', async () => {
+    const director = await loginAs('director');
+    const page = await director.get('/leave');
+    expect(page.status).toBe(200);
+
+    const headings = [...page.text.matchAll(/class="sidebar-heading">([^<]+)<\/div>/g)]
+      .map(match => match[1]);
+    expect(headings[0]).toBe('Overview');
+    expect(headings[1]).toBe('People');
+    expect(page.text).toContain('data-nav-scroll-area="sidebar"');
+    expect(page.text).toContain('data-nav-scroll-area="mobile"');
+    expect(page.text).toContain('sessionStorage.setItem');
+  });
+
   it('auto-enrols every staff role in welfare', async () => {
     const head = await loginAs('headteacher');
+    const director = await loginAs('director');
+    const developer = await loginAs('dev');
     for (const role of ['secretary', 'accountant', 'non_teaching_staff', 'deputy', 'head_teacher', 'director', 'teacher']) {
-      const profile = await createStaff(head, role);
+      const creator = role === 'director' ? developer : (role === 'head_teacher' ? director : head);
+      const profile = await createStaff(creator, role);
       const member = await authQueryOne(`SELECT user_id, auto_enrolled FROM welfare_members WHERE user_id=$1`, [profile.id]);
       expect(member, `${role} must be auto-enrolled`).not.toBeNull();
       expect(member.auto_enrolled).toBe(true);
@@ -102,11 +119,11 @@ describe('DEC-054 role updates', () => {
   });
 
   it('allows only the upload roles to open curriculum upload (DEC-055)', async () => {
-    for (const username of ['teacher', 'learner', 'parent', 'director']) {
+    for (const username of ['teacher', 'learner', 'parent']) {
       const agent = await loginAs(username);
       expect((await agent.get('/curriculum/upload')).status).toBe(403);
     }
-    for (const username of ['dev', 'headteacher', 'deputy', 'seniorteacher']) {
+    for (const username of ['dev', 'headteacher', 'deputy', 'seniorteacher', 'director']) {
       const agent = await loginAs(username);
       expect((await agent.get('/curriculum/upload')).status).toBe(200);
     }

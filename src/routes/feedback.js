@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { query, queryOne, queryAll } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, validateRequired } = require('../middleware/auth');
 const { notifyRoles } = require('../lib/notifications');
+const { metric } = require('@vercel/functions');
 
 // Cryptographic non-reversible hash of user-agent + daily salt
 // NO IP, NO user ID, NO persistent device ID
@@ -29,10 +30,13 @@ router.get('/', (req, res) => {
 // CRITICAL: Store NO user ID, NO IP address, NO device ID
 // ---------------------------------------------------------------------------
 router.post('/', async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
   try {
     const { category, body } = req.body;
     const errors = validateRequired(['category', 'body'], req.body);
     if (errors.length > 0) {
+      outcome = 'invalid';
       return res.status(400).render('feedback/form.njk', {
         title: 'Anonymous Feedback Box',
         flash_error: errors.join(' '),
@@ -42,6 +46,7 @@ router.post('/', async (req, res, next) => {
 
     const validCategories = ['suggestion', 'concern', 'recommendation', 'other'];
     if (!validCategories.includes(category)) {
+      outcome = 'invalid';
       return res.status(400).render('feedback/form.njk', {
         title: 'Anonymous Feedback Box',
         flash_error: `Category must be one of: ${validCategories.join(', ')}`,
@@ -62,6 +67,7 @@ router.post('/', async (req, res, next) => {
     );
 
     if (rateCheck && parseInt(rateCheck.count, 10) >= 5) {
+      outcome = 'rate_limited';
       return res.status(429).render('feedback/form.njk', {
         title: 'Anonymous Feedback Box',
         flash_error: 'Daily submission limit reached. You can submit up to 5 feedback messages per day from this browser.',
@@ -88,20 +94,24 @@ router.post('/', async (req, res, next) => {
     await notifyRoles(['head_teacher', 'director'], 'feedback',
       'New anonymous feedback has been submitted and needs review.');
 
-    res.render('feedback/form.njk', {
+    outcome = 'success';
+    return res.render('feedback/form.njk', {
       title: 'Anonymous Feedback Box',
       submitted: true,
       flash_success: 'Thank you. Your feedback has been received anonymously and will be reviewed by the school leadership.'
     });
   } catch (err) {
-    next(err);
+    return next(err);
+  } finally {
+    metric('feedback.submissions', 1, { outcome });
+    metric('feedback.submission.duration_ms', performance.now() - startedAt);
   }
 });
 
 // ---------------------------------------------------------------------------
 // GET /feedback/manage - Director & HT view feedback by category & date
 // ---------------------------------------------------------------------------
-router.get('/manage', requireAuth, requireRole('director', 'head_teacher', 'developer'), async (req, res, next) => {
+router.get('/manage', requireAuth, requireRole('director', 'head_teacher'), async (req, res, next) => {
   try {
     const category = (req.query.category || '').trim();
     const status = (req.query.status || '').trim();
@@ -155,7 +165,7 @@ router.get('/manage', requireAuth, requireRole('director', 'head_teacher', 'deve
 // ---------------------------------------------------------------------------
 // POST /feedback/:id/status - Update feedback status (unread, read, actioned)
 // ---------------------------------------------------------------------------
-router.post('/:id/status', requireAuth, requireRole('director', 'head_teacher', 'developer'), async (req, res, next) => {
+router.post('/:id/status', requireAuth, requireRole('director', 'head_teacher'), async (req, res, next) => {
   try {
     const { id } = req.params;
     const { status } = req.body;

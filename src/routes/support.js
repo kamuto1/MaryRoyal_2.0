@@ -121,11 +121,10 @@ router.post('/', requireAuth, async (req, res, next) => {
 
     const subject = validText(req.body.subject, MAX_SUBJECT_LENGTH);
     const body = validText(req.body.body, MAX_BODY_LENGTH);
-    const priority = String(req.body.priority || 'normal');
+    const priority = 'normal';
     const errors = [];
     if (!subject || subject.length < 3) errors.push('Enter a subject between 3 and 160 characters.');
     if (!body) errors.push(`Write a message of up to ${MAX_BODY_LENGTH} characters.`);
-    if (!['normal', 'urgent'].includes(priority)) errors.push('Choose normal or urgent priority.');
     if (errors.length) {
       return res.status(400).render('support/index.njk', {
         title: 'Private Developer Support',
@@ -133,7 +132,7 @@ router.post('/', requireAuth, async (req, res, next) => {
         selectedConversation: null,
         messages: [],
         showNewRequest: true,
-        formData: { subject: String(req.body.subject || ''), body: String(req.body.body || ''), priority },
+        formData: { subject: String(req.body.subject || ''), body: String(req.body.body || '') },
         flash_error: errors.join(' ')
       });
     }
@@ -156,7 +155,7 @@ router.post('/', requireAuth, async (req, res, next) => {
     await logAudit(req.session.user.id, 'CREATE_DEVELOPER_SUPPORT_CONVERSATION',
       'developer_support_conversations', conversation.id, null, { priority });
     await notifyRoles(['developer'], 'support',
-      `${priority === 'urgent' ? 'Urgent ' : ''}private support request: ${subject}`,
+      `Private support request: ${subject}`,
       req.session.user.id);
 
     return res.redirect(`/support?id=${conversation.id}&success=sent`);

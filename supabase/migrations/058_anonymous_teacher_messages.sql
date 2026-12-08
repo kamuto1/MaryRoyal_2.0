@@ -1,10 +1,10 @@
 -- 058: Anonymous private messages from teaching staff to school administration.
 --
--- Privacy by design: the table has exactly five columns and deliberately has
--- no column that can identify, link to or describe the sender. Do not add an
--- account reference, username, network address, device identifier or sender
--- metadata column to this table. Even the application cannot answer who wrote
--- a message once it has been submitted.
+-- Privacy by design: the message content has no column that can identify, link
+-- to or describe the sender. Migration 099 adds only a hash of a random reply
+-- access key; do not add an account reference, username, network address,
+-- device identifier or sender metadata column. Even the application cannot
+-- answer who wrote a message once it has been submitted.
 CREATE TABLE IF NOT EXISTS anonymous_teacher_messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   body TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 2000),

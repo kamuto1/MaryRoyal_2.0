@@ -44,8 +44,8 @@
 </div>
 
 <!-- Staff Table -->
-<div class="table-responsive">
-  <table>
+<div class="table-responsive staff-directory-table-wrap">
+  <table class="staff-directory-table stack-cards">
     <thead>
       <tr>
         <th>Full Name</th>
@@ -57,26 +57,26 @@
     <tbody>
       {% for s in staff %}
       <tr>
-        <td style="font-weight: 600;">
-          <a href="/staff/{{ s.id }}">{{ s.full_name }}</a>
+        <td data-label="Full Name">
+          <a class="staff-name-link" href="/staff/{{ s.id }}">{{ s.full_name }}</a>
         </td>
-        <td>
-          <span class="badge badge-info">{{ s.role | capitalize }}</span>
+        <td data-label="Role">
+          <span class="badge badge-info staff-role-badge">{{ s.role | replace('_', ' ') | capitalize }}</span>
         </td>
-        <td>
+        <td data-label="Status">
           {% if s.status == 'active' %}
           <span class="badge badge-success">Active</span>
           {% else %}
           <span class="badge badge-danger">{{ s.status }}</span>
           {% endif %}
         </td>
-        <td style="text-align: right;">
-          <a href="/staff/{{ s.id }}" class="btn btn-secondary btn-sm">View Profile</a>
+        <td class="staff-directory-action" data-label="Action">
+          <a href="/staff/{{ s.id }}" class="btn btn-secondary btn-sm staff-profile-link">View Profile</a>
         </td>
       </tr>
       {% else %}
       <tr>
-        <td colspan="4" style="text-align: center; padding: 32px; color: var(--text-muted);">
+        <td colspan="4" data-label="Staff directory" class="staff-directory-empty">
           No staff members found matching criteria.
         </td>
       </tr>

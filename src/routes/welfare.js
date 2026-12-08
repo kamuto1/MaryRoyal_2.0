@@ -180,6 +180,16 @@ router.get('/', requireAuth, requireRole('director'), async (req, res, next) => 
        ORDER BY p.full_name ASC`
     );
 
+    const recentContributions = await queryAll(
+      `SELECT wc.id, wc.amount, wc.month, wc.receipt_no, wc.recorded_at,
+              p.full_name AS member_name
+       FROM welfare_contributions wc
+       JOIN welfare_members wm ON wm.id = wc.member_id
+       JOIN profiles p ON p.id = wm.user_id
+       ORDER BY wc.recorded_at DESC
+       LIMIT 50`
+    );
+
     res.render('welfare/index.njk', {
       title: 'Welfare Scheme — Director Dashboard',
       members,
@@ -189,6 +199,7 @@ router.get('/', requireAuth, requireRole('director'), async (req, res, next) => 
       totalOutstanding,
       eligible,
       staffWithPrivileges,
+      recentContributions,
       flash_success: req.query.success || null,
       flash_error: req.query.error || null
     });
@@ -497,14 +508,71 @@ router.get('/record', requirePrivilege('record_welfare'), async (req, res, next)
        WHERE wl.status = 'active'
        ORDER BY p.full_name`
     );
+    const localDateParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Nairobi',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date()).reduce((parts, part) => {
+      if (part.type !== 'literal') parts[part.type] = part.value;
+      return parts;
+    }, {});
+    const currentMonth = `${localDateParts.year}-${localDateParts.month}`;
+    const currentDate = `${localDateParts.day}/${localDateParts.month}/${localDateParts.year}`;
+    const requestedMemberId = String(req.query.member_id || '');
+
     res.render('welfare/record.njk', {
       title: 'Record Welfare Contributions',
       members,
       loans,
+      selectedMemberId: members.some(member => member.id === requestedMemberId) ? requestedMemberId : '',
+      currentMonth,
+      currentDate,
       flash_success: req.query.success || null,
       flash_error: req.query.error || null
     });
   } catch (err) { next(err); }
+});
+
+router.post('/contributions/:id/delete', requireAuth, async (req, res, next) => {
+  try {
+    if (req.session.user.role !== 'director') {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied',
+        message: 'Only the Director can delete a welfare contribution.',
+        code: 403
+      });
+    }
+
+    const contribution = await queryOne(
+      `SELECT wc.id, wc.member_id, wc.amount, wc.month, wc.receipt_no,
+              p.full_name AS member_name
+       FROM welfare_contributions wc
+       JOIN welfare_members wm ON wm.id = wc.member_id
+       JOIN profiles p ON p.id = wm.user_id
+       WHERE wc.id = $1`,
+      [req.params.id]
+    );
+    if (!contribution) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found',
+        message: 'Welfare contribution not found.',
+        code: 404
+      });
+    }
+
+    await transaction(async () => {
+      await query(`DELETE FROM welfare_contributions WHERE id = $1`, [contribution.id]);
+      await logAudit(req.session.user.id, 'DELETE', 'welfare_contributions',
+        contribution.id, contribution, null);
+    });
+
+    return res.redirect('/welfare?success=' + encodeURIComponent(
+      `Contribution ${contribution.receipt_no} for ${contribution.member_name} was deleted.`
+    ));
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ============================================================

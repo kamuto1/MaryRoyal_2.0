@@ -125,6 +125,38 @@ async function seedLearningDemo() {
       [assignmentId, target.class_id]
     );
 
+    const demoAssignmentAnswers = JSON.stringify({ [assignmentQuestion.rows[0].id]: '2/4' });
+    const demoSubmission = await client.query(
+      `INSERT INTO learning_submissions
+        (assignment_id, learner_id, answers, status, submitted_at)
+       VALUES ($1, $2, $3::jsonb, 'auto_marked', NOW())
+       ON CONFLICT (assignment_id, learner_id) DO NOTHING
+       RETURNING id, version`,
+      [assignmentId, target.learner_id, demoAssignmentAnswers]
+    );
+    if (demoSubmission.rows[0]) {
+      const submission = demoSubmission.rows[0];
+      await client.query(
+        `INSERT INTO learning_submission_versions (submission_id, version, answer_text, answers)
+         VALUES ($1, $2, '', $3::jsonb)
+         ON CONFLICT (submission_id, version) DO NOTHING`,
+        [submission.id, submission.version, demoAssignmentAnswers]
+      );
+      await client.query(
+        `INSERT INTO learning_assignment_results
+          (submission_id, learner_id, assignment_id, class_id, subject_id, curriculum_item_id,
+           version, academic_year, term, score, max_marks, percentage, feedback, marking_method, marked_by)
+         SELECT $1, $2, assignment.id, assignment.class_id, assignment.subject_id,
+                assignment.curriculum_item_id, $3, assignment.academic_year, assignment.term,
+                2, 2, 100, 'DEMO: Correct answer; equivalent fractions represent the same value.',
+                'automatic', assignment.teacher_id
+         FROM learning_assignments assignment
+         WHERE assignment.id = $4
+         ON CONFLICT (submission_id, version) DO NOTHING`,
+        [submission.id, target.learner_id, submission.version, assignmentId]
+      );
+    }
+
     const bankItem = await client.query(
       `SELECT id FROM learning_question_bank_items
        WHERE teacher_id = $1 AND subject_id = $2 AND grade = $3

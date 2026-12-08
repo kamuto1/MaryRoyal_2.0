@@ -193,6 +193,22 @@ describe('Grade-wide curriculum CSV upload', () => {
     expect(approvedReview.text).toContain(`/curriculum/${sources[1].id}/review`);
     expect(approvedReview.text).toContain(`Next subject: Grade 2 ${sources[1].subject}`);
 
+    const director = await loginAs('director');
+    const directorApproval = await director.post(`/curriculum/${sources[1].id}/approve-source`)
+      .type('form').send({ from: 'list' });
+    expect(directorApproval.status).toBe(302);
+    const directorApprovedSource = await authQueryOne(
+      `SELECT source.status AS source_status, scheme.status AS scheme_status,
+              approver.username AS approved_by
+       FROM curriculum_sources source
+       JOIN curriculum_schemes scheme ON scheme.source_id = source.id
+       JOIN profiles approver ON approver.id = source.approved_by
+       WHERE source.id = $1`, [sources[1].id]
+    );
+    expect(directorApprovedSource).toEqual({
+      source_status: 'approved', scheme_status: 'active', approved_by: 'director'
+    });
+
     const developerAssistant = await developer.get(`/curriculum/assistant?scheme=${sources[0].scheme_id}`);
     expect(developerAssistant.status).toBe(200);
     expect(developerAssistant.text).toContain('Download CSV to edit');

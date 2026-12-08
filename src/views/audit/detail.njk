@@ -1,0 +1,63 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Audit Change Details{% endblock %}
+
+{% block content %}
+<div class="audit-detail-page">
+  <header class="page-header audit-detail-header">
+    <div>
+      <a href="/audit" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Audit Log</a>
+      <h1>Change details</h1>
+      <p class="subtitle">Review the state recorded before and after this action.</p>
+    </div>
+  </header>
+
+  <section class="card audit-detail-meta" aria-label="Audit entry summary">
+    <div>
+      <span class="audit-detail-label">Action</span>
+      <strong><code>{{ item.action }}</code></strong>
+    </div>
+    <div>
+      <span class="audit-detail-label">Area</span>
+      <strong><code>{{ item.table_name or '-' }}</code></strong>
+    </div>
+    <div>
+      <span class="audit-detail-label">Staff member</span>
+      <strong>{{ item.actor_name }}</strong>
+      <span class="audit-log-username">{{ item.actor_username }} · {{ item.actor_role | replace('_', ' ') | capitalize }}</span>
+    </div>
+    <div>
+      <span class="audit-detail-label">Date</span>
+      <strong>{{ item.created_at | date('short') }}</strong>
+    </div>
+  </section>
+
+  <section class="audit-detail-changes" aria-labelledby="audit-changes-title">
+    <h2 id="audit-changes-title">What changed</h2>
+    <div class="audit-change-grid">
+      <article class="audit-change-panel audit-change-before">
+        <header>
+          <span class="audit-change-label">Before</span>
+          <p>State recorded before the action</p>
+        </header>
+        {% if item.before_data %}
+          <pre>{{ item.before_data | dump(2) }}</pre>
+        {% else %}
+          <p class="audit-change-empty">No prior state was captured for this action.</p>
+        {% endif %}
+      </article>
+      <article class="audit-change-panel audit-change-after">
+        <header>
+          <span class="audit-change-label">After</span>
+          <p>State recorded after the action</p>
+        </header>
+        {% if item.after_data %}
+          <pre>{{ item.after_data | dump(2) }}</pre>
+        {% else %}
+          <p class="audit-change-empty">No resulting state was captured for this action.</p>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+</div>
+{% endblock %}

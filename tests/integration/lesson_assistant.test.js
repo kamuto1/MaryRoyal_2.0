@@ -27,6 +27,8 @@ async function createViaWizard(teacher, focus = 'Use local farming examples') {
   let res = await teacher.get('/lesson-plans/assistant');
   expect(res.status).toBe(200);
   expect(res.text).toContain('Step 1 of 6');
+  expect(res.text).toContain('id="class_id" name="class_id"');
+  expect(res.text).not.toContain('type="radio" name="class_id"');
 
   res = await teacher.post('/lesson-plans/assistant').type('form').send({ step: 1, class_id: fx.classId });
   expect(res.status).toBe(302);
@@ -36,6 +38,9 @@ async function createViaWizard(teacher, focus = 'Use local farming examples') {
   res = await teacher.get(url);
   expect(res.status).toBe(200);
   expect(res.text).toContain('Step 2 of 6');
+  expect(res.text).toContain('id="subject_id" name="subject_id"');
+  expect(res.text).toContain(`value="${fx.subjectId}"`);
+  expect(res.text).not.toContain('type="radio" name="subject_id"');
   res = await teacher.post('/lesson-plans/assistant').type('form').send({ step: 2, class_id: fx.classId, subject_id: fx.subjectId });
   expect(res.status).toBe(302);
   url = res.headers.location;

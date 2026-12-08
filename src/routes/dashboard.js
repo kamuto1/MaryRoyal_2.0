@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { query, queryOne, queryAll, transactionHandler } = require('../db/connection');
+const { query, queryOne, queryAll, authQuery, authQueryOne, transactionHandler } = require('../db/connection');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { curriculumGradesForSection } = require('../lib/school-sections');
 const { getCurrentSchoolYear } = require('../lib/school-year');
@@ -164,8 +164,95 @@ async function getHeadTeacherDashboardData() {
 // sub-strands and coverage entries as /curriculum/dashboard, aggregated per
 // subject so leadership can see progress at a glance.
 async function getSubjectProgress() {
-  // ... (same as original, omitted for brevity) ...
-  return {};
+  const rows = (await authQuery(
+    `SELECT item.subject AS name,
+            COUNT(DISTINCT item.id)::int AS total,
+            COUNT(DISTINCT item.id) FILTER (WHERE coverage.id IS NOT NULL)::int AS covered,
+            COUNT(DISTINCT class.id)::int AS class_count
+     FROM curriculum_items item
+     LEFT JOIN coverage_entries coverage
+       ON coverage.sub_strand_id = item.id
+      AND COALESCE(coverage.archived, FALSE) = FALSE
+     LEFT JOIN subjects subject ON LOWER(subject.name) = LOWER(item.subject)
+     LEFT JOIN class_subjects allocation ON allocation.subject_id = subject.id
+     LEFT JOIN classes class ON class.id = allocation.class_id
+     WHERE item.item_type = 'sub_strand'
+       AND item.approved_at IS NOT NULL
+       AND item.superseded_at IS NULL
+       AND COALESCE(item.archived, FALSE) = FALSE
+     GROUP BY item.subject
+     ORDER BY item.subject`
+  )).rows;
+
+  return rows.map(row => {
+    const total = Number(row.total || 0);
+    const covered = Number(row.covered || 0);
+    return {
+      name: row.name,
+      total,
+      covered,
+      classCount: Number(row.class_count || 0),
+      percentage: total ? Math.round((covered / total) * 100) : 0
+    };
+  });
+}
+
+async function getDirectorDashboardData() {
+  const startedAt = performance.now();
+  let outcome = 'error';
+
+  try {
+    const [counts, feedback, pilotReport, pendingLeave, subjectProgress, recentActivity] = await Promise.all([
+      authQueryOne(
+        `SELECT
+           (SELECT COUNT(*) FROM learners WHERE status = 'active')::int AS learners,
+           (SELECT COUNT(*) FROM profiles WHERE status = 'active' AND role NOT IN ('learner', 'parent'))::int AS staff,
+           (SELECT COUNT(*) FROM classes)::int AS classes`
+      ),
+      authQueryOne(
+        `SELECT COUNT(*)::int AS count
+         FROM feedback_submissions
+         WHERE status = 'unread'`
+      ),
+      authQueryOne(
+        `SELECT status, created_at
+         FROM pilot_reports
+         ORDER BY created_at DESC
+         LIMIT 1`
+      ),
+      authQuery(
+        `SELECT request.leave_type, request.start_date, request.end_date, request.reason,
+                profile.full_name AS staff_name, profile.role AS staff_role
+         FROM leave_requests request
+         JOIN profiles profile ON profile.id = request.staff_id
+         WHERE request.status = 'pending'
+         ORDER BY request.created_at ASC
+         LIMIT 5`
+      ),
+      getSubjectProgress(),
+      authQuery(
+        `SELECT activity.action, activity.table_name, activity.after_data, activity.created_at,
+                profile.full_name AS actor_name, profile.role AS actor_role
+         FROM audit_log activity
+         JOIN profiles profile ON profile.id = activity.actor_id
+         ORDER BY activity.created_at DESC
+         LIMIT 8`
+      )
+    ]);
+
+    outcome = 'success';
+    return {
+      counts: counts || { learners: 0, staff: 0, classes: 0 },
+      pendingFeedbackCount: Number(feedback?.count || 0),
+      pilotReport,
+      pendingLeave: pendingLeave.rows,
+      subjectProgress,
+      recentActivity: recentActivity.rows
+    };
+  } finally {
+    metric('dashboard.director_data.loaded', 1, { outcome });
+    metric('dashboard.director_data.duration_ms', performance.now() - startedAt, { outcome });
+  }
 }
 
 router.use((req, res, next) => {
@@ -181,7 +268,20 @@ router.get('/', requireAuth, async (req, res, next) => {
     const extraData = {};
     let quickLinks = [];
 
-    if (role === 'head_teacher') {
+    if (role === 'director') {
+      Object.assign(extraData, await getDirectorDashboardData());
+      quickLinks = [
+        { title: 'School overview', desc: 'School-wide metrics and decisions', url: '/dashboard', icon: 'home' },
+        { title: 'Attendance', desc: 'Take registers and review attendance', url: '/attendance', icon: 'attendance' },
+        { title: 'Learning', desc: 'Manage learning resources and courses', url: '/learning', icon: 'book' },
+        { title: 'Staff and learners', desc: 'Manage school people and records', url: '/staff', icon: 'staff' },
+        { title: 'Finance', desc: 'Fees, payments and financial reports', url: '/finance', icon: 'finance' },
+        { title: 'Welfare', desc: 'Manage staff welfare', url: '/welfare', icon: 'wallet' },
+        { title: 'Timetable', desc: 'Manage school timetables', url: '/timetable', icon: 'timetable' },
+        { title: 'Library', desc: 'Manage lending and library records', url: '/library', icon: 'book' },
+        { title: 'Support', desc: 'Open school support requests', url: '/support', icon: 'help' }
+      ];
+    } else if (role === 'head_teacher') {
       Object.assign(extraData, await getHeadTeacherDashboardData());
     } else if (role === 'deputy') {
       const activeExams = await queryOne('SELECT COUNT(*)::int AS count FROM exams WHERE status = \'active\'');
@@ -330,6 +430,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     // Each role gets its own deliberate layout. generic.njk remains the safe
     // fallback for any role added without a dedicated dashboard.
     const templates = {
+      director: 'dashboard/director.njk',
       deputy: 'dashboard/deputy.njk',
       secretary: 'dashboard/secretary.njk',
       accountant: 'dashboard/accountant.njk',
@@ -348,6 +449,9 @@ router.get('/', requireAuth, async (req, res, next) => {
       stats,
       quickLinks,
       extraData,
+      counts: extraData.counts || {},
+      pendingFeedbackCount: extraData.pendingFeedbackCount || 0,
+      pilotReport: extraData.pilotReport || null,
       overview: extraData.overview || {},
       resultsSummary: extraData.resultsSummary || {},
       learningSummary: extraData.learningSummary || {},
@@ -361,6 +465,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       leaveRequests: extraData.leaveRequests || [],
       coverageSummary: extraData.coverageSummary || { covered: 0, total: 0, percentage: 0 },
       pendingLeave: extraData.pendingLeave || [],
+      recentActivity: extraData.recentActivity || [],
       activeExams: extraData.activeExams || [],
       reportClassId: extraData.reportClassId || null
     });

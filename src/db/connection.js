@@ -132,10 +132,24 @@ function transactionHandler(handler) {
 }
 
 function runWithSecurityContext(user, callback) {
-  return securityContext.run({ id: user?.id || null, role: user?.role || 'anonymous' }, callback);
+  return securityContext.run({
+    id: user?.id || null,
+    role: user?.role || 'anonymous',
+    requestAuditRecorded: false
+  }, callback);
+}
+
+function markRequestAuditRecorded() {
+  const context = securityContext.getStore();
+  if (context) context.requestAuditRecorded = true;
+}
+
+function isRequestAuditRecorded() {
+  return Boolean(securityContext.getStore()?.requestAuditRecorded);
 }
 
 module.exports = {
   pool, query, queryOne, queryAll, transaction, transactionHandler,
-  runWithSecurityContext, authQuery, authQueryOne
+  runWithSecurityContext, authQuery, authQueryOne,
+  markRequestAuditRecorded, isRequestAuditRecorded
 };
