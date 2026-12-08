@@ -32,41 +32,53 @@
       {{ pendingDocumentCount }} awaiting approval &middot; {{ schemeDocuments.length }} PDF{{ '' if schemeDocuments.length == 1 else 's' }}
     </span>
   </div>
-  <form method="GET" action="/schemes" class="scheme-document-filters" data-scheme-pdf-filters>
-    <div class="form-group">
-      <label class="form-label" for="document_grade">Grade</label>
-      <select class="form-control" id="document_grade" name="grade">
-        <option value="">All grades</option>
-        {% for grade in [0,1,2,3,4,5,6,7,8,9] %}
-        <option value="{{ grade }}" {% if documentFilters.grade == grade %}selected{% endif %}>
-          {{ 'PP1 / PP2' if grade == 0 else 'Grade ' + grade }}
-        </option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="document_subject">Subject</label>
-      <input class="form-control" id="document_subject" name="subject" value="{{ documentFilters.subject }}" placeholder="Search subject">
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="document_term">Term</label>
-      <select class="form-control" id="document_term" name="term">
-        <option value="">All terms</option>
-        {% for term in [1,2,3] %}
-        <option value="{{ term }}" {% if documentFilters.term == term %}selected{% endif %}>Term {{ term }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="document_year">Year</label>
-      <input class="form-control" id="document_year" name="year" type="number" min="2000" max="2100"
-             value="{{ documentFilters.year or '' }}" placeholder="Any year">
-    </div>
-    <div class="scheme-document-filter-actions">
-      <button type="submit" class="btn btn-primary btn-sm">Find schemes</button>
-      <a href="/schemes" class="btn btn-outline btn-sm">Clear</a>
-    </div>
-  </form>
+  <details class="scheme-document-filter-disclosure" open data-scheme-filter-disclosure>
+    <summary class="scheme-document-filter-summary">
+      <span>Filter schemes</span>
+      <span class="scheme-document-filter-status">
+        {% if documentFilters.grade is not none or documentFilters.subject or documentFilters.term is not none or documentFilters.year is not none %}
+          Filters applied
+        {% else %}
+          Optional
+        {% endif %}
+      </span>
+    </summary>
+    <form method="GET" action="/schemes" class="scheme-document-filters" data-scheme-pdf-filters>
+      <div class="form-group">
+        <label class="form-label" for="document_grade">Grade</label>
+        <select class="form-control" id="document_grade" name="grade">
+          <option value="">All grades</option>
+          {% for grade in [0,1,2,3,4,5,6,7,8,9] %}
+          <option value="{{ grade }}" {% if documentFilters.grade == grade %}selected{% endif %}>
+            {{ 'PP1 / PP2' if grade == 0 else 'Grade ' + grade }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="document_subject">Subject</label>
+        <input class="form-control" id="document_subject" name="subject" value="{{ documentFilters.subject }}" placeholder="Search subject">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="document_term">Term</label>
+        <select class="form-control" id="document_term" name="term">
+          <option value="">All terms</option>
+          {% for term in [1,2,3] %}
+          <option value="{{ term }}" {% if documentFilters.term == term %}selected{% endif %}>Term {{ term }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="document_year">Year</label>
+        <input class="form-control" id="document_year" name="year" type="number" min="2000" max="2100"
+               value="{{ documentFilters.year or '' }}" placeholder="Any year">
+      </div>
+      <div class="scheme-document-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Find schemes</button>
+        <a href="/schemes" class="btn btn-outline btn-sm">Clear</a>
+      </div>
+    </form>
+  </details>
 
   {% if schemeDocuments.length %}
   <div class="scheme-document-grid">
@@ -161,6 +173,8 @@
     var filters = document.querySelector('[data-scheme-pdf-filters]');
     var grade = document.getElementById('document_grade');
     if (filters && grade) grade.addEventListener('change', function () { filters.requestSubmit(); });
+    var filterDisclosure = document.querySelector('[data-scheme-filter-disclosure]');
+    if (filterDisclosure && window.matchMedia('(max-width: 600px)').matches) filterDisclosure.open = false;
   })();
 </script>
 {% endblock %}

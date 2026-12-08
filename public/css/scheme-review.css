@@ -51,7 +51,9 @@
 .scheme-document-header { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; margin-bottom: .85rem; }
 .scheme-document-header h2 { margin: 0; color: var(--accent-800); font-size: 1.05rem; }
 .scheme-document-header p { margin: .2rem 0 0; color: var(--text-secondary); font-size: .82rem; }
-.scheme-document-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: .65rem; align-items: end; margin-bottom: .85rem; }
+.scheme-document-filter-disclosure { margin-bottom: .85rem; }
+.scheme-document-filter-summary { display: none; }
+.scheme-document-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: .65rem; align-items: end; margin-bottom: 0; }
 .scheme-document-filters .form-group { margin: 0; }
 .scheme-document-filter-actions { display: flex; gap: .4rem; }
 .scheme-document-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .65rem; }
@@ -176,6 +178,18 @@
   .scheme-taxonomy, .scheme-lesson-fields { padding: .8rem; }
   .scheme-document-library { padding: .75rem; }
   .scheme-document-header { flex-direction: column; }
+  .scheme-document-filter-disclosure { margin-bottom: .75rem; }
+  .scheme-document-filter-summary {
+    display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: .6rem .75rem;
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-secondary);
+    color: var(--text-primary); cursor: pointer; font-size: .88rem; font-weight: 650; list-style: none;
+  }
+  .scheme-document-filter-summary::-webkit-details-marker { display: none; }
+  .scheme-document-filter-summary::after { margin-inline-start: auto; color: var(--text-secondary); content: "Show"; font-size: .75rem; font-weight: 600; }
+  .scheme-document-filter-disclosure[open] > .scheme-document-filter-summary::after { content: "Hide"; }
+  .scheme-document-filter-disclosure:not([open]) > .scheme-document-filters { display: none; }
+  .scheme-document-filter-summary:focus-visible { outline: 2px solid var(--accent-600); outline-offset: 2px; }
+  .scheme-document-filter-status { color: var(--text-secondary); font-size: .75rem; font-weight: 500; }
   .scheme-document-filters, .scheme-upload-grid { grid-template-columns: 1fr; }
   .scheme-pdf-pages { gap: .75rem; padding: .75rem; }
   .scheme-pdf-controls { top: 2.65rem; }

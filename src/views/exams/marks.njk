@@ -21,8 +21,12 @@
   {% if flash_success %}<div class="alert alert-success" role="status">{{ flash_success }}</div>{% endif %}
   {% if flash_error %}<div class="alert alert-error" role="alert">{{ flash_error }}</div>{% endif %}
 
-  <form method="GET" action="/exams/marks" class="exam-switcher" id="marksSelectionForm" aria-label="Change class or subject">
+  <form method="GET" action="/exams/marks" class="exam-switcher" id="marksSelectionForm" aria-label="Change class or subject" aria-describedby="marksSelectionHint">
     <input type="hidden" name="exam_id" value="{{ exam.id }}">
+    <div class="exam-switcher-heading">
+      <strong>Switch mark sheet</strong>
+      <span id="marksSelectionHint">Choose a class or learning area to open its marks.</span>
+    </div>
     <div class="exam-field">
       <label for="marks_class_id">Class</label>
       <select id="marks_class_id" name="class_id" class="form-control" required>
@@ -37,8 +41,7 @@
         {% endfor %}
       </select>
     </div>
-    <button type="submit" class="btn btn-outline">Open selection</button>
-    <span class="exam-switcher-hint">Changing class or learning area opens its marks sheet.</span>
+    <button type="submit" class="btn btn-outline">Open mark sheet</button>
   </form>
 
   <section class="exam-stat-grid" aria-label="Marks progress">
@@ -48,9 +51,9 @@
     <article><span>Highest · lowest</span><strong>{% if performance.highest == null %}—{% else %}{{ performance.highest }} · {{ performance.lowest }}{% endif %}</strong></article>
   </section>
 
-  <p class="exam-mark-instructions">Enter a score for each learner. Press Enter to move to the next score; save when your changes are ready.</p>
+  <p class="exam-mark-instructions" id="mark-entry-instructions">Enter each score. Press Enter to move to the next learner, then save when your changes are ready.</p>
 
-  <form method="POST" action="/exams/{{ exam.id }}/marks" id="mark-editor-form">
+  <form method="POST" action="/exams/{{ exam.id }}/marks" id="mark-editor-form" aria-describedby="mark-entry-instructions">
     <input type="hidden" name="class_id" value="{{ targetClass.id }}">
     <input type="hidden" name="subject_id" value="{{ targetSubject.id }}">
 
@@ -61,8 +64,8 @@
     </div>
 
     <div class="exam-mark-table-wrap">
-      <table class="data-table exam-mark-table">
-        <thead><tr><th>Admission no.</th><th>Learner</th><th>Score / {{ exam.max_marks }}</th><th>Grade</th><th>Automatic comment</th></tr></thead>
+      <table class="data-table exam-mark-table" aria-label="Learner marks">
+        <thead><tr><th scope="col">Admission no.</th><th scope="col">Learner</th><th scope="col">Score / {{ exam.max_marks }}</th><th scope="col">Grade</th><th scope="col">Automatic comment</th></tr></thead>
         <tbody>
           {% for learner in learners %}
           {% set currentMark = marksMap[learner.id] %}

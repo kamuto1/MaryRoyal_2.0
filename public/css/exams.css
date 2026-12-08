@@ -40,7 +40,10 @@
 .btn-quiet { border-color: transparent; background: transparent; color: var(--text-secondary); }
 .btn-quiet:hover { background: var(--bg-secondary); color: var(--text-primary); }
 .exam-switcher { display: grid; grid-template-columns: minmax(180px, .8fr) minmax(220px, 1fr) auto; align-items: end; gap: 12px; margin: 18px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-primary); }
-.exam-switcher-hint { grid-column: 1 / -1; margin-top: -5px; color: var(--text-secondary); font-size: .78rem; }
+.exam-switcher-heading { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+.exam-switcher-heading strong { color: var(--text-primary); font-size: .88rem; }
+.exam-switcher-heading span { color: var(--text-secondary); font-size: .78rem; }
+.exam-switcher .exam-field label { color: var(--text-secondary); }
 .exam-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
 .exam-stat-grid article { display: grid; gap: 5px; min-width: 0; padding: 13px 15px; border: 1px solid var(--border); border-block-start: 3px solid var(--accent-500); border-radius: 12px; background: var(--bg-primary); }
 .exam-stat-grid span { color: var(--text-secondary); font-size: .78rem; font-weight: 650; }
@@ -122,11 +125,57 @@
   .exam-stat-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 640px) {
-  .exam-launcher-form,.exam-switcher { grid-template-columns: minmax(0,1fr); }
-  .exam-switcher-hint { grid-column: 1; }
+  .exam-launcher-form { grid-template-columns: minmax(0,1fr); }
+  .exam-mark-heading { align-items: flex-start; gap: 11px; margin-bottom: 12px; padding: 13px; }
+  .exam-mark-heading h1 { font-size: 1.45rem; }
+  .exam-mark-heading .subtitle { margin-top: 4px; font-size: .82rem; }
+  .exam-mark-heading .exam-heading-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; width: 100%; }
+  .exam-mark-heading .exam-heading-actions .btn { justify-content: center; min-height: 40px; padding-inline: 7px; font-size: .74rem; white-space: normal; }
+  .exam-switcher { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; margin: 12px 0; padding: 11px; }
+  .exam-switcher .exam-switcher-heading,.exam-switcher > .btn { grid-column: 1 / -1; }
+  .exam-switcher .exam-field label { margin-bottom: 4px; font-size: .75rem; }
+  .exam-switcher > .btn { justify-content: center; min-height: 42px; }
+  .exam-stat-grid { gap: 8px; margin: 12px 0; }
+  .exam-stat-grid article { gap: 3px; padding: 10px 11px; border-radius: 12px; }
+  .exam-stat-grid strong { font-size: 1.1rem; }
+  .exam-mark-instructions { margin: 10px 0 7px; padding: 8px 10px; border-inline-start: 3px solid var(--accent-500); border-radius: 0 8px 8px 0; background: var(--bg-secondary); font-size: .8rem; }
   .exam-mark-tools { grid-template-columns: minmax(0,1fr); }
   .exam-mark-tools label,.exam-mark-tools input,.exam-mark-tools p { grid-column: 1; grid-row: auto; }
-  .exam-mark-tools p { margin: 4px 0; }
+  .exam-mark-tools { gap: 5px; margin: 12px 0 8px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-primary); }
+  .exam-mark-tools label { margin-bottom: 0; }
+  .exam-mark-tools p { margin: 3px 0 0; }
+  .exam-mark-table-wrap { overflow: visible; border: 0; background: transparent; }
+  .exam-mark-table.stack-cards { width: 100%; min-width: 0; border-collapse: separate; border-spacing: 0; background: transparent; }
+  .exam-mark-table.stack-cards thead { display: table-header-group; position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+  .exam-mark-table.stack-cards tbody { display: grid; gap: 8px; }
+  .exam-marks-page .exam-mark-table.stack-cards tbody tr {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(6.5rem,7.5rem);
+    grid-template-areas: "admission score" "learner score" "grade grade" "comment comment";
+    align-items: center; gap: 4px 10px; width: 100% !important; margin: 0; padding: 10px 12px;
+    border: 1px solid var(--border); border-inline-start: 4px solid var(--accent-500);
+    border-radius: 14px; background: var(--bg-primary); box-shadow: var(--shadow-xs);
+  }
+  .exam-mark-table.stack-cards td {
+    display: block; width: auto !important; min-width: 0; padding: 0 !important;
+    border: 0; font-size: .82rem; text-align: start;
+  }
+  .exam-mark-table.stack-cards td::before {
+    display: block; margin: 0 0 2px; color: var(--text-tertiary);
+    font-size: .67rem; font-weight: 650; line-height: 1.2;
+  }
+  .exam-mark-table.stack-cards td[data-label="Admission no."] { grid-area: admission; }
+  .exam-mark-table.stack-cards td[data-label="Admission no."]::before,
+  .exam-mark-table.stack-cards td[data-label="Learner"]::before { display: none; }
+  .exam-mark-table.stack-cards td[data-label="Admission no."] strong { color: var(--text-tertiary); font-size: .72rem; font-variant-numeric: tabular-nums; }
+  .exam-mark-table.stack-cards td[data-label="Learner"] { grid-area: learner; font-size: .92rem; font-weight: 700; }
+  .exam-mark-table.stack-cards td[data-label="Score"] { grid-area: score; align-self: stretch; display: grid; align-content: center; }
+  .exam-mark-table.stack-cards td[data-label="Grade"] { grid-area: grade; display: flex; align-items: center; gap: 8px; }
+  .exam-mark-table.stack-cards td[data-label="Grade"]::before { margin: 0; }
+  .exam-mark-table.stack-cards td[data-label="Grade"] .badge { min-width: 38px; justify-content: center; }
+  .exam-mark-table.stack-cards td[data-label="Automatic comment"] { grid-area: comment; }
+  .exam-mark-table.stack-cards td[data-label="Automatic comment"]::before { content: "Automatic feedback"; }
+  .exam-mark-table.stack-cards .exam-auto-comment { max-width: none; font-size: .76rem; line-height: 1.35; }
+  .exam-mark-table .exam-score-input { width: 100%; min-width: 0; max-width: 100%; min-height: 48px; padding-inline: 6px; font-size: 1rem; }
   .exam-session-row { grid-template-columns: minmax(0,1fr); }
   .exam-session-row > .badge { justify-self: start; }
   .exam-session-actions { grid-column: 1; }
