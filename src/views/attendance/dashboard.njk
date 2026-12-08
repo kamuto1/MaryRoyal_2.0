@@ -52,7 +52,7 @@
 <div class="card attendance-missing-register">
   <h3 class="card-title attendance-missing-heading">{{ icon('alert', 'b-icon', 18) }} Classes With No Register Marked Today</h3>
   <div class="table-responsive">
-    <table>
+    <table class="attendance-missing-table stack-cards">
       <thead>
         <tr>
           <th>Class</th>
@@ -65,11 +65,11 @@
       <tbody>
         {% for m in missingRegisterToday %}
         <tr>
-          <td style="font-weight: 600;">{{ m.name }}</td>
-          <td>Grade {{ m.grade }}</td>
-          <td>{{ m.class_teacher_name or 'Unassigned' }}</td>
-          <td>{{ m.teacher_phone or '-' }}</td>
-          <td style="text-align: right;">
+          <td data-label="Class" style="font-weight: 600;">{{ m.name }}</td>
+          <td data-label="Grade">Grade {{ m.grade }}</td>
+          <td data-label="Teacher">{{ m.class_teacher_name or 'Unassigned' }}</td>
+          <td data-label="Phone">{{ m.teacher_phone or '-' }}</td>
+          <td data-label="Action" style="text-align: right;">
             <a href="/attendance/{{ m.id }}" class="btn btn-danger btn-sm">Mark Register</a>
           </td>
         </tr>
