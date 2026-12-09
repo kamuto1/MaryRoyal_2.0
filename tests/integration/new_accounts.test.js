@@ -15,7 +15,7 @@ function tempPassword(text) {
 }
 
 async function loginAs(username, password = 'password') {
-  return authenticateTestUser(username, password);
+  return authenticateTestUser(username, password, { allowPasswordChange: true });
 }
 
 async function activate(agent, current) {

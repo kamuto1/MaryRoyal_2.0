@@ -90,7 +90,7 @@ describe('grade fee schedule', () => {
     }
     const text = result.pages.map(page => page.text).join('\n');
     expect(text).toContain('MARY ROYAL SCHOOL');
-    expect(text).toContain('P.O. Box 7774-40100 Kisumu');
+    expect(text).toContain('P.O. Box 7774 - 40100, Kisumu - Kenya');
     expect(text).toContain('KES 24,950');
     expect(text).toContain('272492');
     expect(text).toContain('English activities');

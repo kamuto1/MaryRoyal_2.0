@@ -9,6 +9,9 @@
       <p class="dash-eyebrow">Learner portal &middot; {{ year }}</p>
       <h1 class="dash-title">Good day, {{ user.full_name }}</h1>
       <p class="dash-sub">Your results, attendance, timetable and school requests.</p>
+      {% if extraData.learner %}
+      <p class="dash-sub">Admission {{ extraData.learner.admission_no }} &middot; Class {{ extraData.learner.class_name or 'Not assigned' }}</p>
+      {% endif %}
     </div>
     <div class="dash-actions">
       <a href="/exams/my-results" class="btn btn-primary">{{ icon('results', 'b-icon', 16) }} My results</a>

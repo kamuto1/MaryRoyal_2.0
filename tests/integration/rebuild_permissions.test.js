@@ -15,8 +15,8 @@ async function loginAs(username, password = 'password') {
 
 const ROUTES = [
   { path: '/curriculum/archive', allowed: ['director'] },
-  { path: '/lesson-plans/from-scheme', allowed: ['teacher', 'seniorteacher', 'headteacher', 'dev'], redirect: '/curriculum/assistant' },
-  { path: '/lesson-plans/records', allowed: ['teacher', 'seniorteacher', 'headteacher', 'dev', 'deputy'] },
+  { path: '/lesson-plans/from-scheme', allowed: ['teacher', 'seniorteacher', 'headteacher', 'director', 'dev'], redirect: '/curriculum/assistant' },
+  { path: '/lesson-plans/records', allowed: ['teacher', 'seniorteacher', 'headteacher', 'dev', 'deputy', 'director'] },
   { path: '/curriculum/progress', allowed: ['teacher', 'seniorteacher', 'headteacher', 'deputy', 'director', 'dev'] }
 ];
 

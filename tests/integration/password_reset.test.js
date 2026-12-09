@@ -81,9 +81,14 @@ describe('Password reset governance', () => {
 
     const learner = request.agent(app);
     await learner.get('/login');
-    await learner.post('/login').type('form').send({
+    const login = await learner.post('/login').type('form').send({
       username: fx.learner.username, password: temp, login_intent: 'manual'
     });
+    expect(login.status).toBe(302);
+    expect(login.headers.location).toBe('/privacy/accept');
+    const acknowledgement = await learner.post('/privacy/accept').type('form').send({ acknowledged: 'yes' });
+    expect(acknowledgement.status).toBe(302);
+    expect(acknowledgement.headers.location).toBe('/accounts/change-password');
     const blocked = await learner.get('/dashboard');
     expect(blocked.status).toBe(302);
     expect(blocked.headers.location).toBe('/accounts/change-password');

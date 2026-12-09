@@ -25,7 +25,7 @@ describe('Curriculum role matrix', () => {
       const agent = await loginAs(role);
       expect((await agent.get('/curriculum/upload-scheme')).status, role).toBe(403);
       expect((await agent.get('/curriculum/csv-template')).status, role).toBe(403);
-      expect((await agent.get('/curriculum/upload')).status, role).toBe(200);
+      expect((await agent.get('/curriculum/upload')).status, role).toBe(role === 'director' ? 403 : 200);
     }
     for (const role of ['teacher', 'secretary', 'accountant', 'learner', 'parent']) {
       const agent = await loginAs(role);

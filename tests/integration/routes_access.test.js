@@ -4,7 +4,7 @@ import app from '../../src/server';
 
 describe('Integration: Route Security & Role Access (Section 5 & 11)', () => {
   it('redirects unauthenticated users from protected dashboard to /login', async () => {
-    const res = await request(app).get('/dashboard');
+    const res = await request(app).get('/dashboard').set('Cookie', '');
     expect(res.status).toBe(302);
     expect(res.headers.location).toContain('/login');
   });

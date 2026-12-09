@@ -107,15 +107,46 @@ describe('School sections', () => {
 
   it('offers class and subject dropdowns on the marks sheet', async () => {
     const head = await loginAs('headteacher');
-    const exam = await authQueryOne(`SELECT id FROM exams WHERE status='active' LIMIT 1`);
+    const stamp = Date.now();
+    const exam = await authQueryOne(
+      `INSERT INTO exams (name, term, year, status, max_marks, created_by)
+       VALUES ($1, 1, 2098, 'active', 100, (SELECT id FROM profiles WHERE username='headteacher'))
+       RETURNING id`,
+      [`School sections marks fixture ${stamp}`]
+    );
     const grade1 = await authQueryOne(`SELECT id FROM classes WHERE name='Grade 1'`);
-    const subject = await authQueryOne(`SELECT id FROM subjects LIMIT 1`);
-    if (!exam) return;
-    const page = await head.get(`/exams/${exam.id}/marks/${grade1.id}/${subject.id}`);
-    expect(page.status).toBe(200);
-    expect(page.text).toContain('marks_class_id');
-    expect(page.text).toContain('marks_subject_id');
-    expect(page.text).toContain('Open marks sheet');
+    const subject = await authQueryOne(
+      `INSERT INTO subjects (name, code) VALUES ($1, $2) RETURNING id, name`,
+      [`School sections subject ${stamp}`, `SS-${stamp}`]
+    );
+    const developer = await authQueryOne(`SELECT id FROM profiles WHERE username='dev'`);
+    const source = await authQueryOne(
+      `INSERT INTO curriculum_sources
+       (grade, subject, pdf_path, uploaded_by, status, file_hash, term, year,
+        processing_status, processing_progress, source_type, uploaded_by_role)
+       VALUES (1,$1,$2,$3,'approved',$4,1,2098,'completed',100,'school_scheme','developer')
+       RETURNING id`,
+      [subject.name, `/uploads/curriculum/school-sections-${stamp}.pdf`, developer.id,
+        `school-sections-source-${stamp}`]
+    );
+    const scheme = await authQueryOne(
+      `INSERT INTO curriculum_schemes
+       (source_id, grade, subject, year, title, file_name, file_hash, version, status, uploaded_by)
+       VALUES ($1,1,$2,2098,$3,'fixture.csv',$4,1,'active',$5) RETURNING id`,
+      [source.id, subject.name, `School sections fixture ${stamp}`, `school-sections-scheme-${stamp}`, developer.id]
+    );
+    try {
+      const page = await head.get(`/exams/${exam.id}/marks/${grade1.id}/${subject.id}`);
+      expect(page.status).toBe(200);
+      expect(page.text).toContain('marks_class_id');
+      expect(page.text).toContain('marks_subject_id');
+      expect(page.text).toContain('Open mark sheet');
+    } finally {
+      await authQuery(`DELETE FROM curriculum_schemes WHERE id=$1`, [scheme.id]);
+      await authQuery(`DELETE FROM curriculum_sources WHERE id=$1`, [source.id]);
+      await authQuery(`DELETE FROM subjects WHERE id=$1`, [subject.id]);
+      await authQuery(`DELETE FROM exams WHERE id=$1`, [exam.id]);
+    }
   });
 
   it('uploads one design without a term and lists all learning areas', async () => {

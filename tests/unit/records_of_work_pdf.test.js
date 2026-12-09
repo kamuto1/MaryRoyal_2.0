@@ -32,7 +32,7 @@ describe('Records of Work PDF', () => {
     expect(result.pages.length).toBeGreaterThan(1);
     result.pages.forEach((page, index) => {
       expect(page.text).toContain('MARY ROYAL SCHOOL');
-      expect(page.text).toContain('P.O. Box 2445, Obunga, Kisumu, Kenya');
+      expect(page.text).toContain('P.O. Box 7774 - 40100, Kisumu - Kenya');
       expect(page.text).toContain("TEACHER'S RECORD OF WORK");
       expect(page.text).toContain(`Page ${index + 1} of ${result.pages.length}`);
     });

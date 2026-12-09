@@ -36,7 +36,7 @@ describe('class timetable PDF', () => {
     }
     expect(result.pages).toHaveLength(1);
     expect(result.pages[0].text).toContain('MARY ROYAL SCHOOL');
-    expect(result.pages[0].text).toContain('P.O. Box 7774-40100 Kisumu');
+    expect(result.pages[0].text).toContain('P.O. Box 7774 - 40100, Kisumu - Kenya');
     expect(result.pages[0].text).toContain('Grade 3');
     expect(result.pages[0].text).toContain('Lower Classes');
     expect(result.pages[0].text).toContain('Mathematics');

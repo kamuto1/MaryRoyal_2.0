@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction, transactionHandler, runWithSecurityContext } = require('../db/connection');
-const { requireAuth, requireRole, logAudit, paginate, hasTeachingAssignment, canAccessClass } = require('../middleware/auth');
+const { requireAuth, requireRole, requireExactRole, logAudit, paginate, hasTeachingAssignment, canAccessClass } = require('../middleware/auth');
 const { metric } = require('@vercel/functions');
 const { createNotification, notifyRoles } = require('../lib/notifications');
 const {
@@ -537,7 +537,7 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
  * GET /curriculum/upload
  * Display upload form for academic leads.
  */
-router.get('/upload', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res, next) => {
+router.get('/upload', requireAuth, requireExactRole(...UPLOAD_ROLES), async (req, res, next) => {
   try {
     const subjects = await queryAll(`SELECT id, name FROM subjects ORDER BY name ASC`);
     res.render('curriculum/upload.njk', {
@@ -554,7 +554,7 @@ router.get('/upload', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res
 });
 
 /** Create an authenticated, short-lived upload URL so PDFs bypass Vercel's body-size limit. */
-router.post('/upload/sign', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res) => {
+router.post('/upload/sign', requireAuth, requireExactRole(...UPLOAD_ROLES), async (req, res) => {
   const metadata = normalizeCurriculumPdfMetadata(req.body);
   if (!metadata) return res.status(400).json({ error: 'Check the grade, subject, year and PDF. Files must be valid PDFs under 30 MB.' });
   try {
@@ -570,7 +570,7 @@ router.post('/upload/sign', requireAuth, requireRole(...UPLOAD_ROLES), async (re
 });
 
 /** Verify a direct storage upload, register its curriculum source and begin processing. */
-router.post('/upload/complete', requireAuth, requireRole(...UPLOAD_ROLES), async (req, res) => {
+router.post('/upload/complete', requireAuth, requireExactRole(...UPLOAD_ROLES), async (req, res) => {
   const metadata = normalizeCurriculumPdfMetadata(req.body);
   const filePath = String(req.body.filePath || '').replace(/\\/g, '/');
   const proof = String(req.body.proof || '');
@@ -2492,7 +2492,7 @@ router.post('/candidates/:id/reject', requireAuth, requireRole('developer', 'hea
  * POST /curriculum/:grade/:subject/approve
  * Approve all pending items for grade+subject. Developer, HT. Record who and when.
  */
-router.post('/:grade/:subject/approve', requireAuth, requireRole('developer', 'head_teacher'), async (req, res, next) => {
+router.post('/:grade/:subject/approve', requireAuth, requireExactRole('developer', 'head_teacher'), async (req, res, next) => {
   try {
     const grade = parseInt(req.params.grade, 10);
     const subject = req.params.subject;
@@ -2527,7 +2527,7 @@ router.post('/:grade/:subject/approve', requireAuth, requireRole('developer', 'h
   }
 });
 
-router.post('/:grade/:subject/withdraw-approval', requireAuth, requireRole('developer', 'head_teacher'), async (req, res, next) => {
+router.post('/:grade/:subject/withdraw-approval', requireAuth, requireExactRole('developer', 'head_teacher'), async (req, res, next) => {
   try {
     const grade = parseInt(req.params.grade, 10);
     const subject = req.params.subject;

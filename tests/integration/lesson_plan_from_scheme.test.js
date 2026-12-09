@@ -27,8 +27,10 @@ describe('Legacy scheme lesson routes', () => {
     expect(response.headers.location).toBe('/curriculum/assistant');
   });
 
-  it('keeps the role restriction on legacy routes', async () => {
+  it('keeps Director access on the legacy routes while redirecting to the current workspace', async () => {
     const director = await loginAs('director');
-    expect((await director.get('/lesson-plans/from-scheme')).status).toBe(403);
+    const response = await director.get('/lesson-plans/from-scheme');
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe('/curriculum/assistant');
   });
 });

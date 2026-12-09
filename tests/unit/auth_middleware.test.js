@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-const { requireAuth, requireRole } = require('../../src/middleware/auth');
+const { requireAuth, requireRole, requireExactRole } = require('../../src/middleware/auth');
 const { PRIVACY_NOTICE_VERSION } = require('../../src/lib/privacy-notice');
 
 function response() {
@@ -23,6 +23,21 @@ describe('shared authentication gate', () => {
     requireRole('developer')(req, res, developerOnlyNext);
     expect(res.status).toHaveBeenCalledWith(403);
     expect(developerOnlyNext).not.toHaveBeenCalled();
+  });
+
+  it('does not widen an exhaustive allowlist for the Director', () => {
+    const req = { session: { user: { role: 'director' } } };
+    const next = vi.fn();
+    const res = {
+      ...response(),
+      status: vi.fn(() => res),
+      render: vi.fn()
+    };
+
+    requireExactRole('head_teacher')(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('requires TOTP for privileged routes, not only the dashboard', () => {

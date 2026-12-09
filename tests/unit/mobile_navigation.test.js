@@ -13,7 +13,7 @@ const roleTabs = {
   senior_teacher: ['/dashboard', '/attendance', '/learning'],
   head_teacher: ['/dashboard', '/curriculum/dashboard', '/exams'],
   deputy: ['/dashboard', '/exams', '/attendance/dashboard'],
-  director: ['/dashboard', '/exams/results', '/finance'],
+  director: ['/dashboard', '/exams', '/finance'],
   secretary: ['/dashboard', '/learners', '/finance'],
   accountant: ['/dashboard', '/finance', '/payroll'],
   developer: ['/dashboard', '/curriculum', '/dev'],

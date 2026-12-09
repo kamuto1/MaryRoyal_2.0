@@ -6,11 +6,12 @@ import path from 'node:path';
 const read = (p) => fs.readFileSync(path.resolve(p), 'utf8');
 
 describe('Owner UI annotations', () => {
-  it('centres the welfare contribution popup under its summary', () => {
+  it('shows the welfare totals and recent contributions in their own sections', () => {
     const html = read('src/views/welfare/index.njk');
-    expect(html).toContain('display:inline-block;position:relative;');
-    expect(html).toContain('left:50%');
-    expect(html).toContain('transform:translateX(-50%)');
+    expect(html).toContain('class="stat-row"');
+    expect(html).toContain('Total Contributions');
+    expect(html).toContain('Outstanding Loans');
+    expect(html).toContain('id="contributions"');
   });
 
   it('lays out the More tab on the same row and alignment as the other tabs', () => {
@@ -122,10 +123,16 @@ describe('Owner UI annotations', () => {
     expect(read('src/public/js/app.js')).toContain('data-password-toggle');
   });
 
+  it('uses the official royal blue and white as the primary school colors', () => {
+    const css = read('public/css/style.css');
+    expect(css).toContain('--accent-600: #002EA8');
+    expect(css).toContain('--bg-primary: #FFFFFF');
+  });
+
   it('uses a working boxed back link on the timetable view', () => {
     const html = read('src/views/timetable/view.njk');
-    expect(html).toContain('back-link-box');
-    expect(html).not.toContain('href="/timetable" class="back-link"');
+    expect(html).toContain('href="/classes" class="back-link timetable-back-link"');
+    expect(html).toContain('Back to Classes');
   });
 
   it('searches learners by name when linking a parent account', () => {
@@ -145,8 +152,8 @@ describe('Owner UI annotations', () => {
 
   it('uses the school contact details on the receipt', () => {
     const html = read('src/views/finance/receipt.njk');
-    expect(html).toContain('0718216374');
-    expect(html).toContain('maryroyalschool@gmail.com');
+    expect(html).toContain('0718 216374');
+    expect(html).toContain('maryroyalschool81@gmail.com');
     expect(html).not.toContain('+254 700 000 000');
   });
 

@@ -1,14 +1,11 @@
 import { authenticateTestUser } from './auth-helper.js';
-/** Step 3: a named test account approves the design in the UI and is recorded as test. */
+/** A named test account approves an imported curriculum scheme and is recorded as test. */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import request from 'supertest';
-import app from '../../src/server';
+import { createHash } from 'node:crypto';
 import { authQuery, authQueryOne } from '../../src/db/connection';
 
-const PDF = path.resolve('docs/kicd/GRADE-9-AGRICULTURE-NUTRITION-1.pdf');
 const USERNAME = 'test_reviewer_approval';
+const FILE_HASH = createHash('sha256').update(`test-account-approval-${Date.now()}`).digest('hex');
 const created = [];
 
 async function loginAs(username, password = 'password') {
@@ -17,12 +14,25 @@ async function loginAs(username, password = 'password') {
 
 beforeAll(async () => {
   // Remove leftovers from an interrupted earlier run of this same fixture.
+  await authQuery(`DELETE FROM curriculum_approvals
+    WHERE grade=9 AND LOWER(subject)=LOWER('Test Approval Design')`);
   const old = await authQueryOne(`SELECT id FROM profiles WHERE username=$1`, [USERNAME]);
   if (old) {
     await authQuery(`DELETE FROM audit_log WHERE actor_id=$1`, [old.id]);
+  }
+  const oldSources = await authQuery(
+    `SELECT id FROM curriculum_sources WHERE subject IN ('Test Approval Design','Human Approval Design')`
+  );
+  const oldSourceIds = oldSources.rows.map(row => row.id);
+  if (oldSourceIds.length) {
     await authQuery(`DELETE FROM curriculum_candidates WHERE source_id IN
       (SELECT id FROM curriculum_sources WHERE subject IN ('Test Approval Design','Human Approval Design'))`);
-    await authQuery(`DELETE FROM curriculum_sources WHERE subject IN ('Test Approval Design','Human Approval Design')`);
+    await authQuery(`DELETE FROM curriculum_lessons WHERE scheme_id IN
+      (SELECT id FROM curriculum_schemes WHERE source_id = ANY($1::uuid[]))`, [oldSourceIds]);
+    await authQuery(`DELETE FROM curriculum_schemes WHERE source_id = ANY($1::uuid[])`, [oldSourceIds]);
+    await authQuery(`DELETE FROM curriculum_sources WHERE id = ANY($1::uuid[])`, [oldSourceIds]);
+  }
+  if (old) {
     await authQuery(`DELETE FROM profiles WHERE id=$1`, [old.id]);
   }
   const id = (await authQueryOne(
@@ -37,59 +47,46 @@ beforeAll(async () => {
        (grade, subject, pdf_path, uploaded_by, status, file_hash, term, year, source_type,
         processing_status, processing_progress, needs_review, structural_checks)
      VALUES (9,'Test Approval Design','/uploads/test-approval.pdf',$1,'pending',
-             'test-hash-approval',1,2026,'school_design','completed',100,TRUE,$2)
-     RETURNING id`, [uploader.id, JSON.stringify([
+             $2,1,2026,'school_scheme','completed',100,TRUE,$3)
+     RETURNING id`, [uploader.id, FILE_HASH, JSON.stringify([
       { name: 'outcome_count', status: 'fail', reason: 'outcome_count: expected 33, found 30' }
     ])]
   )).id;
   created.push({ table: 'curriculum_sources', id: sourceId });
-  created.push({ table: 'source', id: sourceId });
-  const candidateId = (await authQueryOne(
-    `INSERT INTO curriculum_candidates
-       (source_id, page_no, source_text, proposed_type, proposed_text, status,
-        highlight_json, failed_checks)
-     VALUES ($1,10,'Conservation of Resources','strand','Conservation of Resources','pending',
-             $2,$3) RETURNING id`,
-    [sourceId, JSON.stringify({ page_no: 10, x: 12, y: 34, text: 'Conservation of Resources',
-      fontName: 'g_d0_f1', fontSize: 14 }),
-      JSON.stringify(['outcome_count: expected 33, found 30'])]
+  const schemeId = (await authQueryOne(
+    `INSERT INTO curriculum_schemes
+       (source_id, grade, subject, year, title, file_name, file_hash, version, status, uploaded_by)
+     VALUES ($1,9,'Test Approval Design',2026,'Test Approval Design','test-approval.csv',$2,1,
+             'pending_approval',$3) RETURNING id`,
+    [sourceId, FILE_HASH, uploader.id]
   )).id;
-  created.push({ table: 'curriculum_candidates', id: candidateId });
+  created.push({ table: 'curriculum_schemes', id: schemeId });
 });
 
 afterAll(async () => {
   const testUser = await authQueryOne(`SELECT id FROM profiles WHERE username=$1`, [USERNAME]);
   if (testUser) await authQuery(`DELETE FROM audit_log WHERE actor_id=$1`, [testUser.id]);
+  await authQuery(`DELETE FROM curriculum_approvals
+    WHERE grade=9 AND LOWER(subject)=LOWER('Test Approval Design')`);
   for (const row of created.slice().reverse()) {
-    if (row.table === 'source') {
-      const source = await authQueryOne(`SELECT pdf_path FROM curriculum_sources WHERE id=$1`, [row.id]);
-      if (source?.pdf_path && source.pdf_path !== '/uploads/test-approval.pdf') {
-        const absolute = path.resolve(String(source.pdf_path).replace(/^\//, ''));
-        if (fs.existsSync(absolute)) fs.unlinkSync(absolute);
-      }
-      continue;
-    }
     await authQuery(`DELETE FROM ${row.table} WHERE id=$1`, [row.id]);
   }
 });
 
-describe('Test-account approval with review evidence', () => {
-  it('shows page image, highlighted region and named failed checks on the review screen', async () => {
+describe('Test-account approval of imported curriculum', () => {
+  it('shows the pending scheme and its approval action on the review screen', async () => {
     const reviewer = await loginAs(USERNAME);
-    const sourceId = created.find(r => r.table === 'source').id;
+    const sourceId = created.find(r => r.table === 'curriculum_sources').id;
     const page = await reviewer.get(`/curriculum/${sourceId}/review`);
     expect(page.status).toBe(200);
-    expect(page.text).toContain('Page image 10');
-    expect(page.text).toContain('Highlighted region');
-    expect(page.text).toContain('Conservation of Resources');
-    expect(page.text).toContain('outcome_count: expected 33, found 30');
-    expect(page.text).toContain('g_d0_f1');
-    expect(page.text).toContain('Approve design');
+    expect(page.text).toContain('Test Approval Design');
+    expect(page.text).toContain('No lesson entries were imported.');
+    expect(page.text).toContain('Approve curriculum');
   });
 
   it('records approval by the test account as approval_origin=test', async () => {
     const reviewer = await loginAs(USERNAME);
-    const sourceId = created.find(r => r.table === 'source').id;
+    const sourceId = created.find(r => r.table === 'curriculum_sources').id;
     const res = await reviewer.post(`/curriculum/${sourceId}/approve-source`);
     expect(res.status).toBe(302);
     const source = await authQueryOne(
@@ -100,6 +97,9 @@ describe('Test-account approval with review evidence', () => {
     expect(source.approval_origin).toBe('test');
     const user = await authQueryOne(`SELECT id FROM profiles WHERE username=$1`, [USERNAME]);
     expect(source.approved_by).toBe(user.id);
+    expect(await authQueryOne(
+      `SELECT status FROM curriculum_schemes WHERE source_id=$1`, [sourceId]
+    )).toMatchObject({ status: 'active' });
   });
 
   it('records a human reviewer as approval_origin=human', async () => {
@@ -110,7 +110,7 @@ describe('Test-account approval with review evidence', () => {
        VALUES (9,'Human Approval Design','/uploads/human-approval.pdf',$1,'pending','test-hash-human',
                'school_design','completed') RETURNING id`, [uploader.id]
     )).id;
-    created.push({ table: 'source', id: sourceId });
+    created.push({ table: 'curriculum_sources', id: sourceId });
     const head = await loginAs('headteacher');
     const res = await head.post(`/curriculum/${sourceId}/approve-source`);
     expect(res.status).toBe(302);

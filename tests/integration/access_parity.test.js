@@ -22,6 +22,13 @@ async function loginAs(username, password = 'password') {
   return authenticateTestUser(username, password);
 }
 
+async function getReportCard(agent, examId, learnerId) {
+  const legacyRoute = await agent.get(`/exams/${examId}/report-card/${learnerId}`);
+  if (legacyRoute.status !== 302) return legacyRoute;
+  expect(legacyRoute.headers.location).toMatch(/^\/exams\/term-report\/\d{4}\/\d+\/[0-9a-f-]+$/i);
+  return agent.get(legacyRoute.headers.location);
+}
+
 // ---------------------------------------------------------------------------
 // Fixtures resolved once in beforeAll
 // ---------------------------------------------------------------------------
@@ -208,7 +215,7 @@ describe('/exams/:examId/results/:classId — teacher assignment parity', () => 
 describe('/exams/:examId/report-card/:learnerId — ownership and access', () => {
   it('learner sees their own report card (200)', async () => {
     const agent = await loginAs(fx.learnerWithMarks.username);
-    const res = await agent.get(`/exams/${fx.exam.id}/report-card/${fx.learnerWithMarks.learner_id}`);
+    const res = await getReportCard(agent, fx.exam.id, fx.learnerWithMarks.learner_id);
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/report card|Term/i);
   });
@@ -219,13 +226,13 @@ describe('/exams/:examId/report-card/:learnerId — ownership and access', () =>
       return;
     }
     const agent = await loginAs(fx.learnerWithMarks.username);
-    const res = await agent.get(`/exams/${fx.exam.id}/report-card/${fx.otherLearner.learner_id}`);
+    const res = await getReportCard(agent, fx.exam.id, fx.otherLearner.learner_id);
     expect(res.status).toBe(403);
   });
 
   it('parent sees report card for their linked learner (200)', async () => {
     const agent = await loginAs(fx.parent.username);
-    const res = await agent.get(`/exams/${fx.exam.id}/report-card/${fx.parent.learner_id}`);
+    const res = await getReportCard(agent, fx.exam.id, fx.parent.learner_id);
     // Parent is linked to this learner, so should get 200 (or 404 if no marks)
     expect([200, 404]).toContain(res.status);
     if (res.status === 200) {
@@ -239,20 +246,20 @@ describe('/exams/:examId/report-card/:learnerId — ownership and access', () =>
       return;
     }
     const agent = await loginAs(fx.parent.username);
-    const res = await agent.get(`/exams/${fx.exam.id}/report-card/${fx.unlinkedLearner.learner_id}`);
+    const res = await getReportCard(agent, fx.exam.id, fx.unlinkedLearner.learner_id);
     expect(res.status).toBe(403);
   });
 
   it('assigned teacher sees a report card only for their assigned class', async () => {
     const agent = await loginAs(fx.assignedTeacher.username);
-    const res = await agent.get(`/exams/${fx.exam.id}/report-card/${fx.learnerWithMarks.learner_id}`);
+    const res = await getReportCard(agent, fx.exam.id, fx.learnerWithMarks.learner_id);
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/report card|Term/i);
   });
 
   it('unassigned teacher cannot access a learner report card', async () => {
     const agent = await loginAs(fx.unassignedTeacher.username);
-    const res = await agent.get(`/exams/${fx.exam.id}/report-card/${fx.learnerWithMarks.learner_id}`);
+    const res = await getReportCard(agent, fx.exam.id, fx.learnerWithMarks.learner_id);
     expect([403, 404]).toContain(res.status);
   });
 });

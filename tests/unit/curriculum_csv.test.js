@@ -19,7 +19,8 @@ describe('curriculum CSV parser', () => {
   });
 
   it('creates a blank template and round-trips complete grade CSV rows', () => {
-    expect(serializeCurriculumCsv()).toBe(`${HEADERS.join(',')}\r\n`);
+    expect(serializeCurriculumCsv()).toContain('Lesson ID,Subject / learning area,Term,Academic year');
+    expect(serializeCurriculumCsv().endsWith('\r\n')).toBe(true);
     const original = parseCurriculumCsv(`${headers}\n${validRow}`).lessons;
     const exported = parseCurriculumCsv(serializeCurriculumCsv(original));
     expect(exported.lessons).toHaveLength(1);

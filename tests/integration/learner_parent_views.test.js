@@ -4,12 +4,17 @@ import { authenticateTestUser } from './auth-helper.js';
  */
 
 import { describe, it, expect, beforeAll } from 'vitest';
-import request from 'supertest';
-import app from '../../src/server';
 import { authQuery, authQueryOne } from '../../src/db/connection';
 
 async function loginAs(username, password = 'password') {
   return authenticateTestUser(username, password);
+}
+
+async function getReportCard(agent, examId, learnerId) {
+  const legacyRoute = await agent.get(`/exams/${examId}/report-card/${learnerId}`);
+  if (legacyRoute.status !== 302) return legacyRoute;
+  expect(legacyRoute.headers.location).toMatch(/^\/exams\/term-report\/\d{4}\/\d+\/[0-9a-f-]+$/i);
+  return agent.get(legacyRoute.headers.location);
 }
 
 describe('Stage F: Learner & Parent Views Scoping', () => {
@@ -69,7 +74,7 @@ describe('Stage F: Learner & Parent Views Scoping', () => {
       if (!otherLearner || !examRecord) return;
       const learnerAgent = await loginAs('learner');
 
-      const otherCard = await learnerAgent.get(`/exams/${examRecord.id}/report-card/${otherLearner.id}`);
+      const otherCard = await getReportCard(learnerAgent, examRecord.id, otherLearner.id);
       expect(otherCard.status).toBe(403);
     });
   });
@@ -113,7 +118,7 @@ describe('Stage F: Learner & Parent Views Scoping', () => {
       );
 
       if (unlinkedLearner && examRecord) {
-        const res = await parentAgent.get(`/exams/${examRecord.id}/report-card/${unlinkedLearner.id}`);
+        const res = await getReportCard(parentAgent, examRecord.id, unlinkedLearner.id);
         expect(res.status).toBe(403);
 
         const feeRes = await parentAgent.get(`/finance/my-statement?learner_id=${unlinkedLearner.id}`);

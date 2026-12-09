@@ -1,28 +1,63 @@
 import { authenticateTestUser } from './auth-helper.js';
 /** Uploaded scheme PDFs remain private until an academic leader approves them. */
-import { describe, it, expect, afterAll } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { authQuery, authQueryOne } from '../../src/db/connection';
 
+const require = createRequire(import.meta.url);
+const fileStorage = require('../../src/lib/file-storage.js');
 const STAMP = Date.now();
 const SUBJECT = `Scheme PDF Fixture ${STAMP}`;
 const PDF = Buffer.from('%PDF-1.4\n% scheme fixture\n%%EOF');
+const FILE_HASH = createHash('sha256').update(PDF).digest('hex');
+const FILE_NAME = 'PP2 CRE scheme.pdf';
 let documentId = null;
 let storedPath = null;
+let signedDownload;
+const storedFiles = new Map();
 
 async function loginAs(username, password = 'password') {
   return authenticateTestUser(username, password);
 }
 
-function upload(agent, grade = '0') {
-  return agent.post('/schemes/documents/upload')
-    .field('grade', grade)
-    .field('subject', SUBJECT)
-    .field('term', '1')
-    .field('year', '2026')
-    .attach('scheme_pdf', PDF, { filename: 'PP2 CRE scheme.pdf', contentType: 'application/pdf' });
+async function upload(agent, grade = '0') {
+  const metadata = {
+    grade,
+    subject: SUBJECT,
+    term: '1',
+    year: '2026',
+    fileName: FILE_NAME,
+    fileSize: String(PDF.length),
+    fileHash: FILE_HASH
+  };
+  const signed = await agent.post('/schemes/documents/upload/sign').type('form').send(metadata);
+  if (signed.status !== 200) return signed;
+
+  storedPath = signed.body.filePath;
+  storedFiles.set(fileStorage.keyFromUploadPath(storedPath), {
+    buffer: PDF,
+    contentType: 'application/pdf'
+  });
+  return agent.post('/schemes/documents/upload/complete').type('form').send({
+    ...metadata,
+    filePath: storedPath,
+    proof: signed.body.proof
+  });
 }
+
+beforeAll(async () => {
+  vi.spyOn(fileStorage, 'createSignedUploadUrl')
+    .mockResolvedValue({ signedUrl: 'https://storage.example.test/signed-upload' });
+  vi.spyOn(fileStorage, 'objectInfo').mockImplementation(async filePath => {
+    const stored = storedFiles.get(fileStorage.keyFromUploadPath(filePath));
+    return stored ? { size: stored.buffer.length, contentType: stored.contentType } : null;
+  });
+  vi.spyOn(fileStorage, 'download').mockImplementation(async key => storedFiles.get(key) || null);
+  signedDownload = vi.spyOn(fileStorage, 'createSignedDownloadUrl')
+    .mockResolvedValue('https://storage.example.test/signed-download');
+  vi.spyOn(fileStorage, 'remove').mockImplementation(async key => { storedFiles.delete(key); });
+});
 
 afterAll(async () => {
   if (!documentId) {
@@ -33,10 +68,10 @@ afterAll(async () => {
     documentId = row?.id || null;
     storedPath = row?.file_path || null;
   }
-  if (!documentId) return;
-  await authQuery(`DELETE FROM curriculum_scheme_documents WHERE id=$1`, [documentId]);
-  const absolute = path.resolve(String(storedPath || '').replace(/^\//, ''));
-  if (storedPath && fs.existsSync(absolute)) fs.unlinkSync(absolute);
+  if (documentId) await authQuery(`DELETE FROM curriculum_scheme_documents WHERE id=$1`, [documentId]);
+  if (storedPath) storedFiles.delete(fileStorage.keyFromUploadPath(storedPath));
+  storedFiles.clear();
+  vi.restoreAllMocks();
 });
 
 describe('Scheme PDF library', () => {
@@ -52,7 +87,8 @@ describe('Scheme PDF library', () => {
     }
 
     const uploaded = await upload(developer);
-    expect(uploaded.status).toBe(302);
+    expect(uploaded.status).toBe(200);
+    expect(uploaded.body.success).toBe(true);
     const row = await authQueryOne(
       `SELECT id, file_path, grade, subject, term, year, uploaded_by, status
        FROM curriculum_scheme_documents WHERE subject=$1`,
@@ -89,13 +125,18 @@ describe('Scheme PDF library', () => {
     expect(detail.status).toBe(200);
     expect(detail.text).toContain('PP2 CRE scheme.pdf');
     const pdf = await teacher.get(`/schemes/documents/${documentId}/file`);
-    expect(pdf.status).toBe(200);
-    expect(pdf.headers['content-type']).toMatch(/application\/pdf/);
-    expect(pdf.headers['content-disposition']).toContain('inline');
-    expect(pdf.body.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect(pdf.status).toBe(302);
+    expect(pdf.headers.location).toBe('https://storage.example.test/signed-download');
+    expect(signedDownload).toHaveBeenLastCalledWith(
+      fileStorage.keyFromUploadPath(storedPath), 3600, { download: false }
+    );
 
     const downloaded = await teacher.get(`/schemes/documents/${documentId}/file?download=1`);
-    expect(downloaded.headers['content-disposition']).toContain('attachment');
+    expect(downloaded.status).toBe(302);
+    expect(downloaded.headers.location).toBe('https://storage.example.test/signed-download');
+    expect(signedDownload).toHaveBeenLastCalledWith(
+      fileStorage.keyFromUploadPath(storedPath), 3600, { download: FILE_NAME }
+    );
     expect((await teacher.get(storedPath)).status).toBe(404);
   });
 
@@ -111,11 +152,14 @@ describe('Scheme PDF library', () => {
 
   it('does not expose the upload form to a Director or allow a non-uploader role POST', async () => {
     const director = await loginAs('director');
+    expect((await director.get('/schemes/documents/upload')).status).toBe(403);
     const response = await director.post('/schemes/documents/upload')
       .field('grade', '0')
       .field('subject', `${SUBJECT}-director`)
       .field('term', '1')
       .field('year', '2026');
     expect(response.status).toBe(403);
+    expect((await director.post('/schemes/documents/upload/sign').type('form').send({})).status).toBe(403);
+    expect((await director.post('/schemes/documents/upload/complete').type('form').send({})).status).toBe(403);
   });
 });

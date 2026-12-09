@@ -65,14 +65,13 @@ async function requireAuth(req, res, next) {
   next();
 }
 
-// Require specific roles
-function requireRole(...roles) {
+function roleAccess(roles, allowDirectorOperationalAccess) {
   return (req, res, next) => {
     if (!req.session?.user) {
       return res.redirect('/login');
     }
     const role = req.session.user.role;
-    const directorHasOperationalAccess = role === 'director'
+    const directorHasOperationalAccess = allowDirectorOperationalAccess && role === 'director'
       && roles.some(allowedRole => allowedRole !== 'developer');
     if (!roles.includes(role) && !directorHasOperationalAccess) {
       // Keep role details out of the response: a denied user only needs to know
@@ -85,6 +84,16 @@ function requireRole(...roles) {
     }
     next();
   };
+}
+
+// Require specific roles while preserving the Director's operational access.
+function requireRole(...roles) {
+  return roleAccess(roles, true);
+}
+
+// Use for narrowly scoped routes where the declared allowlist is exhaustive.
+function requireExactRole(...roles) {
+  return roleAccess(roles, false);
 }
 
 // Require 2FA to be completed (for roles that need it)
@@ -220,6 +229,7 @@ function sanitizeString(str) {
 module.exports = {
   requireAuth,
   requireRole,
+  requireExactRole,
   require2FA,
   canEditLearner,
   canViewFinance,

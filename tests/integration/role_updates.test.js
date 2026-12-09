@@ -119,11 +119,11 @@ describe('DEC-054 role updates', () => {
   });
 
   it('allows only the upload roles to open curriculum upload (DEC-055)', async () => {
-    for (const username of ['teacher', 'learner', 'parent']) {
+    for (const username of ['teacher', 'learner', 'parent', 'director']) {
       const agent = await loginAs(username);
       expect((await agent.get('/curriculum/upload')).status).toBe(403);
     }
-    for (const username of ['dev', 'headteacher', 'deputy', 'seniorteacher', 'director']) {
+    for (const username of ['dev', 'headteacher', 'deputy', 'seniorteacher']) {
       const agent = await loginAs(username);
       expect((await agent.get('/curriculum/upload')).status).toBe(200);
     }

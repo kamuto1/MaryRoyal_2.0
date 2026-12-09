@@ -5,7 +5,7 @@ const path = require('node:path');
 const PDFDocument = require('pdfkit');
 
 const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
-const BLUE = '#123D91';
+const BLUE = '#002EA8';
 const INK = '#17243B';
 const MUTED = '#5E6B80';
 const RULE = '#D5DFEC';

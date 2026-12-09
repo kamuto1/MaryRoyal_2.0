@@ -4,7 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
-const { requireAuth, requireRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
+const { requireAuth, requireRole, requireExactRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
 const { storedPdfPath, renderPdfPage } = require('../lib/pdf-page-renderer');
 const { getCurrentSchoolYear } = require('../lib/school-year');
@@ -179,7 +179,7 @@ router.get('/', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teac
 // A bare /schemes/documents is a library index, not a scheme id.
 router.get('/documents', requireAuth, requireRole(...DOCUMENT_ROLES), (req, res) => res.redirect('/schemes'));
 
-router.get('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLES), (req, res) => {
+router.get('/documents/upload', requireAuth, requireExactRole(...DOCUMENT_UPLOAD_ROLES), (req, res) => {
   res.render('schemes/upload-document.njk', {
     title: 'Upload Scheme of Work PDF',
     currentYear: getCurrentSchoolYear(),
@@ -191,7 +191,7 @@ router.get('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLE
 
 // Create a short-lived signed storage URL so large PDFs bypass the Vercel
 // Function request body limit and upload directly into the private bucket.
-router.post('/documents/upload/sign', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLES), async (req, res) => {
+router.post('/documents/upload/sign', requireAuth, requireExactRole(...DOCUMENT_UPLOAD_ROLES), async (req, res) => {
   const metadata = normalizeSchemePdfMetadata(req.body);
   if (!metadata) return res.status(400).json({ error: 'Check the grade, subject, term, year and PDF. Files must be valid PDFs under 30 MB.' });
   try {
@@ -207,7 +207,7 @@ router.post('/documents/upload/sign', requireAuth, requireRole(...DOCUMENT_UPLOA
   }
 });
 
-router.post('/documents/upload/complete', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLES), async (req, res) => {
+router.post('/documents/upload/complete', requireAuth, requireExactRole(...DOCUMENT_UPLOAD_ROLES), async (req, res) => {
   const metadata = normalizeSchemePdfMetadata(req.body);
   const filePath = String(req.body.filePath || '').replace(/\\/g, '/');
   const proof = String(req.body.proof || '');
@@ -256,7 +256,7 @@ router.post('/documents/upload/complete', requireAuth, requireRole(...DOCUMENT_U
   }
 });
 
-router.post('/documents/upload', requireAuth, requireRole(...DOCUMENT_UPLOAD_ROLES), (req, res, next) => {
+router.post('/documents/upload', requireAuth, requireExactRole(...DOCUMENT_UPLOAD_ROLES), (req, res, next) => {
   schemePdfUpload.single('scheme_pdf')(req, res, err => {
     if (!err) return next();
     const message = err.code === 'LIMIT_FILE_SIZE'

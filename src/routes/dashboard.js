@@ -295,11 +295,6 @@ async function getDirectorDashboardData() {
   }
 }
 
-router.use((req, res, next) => {
-  req.session.user = req.session.user || { role: 'guest' };
-  next();
-});
-
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const user = req.session.user;

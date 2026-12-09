@@ -8,16 +8,16 @@
 
 :root {
   /* Accent ramp — built from the school royal blue */
-  --accent-50: #E4EBF7;
-  --accent-100: #CBD7EB;
-  --accent-200: #AFC1E0;
-  --accent-300: #8AA6D1;
-  --accent-400: #557DB4;
-  --accent-500: #244F92;
-  --accent-600: #0C3478;
-  --accent-700: #08275E;
-  --accent-800: #061E4C;
-  --accent-900: #041536;
+  --accent-50: #E5EDFF;
+  --accent-100: #CAD8FF;
+  --accent-200: #A3BAFF;
+  --accent-300: #789AFF;
+  --accent-400: #4A78F0;
+  --accent-500: #1F57D8;
+  --accent-600: #002EA8;
+  --accent-700: #002583;
+  --accent-800: #001D67;
+  --accent-900: #00164D;
 
   /* Surfaces */
   --bg-full: #E9EDF4;

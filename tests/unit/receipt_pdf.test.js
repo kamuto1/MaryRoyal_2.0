@@ -30,8 +30,8 @@ describe('fee receipt PDF', () => {
     const text = (await page.getTextContent()).items.map(item => item.str).join(' ');
     expect(text).toContain('MARY ROYAL SCHOOL');
     expect(text).toContain('REC-2027-0001');
-    expect(text).toContain('P.O. Box 2445');
-    expect(text).toContain('maryroyalschool@gmail.com');
+    expect(text).toContain('P.O. Box 7774');
+    expect(text).toContain('maryroyalschool81@gmail.com');
     expect(text).toContain('Achieng Otieno');
     expect(text).toContain('Grade 4');
     expect(text).toContain('Academic Year 2027');

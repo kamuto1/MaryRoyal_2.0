@@ -66,10 +66,12 @@ describe('Privileged pages', () => {
   it('DEC-045: Director and Head Teacher see diary records; Deputy is refused with no link', async () => {
     for (const username of ['director', 'headteacher']) {
       const agent = await loginAs(username);
-      const ok = await agent.get('/diary/records');
-      expect(ok.status).toBe(200);
-      expect(ok.text).toContain('Diary Records');
-      expect(ok.text).toContain('/diary/records');
+      const redirect = await agent.get('/diary/records');
+      expect(redirect.status).toBe(302);
+      expect(redirect.headers.location).toBe('/diary#records');
+      const records = await agent.get('/diary');
+      expect(records.status).toBe(200);
+      expect(records.text).toContain('Whole-school diary records');
     }
     const deputy = await loginAs('deputy');
     const refused = await deputy.get('/diary/records');

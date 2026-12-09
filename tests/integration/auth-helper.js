@@ -3,7 +3,7 @@ const OTPAuth = require('otpauth');
 const { authQueryOne } = require('../../src/db/connection');
 const { decryptTotpSecret } = require('../../src/lib/totp-secrets');
 
-async function authenticateTestUser(username, password = 'password') {
+async function authenticateTestUser(username, password = 'password', { allowPasswordChange = false } = {}) {
   const agent = request.agent(require('../../src/server'));
   await agent.get('/login');
   const login = await agent.post('/login').type('form').send({ username, password, login_intent: 'manual' });
@@ -20,6 +20,9 @@ async function authenticateTestUser(username, password = 'password') {
       throw new Error(`Privacy acknowledgement failed for ${username}: ${acknowledgement.status}`);
     }
     location = acknowledgement.headers.location || '';
+    if (location === '/privacy/accept') {
+      throw new Error(`Privacy acknowledgement did not unlock the session for ${username}.`);
+    }
   }
   if (location === '/setup-2fa') {
     const setup = await agent.get('/setup-2fa');
@@ -35,6 +38,15 @@ async function authenticateTestUser(username, password = 'password') {
     const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(decryptTotpSecret(profile.totp_secret)) });
     const verified = await agent.post('/verify-2fa').type('form').send({ token: totp.generate() });
     if (![302, 303].includes(verified.status)) throw new Error(`2FA verification failed for ${username}: ${verified.status}`);
+  }
+
+  const sessionCheck = await agent.get('/dashboard');
+  if (sessionCheck.status !== 200
+      && !(allowPasswordChange && sessionCheck.status === 302
+        && sessionCheck.headers.location === '/accounts/change-password')) {
+    throw new Error(
+      `Authenticated session is not ready for ${username}: ${sessionCheck.status} ${sessionCheck.headers.location || ''}`
+    );
   }
 
   return agent;
