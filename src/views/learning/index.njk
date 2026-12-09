@@ -10,15 +10,55 @@
 
   <div class="learning-hub-grid" aria-label="E-learning areas">
     {% for module in modules %}
+    {% set previewId = 'learning-hub-preview-' + loop.index %}
     <article class="card learning-hub-card" aria-labelledby="learning-hub-card-{{ loop.index }}">
       <span class="learning-hub-icon" aria-hidden="true">{{ icon(module.icon, 'b-icon', 22) }}</span>
       <div class="learning-hub-card-copy">
         <h2 id="learning-hub-card-{{ loop.index }}">{{ module.title }}</h2>
         <p>{{ module.description }}</p>
       </div>
+      <div class="learning-hub-card-summary">
+        <div class="learning-hub-card-counts" aria-label="{{ module.total }} {{ module.totalLabel }}">
+          <span><strong>{{ module.total }}</strong><small>{{ module.totalLabel }}</small></span>
+          {% if module.secondary %}<span><strong>{{ module.secondary.value }}</strong><small>{{ module.secondary.label }}</small></span>{% endif %}
+        </div>
+        {% if module.items.length %}
+        <ul class="learning-hub-preview-list" id="{{ previewId }}">
+          {% for item in module.items %}
+          <li class="learning-hub-preview-item"{% if loop.index > 2 %} hidden data-preview-extra{% endif %}>
+            <div class="learning-hub-preview-heading">
+              {% if item.href %}<a href="{{ item.href }}">{{ item.title }}</a>{% else %}<strong>{{ item.title }}</strong>{% endif %}
+              {% if item.status %}<span class="badge {% if item.status == 'Live now' or item.status == 'completed' %}badge-success{% elif 'awaiting' in item.status or 'pending' in item.status %}badge-warning{% else %}badge-info{% endif %}">{{ item.status | replace('_', ' ') | title }}</span>{% endif %}
+            </div>
+            {% if item.detail %}<small>{{ item.detail }}</small>{% endif %}
+            {% if item.dueAt %}<small>Due {{ item.dueAt | dateTime }}</small>{% endif %}
+            {% if item.progress !== null and item.progress !== undefined %}
+            <div class="learning-hub-preview-progress">
+              <span class="learning-hub-preview-track" role="progressbar" aria-label="{{ item.title }} progress" aria-valuenow="{{ item.progress }}" aria-valuemin="0" aria-valuemax="100">
+                <span class="{% if item.progress >= 100 %}learning-progress-complete{% elif item.progress == 0 %}learning-progress-not-started{% endif %}" style="width:{{ item.progress }}%"></span>
+              </span>
+              <small>{{ item.progressLabel }}</small>
+            </div>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% if module.items.length > 2 %}
+        <button class="btn btn-ghost learning-hub-preview-toggle" type="button"
+                aria-expanded="false" aria-controls="{{ previewId }}"
+                data-preview-toggle>View more</button>
+        {% endif %}
+        {% else %}
+        <p class="learning-hub-preview-empty">{{ module.emptyMessage or 'Nothing to show yet. New activity will appear here.' }}</p>
+        {% endif %}
+        {% if module.total > module.items.length %}<p class="learning-hub-preview-more">Showing the most recent items. Open the full list to see all {{ module.total }}.</p>{% endif %}
+      </div>
       <a class="btn btn-primary learning-hub-action" href="{{ module.href }}">{{ module.action }}</a>
     </article>
     {% endfor %}
   </div>
 </section>
+{% endblock %}
+{% block scripts %}
+  <script src="/static/js/learning-hub-preview.min.js?v={{ assetVersion }}" defer></script>
 {% endblock %}

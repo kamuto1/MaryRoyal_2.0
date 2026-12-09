@@ -65,7 +65,8 @@ describe('Director dashboard', () => {
       const verification = await director.get('/verify-2fa');
       expect(verification.status).toBe(200);
       expect(verification.text).toContain('class="auth auth-challenge"');
-      expect(verification.text).toContain('/static/img/learner-auth.svg');
+      expect(verification.text).toContain('/static/img/auth-2fa-community-1.webp');
+      expect(verification.text).toContain('/static/img/auth-2fa-community-2.webp');
       expect(verification.text).not.toContain('<nav class="sidebar"');
       expect(verification.text).not.toContain('class="bottom-tabs"');
 
@@ -79,7 +80,8 @@ describe('Director dashboard', () => {
       const reset = await director.post('/reset-2fa').type('form').send({ password: 'password' });
       expect(reset.status).toBe(200);
       expect(reset.text).toContain('Replace Authenticator');
-      expect(reset.text).toContain('/static/img/learner-auth.svg');
+      expect(reset.text).toContain('/static/img/auth-2fa-community-1.webp');
+      expect(reset.text).toContain('/static/img/auth-2fa-community-2.webp');
       expect(reset.text).not.toContain('<nav class="sidebar"');
 
       const match = reset.text.match(/id="totp-manual-key"[^>]*>([^<]+)</);

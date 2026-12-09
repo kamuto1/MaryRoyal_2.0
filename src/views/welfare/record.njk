@@ -5,14 +5,14 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
+    <a href="{{ '/welfare#contributions' if user.role == 'director' else '/welfare/record#contribution-entry' }}" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Contributions</a>
     <h1>Record welfare contributions</h1>
     <p class="subtitle">Choose a member and enter the amount. The current month and recording date are filled in automatically.</p>
   </div>
 </div>
 
 <div class="grid grid-2 welfare-record-grid">
-  <section class="card">
+  <section class="card" id="contribution-entry">
     <div class="card-header"><h2>{{ icon('plus', 'b-icon', 17) }} New contribution</h2></div>
     <form method="POST" action="/welfare/contribute">
       <div class="form-group">

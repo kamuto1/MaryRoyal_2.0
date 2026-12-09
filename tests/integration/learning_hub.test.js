@@ -28,6 +28,8 @@ describe('E-learning hub', () => {
       expect(response.status, `${role.username}: ${response.text}`).toBe(200);
       expect(response.text).toContain('id="learning-hub-title">E-learning');
       for (const href of role.links) expect(response.text).toContain(`href="${href}"`);
+      expect(response.text).toContain('class="learning-hub-card-summary"');
+      expect(response.text).toContain('class="learning-hub-card-counts"');
       expect(response.text).toContain('class="learning-nav"');
       expect(response.text).toContain('href="/learning"');
     }

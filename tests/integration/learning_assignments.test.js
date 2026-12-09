@@ -114,7 +114,7 @@ describe('learning assignments', () => {
     activityAuditId = activityAudit.id;
 
     const director = await authenticateTestUser('director');
-    const directorAudit = await director.get(`/audit?actor_id=${learnerProfile.user_id}&table_name=system_activity`);
+    const directorAudit = await director.get(`/audit/${activityAudit.id}`);
     expect(directorAudit.status).toBe(200);
     expect(directorAudit.text).toContain('/learning/assignments/:id/save');
 
@@ -127,6 +127,10 @@ describe('learning assignments', () => {
       'SELECT score, max_marks, percentage, marking_method FROM learning_assignment_results WHERE assignment_id = $1', [assignmentId]
     );
     expect(result).toMatchObject({ score: '3.00', max_marks: '3.00', percentage: '100.00', marking_method: 'automatic' });
+    const learningHub = await learner.get('/learning');
+    expect(learningHub.status, learningHub.text).toBe(200);
+    expect(learningHub.text).toContain(title);
+    expect(learningHub.text).toContain('Auto Marked');
     expect((await learner.get('/learning/progress')).text).toContain(title);
     const teacherPage = await teacher.get(`/learning/assignments/${assignmentId}`);
     expect(teacherPage.text).toContain('100');

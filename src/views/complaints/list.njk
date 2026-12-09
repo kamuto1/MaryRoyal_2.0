@@ -8,17 +8,20 @@
     <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
     <h1>Complaints & Inquiries</h1>
     <p class="subtitle">
-      {% if isManager %}Direct communication channel. Changing a complaint status saves immediately.{% else %}Direct communication channel to the Head Teacher and Director.{% endif %}
+      {% if isManager %}Direct communication channel. Changing a complaint status saves immediately.{% else %}Your submitted complaints and complaints sent directly to you.{% endif %}
     </p>
   </div>
-  <div>
+  <div class="complaints-header-actions">
     <a href="/complaints/new" class="btn btn-primary">+ Submit Complaint</a>
+    <a href="/feedback" class="btn btn-outline">Anonymous feedback</a>
+    {% if user.role in ['director', 'head_teacher'] %}
+    <a href="/feedback/manage" class="btn btn-secondary">Review anonymous feedback</a>
+    {% endif %}
   </div>
 </div>
 
-
-
-
+{% if flash_success %}<div class="alert alert-success" role="status">{{ flash_success }}</div>{% endif %}
+{% if flash_error %}<div class="alert alert-error" role="alert">{{ flash_error }}</div>{% endif %}
 <div class="table-container">
   <table class="data-table stack-cards complaints-table">
     <thead>
@@ -55,6 +58,11 @@
           {% endif %}
           <td data-label="Message details" style="max-width: 350px;">
             <div style="white-space: pre-wrap; line-height: 1.5;">{{ item.body }}</div>
+            {% if item.to_user_id %}
+            <small class="complaint-recipient-note">
+              {% if isManager or item.from_user_id == user.id %}Sent to {{ item.recipient_name or 'an active user' }}{% else %}Sent by {{ item.complainant_name }}{% endif %}
+            </small>
+            {% endif %}
           </td>
           <td data-label="Status">
             <span class="badge {% if item.status == 'pending' %}badge-warning{% elif item.status == 'reviewed' %}badge-primary{% else %}badge-success{% endif %}">

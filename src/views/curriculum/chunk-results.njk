@@ -7,7 +7,7 @@
   <div>
     <a href="/curriculum" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to curriculum</a>
     <h1>{{ icon('search', 'b-icon', 20) }} KICD source search</h1>
-    <p class="subtitle">Grade {{ grade }} &middot; {{ subject }} &middot; “{{ query }}”</p>
+    <p class="subtitle">{{ grade | gradeLabel }} &middot; {{ subject }} &middot; “{{ query }}”</p>
   </div>
   <div class="page-actions">
     <a href="/curriculum/assistant?term=1&week=1" class="btn btn-outline">Browse lessons by week</a>
@@ -24,7 +24,7 @@
   <article class="candidate-card">
     <div class="candidate-head">
       <span class="type-badge type-outcome">KICD page {{ chunk.page_no }}</span>
-      <span class="list-row-meta">Grade {{ chunk.grade }} · {{ chunk.subject }}</span>
+      <span class="list-row-meta">{{ chunk.grade | gradeLabel }} · {{ chunk.subject }}</span>
     </div>
     <div class="source-text" aria-label="Source text">{{ chunk.source_text }}</div>
   </article>
@@ -34,7 +34,7 @@
 <div class="empty-state card">
   {{ icon('search', 'b-icon', 30) }}
   <h3>Not found in KICD documents</h3>
-  <p>No approved KICD text for Grade {{ grade }} {{ subject }} matches this query. This assistant does not answer from general knowledge.</p>
+  <p>No approved KICD text for {{ grade | gradeLabel }} {{ subject }} matches this query. This assistant does not answer from general knowledge.</p>
 </div>
 {% endif %}
 {% endblock %}

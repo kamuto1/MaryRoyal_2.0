@@ -1,0 +1,48 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ parent.full_name }} - Parents &amp; Guardians{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a href="/learners/parents" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Parents &amp; Guardians</a>
+    <h1>{{ parent.full_name }}</h1>
+    <p class="subtitle">{{ parent.relationship or 'Parent / guardian' }}</p>
+  </div>
+  <a class="btn btn-outline" href="/accounts/new-parent">Parent account tools</a>
+</header>
+
+<div class="grid grid-2">
+  <section class="card" aria-labelledby="parent-contact-heading">
+    <div class="card-header"><h2 id="parent-contact-heading">Contact and account</h2></div>
+    <dl class="parent-profile-details">
+      <dt>Phone</dt><dd>{{ parent.phone or 'Not provided' }}</dd>
+      <dt>Email</dt><dd>{{ parent.email or 'Not provided' }}</dd>
+      <dt>Relationship</dt><dd>{{ parent.relationship or 'Parent / guardian' }}</dd>
+      <dt>Username</dt><dd>{{ parent.username or 'No account linked' }}</dd>
+      <dt>Account status</dt><dd>{{ parent.account_status | capitalize }}</dd>
+      {% if parent.id_number %}<dt>Identification</dt><dd>{{ parent.id_number }}</dd>{% endif %}
+      {% if parent.occupation %}<dt>Occupation</dt><dd>{{ parent.occupation }}</dd>{% endif %}
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="parent-learners-heading">
+    <div class="card-header">
+      <h2 id="parent-learners-heading">Linked learners</h2>
+      <span class="badge badge-info">{{ learners | length }}</span>
+    </div>
+    {% if learners.length %}
+    <ul class="parent-profile-learners">
+      {% for learner in learners %}
+      <li>
+        <a href="/learners/{{ learner.id }}">{{ learner.full_name }}</a>
+        <span>{{ learner.admission_no }}{% if learner.class_name %} · {{ learner.grade | gradeLabel }} · {{ learner.class_name }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted">No learners are linked to this parent or guardian yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

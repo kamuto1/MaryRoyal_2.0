@@ -6,11 +6,13 @@ const { queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
+const LIBRARY_MANAGERS = ['deputy', 'director'];
 const LOAN_STATUS_LABELS = {
   awaiting_receipt: 'Awaiting teacher receipt',
   issued: 'Received by teacher',
   return_requested: 'Return requested',
-  returned: 'Return confirmed'
+  returned: 'Return confirmed',
+  lost: 'Reported lost'
 };
 
 function measured(name, handler) {
@@ -58,7 +60,9 @@ async function writeAudit(client, actorId, action, recordId, beforeData, afterDa
 async function loadBooks() {
   return queryAll(
     `SELECT b.id, b.title, b.author, b.isbn, b.total_copies,
-            b.total_copies - COALESCE(active.active_copies, 0)::int AS available_copies
+            COALESCE(lost.lost_copies, 0)::int AS lost_copies,
+            b.total_copies - COALESCE(active.active_copies, 0)::int
+              - COALESCE(lost.lost_copies, 0)::int AS available_copies
      FROM library_books b
      LEFT JOIN (
        SELECT book_id, COUNT(*)::int AS active_copies
@@ -66,6 +70,12 @@ async function loadBooks() {
        WHERE status IN ('awaiting_receipt', 'issued', 'return_requested')
        GROUP BY book_id
      ) active ON active.book_id = b.id
+     LEFT JOIN (
+       SELECT book_id, COUNT(*)::int AS lost_copies
+       FROM library_book_loans
+       WHERE status = 'lost'
+       GROUP BY book_id
+     ) lost ON lost.book_id = b.id
      ORDER BY b.title, b.author`
   );
 }
@@ -74,14 +84,18 @@ async function loadLoans(whereClause = '', params = []) {
   return queryAll(
     `SELECT loan.id, loan.status, loan.issued_at, loan.receipt_confirmed_at,
             loan.return_requested_at, loan.return_confirmed_at,
+            NULLIF(to_jsonb(loan)->>'lost_at', '')::timestamptz AS lost_at,
             book.title AS book_title, book.author AS book_author,
             teacher.full_name AS teacher_name, issuer.full_name AS issued_by_name,
-            confirmer.full_name AS return_confirmed_by_name
+            confirmer.full_name AS return_confirmed_by_name,
+            loss_reporter.full_name AS lost_by_name
      FROM library_book_loans loan
      JOIN library_books book ON book.id = loan.book_id
      JOIN profiles teacher ON teacher.id = loan.teacher_id
      JOIN profiles issuer ON issuer.id = loan.issued_by
      LEFT JOIN profiles confirmer ON confirmer.id = loan.return_confirmed_by
+     LEFT JOIN profiles loss_reporter
+       ON loss_reporter.id = NULLIF(to_jsonb(loan)->>'lost_by', '')::uuid
      ${whereClause}
      ORDER BY loan.issued_at DESC, loan.id DESC`,
     params
@@ -94,7 +108,7 @@ async function loadLoans(whereClause = '', params = []) {
 router.get(
   '/',
   requireAuth,
-  requireRole('deputy', 'teacher', 'senior_teacher'),
+  requireRole(...LIBRARY_MANAGERS, 'teacher', 'senior_teacher'),
   measured('library.page.viewed', async (req, res) => {
     const common = {
       title: 'School Library',
@@ -102,7 +116,7 @@ router.get(
       flash_success: req.query.success || null
     };
 
-    if (req.session.user.role === 'deputy') {
+    if (LIBRARY_MANAGERS.includes(req.session.user.role)) {
       const [books, loans, teachers] = await Promise.all([
         loadBooks(),
         loadLoans(),
@@ -113,7 +127,7 @@ router.get(
            ORDER BY full_name`
         )
       ]);
-      return res.render('library/manage.njk', { ...common, books, loans, teachers });
+      return res.render('library/manage.njk', { ...common, books, loans, teachers, canManage: true });
     }
 
     const loans = await loadLoans('WHERE loan.teacher_id = $1', [req.session.user.id]);
@@ -124,7 +138,7 @@ router.get(
 router.post(
   '/books',
   requireAuth,
-  requireRole('deputy'),
+  requireRole(...LIBRARY_MANAGERS),
   measured('library.books.created', async (req, res, setOutcome) => {
     const title = String(req.body.title || '').trim();
     const author = String(req.body.author || '').trim() || null;
@@ -161,7 +175,7 @@ router.post(
 router.post(
   '/issues',
   requireAuth,
-  requireRole('deputy'),
+  requireRole(...LIBRARY_MANAGERS),
   measured('library.loans.created', async (req, res, setOutcome) => {
     const bookId = String(req.body.book_id || '');
     const teacherId = String(req.body.teacher_id || '');
@@ -310,7 +324,7 @@ router.post(
 router.post(
   '/issues/:id/confirm-return',
   requireAuth,
-  requireRole('deputy'),
+  requireRole(...LIBRARY_MANAGERS),
   measured('library.loan.return_confirmed', async (req, res, setOutcome) => {
     if (!isUuid(req.params.id)) {
       setOutcome('validation_error');
@@ -343,6 +357,52 @@ router.post(
     }
     setOutcome('success');
     return redirectMessage(res, 'success', 'Book return confirmed and the copy is available again.');
+  })
+);
+
+router.post(
+  '/issues/:id/mark-lost',
+  requireAuth,
+  requireRole(...LIBRARY_MANAGERS),
+  measured('library.loan.marked_lost', async (req, res, setOutcome) => {
+    if (!isUuid(req.params.id)) {
+      setOutcome('validation_error');
+      return redirectMessage(res, 'error', 'The selected loan is invalid.');
+    }
+
+    const updated = await transaction(async (client) => {
+      const current = await client.query(
+        `SELECT id, status FROM library_book_loans
+         WHERE id = $1 AND status IN ('awaiting_receipt', 'issued', 'return_requested')
+         FOR UPDATE`,
+        [req.params.id]
+      );
+      if (!current.rowCount) return false;
+      const result = await client.query(
+        `UPDATE library_book_loans
+         SET status = 'lost', lost_at = NOW(), lost_by = $2
+         WHERE id = $1
+         RETURNING id`,
+        [req.params.id, req.session.user.id]
+      );
+      if (!result.rowCount) return false;
+      await writeAudit(
+        client,
+        req.session.user.id,
+        'MARK_LIBRARY_BOOK_LOST',
+        result.rows[0].id,
+        { status: current.rows[0].status },
+        { status: 'lost' }
+      );
+      return true;
+    });
+
+    if (!updated) {
+      setOutcome('not_found');
+      return redirectMessage(res, 'error', 'This loan is no longer active and cannot be marked lost.');
+    }
+    setOutcome('success');
+    return redirectMessage(res, 'success', 'The book loss was recorded in the library inventory.');
   })
 );
 

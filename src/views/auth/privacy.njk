@@ -1,31 +1,42 @@
 {% extends "layouts/base.njk" %}
 
 {% block title %}Data Protection &amp; Privacy Notice - Mary Royal School{% endblock %}
-{% block bodyClass %}privacy-page{% if user %} has-user-shell{% endif %}{% endblock %}
+{% block bodyClass %}{% if acknowledgementRequired %}privacy-page privacy-acceptance-page auth auth-challenge{% else %}privacy-page{% if user %} has-user-shell{% endif %}{% endif %}{% endblock %}
 
 {% block content %}
 <article class="privacy-notice">
   <header class="privacy-header">
+    {% if acknowledgementRequired %}
+    <form method="POST" action="/logout" class="privacy-signout-form">
+      <button class="privacy-back" type="submit">{{ icon('logout', 'b-icon', 16) }} Sign out and return later</button>
+    </form>
+    {% else %}
     <a class="privacy-back" href="/login">{{ icon('arrow-left', 'b-icon', 16) }} Back to Sign In</a>
+    {% endif %}
     <div class="privacy-brand">
       <img src="/static/img/logo.webp" alt="Mary Royal School logo" width="64" height="64">
       <div>
-        <p class="privacy-eyebrow">Privacy Notice · Draft for School Approval</p>
+        <p class="privacy-eyebrow">
+          Privacy Notice · Version {{ privacyNoticeVersion or '1.0' }}
+          {% if acknowledgementRequired %}· Required before continuing{% else %}· Draft for School Approval{% endif %}
+        </p>
         <h1>Data Protection &amp; Privacy Notice</h1>
         <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
       </div>
     </div>
     <p class="privacy-lead">
-      This notice explains the learner and school information the portal may hold, how it is used,
-      and the controls and review items the school should address before production use.
+      Mary Royal School is responsible for the learner, family, staff and school records kept in
+      this portal. This notice explains what information may be stored, why the school uses it,
+      who can access it, and how to ask a question or request a correction.
     </p>
   </header>
 
   <aside class="privacy-draft" role="note">
-    <strong>Draft for review — not legal advice or a compliance certificate.</strong>
+    <strong>School review required — this notice is not legal advice or a compliance certificate.</strong>
     <p>
-      The school’s data protection lead should confirm this notice, lawful bases, service providers,
-      access controls, retention periods, and contact details before real learner data is entered.
+      The school should confirm its lawful bases, service providers, access controls, retention
+      periods, and verified contact details. Acknowledging this notice is not a substitute for any
+      separate consent required for a learner’s information.
     </p>
   </aside>
 
@@ -62,12 +73,12 @@
 
     <section class="privacy-card">
       <span class="privacy-card-icon" aria-hidden="true">{{ icon('file', 'b-icon', 20) }}</span>
-      <h2>Hosting and third-party services</h2>
+      <h2>School records and service providers</h2>
       <p>
-        The hosted portal uses the database and file-storage services configured by the school.
-        Uploaded learner files require an authenticated session. The school should confirm provider
-        locations and cross-border safeguards. The portal does not currently load third-party
-        analytics trackers.
+        Records entered here are school records, managed by Mary Royal School. Hosting, database
+        and file-storage providers configured by the school may process information to operate the
+        portal. The school should confirm provider locations and safeguards. The portal does not
+        currently load third-party analytics trackers.
       </p>
     </section>
   </section>
@@ -75,11 +86,20 @@
   <section class="privacy-section" aria-labelledby="operational-guidelines">
     <h2 id="operational-guidelines">School Operational Guidelines</h2>
     <p>
-      The portal supports learning, school administration, and parent-school collaboration. It may
-      hold learner identity and admission records, attendance, CBC assessment information, guardian
-      contact details, health and safeguarding information, learning activity, and school fee
-      statements. These records are used for education, learner welfare, communication, admissions,
-      and accounting. The school should collect only information necessary for those purposes.
+      Mary Royal School is responsible for the information and records held in this system. The
+      portal may store learner identity and admission details, attendance, CBC assessment information,
+      parent and guardian contacts, health and safeguarding details, learning activity, messages,
+      staff information, and school fee statements. The school uses these records for education,
+      learner welfare, communication, admissions, and accounting, and should collect only what is
+      needed for those purposes.
+    </p>
+
+    <h3>Who can see school information</h3>
+    <p>
+      Access is provided through individual school accounts and role-based permissions. Some
+      sensitive profile information is limited to designated school roles, but access controls are
+      not yet uniform across every profile and record. Keep passwords private, sign out on shared
+      devices, and contact the School Office if information appears to be visible to the wrong person.
     </p>
 
     <h3>Children’s information and lawful basis</h3>
@@ -121,8 +141,28 @@
       <p>Contact the Office of the Director &amp; Head Teacher through the school office’s verified current contact details.</p>
       <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
     </div>
+    {% if not acknowledgementRequired %}
     <a class="btn btn-primary" href="/login">Back to Sign In</a>
+    {% endif %}
   </section>
+
+  {% if acknowledgementRequired %}
+  <section class="privacy-acknowledgement" aria-labelledby="privacy-acknowledgement-title">
+    <div>
+      <p class="privacy-eyebrow">Your confirmation</p>
+      <h2 id="privacy-acknowledgement-title">Review and acknowledge before continuing</h2>
+      <p>This records that you have seen notice version {{ privacyNoticeVersion or '1.0' }}. It does not replace any separate consent that may be required for a learner’s information.</p>
+    </div>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="POST" action="/privacy/accept">
+      <label class="privacy-acknowledgement-check" for="privacy-acknowledged">
+        <input id="privacy-acknowledged" type="checkbox" name="acknowledged" value="yes" required>
+        <span>I have read and acknowledge this privacy notice.</span>
+      </label>
+      <button class="btn btn-primary" type="submit">Acknowledge and continue</button>
+    </form>
+  </section>
+  {% endif %}
 
   <footer class="privacy-footer">Mary Royal School · Hard work pays</footer>
 </article>

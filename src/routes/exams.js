@@ -31,7 +31,7 @@ async function canTeach(user, classId, subjectId) {
 
 function gradeLabel(grade) {
   if (grade === null || grade === undefined) return 'Unassigned grade';
-  return Number(grade) === 0 ? 'EYE' : `Grade ${grade}`;
+  return Number(grade) === 0 ? 'PG / PP1 / PP2 (EYE)' : `Grade ${grade}`;
 }
 
 function groupMarkTargets(targets) {

@@ -7,7 +7,7 @@
   <div>
     <div class="flex gap-2" style="align-items: center;">
       <h1 style="margin-bottom: 4px;">{{ cls.name }}</h1>
-      <span class="badge badge-info">Grade {{ cls.grade }}</span>
+      <span class="badge badge-info">{{ cls.grade | gradeLabel }}</span>
     </div>
     <p style="color: var(--text-muted); margin-bottom: 0;">
       Class Teacher: <strong>{{ cls.class_teacher_name or 'Not assigned' }}</strong> &bull; Total Enrolled: <strong>{{ learners.length }}</strong>

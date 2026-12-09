@@ -24,14 +24,18 @@
           <td>
             {% if loan.status == 'awaiting_receipt' %}
             <form method="POST" action="/library/issues/{{ loan.id }}/receive">
+              <input type="hidden" name="_csrf" value="{{ csrfToken }}">
               <button class="btn btn-primary btn-sm" type="submit">Confirm receipt</button>
             </form>
             {% elif loan.status == 'issued' %}
             <form method="POST" action="/library/issues/{{ loan.id }}/request-return">
+              <input type="hidden" name="_csrf" value="{{ csrfToken }}">
               <button class="btn btn-secondary btn-sm" type="submit">Request return</button>
             </form>
             {% elif loan.status == 'return_requested' %}
             Waiting for deputy to confirm return
+            {% elif loan.status == 'lost' %}
+            Reported lost{% if loan.lost_at %} {{ loan.lost_at | date('short') }}{% endif %}
             {% else %}
             Returned{% if loan.return_confirmed_at %} {{ loan.return_confirmed_at | date('short') }}{% endif %}
             {% endif %}

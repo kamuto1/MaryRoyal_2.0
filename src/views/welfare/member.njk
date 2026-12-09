@@ -82,10 +82,11 @@
 </section>
 
 <!-- ===== MY APPLICATIONS ===== -->
-<section class="card" style="margin-bottom:2rem;">
+<section class="card" style="margin-bottom:2rem;" data-welfare-status-endpoint="/welfare/member/status">
   <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
     <h2 class="text-title" style="margin:0;">My Applications</h2>
   </div>
+  <p class="text-body" data-welfare-status-message role="status" aria-live="polite" hidden></p>
   <div style="overflow-x:auto;">
     <table class="data-table" style="width:100%;border-collapse:collapse;">
       <thead>
@@ -105,8 +106,10 @@
           <td style="padding:.75rem 1rem;text-align:right;">{{ a.amount | currency }}</td>
           <td style="padding:.75rem 1rem;">{{ a.purpose or '—' }}</td>
           <td style="padding:.75rem 1rem;text-align:center;">
-            <span class="badge {% if a.status == 'approved' or a.status == 'paid_out' %}badge-success{% elif a.status == 'declined' %}badge-danger{% else %}badge-warning{% endif %}">
-              {{ a.status | replace('_',' ') | capitalize }}
+            <span class="badge {% if a.display_status in ['approved', 'active', 'paid_out', 'settled'] %}badge-success{% elif a.display_status in ['declined', 'defaulted'] %}badge-danger{% else %}badge-warning{% endif %}"
+              data-welfare-application-status data-application-id="{{ a.id }}" data-status="{{ a.display_status }}"
+              role="status" aria-live="polite">
+              {{ a.display_status | replace('_',' ') | capitalize }}
             </span>
           </td>
           <td style="padding:.75rem 1rem;">{{ a.applied_at | date('short') }}</td>
@@ -250,4 +253,5 @@
 </section>
 
 {% endif %}
+<script src="/static/js/welfare-member-status.min.js?v={{ assetVersion }}" defer></script>
 {% endblock %}

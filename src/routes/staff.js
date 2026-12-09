@@ -5,11 +5,13 @@ const { query, queryOne, queryAll, authQuery, authQueryOne } = require('../db/co
 const { requireAuth, requireRole, logAudit, validateRequired } = require('../middleware/auth');
 const { SECTION_KEYS, SECTIONS, sectionOf } = require('../lib/school-sections');
 const { normalizeUsername, isUsernameConflict } = require('../lib/usernames');
+const { metric } = require('@vercel/functions');
 
 // DEC-054: the Deputy cannot see staff information.
 const ALL_STAFF_ROLES = ['developer', 'director', 'head_teacher', 'senior_teacher', 'secretary', 'accountant', 'teacher', 'non_teaching_staff'];
 const STATUTORY_ROLES = ['director', 'head_teacher', 'accountant'];
 const CREATE_ROLES = ['developer', 'director', 'head_teacher'];
+const EDIT_ROLES = ['director'];
 const STAFF_ACCOUNT_ROLES = [
   { role: 'teacher', label: 'Teacher' },
   { role: 'senior_teacher', label: 'Senior Teacher' },
@@ -310,6 +312,136 @@ router.post('/create', requireAuth, requireRole(...CREATE_ROLES), async (req, re
 // ---------------------------------------------------------------------------
 // GET /staff/:id - Staff profile. Statutory/payroll fields visible only to HT, Director, Accountant, Developer.
 // ---------------------------------------------------------------------------
+router.get('/:id/edit', requireAuth, requireRole(...EDIT_ROLES), async (req, res, next) => {
+  try {
+    const staff = await queryOne(
+      `SELECT p.id, p.full_name, p.email, p.phone, p.role, p.qualifications,
+              p.tsc_number, p.address, p.profile_completed,
+              sp.kra_pin, sp.nssf_no, sp.sha_no, sp.bank_name, sp.bank_account, sp.basic_salary
+       FROM profiles p
+       LEFT JOIN staff_payroll sp ON sp.staff_id = p.id
+       WHERE p.id = $1 AND p.role NOT IN ('learner', 'parent')`,
+      [req.params.id]
+    );
+    if (!staff) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found', message: 'Staff member not found.', code: 404
+      });
+    }
+    if (staff.role === 'developer') {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied', message: 'You cannot edit a developer profile.', code: 403
+      });
+    }
+    res.render('staff/edit.njk', {
+      title: `Edit ${staff.full_name}`,
+      staff,
+      values: staff,
+      errors: []
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/edit', requireAuth, requireRole(...EDIT_ROLES), async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
+  try {
+    const staff = await queryOne(
+      `SELECT id, full_name, role FROM profiles
+       WHERE id = $1 AND role NOT IN ('learner', 'parent')`,
+      [req.params.id]
+    );
+    if (!staff) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found', message: 'Staff member not found.', code: 404
+      });
+    }
+    if (staff.role === 'developer') {
+      return res.status(403).render('error.njk', {
+        title: 'Access Denied', message: 'You cannot edit a developer profile.', code: 403
+      });
+    }
+
+    const values = {
+      full_name: String(req.body.full_name || '').trim(),
+      email: String(req.body.email || '').trim(),
+      phone: String(req.body.phone || '').trim(),
+      qualifications: String(req.body.qualifications || '').trim(),
+      tsc_number: String(req.body.tsc_number || '').trim(),
+      address: String(req.body.address || '').trim(),
+      kra_pin: String(req.body.kra_pin || '').trim(),
+      nssf_no: String(req.body.nssf_no || '').trim(),
+      sha_no: String(req.body.sha_no || '').trim(),
+      bank_name: String(req.body.bank_name || '').trim(),
+      bank_account: String(req.body.bank_account || '').trim(),
+      basic_salary: String(req.body.basic_salary || '').trim()
+    };
+    const errors = [];
+    if (!values.full_name) errors.push('Full name is required.');
+    if (values.full_name.length > 120) errors.push('Full name must be 120 characters or fewer.');
+    if (values.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email) || values.email.length > 254)) {
+      errors.push('Enter a valid email address.');
+    }
+    if (values.phone.length > 32) errors.push('Phone must be 32 characters or fewer.');
+    if (values.qualifications.length > 500) errors.push('Qualifications must be 500 characters or fewer.');
+    if (values.tsc_number.length > 50) errors.push('TSC number must be 50 characters or fewer.');
+    if (values.address.length > 300) errors.push('Address must be 300 characters or fewer.');
+    if (values.kra_pin.length > 32 || values.nssf_no.length > 50 || values.sha_no.length > 50) {
+      errors.push('Statutory numbers exceed the allowed length.');
+    }
+    if (values.bank_name.length > 120 || values.bank_account.length > 80) {
+      errors.push('Bank details exceed the allowed length.');
+    }
+    const salary = values.basic_salary ? Number(values.basic_salary) : null;
+    if (values.basic_salary && (!Number.isFinite(salary) || salary < 0)) {
+      errors.push('Basic salary must be a non-negative number.');
+    }
+
+    if (errors.length) {
+      return res.status(400).render('staff/edit.njk', {
+        title: `Edit ${staff.full_name}`,
+        staff,
+        values,
+        errors
+      });
+    }
+
+    await authQuery(
+      `UPDATE profiles
+       SET full_name=$2, email=$3, phone=$4, qualifications=$5, tsc_number=$6,
+           address=$7, profile_completed=TRUE, updated_at=NOW()
+       WHERE id=$1`,
+      [staff.id, values.full_name, values.email || null, values.phone || null,
+        values.qualifications || null, values.tsc_number || null, values.address || null]
+    );
+    await authQuery(
+      `INSERT INTO staff_payroll
+         (staff_id, kra_pin, nssf_no, sha_no, bank_name, bank_account, basic_salary)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (staff_id) DO UPDATE SET
+         kra_pin=EXCLUDED.kra_pin, nssf_no=EXCLUDED.nssf_no, sha_no=EXCLUDED.sha_no,
+         bank_name=EXCLUDED.bank_name, bank_account=EXCLUDED.bank_account,
+         basic_salary=EXCLUDED.basic_salary, updated_at=NOW()`,
+      [staff.id, values.kra_pin || null, values.nssf_no || null, values.sha_no || null,
+        values.bank_name || null, values.bank_account || null, salary]
+    );
+    await logAudit(req.session.user.id, 'EDIT_STAFF_PROFILE', 'profiles', staff.id, null, {
+      fields: ['full_name', 'email', 'phone', 'qualifications', 'tsc_number', 'address',
+        'kra_pin', 'nssf_no', 'sha_no', 'bank_name', 'bank_account', 'basic_salary']
+    });
+
+    outcome = 'success';
+    return res.redirect(`/staff/${staff.id}?success=${encodeURIComponent('Staff profile updated.')}`);
+  } catch (err) {
+    next(err);
+  } finally {
+    metric('staff.profile_updates', 1, { outcome });
+    metric('staff.profile_update.duration_ms', performance.now() - startedAt, { outcome });
+  }
+});
+
 router.get('/:id', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, next) => {
   try {
     const staffId = req.params.id;
@@ -363,10 +495,11 @@ router.get('/:id', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res
       title: `${staff.full_name} - Staff Profile`,
       staff,
       canViewStatutory,
+      canEditProfile: EDIT_ROLES.includes(req.session.user.role) && staff.role !== 'developer',
       classTeacherClasses,
       teachingSubjects,
       leaveRequests,
-      flash_success: req.query.created ? `Staff member ${staff.full_name} created successfully.` : null
+      flash_success: req.query.success || (req.query.created ? `Staff member ${staff.full_name} created successfully.` : null)
     });
   } catch (err) {
     next(err);

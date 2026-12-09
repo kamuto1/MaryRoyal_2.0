@@ -209,7 +209,7 @@ describe('Curriculum Assistant completion workflow', () => {
     let page = await developer.get(`/curriculum/assistant?scheme=${schemeId}&term=2`);
     expect(page.status).toBe(200);
     expect(page.text).toContain('TERM_TWO_OUTCOME');
-    expect(page.text).toContain('Term 2 · 1 entries');
+    expect(page.text).toContain('aria-label="Term 2 completion progress"');
     expect(page.text).not.toContain('(2024 revision)');
     const subjectOptions = [...page.text.matchAll(/<option value="([^"]+)" data-grade="([^"]+)"([^>]*)>/g)];
     const subjectKeys = subjectOptions.map(([, name, optionGrade]) => `${optionGrade}|${name.toLowerCase()}`);
@@ -287,5 +287,27 @@ describe('Curriculum Assistant completion workflow', () => {
     expect(records.text).toContain('Curriculum Assistant');
     expect(records.text).toContain(lessonIds[0]);
     expect(records.text).toContain('WEEK_ONE_OUTCOME_ONE');
+  });
+
+  it('lets the Director approve a pending CSV scheme without a request body', async () => {
+    const director = await loginAs('director');
+    const approval = await director.post(`/curriculum/${pendingSourceId}/approve-source`);
+
+    expect(approval.status, approval.text).toBe(302);
+    expect(approval.headers.location).toContain('curriculum%20approved');
+
+    const source = await authQueryOne(
+      `SELECT status, approved_by FROM curriculum_sources WHERE id=$1`,
+      [pendingSourceId]
+    );
+    const scheme = await authQueryOne(
+      `SELECT status FROM curriculum_schemes WHERE id=$1`,
+      [pendingSchemeId]
+    );
+    expect(source.status).toBe('approved');
+    expect(source.approved_by).toBe((await authQueryOne(
+      `SELECT id FROM profiles WHERE username='director'`
+    )).id);
+    expect(scheme.status).toBe('active');
   });
 });

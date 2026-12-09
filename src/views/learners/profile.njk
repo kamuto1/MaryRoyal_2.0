@@ -45,7 +45,7 @@
 </div>
 
 <!-- Bio & Overview Grid -->
-<div class="grid grid-3" style="margin-bottom: 24px;">
+<div class="grid grid-2 learner-overview-grid">
   <!-- Card 1: Bio Details -->
   <div class="card" style="margin-bottom: 0;">
     <h3 class="card-title">Bio & Personal Info</h3>
@@ -161,6 +161,31 @@
     {% endif %}
   </div>
   {% endif %}
+  <section class="card learner-guardians-card" aria-labelledby="learner-guardian-contacts-title">
+    <h3 class="card-title" id="learner-guardian-contacts-title">Parent / Guardian Contacts</h3>
+    {% if guardians.length > 0 %}
+    <ul class="learner-guardian-list">
+      {% for g in guardians %}
+      <li class="learner-guardian">
+        <div class="learner-guardian-heading">
+          <strong>{{ g.full_name }}</strong>
+          {% if g.is_primary %}<span class="badge badge-success">Primary Guardian</span>{% endif %}
+        </div>
+        <p class="learner-guardian-relationship">{{ g.relationship or 'Guardian' }}</p>
+        <dl class="learner-guardian-details">
+          <dt><span aria-hidden="true">{{ icon('phone', 'b-icon', 14) }}</span> Phone</dt>
+          <dd>{{ g.phone or 'Not provided' }}</dd>
+          {% if g.email %}<dt><span aria-hidden="true">{{ icon('mail', 'b-icon', 14) }}</span> Email</dt><dd>{{ g.email }}</dd>{% endif %}
+          {% if g.id_number %}<dt><span aria-hidden="true">{{ icon('shield', 'b-icon', 14) }}</span> National ID</dt><dd>{{ g.id_number }}</dd>{% endif %}
+          {% if g.occupation %}<dt><span aria-hidden="true">{{ icon('user', 'b-icon', 14) }}</span> Occupation</dt><dd>{{ g.occupation }}</dd>{% endif %}
+        </dl>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted" style="margin-bottom: 0;">No guardian contact details recorded for this learner.</p>
+    {% endif %}
+  </section>
 </div>
 
 {% if canViewFinance %}
@@ -213,32 +238,6 @@
   {% endif %}
 </section>
 {% endif %}
-
-<!-- Guardians / Parents Section -->
-<div class="card">
-  <h3 class="card-title">Parent / Guardian Contacts</h3>
-  {% if guardians.length > 0 %}
-  <div class="grid grid-2">
-    {% for g in guardians %}
-    <div style="background: var(--white); padding: 14px; border-radius: var(--radius); border: 1px solid var(--border-color);">
-      <div class="flex-between">
-        <strong>{{ g.full_name }}</strong>
-        {% if g.is_primary %}<span class="badge badge-success">Primary Guardian</span>{% endif %}
-      </div>
-      <p style="color: var(--text-muted); font-size: 13px; margin: 4px 0 8px;">Relationship: {{ g.relationship or 'Guardian' }}</p>
-      <div style="font-size: 14px; display: flex; flex-direction: column; gap: 4px;">
-        <div style="display: flex; align-items: center; gap: 6px;">{{ icon('phone', 'b-icon', 14) }} Phone: <strong>{{ g.phone or 'Not provided' }}</strong></div>
-        {% if g.email %}<div style="display: flex; align-items: center; gap: 6px;">{{ icon('mail', 'b-icon', 14) }} Email: {{ g.email }}</div>{% endif %}
-        {% if g.id_number %}<div style="display: flex; align-items: center; gap: 6px;">{{ icon('shield', 'b-icon', 14) }} National ID: {{ g.id_number }}</div>{% endif %}
-        {% if g.occupation %}<div style="display: flex; align-items: center; gap: 6px;">{{ icon('user', 'b-icon', 14) }} Occupation: {{ g.occupation }}</div>{% endif %}
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <p style="color: var(--text-muted);">No guardian contact details recorded for this learner.</p>
-  {% endif %}
-</div>
 
 {% if canViewReportCards %}
 <section class="card" aria-labelledby="learner-report-cards-title">

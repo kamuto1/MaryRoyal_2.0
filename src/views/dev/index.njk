@@ -68,6 +68,8 @@
   </div>
   <div class="card-body">
     <p class="subtitle">Last daily backup: <strong>{{ backupStatus.daily }}</strong> &bull; Last weekly backup: <strong>{{ backupStatus.weekly }}</strong></p>
+    {% if backupError %}<div class="alert alert-warning" role="status">{{ backupError }}</div>{% endif %}
+    <p class="muted">Restoring replaces current application data with the selected snapshot. A safety backup is created first; type <code>RESTORE</code> to confirm.</p>
     {% if backups.length %}
     <div class="table-responsive">
       <table>
@@ -77,6 +79,7 @@
             <th>Schedule</th>
             <th>Created (UTC)</th>
             <th class="num">Size</th>
+            <th>Restore</th>
           </tr>
         </thead>
         <tbody>
@@ -86,6 +89,13 @@
             <td><span class="badge badge-info">{{ backup.kind | capitalize }}</span></td>
             <td>{{ backup.createdAt | date('short') if backup.createdAt else '—' }}</td>
             <td class="num">{% if backup.sizeBytes %}{{ (backup.sizeBytes / 1024) | round(1) }} KB{% else %}&mdash;{% endif %}</td>
+            <td>
+              <form method="POST" action="/dev/backup/{{ backup.filename | urlencode }}/restore" class="inline-form backup-restore-form">
+                <label class="sr-only" for="restore-confirm-{{ loop.index }}">Type RESTORE to confirm this restore</label>
+                <input id="restore-confirm-{{ loop.index }}" name="confirmation" type="text" required pattern="RESTORE" autocomplete="off" aria-label="Type RESTORE to confirm" placeholder="Type RESTORE">
+                <button type="submit" class="btn btn-outline">Restore</button>
+              </form>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -94,7 +104,7 @@
     {% else %}
     <div class="empty-state">{{ icon('download', 'b-icon', 28) }}<p>No backups recorded yet. Use &ldquo;Back up now&rdquo; to create one.</p></div>
     {% endif %}
-    <p class="muted">Backups are stored on the server with owner-only permissions. File contents are never shown here. For unattended backups, schedule <code>scripts/backup_weekly.js</code> (add <code>--daily</code> for a daily job) with your OS scheduler; no extra npm packages are required.</p>
+    <p class="muted">Backups are compressed, split into private storage parts, integrity-checked and never served to the browser. Session data and migration history are excluded from restore. For unattended backups, schedule <code>scripts/backup_weekly.js</code> (add <code>--daily</code> for a daily job).</p>
   </div>
 </section>
 

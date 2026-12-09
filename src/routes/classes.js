@@ -48,6 +48,7 @@ router.get('/', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, n
       title: 'Classes Management',
       classes,
       teachers,
+      gradeOptions: Array.from({ length: 10 }, (_, grade) => grade),
       canManage,
       sectionLabel: sectionLabel(user.section),
       flash_success: req.query.created ? 'Class created successfully.' : null
@@ -68,6 +69,11 @@ router.post('/', requireAuth, requireRole(...MANAGE_ROLES), async (req, res, nex
       return res.redirect('/classes?error=Class+name+is+required');
     }
 
+    const parsedGrade = String(grade ?? '').trim() === '' ? NaN : Number(grade);
+    if (!Number.isInteger(parsedGrade) || parsedGrade < 0 || parsedGrade > 9) {
+      return res.redirect('/classes?error=Choose+a+valid+grade');
+    }
+
     const existing = await queryOne('SELECT id FROM classes WHERE name = $1', [name.trim()]);
     if (existing) {
       return res.redirect('/classes?error=A+class+with+this+name+already+exists');
@@ -78,7 +84,7 @@ router.post('/', requireAuth, requireRole(...MANAGE_ROLES), async (req, res, nex
        VALUES ($1, $2, $3, $4) RETURNING id`,
       [
         name.trim(),
-        grade ? parseInt(grade, 10) : null,
+        parsedGrade,
         stream?.trim() || null,
         class_teacher_id || null
       ]

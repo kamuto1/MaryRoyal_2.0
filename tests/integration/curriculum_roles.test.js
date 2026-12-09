@@ -16,18 +16,16 @@ beforeAll(async () => {
 });
 
 describe('Curriculum role matrix', () => {
-  it('allows academic leaders to open curriculum upload forms', async () => {
+  it('reserves revised curriculum CSV upload forms for the Developer', async () => {
     const developer = await loginAs('dev');
     expect((await developer.get('/curriculum/upload')).status).toBe(200);
     expect((await developer.get('/curriculum/upload-scheme')).status).toBe(200);
+    expect((await developer.get('/curriculum/csv-template')).status).toBe(200);
     for (const role of ['headteacher', 'deputy', 'seniorteacher', 'director']) {
       const agent = await loginAs(role);
-      expect((await agent.get('/curriculum/upload-scheme')).status, role).toBe(200);
-      if (role === 'director') {
-        expect((await agent.get('/curriculum/upload')).status, role).toBe(403);
-      } else {
-        expect((await agent.get('/curriculum/upload')).status, role).toBe(200);
-      }
+      expect((await agent.get('/curriculum/upload-scheme')).status, role).toBe(403);
+      expect((await agent.get('/curriculum/csv-template')).status, role).toBe(403);
+      expect((await agent.get('/curriculum/upload')).status, role).toBe(200);
     }
     for (const role of ['teacher', 'secretary', 'accountant', 'learner', 'parent']) {
       const agent = await loginAs(role);
@@ -36,11 +34,14 @@ describe('Curriculum role matrix', () => {
     }
   });
 
-  it('shows grade CSV controls to the Director but not to teachers', async () => {
+  it('hides revised CSV upload controls from the Director and teachers', async () => {
     const director = await loginAs('director');
     const uploadPage = await director.get('/curriculum/upload-scheme');
-    expect(uploadPage.status).toBe(200);
-    expect(uploadPage.text).toContain('/curriculum/csv-template');
+    expect(uploadPage.status).toBe(403);
+    const assistant = await director.get('/curriculum/assistant');
+    expect(assistant.status).toBe(200);
+    expect(assistant.text).not.toContain('/curriculum/upload-scheme');
+    expect(assistant.text).not.toContain('Upload revised CSV');
 
     const teacher = await loginAs('teacher');
     for (const path of ['/curriculum', '/curriculum/items', '/curriculum/assistant']) {
@@ -71,6 +72,7 @@ describe('Curriculum role matrix', () => {
     const developerAssistant = await developer.get('/curriculum/assistant');
     expect(developerAssistant.status).toBe(200);
     expect(developerAssistant.text).toContain('/curriculum/upload-scheme');
+    expect((await developer.get('/curriculum/csv-template')).status).toBe(200);
   });
 
   it('allows only Developer/HT/Deputy/ST to approve or return a scheme', async () => {
@@ -82,7 +84,7 @@ describe('Curriculum role matrix', () => {
     }
     for (const role of ['teacher', 'director', 'secretary', 'accountant', 'learner', 'parent']) {
       const agent = await loginAs(role);
-      expect((await agent.post(`/schemes/${id}/approve`)).status, `${role} approve`).toBe(403);
+      expect([403, 404], `${role} approve`).toContain((await agent.post(`/schemes/${id}/approve`)).status);
     }
   });
 

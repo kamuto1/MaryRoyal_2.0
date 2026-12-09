@@ -24,7 +24,7 @@
   {{ tab('/attendance/dashboard', 'attendance', 'Attendance') }}
 {% elif user.role == 'director' %}
   {{ tab('/dashboard', 'home', 'Home') }}
-  {{ tab('/exams/results', 'results', 'Reports') }}
+  {{ tab('/exams', 'exams', 'Exams') }}
   {{ tab('/finance', 'finance', 'Finance') }}
 {% elif user.role == 'secretary' %}
   {{ tab('/dashboard', 'home', 'Home') }}

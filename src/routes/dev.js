@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { metric } = require('@vercel/functions');
 const { queryAll, queryOne } = require('../db/connection');
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const backupService = require('../lib/backup-service');
@@ -34,10 +35,20 @@ router.get('/', requireAuth, requireRole('developer'), async (req, res, next) =>
 
     // Backup status is metadata only: file names, kinds, times and sizes.
     // Backup contents (which may contain personal data) are never loaded here.
-    const [backupState, backups] = await Promise.all([
-      backupService.readBackupState(),
-      backupService.listBackups(5)
-    ]);
+    let backupState = {
+      last_backup: null, last_manual: null, last_daily: null, last_weekly: null
+    };
+    let backups = [];
+    let backupError = null;
+    try {
+      [backupState, backups] = await Promise.all([
+        backupService.readBackupState(),
+        backupService.listBackups(5)
+      ]);
+    } catch (backupErr) {
+      console.error('Developer panel could not load database backup metadata:', backupErr.message);
+      backupError = 'Private backup storage is unavailable. Backup and restore actions may fail until storage is repaired.';
+    }
     const formatBackupTime = value => value
       ? new Date(value).toISOString().slice(0, 16).replace('T', ' ')
       : 'Never';
@@ -82,6 +93,7 @@ router.get('/', requireAuth, requireRole('developer'), async (req, res, next) =>
       metrics,
       roles,
       backups,
+      backupError,
       supportOverview: {
         active: totals.support_active,
         urgent: totals.support_urgent,
@@ -108,6 +120,8 @@ router.use('/support', supportRoutes);
  * Only file metadata is returned to the browser; the dump is never served.
  */
 router.post('/backup', requireAuth, requireRole('developer'), async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
   try {
     const result = await backupService.createBackup({ kind: 'manual' });
     try {
@@ -122,11 +136,63 @@ router.post('/backup', requireAuth, requireRole('developer'), async (req, res, n
       // A failed audit entry must not hide a completed backup from the user.
       console.error('Backup audit write failed:', auditErr.message);
     }
-    res.redirect('/dev?success=' + encodeURIComponent(
+    outcome = 'success';
+    return res.redirect('/dev?success=' + encodeURIComponent(
       `Backup created in private storage: ${result.filename}`
     ));
   } catch (err) {
-    next(err);
+    console.error('Manual database backup failed:', err.message);
+    return res.redirect('/dev?error=' + encodeURIComponent(
+      'Backup could not be completed. Check private storage configuration and try again.'
+    ));
+  } finally {
+    metric('database.backups.created', 1, { kind: 'manual', outcome });
+    metric('database.backups.duration_ms', performance.now() - startedAt, { kind: 'manual', outcome });
+  }
+});
+
+router.post('/backup/:filename/restore', requireAuth, requireRole('developer'), async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
+  let safetyBackup = null;
+  try {
+    if (String(req.body.confirmation || '').trim() !== 'RESTORE') {
+      outcome = 'validation_error';
+      return res.redirect('/dev?error=' + encodeURIComponent(
+        'Type RESTORE exactly to confirm a database restore.'
+      ));
+    }
+
+    safetyBackup = await backupService.createBackup({ kind: 'manual' });
+    const restored = await backupService.restoreBackup(req.params.filename);
+    let auditWarning = '';
+    try {
+      await logAudit(req.session.user.id, 'DATABASE_RESTORED', 'system', null, null, {
+        filename: restored.filename,
+        created_at: restored.createdAt,
+        table_count: restored.tableCount,
+        row_count: restored.rowCount,
+        safety_backup: safetyBackup.filename
+      });
+    } catch (auditErr) {
+      console.error('Database restore audit write failed:', auditErr.message);
+      auditWarning = ' The restore completed, but its audit entry could not be recorded.';
+    }
+    outcome = 'success';
+    return res.redirect('/dev?success=' + encodeURIComponent(
+      `Database restored from ${restored.filename}. A pre-restore safety backup was saved as ${safetyBackup.filename}.${auditWarning}`
+    ));
+  } catch (err) {
+    console.error('Database restore failed:', err.message);
+    const safetyNotice = safetyBackup
+      ? ` The pre-restore safety backup ${safetyBackup.filename} was retained.`
+      : '';
+    return res.redirect('/dev?error=' + encodeURIComponent(
+      `Restore failed. The live database was not changed.${safetyNotice}`
+    ));
+  } finally {
+    metric('database.restores.completed', 1, { outcome });
+    metric('database.restores.duration_ms', performance.now() - startedAt, { outcome });
   }
 });
 

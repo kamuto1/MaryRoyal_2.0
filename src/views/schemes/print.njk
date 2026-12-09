@@ -18,7 +18,7 @@
     <div style="font-size: 0.9rem; color: #555;">P.O. Box 7774 - 40100, Kisumu - Kenya</div>
     <h2 style="margin: 0.5rem 0 0 0; font-size: 1.3rem;">SCHEME OF WORK</h2>
     <div style="font-weight: 600; color: #333; margin-top: 0.25rem;">
-      {{ scheme.subject_name }} &bull; {{ scheme.class_name }} (Grade {{ scheme.grade }}) &bull; Term {{ scheme.term }}, {{ scheme.year }}
+      {{ scheme.subject_name }} &bull; {{ scheme.class_name }} ({{ scheme.grade | gradeLabel }}) &bull; Term {{ scheme.term }}, {{ scheme.year }}
     </div>
     <div style="font-size: 0.85rem; color: #666; margin-top: 0.25rem;">
       Teacher: <strong>{{ scheme.teacher_name }}</strong>

@@ -6,6 +6,7 @@ const multer = require('multer');
 const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction, transactionHandler, runWithSecurityContext } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, paginate, hasTeachingAssignment, canAccessClass } = require('../middleware/auth');
+const { metric } = require('@vercel/functions');
 const { createNotification, notifyRoles } = require('../lib/notifications');
 const {
   extractPagesFromPdf,
@@ -60,7 +61,8 @@ function highlightFor(pages, item) {
 const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
 const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const CSV_UPLOAD_ROLES = ['developer', 'deputy', 'director'];
-const CSV_UPLOAD_VISIBLE_ROLES = ['developer', 'director'];
+const REVISED_CSV_UPLOAD_ROLES = ['developer'];
+const CSV_UPLOAD_VISIBLE_ROLES = REVISED_CSV_UPLOAD_ROLES;
 const LESSON_EDIT_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'teacher'];
 const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
 const VERIFY_ROLES = ['developer', 'head_teacher', 'deputy', 'director'];
@@ -645,7 +647,7 @@ router.post('/upload/complete', requireAuth, requireRole(...UPLOAD_ROLES), async
   }
 });
 
-router.get('/csv-template', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (req, res) => {
+router.get('/csv-template', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROLES), (req, res) => {
   res.type('text/csv');
   res.attachment('curriculum-scheme-template.csv');
   res.send(serializeCurriculumCsv());
@@ -713,7 +715,7 @@ router.get('/grade-csv', requireAuth, requireRole(...CURRICULUM_DOWNLOAD_ROLES),
   }
 });
 
-router.get('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), async (req, res, next) => {
+router.get('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROLES), async (req, res, next) => {
   try {
     const availableGradeYears = await queryAll(
       `SELECT DISTINCT grade, year FROM curriculum_schemes
@@ -731,7 +733,7 @@ router.get('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), asyn
   }
 });
 
-router.post('/upload-scheme', requireAuth, requireRole(...CSV_UPLOAD_ROLES), (req, res, next) => {
+router.post('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROLES), (req, res, next) => {
   schemeUpload.single('scheme_csv')(req, res, err => {
     if (!err) return next();
     const message = err.code === 'LIMIT_FILE_SIZE'
@@ -2151,10 +2153,12 @@ router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async
 
 /**
  * POST /curriculum/:sourceId/approve-source
- * Only the Head Teacher or Developer releases a design to teachers. The
+ * The designated academic reviewer releases a source to teachers. The
  * approver and time are recorded; no script may approve a source.
  */
 router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLES), async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
   try {
     const existing = await queryOne(`SELECT id, uploaded_by, uploaded_by_role, grade, subject, year, status, source_type FROM curriculum_sources WHERE id = $1`,
       [req.params.sourceId]);
@@ -2218,12 +2222,22 @@ router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLE
       ? `${gradeLabel(source.grade)} ${source.subject} curriculum approved and released to teaching staff.`
       : `${gradeLabel(source.grade)} ${source.subject} curriculum design verified and released to teachers.`;
     await notifyRoles(PROGRESS_ROLES, 'curriculum', message);
-    if (req.body.from === 'list') {
+    outcome = 'success';
+    if (req.body?.from === 'list') {
       return res.redirect('/curriculum?flash=approved');
     }
-    res.redirect(`/curriculum/${source.id}/review?success=` + encodeURIComponent(message));
+    return res.redirect(`/curriculum/${source.id}/review?success=` + encodeURIComponent(message));
   } catch (err) {
     next(err);
+  } finally {
+    metric('curriculum.source_approvals', 1, {
+      outcome,
+      role: req.session.user.role
+    });
+    metric('curriculum.source_approval.duration_ms', performance.now() - startedAt, {
+      outcome,
+      role: req.session.user.role
+    });
   }
 });
 

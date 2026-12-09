@@ -1,0 +1,87 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Edit {{ staff.full_name }} - Staff Profile{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <a class="back-link back-link-box" href="/staff/{{ staff.id }}">{{ icon('arrow-left', 'b-icon', 13) }} Back to staff profile</a>
+    <h1>Edit Staff Profile</h1>
+    <p class="subtitle">Update contact, professional and statutory details for {{ staff.full_name }}.</p>
+  </div>
+</header>
+
+{% if errors.length %}
+<div class="alert alert-danger" role="alert">
+  <strong>Profile not saved.</strong>
+  <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form class="card staff-profile-edit-form" method="POST" action="/staff/{{ staff.id }}/edit">
+  <section aria-labelledby="staff-contact-heading">
+    <h2 class="card-title" id="staff-contact-heading">Contact and professional details</h2>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="full_name">Full name</label>
+        <input class="form-control" id="full_name" name="full_name" maxlength="120" required value="{{ values.full_name or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="email">Email</label>
+        <input class="form-control" id="email" name="email" type="email" maxlength="254" value="{{ values.email or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="phone">Phone</label>
+        <input class="form-control" id="phone" name="phone" maxlength="32" value="{{ values.phone or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="tsc_number">TSC number</label>
+        <input class="form-control" id="tsc_number" name="tsc_number" maxlength="50" value="{{ values.tsc_number or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="qualifications">Qualifications</label>
+        <textarea class="form-control" id="qualifications" name="qualifications" maxlength="500" rows="3">{{ values.qualifications or '' }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="address">Address</label>
+        <textarea class="form-control" id="address" name="address" maxlength="300" rows="3">{{ values.address or '' }}</textarea>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="staff-statutory-heading">
+    <h2 class="card-title" id="staff-statutory-heading">Statutory and payroll details</h2>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label" for="kra_pin">KRA PIN</label>
+        <input class="form-control" id="kra_pin" name="kra_pin" maxlength="32" value="{{ values.kra_pin or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="nssf_no">NSSF number</label>
+        <input class="form-control" id="nssf_no" name="nssf_no" maxlength="50" value="{{ values.nssf_no or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="sha_no">SHA / NHIF number</label>
+        <input class="form-control" id="sha_no" name="sha_no" maxlength="50" value="{{ values.sha_no or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="basic_salary">Basic salary</label>
+        <input class="form-control" id="basic_salary" name="basic_salary" type="number" min="0" step="0.01" value="{{ values.basic_salary if values.basic_salary != null else '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bank_name">Bank name</label>
+        <input class="form-control" id="bank_name" name="bank_name" maxlength="120" value="{{ values.bank_name or '' }}">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="bank_account">Bank account</label>
+        <input class="form-control" id="bank_account" name="bank_account" maxlength="80" value="{{ values.bank_account or '' }}">
+      </div>
+    </div>
+  </section>
+
+  <div class="flex gap-2">
+    <button class="btn btn-primary" type="submit">Save staff profile</button>
+    <a class="btn btn-secondary" href="/staff/{{ staff.id }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

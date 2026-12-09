@@ -38,7 +38,7 @@
 <div class="empty-state card">
   {{ icon('curriculum', 'b-icon', 30) }}
   <h3>No approved sub-strands</h3>
-  <p>There are no approved curriculum sub-strands for Grade {{ targetClass.grade }} {{ targetSubject.name }}. Upload and approve the curriculum design first.</p>
+  <p>There are no approved curriculum sub-strands for {{ targetClass.grade | gradeLabel }} {{ targetSubject.name }}. Upload and approve the curriculum design first.</p>
   <a href="/curriculum" class="btn btn-primary">Go to curriculum management</a>
 </div>
 {% else %}

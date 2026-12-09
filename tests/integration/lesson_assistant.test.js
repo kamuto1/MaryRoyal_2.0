@@ -5,6 +5,7 @@ import { authenticateTestUser } from './auth-helper.js';
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
+import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import app from '../../src/server';
 import { authQuery, authQueryOne } from '../../src/db/connection';
@@ -258,6 +259,92 @@ afterAll(async () => {
 });
 
 describe('Guided lesson-plan assistant', () => {
+  it('lets a class teacher create a plan from an active Curriculum Assistant learning area', async () => {
+    const teacher = await loginAs(TEACHER_USER);
+    const assignment = await authQueryOne(
+      `SELECT class_id, subject_id, teacher_id FROM class_subjects
+       WHERE class_id = $1 AND subject_id = $2 AND teacher_id = $3`,
+      [fx.classId, fx.subjectId, fx.teacherId]
+    );
+    expect(assignment).toBeTruthy();
+
+    const stamp = Date.now().toString();
+    const sourceHash = crypto.createHash('sha256').update(`class-teacher-source-${stamp}`).digest('hex');
+    const schemeHash = crypto.createHash('sha256').update(`class-teacher-scheme-${stamp}`).digest('hex');
+    const source = await authQueryOne(
+      `INSERT INTO curriculum_sources
+        (grade, subject, pdf_path, uploaded_by, status, file_hash, term, year,
+         processing_status, processing_progress, source_type, uploaded_by_role)
+       VALUES ($1, $2, $3, $4, 'approved', $5, 1, 2100, 'completed', 100, 'school_scheme', 'director')
+       RETURNING id`,
+      [GRADE, SUBJECT_NAME, `/uploads/curriculum/class-teacher-${stamp}.csv`, fx.director.id, sourceHash]
+    );
+    const scheme = await authQueryOne(
+      `INSERT INTO curriculum_schemes
+        (source_id, grade, subject, year, title, file_name, file_hash, version, status, uploaded_by)
+       VALUES ($1, $2, $3, 2100, $4, 'class-teacher.csv', $5, 1, 'active', $6)
+       RETURNING id`,
+      [source.id, GRADE, SUBJECT_NAME, `Class teacher fixture ${stamp}`, schemeHash, fx.director.id]
+    );
+    const lessonId = `G${GRADE}-T1-W01-L1-${stamp}`;
+    await authQuery(
+      `INSERT INTO curriculum_lessons
+        (scheme_id, lesson_id, term, year, week, lesson_no, lesson_type, strand, sub_strand,
+         outcomes, key_questions, competencies, values_text, learning_experiences, resources,
+         assessment, source_text)
+       VALUES ($1, $2, 1, 2100, 1, 1, 'teaching', 'Assistant learning area strand',
+               'Assistant learning area sub-strand', 'Prepare a local curriculum activity',
+               'How can learners apply this at school?', 'Communication', 'Responsibility',
+               'Small-group discussion', 'Course book', 'Explain one application',
+               'Class teacher Curriculum Assistant test')`,
+      [scheme.id, lessonId]
+    );
+    let planId;
+
+    try {
+      await authQuery(
+        'DELETE FROM class_subjects WHERE class_id = $1 AND subject_id = $2 AND teacher_id = $3',
+        [assignment.class_id, assignment.subject_id, assignment.teacher_id]
+      );
+
+      const stepTwo = await teacher.get('/lesson-plans/assistant').query({
+        step: 2,
+        class_id: fx.classId
+      });
+      expect(stepTwo.status).toBe(200);
+      expect(stepTwo.text).toContain(`value="${fx.subjectId}"`);
+
+      const created = await teacher.post('/lesson-plans/create').type('form').send({
+        class_id: fx.classId,
+        subject_id: fx.subjectId,
+        curriculum_lesson_key: `${scheme.id}::${lessonId}`,
+        plan_date: '2026-11-25'
+      });
+      expect(created.status).toBe(302);
+      expect(created.headers.location).toMatch(/^\/lesson-plans\/[0-9a-f-]+\?success=/i);
+      planId = created.headers.location.split('/')[2].split('?')[0];
+
+      const savedPlan = await authQueryOne(
+        'SELECT class_id, subject_id, teacher_id FROM lesson_plans WHERE id = $1',
+        [planId]
+      );
+      expect(savedPlan).toEqual(expect.objectContaining({
+        class_id: fx.classId,
+        subject_id: fx.subjectId,
+        teacher_id: fx.teacherId
+      }));
+    } finally {
+      if (planId) await authQuery('DELETE FROM lesson_plans WHERE id = $1', [planId]);
+      await authQuery(
+        `INSERT INTO class_subjects (class_id, subject_id, teacher_id)
+         VALUES ($1, $2, $3) ON CONFLICT (class_id, subject_id) DO UPDATE SET teacher_id = EXCLUDED.teacher_id`,
+        [assignment.class_id, assignment.subject_id, assignment.teacher_id]
+      );
+      await authQuery('DELETE FROM curriculum_schemes WHERE id = $1', [scheme.id]);
+      await authQuery('DELETE FROM curriculum_sources WHERE id = $1', [source.id]);
+    }
+  });
+
   it('limits draft and records subject choices to the selected class for management users', async () => {
     const unrelatedSubject = await authQueryOne(
       `SELECT subject.id, subject.name
@@ -313,6 +400,30 @@ describe('Guided lesson-plan assistant', () => {
     expect(outcomesFieldIndex).toBeGreaterThan(-1);
     const readOnlyBlock = outcomeLines.slice(outcomesFieldIndex, outcomesFieldIndex + 12).join('\n');
     expect(readOnlyBlock).toContain('readonly');
+  });
+
+  it('lets the Director find and edit a teacher lesson plan', async () => {
+    const teacher = await loginAs(TEACHER_USER);
+    const id = await createViaWizard(teacher);
+    const director = await loginAs('director');
+
+    const list = await director.get('/lesson-plans');
+    expect(list.status).toBe(200);
+    expect(list.text).toContain(SUBJECT_NAME);
+
+    const detail = await director.get(`/lesson-plans/${id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.text).toContain('name="objectives"');
+    expect(detail.text).not.toMatch(/name="objectives"[^>]*readonly/);
+    expect(detail.text).toContain('Save Lesson Plan');
+
+    const saved = await director.post(`/lesson-plans/${id}/save`).type('form').send({
+      objectives: fx.outcomes[0].item_text,
+      activities: 'Director reviewed and updated the learning activities.'
+    });
+    expect(saved.status).toBe(302);
+    expect((await authQueryOne('SELECT activities FROM lesson_plans WHERE id = $1', [id])).activities)
+      .toBe('Director reviewed and updated the learning activities.');
   });
 
   it('lets the teacher pick a different sub-strand and stores its own outcomes', async () => {

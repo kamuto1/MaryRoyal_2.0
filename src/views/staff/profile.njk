@@ -28,6 +28,9 @@
   </div>
   <div class="flex gap-2 flex-wrap">
     <a href="/staff" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Directory</a>
+    {% if canEditProfile %}
+    <a href="/staff/{{ staff.id }}/edit" class="btn btn-primary">{{ icon('edit', 'b-icon', 15) }} Edit profile</a>
+    {% endif %}
     {% set canResetStaff =
       (user.role == 'developer' and staff.role != 'director') or
       (user.role == 'director' and staff.role != 'developer') or
@@ -174,7 +177,7 @@
       <ul style="list-style: none;">
         {% for c in classTeacherClasses %}
         <li style="padding: 6px 0; display: flex; align-items: center; gap: 6px;">
-          {{ icon('home', 'b-icon', 15) }} <a href="/classes/{{ c.id }}" style="font-weight: 600;">{{ c.name }} (Grade {{ c.grade }})</a>
+          {{ icon('home', 'b-icon', 15) }} <a href="/classes/{{ c.id }}" style="font-weight: 600;">{{ c.name }} ({{ c.grade | gradeLabel }})</a>
         </li>
         {% endfor %}
       </ul>

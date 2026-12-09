@@ -95,4 +95,50 @@
   </div>
   {% endif %}
 </section>
+
+{% if canViewRecords %}
+<section class="card diary-records" id="records" aria-labelledby="diary-records-title">
+  <div class="card-header">
+    <div>
+      <h2 id="diary-records-title">Whole-school diary records</h2>
+      <p class="text-muted">Messages and replies for leadership oversight.</p>
+    </div>
+  </div>
+  <form method="GET" action="/diary#records" class="filter-bar">
+    <div class="form-group">
+      <label class="form-label" for="records_q">Search subject, message, sender or class</label>
+      <input class="form-control" id="records_q" name="records_q" value="{{ recordsSearch }}" placeholder="At least 2 characters">
+    </div>
+    <div class="filter-bar-actions">
+      <button type="submit" class="btn btn-primary">{{ icon('search', 'b-icon', 14) }} Search records</button>
+    </div>
+  </form>
+
+  {% if recordMessages.length %}
+  <div class="table-responsive">
+    <table class="data-table stack-cards">
+      <thead>
+        <tr><th>Date</th><th>Sender</th><th>Subject</th><th>Class</th><th>Learners</th><th>Guardians</th><th>Replies</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for record in recordMessages %}
+        <tr>
+          <td data-label="Date">{{ record.sent_at | date('short') }}</td>
+          <td data-label="Sender">{{ record.sender_name }}</td>
+          <td data-label="Subject"><strong>{{ record.subject }}</strong></td>
+          <td data-label="Class">{{ record.class_name or '—' }}</td>
+          <td data-label="Learners">{{ record.learners or '—' }}</td>
+          <td data-label="Guardians">{{ record.recipient_count }}</td>
+          <td data-label="Replies">{{ record.reply_count }}</td>
+          <td data-label="Action"><a href="/diary/{{ record.id }}" class="btn btn-sm btn-outline">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted">{% if recordsSearch %}No diary records match this search.{% else %}No diary messages have been recorded yet.{% endif %}</p>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

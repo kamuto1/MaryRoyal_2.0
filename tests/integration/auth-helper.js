@@ -9,7 +9,18 @@ async function authenticateTestUser(username, password = 'password') {
   const login = await agent.post('/login').type('form').send({ username, password, login_intent: 'manual' });
   if (login.status >= 400) throw new Error(`Login failed for ${username}: ${login.status}`);
 
-  const location = login.headers.location || '';
+  let location = login.headers.location || '';
+  if (location === '/privacy/accept') {
+    const notice = await agent.get(location);
+    if (notice.status !== 200 || !notice.text.includes('privacy-acknowledged')) {
+      throw new Error(`Privacy acknowledgement page failed for ${username}: ${notice.status}`);
+    }
+    const acknowledgement = await agent.post(location).type('form').send({ acknowledged: 'yes' });
+    if (![302, 303].includes(acknowledgement.status)) {
+      throw new Error(`Privacy acknowledgement failed for ${username}: ${acknowledgement.status}`);
+    }
+    location = acknowledgement.headers.location || '';
+  }
   if (location === '/setup-2fa') {
     const setup = await agent.get('/setup-2fa');
     const match = setup.text.match(/id="totp-manual-key"[^>]*>([^<]+)</);

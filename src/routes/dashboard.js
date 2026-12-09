@@ -11,70 +11,110 @@ async function getTeacherDashboardData(userId) {
   let outcome = 'error';
 
   try {
-    const [timetable, attendanceToTake, marksToEnter, leaveRequests] = await Promise.all([
-      queryAll(
-        `SELECT ts.class_id, ts.subject_id, s.name AS subject_name, c.name AS class_name,
-                TO_CHAR(ts.start_time, 'HH24:MI') AS start_time,
-                TO_CHAR(ts.end_time, 'HH24:MI') AS end_time
-         FROM timetable_slots ts
-         JOIN classes c ON c.id = ts.class_id
-         JOIN subjects s ON s.id = ts.subject_id
-         WHERE ts.teacher_id = $1
-           AND ts.day_of_week = EXTRACT(ISODOW FROM CURRENT_DATE)::int
-         ORDER BY ts.start_time`,
-        [userId]
-      ),
-      queryAll(
-        `SELECT c.id, c.name,
-                EXISTS (
-                  SELECT 1 FROM attendance_registers ar
-                  WHERE ar.class_id = c.id AND ar.date = CURRENT_DATE
-                ) AS taken_today
-         FROM classes c
-         WHERE c.class_teacher_id = $1
-         ORDER BY c.grade, c.name`,
-        [userId]
-      ),
-      queryAll(
-        `SELECT e.id AS exam_id, e.name AS exam_name, e.year, e.term,
-                c.id AS class_id, c.name AS class_name,
-                s.id AS subject_id, s.name AS subject_name,
-                COUNT(DISTINCT learner.id)::int AS total_learners,
-                COUNT(DISTINCT mark.learner_id)::int AS marks_entered
-         FROM class_subjects cs
-         JOIN classes c ON c.id = cs.class_id
-         JOIN subjects s ON s.id = cs.subject_id
-         JOIN exams e ON e.status = 'active'
-         JOIN learners learner ON learner.class_id = c.id AND learner.status = 'active'
-         LEFT JOIN marks mark
-           ON mark.exam_id = e.id
-          AND mark.class_id = c.id
-          AND mark.subject_id = s.id
-          AND mark.learner_id = learner.id
-         WHERE (c.class_teacher_id = $1 OR cs.teacher_id = $1 OR EXISTS (
-           SELECT 1 FROM teacher_subjects assignment
-           WHERE assignment.teacher_id = $1
-             AND assignment.subject_id = s.id
-             AND assignment.grade = c.grade
-         ))
-         GROUP BY e.id, e.name, e.year, e.term, c.id, c.name, s.id, s.name
-         HAVING COUNT(DISTINCT mark.learner_id) < COUNT(DISTINCT learner.id)
-         ORDER BY e.year DESC, e.term DESC, c.name, s.name
-         LIMIT 8`,
-        [userId]
-      ),
-      queryAll(
-        `SELECT leave_type, start_date, end_date, status
-         FROM leave_requests
-         WHERE staff_id = $1
-         ORDER BY created_at DESC
-         LIMIT 5`,
-        [userId]
-      )
-    ]);
+    const data = await queryOne(
+      `SELECT
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object(
+             'class_id', slot.class_id,
+             'subject_id', slot.subject_id,
+             'subject_name', slot.subject_name,
+             'class_name', slot.class_name,
+             'start_time', slot.start_time,
+             'end_time', slot.end_time
+           ) ORDER BY slot.start_time)
+           FROM (
+             SELECT ts.class_id, ts.subject_id, s.name AS subject_name, c.name AS class_name,
+                    TO_CHAR(ts.start_time, 'HH24:MI') AS start_time,
+                    TO_CHAR(ts.end_time, 'HH24:MI') AS end_time
+             FROM timetable_slots ts
+             JOIN classes c ON c.id = ts.class_id
+             JOIN subjects s ON s.id = ts.subject_id
+             WHERE ts.teacher_id = $1
+               AND ts.day_of_week = EXTRACT(ISODOW FROM CURRENT_DATE)::int
+           ) slot
+         ), '[]'::jsonb) AS timetable,
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object(
+             'id', attendance_class.id,
+             'name', attendance_class.name,
+             'taken_today', attendance_class.taken_today
+           ) ORDER BY attendance_class.grade, attendance_class.name)
+           FROM (
+             SELECT c.id, c.name, c.grade,
+                    EXISTS (
+                      SELECT 1 FROM attendance_registers ar
+                      WHERE ar.class_id = c.id AND ar.date = CURRENT_DATE
+                    ) AS taken_today
+             FROM classes c
+             WHERE c.class_teacher_id = $1
+           ) attendance_class
+         ), '[]'::jsonb) AS attendance_to_take,
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object(
+             'exam_id', marks.exam_id,
+             'exam_name', marks.exam_name,
+             'year', marks.year,
+             'term', marks.term,
+             'class_id', marks.class_id,
+             'class_name', marks.class_name,
+             'subject_id', marks.subject_id,
+             'subject_name', marks.subject_name,
+             'total_learners', marks.total_learners,
+             'marks_entered', marks.marks_entered
+           ) ORDER BY marks.year DESC, marks.term DESC, marks.class_name, marks.subject_name)
+           FROM (
+             SELECT e.id AS exam_id, e.name AS exam_name, e.year, e.term,
+                    c.id AS class_id, c.name AS class_name,
+                    s.id AS subject_id, s.name AS subject_name,
+                    COUNT(DISTINCT learner.id)::int AS total_learners,
+                    COUNT(DISTINCT mark.learner_id)::int AS marks_entered
+             FROM class_subjects cs
+             JOIN classes c ON c.id = cs.class_id
+             JOIN subjects s ON s.id = cs.subject_id
+             JOIN exams e ON e.status = 'active'
+             JOIN learners learner ON learner.class_id = c.id AND learner.status = 'active'
+             LEFT JOIN marks mark
+               ON mark.exam_id = e.id
+              AND mark.class_id = c.id
+              AND mark.subject_id = s.id
+              AND mark.learner_id = learner.id
+             WHERE (c.class_teacher_id = $1 OR cs.teacher_id = $1 OR EXISTS (
+               SELECT 1 FROM teacher_subjects assignment
+               WHERE assignment.teacher_id = $1
+                 AND assignment.subject_id = s.id
+                 AND assignment.grade = c.grade
+             ))
+             GROUP BY e.id, e.name, e.year, e.term, c.id, c.name, s.id, s.name
+             HAVING COUNT(DISTINCT mark.learner_id) < COUNT(DISTINCT learner.id)
+             ORDER BY e.year DESC, e.term DESC, c.name, s.name
+             LIMIT 8
+           ) marks
+         ), '[]'::jsonb) AS marks_to_enter,
+         COALESCE((
+           SELECT jsonb_agg(jsonb_build_object(
+             'leave_type', request.leave_type,
+             'start_date', request.start_date,
+             'end_date', request.end_date,
+             'status', request.status
+           ) ORDER BY request.created_at DESC)
+           FROM (
+             SELECT leave_type, start_date, end_date, status, created_at
+             FROM leave_requests
+             WHERE staff_id = $1
+             ORDER BY created_at DESC
+             LIMIT 5
+           ) request
+         ), '[]'::jsonb) AS leave_requests`,
+      [userId]
+    );
 
     outcome = 'success';
-    return { timetable, attendanceToTake, marksToEnter, leaveRequests };
+    return {
+      timetable: data.timetable,
+      attendanceToTake: data.attendance_to_take,
+      marksToEnter: data.marks_to_enter,
+      leaveRequests: data.leave_requests
+    };
   } finally {
     metric('dashboard.teacher_data.loaded', 1, { outcome });
     metric('dashboard.teacher_data.duration_ms', performance.now() - startedAt, { outcome });

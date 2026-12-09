@@ -15,7 +15,7 @@
       <a href="/schemes" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to schemes</a>
       <p class="scheme-kicker">{{ 'Reviewing a submitted scheme' if reviewing else 'Scheme of work' }}</p>
       <h1>{{ scheme.subject_name }} · {{ scheme.class_name }}</h1>
-      <p class="scheme-subtitle">Grade {{ scheme.grade }} · Term {{ scheme.term }} · {{ scheme.year }} · Prepared by {{ scheme.teacher_name }}</p>
+      <p class="scheme-subtitle">{{ scheme.grade | gradeLabel }} · Term {{ scheme.term }} · {{ scheme.year }} · Prepared by {{ scheme.teacher_name }}</p>
     </div>
     <div class="scheme-header-actions">
       <span class="badge {% if scheme.status in ['saved', 'approved'] %}badge-success{% elif scheme.status == 'returned' %}badge-danger{% else %}badge-warning{% endif %}">
@@ -34,7 +34,7 @@
 
   <section class="scheme-overview" aria-label="Scheme summary">
     <div><span>Subject</span><strong>{{ scheme.subject_name }}</strong></div>
-    <div><span>Class</span><strong>{{ scheme.class_name }} · Grade {{ scheme.grade }}</strong></div>
+    <div><span>Class</span><strong>{{ scheme.class_name }} · {{ scheme.grade | gradeLabel }}</strong></div>
     <div><span>Term</span><strong>Term {{ scheme.term }} · {{ scheme.year }}</strong></div>
     <div><span>Weekly plans</span><strong>{{ weeks.length }}</strong></div>
   </section>

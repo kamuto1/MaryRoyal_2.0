@@ -72,6 +72,11 @@
   .timetable-empty { color: var(--text-muted); font-size: 12px; }
   .timetable-section-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; padding: 12px; }
   .timetable-section-nav .btn span { opacity: .8; }
+  .timetable-header .timetable-back-link {
+    min-height: 44px; margin-bottom: 12px; padding: 8px 14px;
+    border-color: var(--accent-600); box-shadow: var(--shadow-sm);
+  }
+  .timetable-header .timetable-back-link:hover { border-color: var(--accent-700); background: var(--accent-50); }
   .break-column {
     background-color: #F8F9FA;
     color: #667085;
@@ -148,7 +153,7 @@
 
 <div class="timetable-header">
   <div>
-    <div class="back-link-box"><a href="/classes" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Classes</a></div>
+    <a href="/classes" class="back-link timetable-back-link">{{ icon('arrow-left', 'b-icon', 16) }} Back to Classes</a>
     <h1>{{ cls.name }} - Weekly Timetable</h1>
     {% if sectionLabel %}<p class="subtitle">{{ sectionLabel }} timetable</p>{% endif %}
     <p style="color: var(--text-muted); margin-bottom: 0;">

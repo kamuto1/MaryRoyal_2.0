@@ -29,10 +29,6 @@
     <a href="/welfare/approvals" class="btn btn-primary btn-sm" style="white-space:nowrap;align-self:flex-start;">Go to Approvals Queue &rarr;</a>
   </div>
 </div>
-{% else %}
-<div class="card" style="margin-bottom:1.5rem;border-left:4px solid #0D7A3E;background:#E8F6EE;">
-  <p style="margin:0;color:#0D7A3E;font-weight:600;font-size:.9rem;">{{ icon('success', 'b-icon', 16) }} No pending applications.</p>
-</div>
 {% endif %}
 
 <!-- ===== QUICK STATS ===== -->
@@ -96,7 +92,7 @@
   </div>
 </section>
 
-<section class="card welfare-contributions" style="margin-bottom:2rem;">
+<section class="card welfare-contributions" id="contributions" style="margin-bottom:2rem;">
   <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;padding:1rem;border-bottom:1px solid #dde3f0;">
     <h2 class="text-title" style="margin:0;">Recent Contributions</h2>
     <span class="badge badge-info">Director-only deletion</span>
@@ -169,10 +165,10 @@
 </section>
 
 <!-- ===== PRIVILEGE MANAGEMENT ===== -->
-<section class="card" style="margin-bottom:2rem;">
-  <div class="card-header" style="padding:1rem;border-bottom:1px solid #dde3f0;">
+<section class="card welfare-privileges" id="privileges" style="margin-bottom:2rem;">
+  <div class="card-header welfare-privileges__header">
     <h2 class="text-title" style="margin:0;">Privilege Management</h2>
-    <p style="margin:.25rem 0 0;font-size:.85rem;color:#555;">Grant or revoke <code>welfare_chair</code> and <code>record_welfare</code> privileges.</p>
+    <p>Grant or revoke <code>welfare_chair</code> and <code>record_welfare</code> privileges.</p>
   </div>
   <div style="overflow-x:auto;">
     <table class="data-table" style="width:100%;border-collapse:collapse;">
@@ -186,10 +182,10 @@
       </thead>
       <tbody>
         {% for s in staffWithPrivileges %}
-        <tr style="border-bottom:1px solid #eef0f5;">
-          <td style="padding:.75rem 1rem;">{{ s.full_name }}</td>
-          <td style="padding:.75rem 1rem;">{{ s.role | replace('_',' ') | capitalize }}</td>
-          <td style="padding:.75rem 1rem;">
+        <tr id="privilege-member-{{ s.id }}">
+          <td>{{ s.full_name }}</td>
+          <td>{{ s.role | replace('_',' ') | capitalize }}</td>
+          <td>
             {% if s.privileges %}
               {% for p in s.privileges %}
                 <span class="badge badge-info" style="margin-right:.25rem;">{{ p.privilege }}</span>
@@ -198,7 +194,7 @@
               <span style="color:#aaa;">None</span>
             {% endif %}
           </td>
-          <td style="padding:.75rem 1rem;">
+          <td>
             {% set hasChair = false %}
             {% set hasRecord = false %}
             {% if s.privileges %}
@@ -210,6 +206,7 @@
             <form method="POST" action="/welfare/members/{{ s.id }}/privilege" style="display:inline;">
               <input type="hidden" name="privilege" value="welfare_chair">
               <input type="hidden" name="action" value="{{ 'revoke' if hasChair else 'grant' }}">
+              <input type="hidden" name="return_to" value="/welfare#privilege-member-{{ s.id }}">
               <button type="submit" class="btn btn-sm {{ 'btn-secondary' if hasChair else 'btn-outline' }}" style="font-size:.8rem;">
                 {{ 'Revoke Chair' if hasChair else 'Grant Chair' }}
               </button>
@@ -217,6 +214,7 @@
             <form method="POST" action="/welfare/members/{{ s.id }}/privilege" style="display:inline;margin-left:.5rem;">
               <input type="hidden" name="privilege" value="record_welfare">
               <input type="hidden" name="action" value="{{ 'revoke' if hasRecord else 'grant' }}">
+              <input type="hidden" name="return_to" value="/welfare#privilege-member-{{ s.id }}">
               <button type="submit" class="btn btn-sm {{ 'btn-secondary' if hasRecord else 'btn-outline' }}" style="font-size:.8rem;">
                 {{ 'Revoke Recorder' if hasRecord else 'Grant Recorder' }}
               </button>
@@ -230,6 +228,7 @@
 </section>
 
 <!-- ===== PENDING APPLICATIONS ===== -->
+{% if applications.length %}
 <section class="card" style="margin-bottom:2rem;">
   <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;padding:1rem;border-bottom:1px solid #dde3f0;">
     <h2 class="text-title" style="margin:0;">Pending Applications</h2>
@@ -266,6 +265,7 @@
     </table>
   </div>
 </section>
+{% endif %}
 
 <!-- ===== SETTINGS QUICK-VIEW ===== -->
 <section class="card" style="margin-bottom:2rem;">

@@ -1,0 +1,62 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Parents &amp; Guardians - Mary Royal School{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Parents &amp; Guardians</h1>
+    <p class="subtitle">A school-wide directory of parent accounts and learner guardians.</p>
+  </div>
+</header>
+
+<section class="card parents-directory" aria-labelledby="parents-directory-heading">
+  <div class="flex-between parents-directory-heading">
+    <div>
+      <h2 class="card-title" id="parents-directory-heading">Directory</h2>
+      <p class="text-muted">{{ total }} parent or guardian record{{ 's' if total != 1 }}</p>
+    </div>
+    <div class="parents-directory-actions">
+      <form method="GET" action="/learners/parents" class="parents-directory-search">
+        <label class="sr-only" for="parent-search">Search parents and guardians</label>
+        <input class="form-control" type="search" id="parent-search" name="search" value="{{ search }}" placeholder="Search name, phone, email or username">
+        <button class="btn btn-primary" type="submit">Search</button>
+        {% if search %}<a class="btn btn-secondary" href="/learners/parents">Clear</a>{% endif %}
+      </form>
+      <a class="btn btn-outline" href="/accounts/new-parent">Create parent account</a>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="stack-cards">
+      <thead>
+        <tr>
+          <th>Parent / guardian</th>
+          <th>Contact</th>
+          <th>Relationship</th>
+          <th>Linked learners</th>
+          <th>Parent account</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for parent in parents %}
+        <tr>
+          <td data-label="Parent / guardian">
+            <a href="/learners/parents/{{ 'guardian' if parent.guardian_id else 'account' }}/{{ parent.guardian_id or parent.profile_id }}" class="parent-directory-profile-link"><strong>{{ parent.full_name }}</strong></a>
+            {% if parent.username %}<small class="parents-directory-subline">Username: {{ parent.username }}</small>{% endif %}
+          </td>
+          <td data-label="Contact">{% if parent.phone %}<span>{{ parent.phone }}</span>{% endif %}{% if parent.email %}<small class="parents-directory-subline">{{ parent.email }}</small>{% endif %}{% if not parent.phone and not parent.email %}<span class="text-muted">No contact details</span>{% endif %}</td>
+          <td data-label="Relationship">{{ parent.relationship or 'Parent / guardian' }}</td>
+          <td data-label="Linked learners"><strong>{{ parent.learner_count }}</strong>{% if parent.learner_names %}<small class="parents-directory-subline">{{ parent.learner_names }}</small>{% endif %}</td>
+          <td data-label="Parent account"><span class="badge {{ 'badge-success' if parent.account_status == 'active' else 'badge-warning' }}">{{ parent.account_status | capitalize }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td class="text-center text-muted" colspan="5">{% if search %}No parent or guardian records match this search.{% else %}No parent or guardian records have been added yet.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% include "partials/pagination.njk" %}
+</section>
+{% endblock %}

@@ -121,4 +121,31 @@ describe('Stage F: Learner & Parent Views Scoping', () => {
       }
     });
   });
+
+  describe('Director parent directory', () => {
+    it('shows parent and guardian records only to an authorized administrator', async () => {
+      const directorAgent = await loginAs('director');
+      const directory = await directorAgent.get('/learners/parents').query({ search: parentUser.username });
+      expect(directory.status).toBe(200);
+      expect(directory.text).toContain('Parents &amp; Guardians');
+      expect(directory.text).toContain('Linked learners');
+      expect(directory.text).toContain('Parent accounts &amp; guardians');
+
+      const guardian = await authQueryOne(
+        'SELECT id FROM guardians WHERE user_id = $1',
+        [parentUser.id]
+      );
+      const profilePath = guardian
+        ? `/learners/parents/guardian/${guardian.id}`
+        : `/learners/parents/account/${parentUser.id}`;
+      const profile = await directorAgent.get(profilePath);
+      expect(profile.status).toBe(200);
+      expect(profile.text).toContain(parentUser.username);
+      expect(directory.text).toContain(profilePath);
+
+      const parentAgent = await loginAs('parent');
+      expect((await parentAgent.get('/learners/parents')).status).toBe(403);
+      expect((await parentAgent.get(profilePath)).status).toBe(403);
+    });
+  });
 });

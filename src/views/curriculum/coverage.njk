@@ -28,7 +28,7 @@
 {% if subStrands.length == 0 %}
 <div class="card" style="margin-bottom: 20px; border-left: 4px solid var(--warning); background: var(--amber-50); padding: 16px 20px;">
   <h3 style="color: var(--amber-700); margin-bottom: 4px;">{{ icon('warning', 'b-icon', 18) }} Awaiting Head Teacher approval</h3>
-  <p style="color: var(--text-secondary); margin-bottom: 0;">No approved curriculum for Grade {{ targetClass.grade }} {{ selectedSubject.name }} yet. Curriculum design must be reviewed and approved by the Head Teacher.</p>
+  <p style="color: var(--text-secondary); margin-bottom: 0;">No approved curriculum for {{ targetClass.grade | gradeLabel }} {{ selectedSubject.name }} yet. Curriculum design must be reviewed and approved by the Head Teacher.</p>
 </div>
 
 <div class="table-container">

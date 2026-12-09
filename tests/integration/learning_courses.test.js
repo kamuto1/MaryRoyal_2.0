@@ -3,20 +3,62 @@ import { authenticateTestUser } from './auth-helper.js';
 import { authQuery, authQueryOne } from '../../src/db/connection';
 
 const title = `Independent learning ${Date.now()}`;
+const developerTitle = `Developer learning ${Date.now()}`;
 let courseId;
+let developerCourseId;
 
 afterAll(async () => {
-  if (!courseId) return;
-  await authQuery(
-    `DELETE FROM audit_log WHERE (table_name = 'learning_courses' AND record_id = $1)
-      OR (table_name = 'learning_course_enrollments' AND record_id IN
-        (SELECT id FROM learning_course_enrollments WHERE course_id = $1))`, [courseId]
-  );
-  await authQuery('DELETE FROM learning_course_certificates WHERE course_id = $1', [courseId]);
-  await authQuery('DELETE FROM learning_courses WHERE id = $1', [courseId]);
+  for (const id of [courseId, developerCourseId].filter(Boolean)) {
+    await authQuery(
+      `DELETE FROM audit_log WHERE (table_name = 'learning_courses' AND record_id = $1)
+        OR (table_name = 'learning_course_enrollments' AND record_id IN
+          (SELECT id FROM learning_course_enrollments WHERE course_id = $1))`, [id]
+    );
+    await authQuery('DELETE FROM learning_course_certificates WHERE course_id = $1', [id]);
+    await authQuery('DELETE FROM learning_courses WHERE id = $1', [id]);
+  }
 });
 
 describe('free independent learning', () => {
+  it('lets the developer create a course for review', async () => {
+    const developer = await authenticateTestUser('dev');
+    const target = await authQueryOne(
+      `SELECT class.grade, subject.id AS subject_id
+       FROM class_subjects assignment
+       JOIN classes class ON class.id = assignment.class_id
+       JOIN subjects subject ON subject.id = assignment.subject_id
+       WHERE class.grade BETWEEN 1 AND 9
+       ORDER BY class.grade, subject.name LIMIT 1`
+    );
+    expect(target).toBeTruthy();
+    expect((await developer.get('/learning/courses/new')).status).toBe(200);
+    const created = await developer.post('/learning/courses').type('form').send({
+      title: developerTitle,
+      description: 'A course created by a developer for review.',
+      category: 'Mathematics',
+      subject_id: target.subject_id,
+      grade_min: String(target.grade),
+      grade_max: String(target.grade),
+      difficulty: 'beginner',
+      duration_minutes: '15',
+      certificate_min_percent: '60',
+      lessons_json: JSON.stringify([{ title: 'Introduction', content: 'A short course lesson.', estimated_minutes: 15, required: true, exercises: [] }])
+    });
+    expect(created.status, created.text).toBe(302);
+    const savedCourse = await authQueryOne(
+      `SELECT course.id, course.status, course.certificate_enabled, author.username AS author
+       FROM learning_courses course JOIN profiles author ON author.id = course.author_id
+       WHERE course.title = $1`,
+      [developerTitle]
+    );
+    developerCourseId = savedCourse.id;
+    expect(savedCourse).toMatchObject({
+      status: 'pending_review',
+      certificate_enabled: true,
+      author: 'dev'
+    });
+  });
+
   it('reviews and publishes a course, saves practice progress, awards a certificate and shows it on the learner profile', async () => {
     const teacher = await authenticateTestUser('teacher');
     const teacherId = (await authQueryOne("SELECT id FROM profiles WHERE username = 'teacher'")).id;
@@ -100,10 +142,21 @@ describe('free independent learning', () => {
       'SELECT status FROM learning_course_enrollments WHERE course_id = $1 AND learner_id = $2',
       [courseId, target.learner_id]
     )).status).toBe('completed');
+    const learningHub = await learner.get('/learning');
+    expect(learningHub.status, learningHub.text).toBe(200);
+    expect(learningHub.text).toContain(`href="/learning/courses/${courseId}">${title}</a>`);
+    expect(learningHub.text).toContain(`aria-label="${title} progress" aria-valuenow="100"`);
 
     const certificate = await authQueryOne('SELECT certificate_code FROM learning_course_certificates WHERE course_id = $1', [courseId]);
     expect(certificate?.certificate_code).toMatch(/^MRS-/);
-    expect((await learner.get(`/learning/certificates/${certificate.certificate_code}`)).text).toContain(title);
+    const certificatePage = await learner.get(`/learning/certificates/${certificate.certificate_code}`);
+    expect(certificatePage.text).toContain(title);
+    expect(certificatePage.text).toContain(`/learning/certificates/${certificate.certificate_code}/download`);
+    const certificateDownload = await learner.get(`/learning/certificates/${certificate.certificate_code}/download`);
+    expect(certificateDownload.status, certificateDownload.text).toBe(200);
+    expect(certificateDownload.headers['content-type']).toContain('application/pdf');
+    expect(certificateDownload.headers['content-disposition']).toContain('attachment;');
+    expect(certificateDownload.body.subarray(0, 5).toString()).toBe('%PDF-');
     expect((await learner.get(`/learners/${target.learner_id}`)).status).toBe(200);
   });
 });

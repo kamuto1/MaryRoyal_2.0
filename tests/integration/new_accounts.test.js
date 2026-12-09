@@ -194,6 +194,55 @@ describe('Essential-first staff profile', () => {
     expect(after.text).toContain('TSC-12345');
     expect(after.text).toContain('A012345678X');
   });
+
+  it('lets the Director edit staff contact, professional and payroll details', async () => {
+    const director = await loginAs('director', 'password');
+    const username = `editprofile_${Date.now().toString(36)}`;
+    const createdStaff = await director.post('/staff/create').type('form').send({
+      full_name: 'Editable Profile Teacher', username, role: 'teacher', section: 'jss'
+    });
+    expect(createdStaff.status).toBe(200);
+    tempPassword(createdStaff.text);
+    const profile = await authQueryOne('SELECT id FROM profiles WHERE username=$1', [username]);
+    created.profiles.push(profile.id);
+
+    expect((await director.get(`/staff/${profile.id}/edit`)).status).toBe(200);
+    const update = await director.post(`/staff/${profile.id}/edit`).type('form').send({
+      full_name: 'Updated Profile Teacher',
+      email: 'updated.teacher@example.test',
+      phone: '+254700000000',
+      qualifications: 'Bachelor of Education',
+      tsc_number: 'TSC-EDIT-123',
+      address: 'Kisumu',
+      kra_pin: 'A012345678X',
+      nssf_no: 'NSSF-123',
+      sha_no: 'SHA-123',
+      bank_name: 'Example Bank',
+      bank_account: '1234567890',
+      basic_salary: '42000'
+    });
+    expect(update.status).toBe(302);
+    expect(update.headers.location).toContain(`/staff/${profile.id}`);
+    expect(await authQueryOne(
+      'SELECT full_name, email, phone, qualifications, profile_completed FROM profiles WHERE id=$1',
+      [profile.id]
+    )).toMatchObject({
+      full_name: 'Updated Profile Teacher',
+      email: 'updated.teacher@example.test',
+      phone: '+254700000000',
+      qualifications: 'Bachelor of Education',
+      profile_completed: true
+    });
+    expect(await authQueryOne(
+      'SELECT kra_pin, bank_name, bank_account, basic_salary FROM staff_payroll WHERE staff_id=$1',
+      [profile.id]
+    )).toMatchObject({
+      kra_pin: 'A012345678X',
+      bank_name: 'Example Bank',
+      bank_account: '1234567890',
+      basic_salary: '42000'
+    });
+  });
 });
 
 describe('New teacher link crawl', () => {

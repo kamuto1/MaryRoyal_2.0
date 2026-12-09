@@ -177,7 +177,7 @@
       <table class="details-table">
         <tr>
           <td><span class="field-label">Full legal name</span><strong class="field-value">{{ learner.full_name }}</strong></td>
-          <td><span class="field-label">Class / grade</span><span class="field-value">{{ learner.class_name or '________________' }}{% if learner.grade %} (Grade {{ learner.grade }}){% endif %}</span></td>
+          <td><span class="field-label">Class / grade</span><span class="field-value">{{ learner.class_name or '________________' }}{% if learner.grade !== null and learner.grade !== undefined %} ({{ learner.grade | gradeLabel }}){% endif %}</span></td>
         </tr>
         <tr>
           <td><span class="field-label">Date of birth</span><span class="field-value">{{ learner.dob | date('long') if learner.dob else '________________' }}</span></td>

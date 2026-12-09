@@ -23,7 +23,7 @@
     <div>
       <div class="flex-between" style="margin-bottom: 8px;">
         <h3 class="card-title" style="margin-bottom: 0;">{{ c.name }}</h3>
-        <span class="badge badge-info">Grade {{ c.grade }}</span>
+        <span class="badge badge-info">{{ c.grade | gradeLabel }}</span>
       </div>
       <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">
         Class Teacher: <strong>{{ c.class_teacher_name or 'Unassigned' }}</strong>
@@ -71,7 +71,13 @@
 
       <div class="form-group">
         <label class="form-label" for="grade">Grade Level <span style="color: var(--danger);">*</span></label>
-        <input type="number" min="0" max="9" id="grade" name="grade" class="form-control" placeholder="e.g. 4 (PP1 = 0)" required>
+        <select id="grade" name="grade" class="form-control" required>
+          <option value="">Choose a grade</option>
+          {% for grade in gradeOptions %}
+          <option value="{{ grade }}">{{ grade | gradeLabel }}</option>
+          {% endfor %}
+        </select>
+        <small>PG, PP1 and PP2 are recorded under the EYE level. Use the class name to identify the specific group.</small>
       </div>
 
       <div class="form-group">

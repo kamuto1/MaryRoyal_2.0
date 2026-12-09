@@ -57,6 +57,45 @@ describe('Owner UI annotations', () => {
     expect(labels.slice(0, 4)).toEqual(['Overview', 'People', 'Academics', 'School operations']);
   });
 
+  it('keeps welfare, pilot feedback, support, and diary after primary navigation', () => {
+    const nav = read('src/views/partials/nav.njk');
+    const cases = [
+      {
+        start: "{% elif role == 'director' %}",
+        end: "{% elif role == 'secretary' %}",
+        links: ['/welfare', '/pilot', '/support', '/diary']
+      },
+      {
+        start: "{% elif role == 'head_teacher' %}",
+        end: "{% elif role == 'deputy' %}",
+        links: ['/welfare/member', '/pilot', '/support', '/diary']
+      },
+      {
+        start: "{% if role in ['teacher', 'senior_teacher'] %}",
+        end: "{% elif role == 'non_teaching_staff' %}",
+        links: ['/welfare/member', '/support', '/diary']
+      },
+      {
+        start: "{% elif role == 'parent' %}",
+        end: '{% endif %}',
+        links: ['/support', '/diary']
+      }
+    ];
+
+    for (const { start, end, links } of cases) {
+      const block = nav.slice(nav.indexOf(start), nav.indexOf(end, nav.indexOf(start) + start.length));
+      const moreStart = block.lastIndexOf("{ label: 'More', items: [");
+      expect(moreStart, `${start} has a trailing More group`).toBeGreaterThan(-1);
+      const more = block.slice(moreStart, block.indexOf('] %}', moreStart));
+      let previousIndex = -1;
+      for (const href of links) {
+        const index = more.indexOf(`href: '${href}'`);
+        expect(index, `${href} is in the trailing More group`).toBeGreaterThan(previousIndex);
+        previousIndex = index;
+      }
+    }
+  });
+
   it('presents anonymous feedback as a message with a separate right-aligned action', () => {
     const html = read('src/views/feedback/manage.njk');
     const css = read('public/css/style.css');

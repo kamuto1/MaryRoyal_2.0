@@ -18,7 +18,7 @@
       {% if learner and enrollment and enrollment.status != 'withdrawn' %}
       <div class="learning-completion-stat"><strong>{{ completion }}%</strong><span>course complete</span></div>
       <div class="learning-progress-track" role="progressbar" aria-label="Course completion" aria-valuenow="{{ completion }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ completion }}%"></span></div>
-      {% if enrollment.certificate_code %}<a class="btn btn-primary" href="/learning/certificates/{{ enrollment.certificate_code }}">View certificate</a>{% endif %}
+      {% if enrollment.certificate_code %}<a class="btn btn-primary" href="/learning/certificates/{{ enrollment.certificate_code }}">View certificate</a><a class="btn btn-secondary" href="/learning/certificates/{{ enrollment.certificate_code }}/download">Download PDF certificate</a>{% endif %}
       {% if not enrollment.certificate_code %}<p class="learning-action-hint">Complete each required lesson to finish this course.</p>{% endif %}
       {% elif learner %}<p class="learning-action-hint">{% if enrollment and enrollment.status == 'withdrawn' %}Continue this course and complete the required lessons.{% else %}Free to join. Learn at your own pace.{% endif %}</p><form method="POST" action="/learning/courses/{{ course.id }}/enroll"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="btn btn-primary">{% if enrollment and enrollment.status == 'withdrawn' %}Continue course{% else %}Enrol for free{% endif %}</button></form>
       {% endif %}

@@ -665,6 +665,7 @@
     input.type = reveal ? 'text' : 'password';
     button.textContent = reveal ? 'Hide' : 'Show';
     button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+    button.setAttribute('aria-pressed', String(reveal));
   });
 
   /* Print buttons work even when inline handlers are blocked by a strict CSP. */

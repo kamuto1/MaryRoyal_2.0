@@ -17,6 +17,7 @@ const {
 const { getUserShellState } = require('./lib/notifications');
 const { verifyRequestOrigin } = require('./middleware/csrf');
 const { logAudit } = require('./middleware/auth');
+const { PRIVACY_NOTICE_VERSION } = require('./lib/privacy-notice');
 const { getCurrentSchoolYear } = require('./lib/school-year');
 const { gradeLabel } = require('./lib/grade-label');
 const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
@@ -73,7 +74,7 @@ const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const PDFJS_VERSION = require('pdfjs-dist/package.json').version;
 app.locals.pdfjsStaticPath = `/static/pdfjs/${PDFJS_VERSION}`;
 const assetVersionHash = crypto.createHash('sha256');
-for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/exams.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/learning-assignment-form.js', 'js/scheme-pdf-preview.js', 'js/live-classroom.js']) {
+for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/exams.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/global-search.js', 'js/learning-assignment-form.js', 'js/learning-hub-preview.js', 'js/scheme-pdf-preview.js', 'js/live-classroom.js']) {
   assetVersionHash.update(file).update('\0');
   try { assetVersionHash.update(fs.readFileSync(path.join(PUBLIC_DIR, file))); }
   catch { assetVersionHash.update('missing'); }
@@ -243,11 +244,25 @@ app.use((req, res, next) => {
   next();
 });
 
-// A temporary password locks the whole site except the change form, logout
-// and public login/static assets. This also covers routes without requireAuth.
+// Unacknowledged users can only review the notice, acknowledge it, or sign out.
+// This also protects routes that do not use requireAuth, such as private uploads.
+app.use((req, res, next) => {
+  const user = req.session?.user;
+  const path = req.originalUrl.split('?')[0];
+  const allowed = ['/login', '/logout', '/privacy', '/privacy/accept'];
+  if (!user || user.privacy_notice_version === PRIVACY_NOTICE_VERSION
+      || allowed.includes(path) || path.startsWith('/static/')) {
+    return next();
+  }
+  return res.redirect('/privacy/accept');
+});
+
+// A temporary password locks the whole site except the change form, privacy
+// acknowledgement, logout and public login/static assets. This also covers
+// routes without requireAuth.
 app.use((req, res, next) => {
   const path = req.originalUrl.split('?')[0];
-  const allowed = ['/login', '/logout', '/accounts/change-password'];
+  const allowed = ['/login', '/logout', '/privacy/accept', '/accounts/change-password'];
   if (req.session?.user?.must_change_password
       && !allowed.includes(path)
       && !path.startsWith('/static/')
@@ -533,6 +548,7 @@ const notificationRoutes = require('./routes/notifications');
 const learningRoutes = require('./routes/learning');
 const learningCourseRoutes = require('./routes/learning-courses');
 const liveClassroomRoutes = require('./routes/live-classrooms');
+const globalSearchRoutes = require('./routes/global-search');
 
 app.use('/', authRoutes);
 app.use('/dashboard', dashboardRoutes);
@@ -565,6 +581,7 @@ app.use('/messages', messagesRoutes);
 app.use('/support', supportRoutes);
 app.use('/academic-calendar', academicCalendarRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/global-search', globalSearchRoutes);
 
 // 404 handler
 app.use((req, res) => {

@@ -7,6 +7,7 @@ const sharp = require('sharp');
 const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, paginate, logAudit, canEditLearner, canAccessClass, validateRequired } = require('../middleware/auth');
+const { metric } = require('@vercel/functions');
 
 // Multer storage in memory so we can compress photos with sharp before writing to disk
 const upload = multer({
@@ -16,6 +17,7 @@ const upload = multer({
 
 const ALL_STAFF_ROLES = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary', 'accountant', 'teacher'];
 const ADMISSION_ROLES = ['secretary', 'deputy', 'senior_teacher', 'head_teacher', 'director'];
+const PARENT_DIRECTORY_ROLES = ['developer', 'director'];
 
 // ---------------------------------------------------------------------------
 // GET /learners - List (search by name/admission_no, paginated 25/page, sortable by class)
@@ -120,6 +122,142 @@ router.get('/', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, n
       totalPages,
       total,
       baseUrl: '/learners'
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /learners/parents - Director directory of guardians and parent accounts.
+// ---------------------------------------------------------------------------
+router.get('/parents', requireAuth, requireRole(...PARENT_DIRECTORY_ROLES), async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
+  try {
+    const { page, limit, offset } = paginate(req);
+    const search = String(req.query.search || '').trim();
+    const directoryCte = `
+      WITH directory AS (
+        SELECT 'guardian:' || g.id::text AS record_id, g.id AS guardian_id,
+               g.user_id AS profile_id, g.full_name, g.phone, g.email,
+               g.relationship, g.created_at
+        FROM guardians g
+        UNION ALL
+        SELECT 'profile:' || p.id::text AS record_id, NULL::uuid AS guardian_id,
+               p.id AS profile_id, p.full_name, p.phone, p.email,
+               NULL::text AS relationship, p.created_at
+        FROM profiles p
+        WHERE p.role = 'parent'
+          AND NOT EXISTS (SELECT 1 FROM guardians g WHERE g.user_id = p.id)
+      )
+    `;
+    const searchClause = search
+      ? `WHERE (d.full_name ILIKE $1 OR COALESCE(d.phone, '') ILIKE $1
+               OR COALESCE(d.email, '') ILIKE $1 OR COALESCE(p.username, '') ILIKE $1)`
+      : '';
+    const searchParams = search ? [`%${search}%`] : [];
+
+    const totalRow = await queryOne(
+      `${directoryCte}
+       SELECT COUNT(*) AS total
+       FROM directory d
+       LEFT JOIN profiles p ON p.id = d.profile_id
+       ${searchClause}`,
+      searchParams
+    );
+    const total = Number(totalRow?.total || 0);
+    const parents = await queryAll(
+      `${directoryCte}
+       SELECT d.record_id, d.full_name, d.phone, d.email, d.relationship, d.created_at,
+              d.guardian_id, d.profile_id,
+              p.username, COALESCE(p.status, 'No account') AS account_status,
+              COUNT(DISTINCT l.id)::int AS learner_count,
+              STRING_AGG(DISTINCT l.full_name, ', ' ORDER BY l.full_name) AS learner_names
+       FROM directory d
+       LEFT JOIN profiles p ON p.id = d.profile_id
+       LEFT JOIN learner_guardians lg ON lg.guardian_id = d.guardian_id
+       LEFT JOIN learners l ON l.id = lg.learner_id
+       ${searchClause}
+       GROUP BY d.record_id, d.full_name, d.phone, d.email, d.relationship,
+                d.created_at, d.guardian_id, d.profile_id, p.username, p.status
+       ORDER BY d.full_name ASC, d.record_id ASC
+       LIMIT $${searchParams.length + 1} OFFSET $${searchParams.length + 2}`,
+      [...searchParams, limit, offset]
+    );
+
+    outcome = 'success';
+    res.render('learners/parents.njk', {
+      title: 'Parents & Guardians',
+      parents,
+      search,
+      page,
+      total,
+      totalPages: Math.ceil(total / limit) || 1,
+      baseUrl: search
+        ? `/learners/parents?search=${encodeURIComponent(search)}`
+        : '/learners/parents'
+    });
+  } catch (err) {
+    next(err);
+  } finally {
+    metric('director.parent_directory.loaded', 1, { outcome });
+    metric('director.parent_directory.duration_ms', performance.now() - startedAt, { outcome });
+  }
+});
+
+router.get('/parents/:recordType/:id', requireAuth, requireRole(...PARENT_DIRECTORY_ROLES), async (req, res, next) => {
+  try {
+    const { recordType, id } = req.params;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+        || !['guardian', 'account'].includes(recordType)) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found', message: 'Parent or guardian profile not found.', code: 404
+      });
+    }
+
+    const parent = recordType === 'guardian'
+      ? await queryOne(
+          `SELECT g.id AS guardian_id, g.full_name, g.phone, g.email, g.relationship,
+                  g.id_number, g.occupation, p.id AS profile_id, p.username,
+                  COALESCE(p.status, 'No account') AS account_status
+           FROM guardians g
+           LEFT JOIN profiles p ON p.id = g.user_id
+           WHERE g.id = $1`,
+          [id]
+        )
+      : await queryOne(
+          `SELECT NULL::uuid AS guardian_id, p.id AS profile_id, p.full_name,
+                  p.phone, p.email, NULL::text AS relationship, NULL::text AS id_number,
+                  NULL::text AS occupation, p.username, p.status AS account_status
+           FROM profiles p
+           WHERE p.id = $1 AND p.role = 'parent'
+             AND NOT EXISTS (SELECT 1 FROM guardians g WHERE g.user_id = p.id)`,
+          [id]
+        );
+
+    if (!parent) {
+      return res.status(404).render('error.njk', {
+        title: 'Not Found', message: 'Parent or guardian profile not found.', code: 404
+      });
+    }
+
+    const learners = parent.guardian_id
+      ? await queryAll(
+          `SELECT l.id, l.full_name, l.admission_no, c.name AS class_name, c.grade
+           FROM learner_guardians lg
+           JOIN learners l ON l.id = lg.learner_id
+           LEFT JOIN classes c ON c.id = l.class_id
+           WHERE lg.guardian_id = $1
+           ORDER BY l.full_name`,
+          [parent.guardian_id]
+        )
+      : [];
+
+    return res.render('learners/parent-profile.njk', {
+      title: parent.full_name,
+      parent,
+      learners
     });
   } catch (err) {
     next(err);

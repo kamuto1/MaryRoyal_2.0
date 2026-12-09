@@ -1,5 +1,5 @@
 import { authenticateTestUser } from './auth-helper.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
@@ -8,7 +8,8 @@ import { authQuery, authQueryOne } from '../../src/db/connection';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { HEADERS, parseCurriculumCsv } = require('../../src/lib/curriculum-csv.js');
+const { parseCurriculumCsv } = require('../../src/lib/curriculum-csv.js');
+const fileStorage = require('../../src/lib/file-storage.js');
 
 const stamp = Date.now();
 const subjects = [
@@ -31,6 +32,7 @@ const directorFileName = `director-grade-curriculum-${stamp}.csv`;
 let developerId;
 let sources = [];
 const uploadedPaths = [];
+const storedFiles = new Map();
 
 async function loginAs(username) {
   return authenticateTestUser(username, 'password');
@@ -40,7 +42,7 @@ function curriculumCsv() {
   return [
     'lesson_id,subject,term,year,week,lesson_no,type,strand,sub_strand,outcomes,key_questions,competencies,values,learning_experiences,resources,assessment,source',
     ...subjects.map(([code, subject], index) =>
-      `G2-${code}${stamp}-T1-W01-L1,${subject},1,2026,1,1,teaching,Strand,Sub-strand,"Lesson outcome ${index + 1}",Question,Competency,Value,Learning experience,Resource,Assessment,Grade 2 curriculum`
+      `G2-${code}${stamp}-T1-W01-L1,${subject},1,2026,1,1,teaching,Strand,Sub-strand,"Lesson outcome ${index + 1}",Question,Competency,Value,Learners sort and classify objects in pairs.,Resource,Assessment,Grade 2 curriculum`
     )
   ].join('\n');
 }
@@ -48,11 +50,19 @@ function curriculumCsv() {
 function seniorCurriculumCsv() {
   return [
     'lesson_id,subject,term,year,week,lesson_no,type,strand,sub_strand,outcomes,key_questions,competencies,values,learning_experiences,resources,assessment,source',
-    `G4-SENIOR${stamp}-T1-W01-L1,${seniorSubject},1,2027,1,1,teaching,Strand,Sub-strand,"Learning outcome",Question,Competency,Value,Learning experience,Resource,Assessment,Grade 4 curriculum`
+    `G4-SENIOR${stamp}-T1-W01-L1,${seniorSubject},1,2027,1,1,teaching,Strand,Sub-strand,"Learning outcome",Question,Competency,Value,Learners sort and classify objects in pairs.,Resource,Assessment,Grade 4 curriculum`
   ].join('\n');
 }
 
 beforeAll(async () => {
+  vi.spyOn(fileStorage, 'uploadPath').mockImplementation(async (storedPath, buffer, contentType) => {
+    const key = fileStorage.keyFromUploadPath(storedPath);
+    if (!key) throw new Error('Invalid stored upload path.');
+    storedFiles.set(key, { buffer: Buffer.from(buffer), contentType });
+    return key;
+  });
+  vi.spyOn(fileStorage, 'download').mockImplementation(async key => storedFiles.get(key) || null);
+  vi.spyOn(fileStorage, 'remove').mockImplementation(async key => { storedFiles.delete(key); });
   developerId = (await authQueryOne(`SELECT id FROM profiles WHERE username='dev'`)).id;
 });
 
@@ -83,6 +93,8 @@ afterAll(async () => {
   for (const uploadedPath of uploadedPaths) {
     if (fs.existsSync(uploadedPath)) fs.unlinkSync(uploadedPath);
   }
+  storedFiles.clear();
+  vi.restoreAllMocks();
 });
 
 describe('Grade-wide curriculum CSV upload', () => {
@@ -92,7 +104,8 @@ describe('Grade-wide curriculum CSV upload', () => {
     expect(blankTemplate.status).toBe(200);
     expect(blankTemplate.headers['content-type']).toContain('text/csv');
     expect(blankTemplate.headers['content-disposition']).toContain('curriculum-scheme-template.csv');
-    expect(blankTemplate.text).toBe(`${HEADERS.join(',')}\r\n`);
+    expect(blankTemplate.text.split('\r\n')[0]).toContain('Lesson ID,Subject / learning area');
+    expect(blankTemplate.text.endsWith('\r\n')).toBe(true);
 
     const upload = await developer.post('/curriculum/upload-scheme')
       .attach('scheme_csv', Buffer.from(curriculumCsv(), 'utf8'), {
@@ -101,8 +114,8 @@ describe('Grade-wide curriculum CSV upload', () => {
       });
 
     expect(upload.status).toBe(302);
-    expect(upload.headers.location).toContain('uploaded%20for%20academic%20approval');
-    expect(upload.headers.location).toContain('grade=2');
+    expect(decodeURIComponent(upload.headers.location)).toContain('Upload complete:');
+    expect(upload.headers.location).toContain('/curriculum/upload-scheme?success=');
 
     sources = (await authQuery(
       `SELECT source.id, source.subject, source.status, source.pdf_path,
@@ -184,7 +197,7 @@ describe('Grade-wide curriculum CSV upload', () => {
       expect(received, username).toBeTruthy();
     }
 
-    const afterApproval = await teacher.get(`/curriculum/assistant?scheme=${sources[0].scheme_id}`);
+    const afterApproval = await headTeacher.get(`/curriculum/assistant?scheme=${sources[0].scheme_id}`);
     expect(afterApproval.status).toBe(200);
     expect(afterApproval.text).toContain('Lesson outcome');
 
@@ -194,9 +207,9 @@ describe('Grade-wide curriculum CSV upload', () => {
     expect(approvedReview.text).toContain(`Next subject: Grade 2 ${sources[1].subject}`);
 
     const director = await loginAs('director');
-    const directorApproval = await director.post(`/curriculum/${sources[1].id}/approve-source`)
-      .type('form').send({ from: 'list' });
+    const directorApproval = await director.post(`/curriculum/${sources[1].id}/approve-source`);
     expect(directorApproval.status).toBe(302);
+    expect(directorApproval.headers.location).toContain(`/curriculum/${sources[1].id}/review?success=`);
     const directorApprovedSource = await authQueryOne(
       `SELECT source.status AS source_status, scheme.status AS scheme_status,
               approver.username AS approved_by
@@ -211,7 +224,7 @@ describe('Grade-wide curriculum CSV upload', () => {
 
     const developerAssistant = await developer.get(`/curriculum/assistant?scheme=${sources[0].scheme_id}`);
     expect(developerAssistant.status).toBe(200);
-    expect(developerAssistant.text).toContain('Download CSV to edit');
+    expect(developerAssistant.text).toContain('Download current grade CSV');
     expect(developerAssistant.text).toContain('Upload revised CSV');
     const teacherAssistant = await teacher.get(`/curriculum/assistant?scheme=${sources[0].scheme_id}`);
     expect(teacherAssistant.text).not.toContain('Download CSV to edit');
@@ -220,7 +233,11 @@ describe('Grade-wide curriculum CSV upload', () => {
     expect(download.status).toBe(200);
     expect(download.headers['content-type']).toContain('text/csv');
     expect(download.headers['content-disposition']).toContain('attachment;');
-    expect(download.text || download.body.toString('utf8')).toBe(curriculumCsv());
+    const downloaded = parseCurriculumCsv(download.text || download.body.toString('utf8'));
+    expect(downloaded.grade).toBe(2);
+    expect(downloaded.year).toBe(2026);
+    expect(downloaded.lessons).toHaveLength(subjects.length);
+    expect(downloaded.lessons[0].outcomes).toBe('Lesson outcome 1');
     expect((await teacher.get(`/curriculum/${sources[0].id}/file`)).status).toBe(404);
 
     const revisedUpload = await developer.post('/curriculum/upload-scheme')
@@ -229,7 +246,7 @@ describe('Grade-wide curriculum CSV upload', () => {
         contentType: 'text/csv'
       });
     expect(revisedUpload.status).toBe(302);
-    expect(revisedUpload.headers.location).toContain('uploaded%20for%20academic%20approval');
+    expect(decodeURIComponent(revisedUpload.headers.location)).toContain('Upload complete:');
 
     const revisedSources = (await authQuery(
       `SELECT source.id, source.subject, source.status, source.pdf_path,
@@ -250,37 +267,25 @@ describe('Grade-wide curriculum CSV upload', () => {
     sources.push(...revisedSources);
   });
 
-  it('lets a Senior Teacher upload a new subject under row-level security', async () => {
+  it('prevents a Senior Teacher from uploading revised curriculum CSV files', async () => {
     const seniorTeacher = await loginAs('seniorteacher');
+    expect((await seniorTeacher.get('/curriculum/csv-template')).status).toBe(403);
     const upload = await seniorTeacher.post('/curriculum/upload-scheme')
       .attach('scheme_csv', Buffer.from(seniorCurriculumCsv(), 'utf8'), {
         filename: seniorFileName,
         contentType: 'text/csv'
       });
 
-    expect(upload.status).toBe(302);
-    expect(upload.headers.location).toContain('uploaded%20for%20academic%20approval');
-
-    const seniorTeacherId = (await authQueryOne(
-      `SELECT id FROM profiles WHERE username='seniorteacher'`
-    )).id;
-    const source = await authQueryOne(
-      `SELECT source.id, source.pdf_path, scheme.id AS scheme_id
-       FROM curriculum_sources source
-       JOIN curriculum_schemes scheme ON scheme.source_id=source.id
-       WHERE source.uploaded_by=$1 AND scheme.file_name=$2`,
-      [seniorTeacherId, seniorFileName]
-    );
-    expect(source).toBeTruthy();
-    expect((await authQueryOne(`SELECT name FROM subjects WHERE name=$1`, [seniorSubject])).name)
-      .toBe(seniorSubject);
-    sources.push(source);
-    uploadedPaths.push(path.resolve('uploads', 'curriculum', path.basename(source.pdf_path)));
+    expect(upload.status).toBe(403);
+    expect(await authQueryOne(`SELECT id FROM subjects WHERE name=$1`, [seniorSubject])).toBeNull();
   });
 
-  it('lets a Director download templates and upload a new pending grade scheme', async () => {
+  it('lets a Director download curriculum but reserves revised CSV uploads for the Developer', async () => {
     const director = await loginAs('director');
-    expect((await director.get('/curriculum/csv-template')).status).toBe(200);
+    const assistant = await director.get('/curriculum/assistant');
+    expect(assistant.status).toBe(200);
+    expect(assistant.text).not.toContain('Upload revised CSV');
+    expect((await director.get('/curriculum/csv-template')).status).toBe(403);
     const upload = await director.post('/curriculum/upload-scheme')
       .attach('scheme_csv', Buffer.from([
         'lesson_id,subject,term,year,week,lesson_no,type,strand,sub_strand,outcomes,key_questions,competencies,values,learning_experiences,resources,assessment,source',
@@ -290,23 +295,18 @@ describe('Grade-wide curriculum CSV upload', () => {
         contentType: 'text/csv'
       });
 
-    expect(upload.status).toBe(302);
-    expect(upload.headers.location).toContain('uploaded%20for%20academic%20approval');
-
+    expect(upload.status).toBe(403);
     const directorId = (await authQueryOne(`SELECT id FROM profiles WHERE username='director'`)).id;
-    const source = await authQueryOne(
-      `SELECT source.id, source.pdf_path, source.uploaded_by_role,
-              scheme.id AS scheme_id, scheme.status AS scheme_status
-       FROM curriculum_sources source
+    expect(await authQueryOne(
+      `SELECT source.id FROM curriculum_sources source
        JOIN curriculum_schemes scheme ON scheme.source_id=source.id
        WHERE source.uploaded_by=$1 AND scheme.file_name=$2`,
       [directorId, directorFileName]
-    );
-    expect(source).toMatchObject({ uploaded_by_role: 'director', scheme_status: 'pending_approval' });
-    const gradeExport = await director.get('/curriculum/grade-csv?grade_year=5%3A2027');
+    )).toBeNull();
+    const gradeExport = await director.get('/curriculum/grade-csv?grade=2&year=2026');
     expect(gradeExport.status).toBe(200);
-    expect(parseCurriculumCsv(gradeExport.text).groups.map(group => group.subject)).toContain(directorSubject);
-    sources.push(source);
-    uploadedPaths.push(path.resolve('uploads', 'curriculum', path.basename(source.pdf_path)));
+    expect(gradeExport.headers['content-type']).toContain('text/csv');
+    expect(gradeExport.headers['content-disposition']).toContain('grade-2-curriculum-2026.csv');
+    expect(parseCurriculumCsv(gradeExport.text).groups.map(group => group.subject)).toContain(subjectNames[0]);
   });
 });

@@ -2,7 +2,9 @@
 
 const crypto = require('crypto');
 const express = require('express');
+const PDFDocument = require('pdfkit');
 const router = express.Router();
+const { metric } = require('@vercel/functions');
 const { query, queryAll, queryOne, authQuery, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
@@ -31,13 +33,14 @@ const CURRICULUM_SUBJECT_ALIASES = {
 async function getCourseAuthoringOptions(user) {
   const allSubjects = await queryAll('SELECT id, name FROM subjects ORDER BY name');
   const teacherScoped = ['teacher', 'senior_teacher'].includes(user.role);
-  if (!teacherScoped) return { subjects: allSubjects.map(subject => ({ ...subject, grades: [1,2,3,4,5,6,7,8,9] })), gradeOptions: [1,2,3,4,5,6,7,8,9], noTeachingAssignments: false };
+  if (!teacherScoped) return { subjects: allSubjects.map(subject => ({ ...subject, grades: [0,1,2,3,4,5,6,7,8,9] })), gradeOptions: [0,1,2,3,4,5,6,7,8,9], noTeachingAssignments: false };
   const allocations = await queryAll(
     `SELECT DISTINCT class.grade, subject.id AS subject_id
      FROM class_subjects assignment
      JOIN classes class ON class.id = assignment.class_id
      JOIN subjects subject ON subject.id = assignment.subject_id
-     WHERE assignment.teacher_id = $1 OR class.class_teacher_id = $1
+     WHERE (assignment.teacher_id = $1 OR class.class_teacher_id = $1)
+       AND class.grade IS NOT NULL
      ORDER BY class.grade, subject.id`, [user.id]
   );
   const subjectGrades = new Map();
@@ -58,6 +61,7 @@ function curriculumSubjectNames(subjectName) {
 
 function learnerBand(grade) {
   const value = Number(grade);
+  if (value === 0) return { key: 'eye', label: 'EYE Section', min: 0, max: 0 };
   if (value >= 1 && value <= 3) return { key: 'lower_primary', label: 'Lower Primary', min: 1, max: 3 };
   if (value >= 4 && value <= 6) return { key: 'upper_primary', label: 'Upper Primary', min: 4, max: 6 };
   if (value >= 7 && value <= 9) return { key: 'junior_secondary', label: 'Junior Secondary', min: 7, max: 9 };
@@ -131,14 +135,13 @@ async function refreshCourseCompletion(client, enrollment, course) {
     `UPDATE learning_course_enrollments SET completed_at = COALESCE(completed_at, NOW()), status = 'completed'
      WHERE id = $1`, [enrollment.id]
   );
-  if (course.certificate_enabled) {
-    await client.query(
-      `INSERT INTO learning_course_certificates (enrollment_id, learner_id, course_id, certificate_code)
-       VALUES ($1,$2,$3,$4) ON CONFLICT (enrollment_id) DO NOTHING`,
-      [enrollment.id, enrollment.learner_id, course.id, `MRS-${crypto.randomBytes(6).toString('hex').toUpperCase()}`]
-    );
-  }
-  return course.certificate_enabled;
+  const certificate = await client.query(
+    `INSERT INTO learning_course_certificates (enrollment_id, learner_id, course_id, certificate_code)
+     VALUES ($1,$2,$3,$4) ON CONFLICT (enrollment_id) DO NOTHING
+     RETURNING id`,
+    [enrollment.id, enrollment.learner_id, course.id, `MRS-${crypto.randomBytes(6).toString('hex').toUpperCase()}`]
+  );
+  return certificate.rowCount > 0;
 }
 
 router.use(requireAuth);
@@ -225,7 +228,7 @@ router.get('/courses/manage', requireRole(...AUTHOR_ROLES), async (req, res, nex
 router.get('/courses/new', requireRole(...AUTHOR_ROLES), async (req, res, next) => {
   try {
     const authoring = await getCourseAuthoringOptions(req.session.user);
-    const defaultGrade = authoring.gradeOptions[0] || 3;
+    const defaultGrade = authoring.gradeOptions.length ? authoring.gradeOptions[0] : 3;
     return res.render('learning/course-form.njk', { title: 'Create a free course', ...authoring, categories: COURSE_CATEGORIES, values: { grade_min: defaultGrade, grade_max: defaultGrade }, errors: [] });
   } catch (error) { next(error); }
 });
@@ -410,7 +413,7 @@ async function saveCourse(req, res, next, editingId = null) {
     const difficulty = ['beginner', 'intermediate', 'advanced'].includes(req.body.difficulty) ? req.body.difficulty : 'beginner';
     const duration = Number(req.body.duration_minutes || 60);
     const minPercent = Number(req.body.certificate_min_percent || 60);
-    const values = { ...req.body, title, description, category, subject_id: subjectId, certificate_enabled: req.body.certificate_enabled === 'on' };
+    const values = { ...req.body, title, description, category, subject_id: subjectId, certificate_enabled: true };
     const errors = [];
     if (title.length < 3 || !description || !category) errors.push('Add a course title, description and category.');
     if (!subjectId) errors.push('Choose a learning area from your teaching assignments.');
@@ -484,11 +487,11 @@ async function saveCourse(req, res, next, editingId = null) {
         const updated = await client.query(
           `UPDATE learning_courses SET title=$2, description=$3, category=$4, subject_id=$5, curriculum_item_id=$6,
              grade_min=$7, grade_max=$8, difficulty=$9, duration_minutes=$10, course_kind=$11,
-             certificate_enabled=$12, certificate_min_percent=$13, status='pending_review', published_at=NULL, updated_at=NOW()
-           WHERE id=$1 AND author_id=$14 AND status='pending_review' RETURNING id`,
+             certificate_enabled=TRUE, certificate_min_percent=$12, status='pending_review', published_at=NULL, updated_at=NOW()
+           WHERE id=$1 AND author_id=$13 AND status='pending_review' RETURNING id`,
           [editingId, title, description, category, subjectId, curriculumItemId, gradeMin, gradeMax,
             difficulty, duration, req.body.course_kind === 'curriculum_support' ? 'curriculum_support' : 'enrichment',
-            req.body.certificate_enabled === 'on', minPercent, req.session.user.id]
+            minPercent, req.session.user.id]
         );
         if (!updated.rowCount) throw new Error('Course can no longer be edited because its review status changed.');
         await client.query('DELETE FROM learning_course_lessons WHERE course_id = $1', [editingId]);
@@ -496,10 +499,10 @@ async function saveCourse(req, res, next, editingId = null) {
         const course = await client.query(
           `INSERT INTO learning_courses (author_id, title, description, category, subject_id, curriculum_item_id,
             grade_min, grade_max, difficulty, duration_minutes, course_kind, certificate_enabled, certificate_min_percent, status)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending_review') RETURNING id`,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,TRUE,$12,'pending_review') RETURNING id`,
           [req.session.user.id, title, description, category, subjectId, curriculumItemId, gradeMin, gradeMax,
             difficulty, duration, req.body.course_kind === 'curriculum_support' ? 'curriculum_support' : 'enrichment',
-            req.body.certificate_enabled === 'on', minPercent]
+            minPercent]
         );
         id = course.rows[0].id;
       }
@@ -788,18 +791,61 @@ router.post('/courses/:courseId/lessons/:lessonId/practice', requireRole('learne
   } catch (error) { next(error); }
 });
 
+async function getLearnerCertificate(userId, code) {
+  const learner = await getLearner(userId);
+  if (!learner) return null;
+  return queryOne(
+    `SELECT certificate.certificate_code, certificate.awarded_at, course.title AS course_title,
+            learner.full_name, course.category
+     FROM learning_course_certificates certificate JOIN learning_courses course ON course.id = certificate.course_id
+     JOIN learners learner ON learner.id = certificate.learner_id
+     WHERE certificate.certificate_code = $1 AND certificate.learner_id = $2`,
+    [code, learner.id]
+  );
+}
+
 router.get('/certificates/:code', requireRole('learner'), async (req, res, next) => {
   try {
-    const learner = await getLearner(req.session.user.id);
-    const certificate = learner ? await queryOne(
-      `SELECT certificate.certificate_code, certificate.awarded_at, course.title AS course_title,
-              learner.full_name, course.category
-       FROM learning_course_certificates certificate JOIN learning_courses course ON course.id = certificate.course_id
-       JOIN learners learner ON learner.id = certificate.learner_id
-       WHERE certificate.certificate_code = $1 AND certificate.learner_id = $2`, [req.params.code, learner.id]
-    ) : null;
+    const certificate = await getLearnerCertificate(req.session.user.id, req.params.code);
     if (!certificate) return res.sendStatus(404);
     return res.render('learning/certificate.njk', { title: 'Course certificate', certificate });
+  } catch (error) { next(error); }
+});
+
+router.get('/certificates/:code/download', requireRole('learner'), async (req, res, next) => {
+  const startedAt = performance.now();
+  res.once('finish', () => {
+    const outcome = res.statusCode < 400 ? 'success' : 'error';
+    metric('learning.certificates.downloaded', 1, { outcome });
+    metric('learning.certificates.download.duration_ms', performance.now() - startedAt, { outcome });
+  });
+  try {
+    const certificate = await getLearnerCertificate(req.session.user.id, req.params.code);
+    if (!certificate) return res.sendStatus(404);
+
+    const safeCode = certificate.certificate_code.replace(/[^A-Z0-9_-]/gi, '');
+    res.set({
+      'Cache-Control': 'private, no-store',
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="mary-royal-certificate-${safeCode}.pdf"`
+    });
+
+    const document = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 56 });
+    document.pipe(res);
+    document.lineWidth(2).strokeColor('navy').rect(32, 32, 778, 531).stroke();
+    document.lineWidth(1).strokeColor('darkgoldenrod').rect(42, 42, 758, 511).stroke();
+    document.font('Times-Bold').fontSize(15).fillColor('navy').text('MARY ROYAL SCHOOL', 70, 105, { align: 'center' });
+    document.font('Times-Bold').fontSize(34).text('Certificate of Completion', 70, 155, { align: 'center' });
+    document.font('Times-Roman').fontSize(18).fillColor('black').text('This certificate is awarded to', 70, 225, { align: 'center' });
+    document.font('Times-Bold').fontSize(30).fillColor('navy').text(certificate.full_name, 70, 265, { align: 'center' });
+    document.font('Times-Roman').fontSize(18).fillColor('black')
+      .text('for completing the independent learning course', 70, 325, { align: 'center' });
+    document.font('Times-Bold').fontSize(22).fillColor('navy').text(certificate.course_title, 90, 365, { align: 'center' });
+    document.font('Times-Roman').fontSize(14).fillColor('black')
+      .text(`${certificate.category} · Awarded ${new Date(certificate.awarded_at).toLocaleDateString('en-GB')}`, 70, 420, { align: 'center' });
+    document.font('Times-Roman').fontSize(11).fillColor('black')
+      .text(`Certificate ${certificate.certificate_code}`, 70, 475, { align: 'center' });
+    document.end();
   } catch (error) { next(error); }
 });
 

@@ -6,8 +6,31 @@ const QRCode = require('qrcode');
 const { metric } = require('@vercel/functions');
 const { query, queryOne, authQuery, authQueryOne } = require('../db/connection');
 const { requireAuth } = require('../middleware/auth');
+const { PRIVACY_NOTICE_VERSION } = require('../lib/privacy-notice');
 const TWO_FA_ROLES = ['developer', 'director', 'head_teacher', 'accountant'];
 const { encryptTotpSecret, decryptTotpSecret, isEncryptedTotpSecret } = require('../lib/totp-secrets');
+
+function safeLoginRedirect(value) {
+  return typeof value === 'string' && value.startsWith('/')
+    && !value.startsWith('//') && !value.includes('\\')
+    ? value
+    : '/dashboard';
+}
+
+function getPostAuthDestination(req) {
+  const user = req.session.user;
+  if (user.privacy_notice_version !== PRIVACY_NOTICE_VERSION) return '/privacy/accept';
+  if (user.must_change_password) {
+    delete req.session.afterLoginRedirect;
+    return '/accounts/change-password';
+  }
+  if (TWO_FA_ROLES.includes(user.role) && !user.totp_verified) {
+    return user.totp_enabled ? '/verify-2fa' : '/setup-2fa';
+  }
+  const destination = req.session.afterLoginRedirect || '/dashboard';
+  delete req.session.afterLoginRedirect;
+  return destination;
+}
 
 // ---------------------------------------------------------------------------
 // Rate limiter – 5 login attempts per 15 min per IP
@@ -51,11 +74,60 @@ const twoFactorResetLimiter = rateLimit({
 // GET /login
 // ---------------------------------------------------------------------------
 router.get('/privacy', (req, res) => {
-  res.render('auth/privacy.njk');
+  res.render('auth/privacy.njk', { privacyNoticeVersion: PRIVACY_NOTICE_VERSION });
+});
+
+router.get('/privacy/accept', requireAuth, (req, res) => {
+  if (req.session.user.privacy_notice_version === PRIVACY_NOTICE_VERSION) {
+    return res.redirect(getPostAuthDestination(req));
+  }
+  res.set('Cache-Control', 'no-store');
+  res.render('auth/privacy.njk', {
+    acknowledgementRequired: true,
+    privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+    error: null
+  });
+});
+
+router.post('/privacy/accept', requireAuth, async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
+  try {
+    if (req.body.acknowledged !== 'yes') {
+      outcome = 'not_acknowledged';
+      res.status(400).set('Cache-Control', 'no-store').render('auth/privacy.njk', {
+        acknowledgementRequired: true,
+        privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
+        error: 'Please confirm that you have read the privacy notice before continuing.'
+      });
+      return;
+    }
+
+    await authQuery(
+      `INSERT INTO privacy_notice_acknowledgements (profile_id, notice_version)
+       VALUES ($1, $2)
+       ON CONFLICT (profile_id, notice_version) DO NOTHING`,
+      [req.session.user.id, PRIVACY_NOTICE_VERSION]
+    );
+    await authQuery(
+      `INSERT INTO audit_log (actor_id, action, table_name, after_data)
+       VALUES ($1, 'ACKNOWLEDGE_PRIVACY_NOTICE', 'privacy_notice_acknowledgements', $2)`,
+      [req.session.user.id, JSON.stringify({ notice_version: PRIVACY_NOTICE_VERSION })]
+    );
+
+    req.session.user.privacy_notice_version = PRIVACY_NOTICE_VERSION;
+    outcome = 'success';
+    return res.redirect(getPostAuthDestination(req));
+  } catch (error) {
+    return next(error);
+  } finally {
+    metric('auth.privacy_notice.acknowledgements', 1, { outcome });
+    metric('auth.privacy_notice.acknowledgement_duration_ms', performance.now() - startedAt, { outcome });
+  }
 });
 
 router.get('/login', (req, res) => {
-  if (req.session?.user) return res.redirect('/dashboard');
+  if (req.session?.user) return res.redirect(getPostAuthDestination(req));
   res.render('auth/login.njk', {
     redirect: req.query.redirect || '',
     error: req.query.expired ? 'You were signed out after 15 minutes of inactivity. Please sign in again.' : ''
@@ -184,6 +256,13 @@ router.post('/login', loginLimiter, async (req, res) => {
       [profile.id]
     );
 
+    const acknowledgement = await authQueryOne(
+      `SELECT notice_version
+       FROM privacy_notice_acknowledgements
+       WHERE profile_id = $1 AND notice_version = $2`,
+      [profile.id, PRIVACY_NOTICE_VERSION]
+    );
+
     // Rotate the session identifier after authentication to prevent fixation.
     await new Promise((resolve, reject) => req.session.regenerate((err) => err ? reject(err) : resolve()));
     req.session.user = {
@@ -193,28 +272,22 @@ router.post('/login', loginLimiter, async (req, res) => {
       username: profile.username,
       section: profile.section || null,
       totp_enabled: Boolean(profile.totp_enabled && profile.totp_secret),
-      totp_verified: false,
-      must_change_password: Boolean(profile.must_change_password)
+      totp_verified: !TWO_FA_ROLES.includes(profile.role),
+      must_change_password: Boolean(profile.must_change_password),
+      privacy_notice_version: acknowledgement?.notice_version || null
     };
+    req.session.afterLoginRedirect = safeLoginRedirect(redirect);
     const wantsJson = String(req.get('accept') || '').includes('application/json');
-
-    // 7. If role requires 2FA
-    if (TWO_FA_ROLES.includes(profile.role)) {
-      if (profile.totp_enabled && profile.totp_secret) {
-        if (wantsJson) return res.json({ success: true, redirect: '/verify-2fa', message: 'Password accepted. Continue with two-factor verification.' });
-        return res.redirect('/verify-2fa');
-      } else {
-        if (wantsJson) return res.json({ success: true, redirect: '/setup-2fa', message: 'Password accepted. Continue with two-factor setup.' });
-        return res.redirect('/setup-2fa');
-      }
-    }
-
-    // 8. No 2FA required — mark as verified and go to dashboard
-    req.session.user.totp_verified = true;
-    const dest = redirect && redirect.startsWith('/') && !redirect.startsWith('//') && !redirect.includes('\\')
-      ? redirect : '/dashboard';
-    if (wantsJson) return res.json({ success: true, redirect: dest, message: 'You have signed in successfully.' });
-    return res.redirect(dest);
+    const destination = getPostAuthDestination(req);
+    const message = destination === '/privacy/accept'
+      ? 'Password accepted. Review and acknowledge the privacy notice to continue.'
+      : destination === '/accounts/change-password'
+        ? 'Password accepted. Change your temporary password to continue.'
+        : destination === '/verify-2fa' || destination === '/setup-2fa'
+          ? 'Password accepted. Continue with two-factor authentication.'
+          : 'You have signed in successfully.';
+    if (wantsJson) return res.json({ success: true, redirect: destination, message });
+    return res.redirect(destination);
 
   } catch (err) {
     console.error('Login error:', err);
@@ -231,10 +304,10 @@ router.post('/login', loginLimiter, async (req, res) => {
 // ---------------------------------------------------------------------------
 router.get('/verify-2fa', requireAuth, (req, res) => {
   if (!TWO_FA_ROLES.includes(req.session.user.role)) {
-    return res.redirect('/dashboard');
+    return res.redirect(getPostAuthDestination(req));
   }
   if (req.session.user.totp_verified) {
-    return res.redirect('/dashboard');
+    return res.redirect(getPostAuthDestination(req));
   }
   res.set('Cache-Control', 'no-store');
   res.render('auth/verify-2fa.njk', { error: null });
@@ -356,7 +429,7 @@ router.post('/verify-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
     }
 
     req.session.user.totp_verified = true;
-    return res.redirect('/dashboard');
+    return res.redirect(getPostAuthDestination(req));
 
   } catch (err) {
     console.error('2FA verify error:', err);
@@ -371,7 +444,7 @@ router.post('/verify-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
 // ---------------------------------------------------------------------------
 router.get('/setup-2fa', requireAuth, async (req, res) => {
   if (!TWO_FA_ROLES.includes(req.session.user.role)) {
-    return res.redirect('/dashboard');
+    return res.redirect(getPostAuthDestination(req));
   }
 
   const resetAuthorizedAt = req.session.totpResetAuthorizedAt;
@@ -510,7 +583,7 @@ router.post('/setup-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
     delete req.session.totpResetAuthorizedAt;
     req.session.user.totp_enabled = true;
     req.session.user.totp_verified = true;
-    return res.redirect('/dashboard');
+    return res.redirect(getPostAuthDestination(req));
 
   } catch (err) {
     console.error('2FA setup verification error:', err);

@@ -9,6 +9,7 @@ const {
 const { query, queryOne, queryAll } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
+const { metric } = require('@vercel/functions');
 const { DAILY_PLAN_LIMIT } = require('../lib/kicd-assistant');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const { sectionOf } = require('../lib/school-sections');
@@ -37,8 +38,8 @@ async function teacherClasses(req) {
   const classes = isTeacher
     ? await queryAll(
         `SELECT DISTINCT c.* FROM classes c
-         JOIN class_subjects cs ON cs.class_id = c.id
-         WHERE cs.teacher_id = $1
+         LEFT JOIN class_subjects cs ON cs.class_id = c.id
+         WHERE cs.teacher_id = $1 OR c.class_teacher_id = $1
          ORDER BY c.grade, c.name`,
         [req.session.user.id]
       )
@@ -77,6 +78,7 @@ async function curriculumClassesFor(req) {
   return classes.filter(cls => {
     const gradeSchemes = schemes.filter(scheme => String(scheme.grade) === String(cls.grade));
     if (!gradeSchemes.length || !isTeacher) return true;
+    if (cls.class_teacher_id === req.session.user.id) return true;
     const assignedSubjects = assignments
       .filter(assignment => assignment.class_id === cls.id)
       .map(assignment => assignment.subject_name);
@@ -85,14 +87,26 @@ async function curriculumClassesFor(req) {
 }
 
 async function curriculumSubjectsForClass(req, classItem) {
-  const subjects = await subjectsForClass(req, classItem.id);
+  const assignedSubjects = await subjectsForClass(req, classItem.id);
   const schemes = await queryAll(
     `SELECT DISTINCT subject FROM curriculum_schemes
      WHERE status = 'active' AND grade = $1`,
     [classItem.grade]
   );
-  if (!schemes.length) return subjects;
-  return subjects.filter(subject => schemes.some(scheme => sameSubject(scheme.subject, subject.name)));
+  if (!schemes.length) return assignedSubjects;
+
+  const isTeacher = ['teacher', 'senior_teacher'].includes(req.session.user.role);
+  const isClassTeacher = isTeacher && classItem.class_teacher_id === req.session.user.id;
+  const curriculumSubjects = isTeacher && !isClassTeacher
+    ? []
+    : (await queryAll('SELECT id, name FROM subjects ORDER BY name'))
+      .filter(subject => schemes.some(scheme => sameSubject(scheme.subject, subject.name)));
+  const eligibleAssignments = assignedSubjects.filter(subject =>
+    schemes.some(scheme => sameSubject(scheme.subject, subject.name))
+  );
+  const combined = new Map(eligibleAssignments.map(subject => [subject.id, subject]));
+  curriculumSubjects.forEach(subject => combined.set(subject.id, subject));
+  return [...combined.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Approved sub-strands that remain usable when no imported scheme exists. */
@@ -681,7 +695,7 @@ function curriculumLessonSections(lesson) {
 // LIST / SIMPLE CREATE
 // ===========================================================================
 
-router.get('/', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'developer', 'deputy'), async (req, res, next) => {
+router.get('/', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'developer', 'deputy', 'director'), async (req, res, next) => {
   try {
     const role = req.session.user.role;
     const isTeacher = role === 'teacher';
@@ -1176,7 +1190,9 @@ router.post('/create', requireAuth, requireRole(...TEACHING_ROLES), async (req, 
     if (!targetClass || !targetSubject) {
       return res.redirect('/lesson-plans/create?error=' + encodeURIComponent('Choose a class and learning area available for your account.'));
     }
-    if (['teacher', 'senior_teacher'].includes(req.session.user.role) && !await hasTeachingAssignment(req.session.user.id, class_id, subject_id)) {
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role)
+        && targetClass.class_teacher_id !== req.session.user.id
+        && !await hasTeachingAssignment(req.session.user.id, class_id, subject_id)) {
       return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can create plans only for assigned classes and subjects.', code: 403 });
     }
     let curriculumLesson = null;
@@ -1461,7 +1477,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
       plan: planFieldsForView(plan, content), content,
       outcomesText: (content.outcomes || []).join('\n'),
       sections: contentSections(content),
-      isOwner: req.session.user.id === plan.teacher_id || ['head_teacher', 'developer'].includes(req.session.user.role),
+      isOwner: req.session.user.id === plan.teacher_id || ['head_teacher', 'director', 'developer'].includes(req.session.user.role),
       canReview: REVIEW_ROLES.includes(req.session.user.role),
       flash_success: req.query.success,
       flash_error: req.query.error
@@ -1470,6 +1486,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
 });
 
 router.post('/:id/save', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'), async (req, res, next) => {
+  const startedAt = performance.now();
   try {
     const plan = await loadPlan(req.params.id);
     if (!plan) return res.status(404).render('error.njk', { title: 'Not Found', message: 'Lesson plan not found.' });
@@ -1531,8 +1548,14 @@ router.post('/:id/save', requireAuth, requireRole('teacher', 'senior_teacher', '
     );
 
     await logAudit(req.session.user.id, 'save', 'lesson_plans', plan.id, plan, { status: 'saved', version: newVersion });
+    metric('lesson_plans.saved', 1, { outcome: 'success', role: req.session.user.role });
     res.redirect(`/lesson-plans/${plan.id}?success=` + encodeURIComponent(`Lesson plan saved (v${newVersion}) and is now ready to print.`));
-  } catch (err) { next(err); }
+  } catch (err) {
+    metric('lesson_plans.saved', 1, { outcome: 'error', role: req.session.user.role });
+    next(err);
+  } finally {
+    metric('lesson_plans.save.duration_ms', performance.now() - startedAt, { role: req.session.user.role });
+  }
 });
 
 router.post('/:id/submit', requireAuth, requireRole(...TEACHING_ROLES, 'deputy', 'director'), async (req, res, next) => {

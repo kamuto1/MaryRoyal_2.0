@@ -5,7 +5,7 @@
 {% block content %}
 <header class="fee-schedule-heading">
   <div class="fee-schedule-heading-copy">
-    <div class="fee-schedule-eyebrow">Annual fee schedule · Grade {{ schedule.grade }} · {{ schedule.year }}</div>
+    <div class="fee-schedule-eyebrow">Annual fee schedule · {{ schedule.grade | gradeLabel }} · {{ schedule.year }}</div>
     <h1>{{ title }}</h1>
     <p>Set the three term charges first, then add uniform prices, admission fees, payment details and learning requirements.</p>
   </div>

@@ -1,6 +1,7 @@
 // Authentication and authorization middleware
 
 const { queryOne, authQuery, markRequestAuditRecorded } = require('../db/connection');
+const { PRIVACY_NOTICE_VERSION } = require('../lib/privacy-notice');
 const TWO_FA_ROLES = ['developer', 'director', 'head_teacher', 'accountant'];
 const WELFARE_STAFF_ROLES = [
   'teacher', 'senior_teacher', 'deputy', 'head_teacher',
@@ -13,10 +14,16 @@ async function requireAuth(req, res, next) {
     return res.redirect('/login?redirect=' + encodeURIComponent(req.originalUrl));
   }
   const path = (req.originalUrl || req.path).split('?')[0];
+  const isPrivacyAcceptancePage = path === '/privacy/accept';
+  if (req.session.user.privacy_notice_version !== PRIVACY_NOTICE_VERSION
+      && !isPrivacyAcceptancePage && path !== '/logout') {
+    return res.redirect('/privacy/accept');
+  }
   // A temporary password must be replaced before any other page is opened.
   // Change-password is mounted under /accounts (see server.js).
   if (req.session.user.must_change_password
       && path !== '/accounts/change-password'
+      && !isPrivacyAcceptancePage
       && path !== '/logout'
       && !path.startsWith('/static/')) {
     return res.redirect('/accounts/change-password');
@@ -26,6 +33,7 @@ async function requireAuth(req, res, next) {
   const user = req.session.user;
   const isTwoFactorPage = path === '/verify-2fa' || path === '/setup-2fa' || path === '/reset-2fa';
   const isPasswordChangePage = path === '/accounts/change-password';
+  if (isPrivacyAcceptancePage) return next();
   if (TWO_FA_ROLES.includes(user.role) && !user.totp_verified
       && !isTwoFactorPage && !isPasswordChangePage && path !== '/logout') {
     return res.redirect(user.totp_enabled ? '/verify-2fa' : '/setup-2fa');

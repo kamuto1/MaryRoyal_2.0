@@ -13,7 +13,7 @@
   <header class="learning-live-room-header">
     <div>
       <a class="learning-back-link" href="/learning/live">{{ icon('arrow-left', 'b-icon', 16) }} Back to live classes</a>
-      <p class="learning-eyebrow">{{ meeting.class_name }} · Grade {{ meeting.grade }} · {{ meeting.subject_name }}</p>
+      <p class="learning-eyebrow">{{ meeting.class_name }} · {{ meeting.grade | gradeLabel }} · {{ meeting.subject_name }}</p>
       <h1>{{ meeting.title }}</h1>
       <p class="learning-live-teacher">{% if isHost %}You are teaching{% else %}Your teacher: {{ meeting.teacher_name }}{% endif %}</p>
     </div>

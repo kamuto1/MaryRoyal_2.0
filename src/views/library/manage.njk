@@ -6,7 +6,7 @@
 <header class="page-header">
   <div>
     <h1>{{ icon('book', 'b-icon', 22) }} Library</h1>
-    <p class="subtitle">Manage book inventory, issues and returned books.</p>
+    <p class="subtitle">Track all copies, see which teacher has each book, and record losses or returns.</p>
   </div>
 </header>
 
@@ -14,6 +14,7 @@
   <section class="card">
     <div class="card-header"><h2>Add books to inventory</h2></div>
     <form method="POST" action="/library/books">
+      <input type="hidden" name="_csrf" value="{{ csrfToken }}">
       <div class="form-group">
         <label class="form-label" for="book-title">Book title <span aria-hidden="true">*</span></label>
         <input class="form-control" id="book-title" name="title" type="text" maxlength="200" autocomplete="off" required>
@@ -39,6 +40,7 @@
   <section class="card">
     <div class="card-header"><h2>Issue a book</h2></div>
     <form method="POST" action="/library/issues">
+      <input type="hidden" name="_csrf" value="{{ csrfToken }}">
       <div class="form-group">
         <label class="form-label" for="issue-book">Available book <span aria-hidden="true">*</span></label>
         <select class="form-control" id="issue-book" name="book_id" required>
@@ -85,7 +87,7 @@
   </div>
   <div class="table-responsive">
     <table>
-      <thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Total copies</th><th>Available</th></tr></thead>
+      <thead><tr><th>Title</th><th>Author</th><th>ISBN</th><th>Total copies</th><th>Lost</th><th>Available</th></tr></thead>
       <tbody>
         {% for book in books %}
         <tr>
@@ -93,10 +95,11 @@
           <td>{{ book.author or '—' }}</td>
           <td>{{ book.isbn or '—' }}</td>
           <td>{{ book.total_copies }}</td>
+          <td>{{ book.lost_copies }}</td>
           <td>{{ book.available_copies }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="5">No books have been added to the inventory yet.</td></tr>
+        <tr><td colspan="6">No books have been added to the inventory yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -105,26 +108,34 @@
 
 <section class="card card-flush">
   <div class="card-header">
-    <h2>Book loans</h2>
+    <h2>Book loans and loss history</h2>
     <span class="list-row-meta">{{ loans.length }} loan{{ '' if loans.length == 1 else 's' }}</span>
   </div>
   <div class="table-responsive">
     <table>
-      <thead><tr><th>Book</th><th>Teacher</th><th>Issued</th><th>Status</th><th>Return</th></tr></thead>
+      <thead><tr><th>Book</th><th>Teacher</th><th>Issued</th><th>Status</th><th>Return / loss</th></tr></thead>
       <tbody>
         {% for loan in loans %}
         <tr>
           <td>{{ loan.book_title }}</td>
           <td>{{ loan.teacher_name }}</td>
           <td>{{ loan.issued_at | date('short') }}</td>
-          <td>{{ loan.status_label }}</td>
+          <td><span class="badge {% if loan.status == 'lost' %}badge-warning{% elif loan.status == 'returned' %}badge-success{% else %}badge-info{% endif %}">{{ loan.status_label }}</span></td>
           <td>
             {% if loan.status == 'return_requested' %}
             <form method="POST" action="/library/issues/{{ loan.id }}/confirm-return">
+              <input type="hidden" name="_csrf" value="{{ csrfToken }}">
               <button class="btn btn-primary btn-sm" type="submit">Confirm return</button>
             </form>
             {% elif loan.status == 'returned' %}
             {{ loan.return_confirmed_at | date('short') }}
+            {% elif loan.status == 'lost' %}
+            {{ loan.lost_at | date('short') }}<div class="list-row-meta">Recorded by {{ loan.lost_by_name }}</div>
+            {% elif canManage %}
+            <form method="POST" action="/library/issues/{{ loan.id }}/mark-lost" data-confirm="Mark this loan as lost? The copy will be removed from available stock.">
+              <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+              <button class="btn btn-secondary btn-sm" type="submit">Mark lost</button>
+            </form>
             {% else %}
             —
             {% endif %}

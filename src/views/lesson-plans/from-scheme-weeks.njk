@@ -6,7 +6,7 @@
 <div class="page-header">
   <div>
     <a href="/lesson-plans/from-scheme" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to approved schemes</a>
-    <h1>{{ scheme.subject_name }} — Grade {{ scheme.grade }}, Term {{ scheme.term }} {{ scheme.year }}</h1>
+    <h1>{{ scheme.subject_name }} — {{ scheme.grade | gradeLabel }}, Term {{ scheme.term }} {{ scheme.year }}</h1>
     <p class="subtitle">Choose an approved week to start a lesson plan. The plan records its scheme source.</p>
   </div>
 </div>

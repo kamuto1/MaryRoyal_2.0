@@ -28,7 +28,7 @@
         <select id="class_id" name="class_id" class="form-control" onchange="this.form.submit()" required>
           <option value="">-- Choose Class --</option>
           {% for c in classes %}
-            <option value="{{ c.id }}" {% if selectedClassId == c.id %}selected{% endif %}>{{ c.name }} (Grade {{ c.grade }})</option>
+            <option value="{{ c.id }}" {% if selectedClassId == c.id %}selected{% endif %}>{{ c.name }} ({{ c.grade | gradeLabel }})</option>
           {% endfor %}
         </select>
       </div>
@@ -68,7 +68,7 @@
           <select id="curriculum_lesson_key" name="curriculum_lesson_key" class="form-control" required>
             <option value="">-- Select a strand --</option>
             {% for lesson in curriculumLessons %}
-              <option value="{{ lesson.lesson_key }}">{{ lesson.strand }} &bull; {{ lesson.sub_strand }}</option>
+              <option value="{{ lesson.lesson_key }}"{% if curriculumLessons.length == 1 %} selected{% endif %}>{{ lesson.strand }} &bull; {{ lesson.sub_strand }}</option>
             {% endfor %}
           </select>
           <div class="form-hint">Showing active strands for this grade and learning area. Selection is not restricted by week or term.</div>
@@ -77,7 +77,7 @@
           <select id="sub_strand_id" name="sub_strand_id" class="form-control" required>
             <option value="">-- Select a sub-strand --</option>
             {% for ss in subStrands %}
-              <option value="{{ ss.id }}">{{ ss.strand_title }} &bull; {{ ss.item_text }}{% if ss.source_page %} &middot; KICD p{{ ss.source_page }}{% endif %}</option>
+              <option value="{{ ss.id }}"{% if subStrands.length == 1 %} selected{% endif %}>{{ ss.strand_title }} &bull; {{ ss.item_text }}{% if ss.source_page %} &middot; KICD p{{ ss.source_page }}{% endif %}</option>
             {% endfor %}
           </select>
           <div class="form-hint">No active imported scheme is available, so approved curriculum sub-strands are shown.</div>

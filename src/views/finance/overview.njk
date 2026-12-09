@@ -343,7 +343,7 @@
         <tbody>
           {% for schedule in gradeSchedules %}
           <tr>
-            <td><strong>Grade {{ schedule.grade }}</strong></td>
+            <td><strong>{{ schedule.grade | gradeLabel }}</strong></td>
             <td>{{ schedule.year }}</td>
             <td>{{ schedule.version }}</td>
             <td>{{ schedule.updated_at | date('short') }}</td>

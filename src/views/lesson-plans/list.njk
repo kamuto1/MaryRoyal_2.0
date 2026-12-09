@@ -41,7 +41,7 @@
         {% for lesson in completedCurriculumLessons %}
         <tr>
           <td class="completed-curriculum-date" data-label="Completed">{{ lesson.completed_at | date('short') }}</td>
-          <td class="completed-curriculum-subject" data-label="Grade / Subject"><span class="completed-curriculum-grade">Grade {{ lesson.grade }}</span><strong>{{ lesson.subject }}</strong></td>
+          <td class="completed-curriculum-subject" data-label="Grade / Subject"><span class="completed-curriculum-grade">{{ lesson.grade | gradeLabel }}</span><strong>{{ lesson.subject }}</strong></td>
           <td class="completed-curriculum-week" data-label="Week / Lesson"><strong>Week {{ lesson.week }} · Lesson {{ lesson.lesson_no }}</strong><code>{{ lesson.lesson_id }}</code></td>
           <td class="completed-curriculum-strand" data-label="Strand / Sub-strand"><strong>{{ lesson.strand }}</strong><span>{{ lesson.sub_strand }}</span></td>
           <td class="completed-curriculum-actions" data-label="Lesson plan">

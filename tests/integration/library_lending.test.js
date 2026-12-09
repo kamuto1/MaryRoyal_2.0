@@ -125,11 +125,38 @@ describe('Library lending workflow', () => {
       `SELECT id FROM profiles WHERE username = 'deputy'`
     )).id));
 
+    const director = await authenticateTestUser('director');
+    const directorInventory = await director.get('/library');
+    expect(directorInventory.status, directorInventory.text).toBe(200);
+    expect(directorInventory.text).toContain(BOOK_TITLE);
+    expect(directorInventory.text).toContain('Book loans and loss history');
+
+    expect((await deputy.post('/library/issues').type('form').send({
+      book_id: book.id,
+      teacher_id: teacherProfile.id
+    })).status).toBe(302);
+    const activeLoan = await authQueryOne(
+      'SELECT id FROM library_book_loans WHERE book_id = $1 AND status = $2 ORDER BY issued_at DESC LIMIT 1',
+      [book.id, 'awaiting_receipt']
+    );
+    expect(activeLoan).toBeTruthy();
+    expect((await director.post(`/library/issues/${activeLoan.id}/mark-lost`).type('form').send({})).status).toBe(302);
+    const lostLoan = await authQueryOne(
+      `SELECT loan.status, reporter.username AS lost_by, reporter.full_name AS lost_by_name
+       FROM library_book_loans loan JOIN profiles reporter ON reporter.id = loan.lost_by
+       WHERE loan.id = $1`,
+      [activeLoan.id]
+    );
+    expect(lostLoan).toMatchObject({ status: 'lost', lost_by: 'director' });
+
     const managerView = await deputy.get('/library');
     expect(managerView.status).toBe(200);
     expect(managerView.text).toContain(BOOK_TITLE);
     expect(managerView.text).toContain('Return confirmed');
+    expect(managerView.text).toContain('Reported lost');
+    expect(managerView.text).toContain(`Recorded by ${lostLoan.lost_by_name}`);
     expect((await teacher.get('/library')).text).toContain('Returned');
+    expect((await teacher.get('/library')).text).toContain('Reported lost');
     expect((await teacher.post('/library/books').type('form').send({ title: 'Forbidden', total_copies: '1' })).status).toBe(403);
   });
 });

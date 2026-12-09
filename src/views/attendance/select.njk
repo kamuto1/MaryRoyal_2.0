@@ -26,7 +26,7 @@
     <div>
       <div class="flex-between" style="margin-bottom: 8px;">
         <h3 class="card-title" style="margin-bottom: 0;">{{ c.name }}</h3>
-        <span class="badge badge-info">Grade {{ c.grade }}</span>
+        <span class="badge badge-info">{{ c.grade | gradeLabel }}</span>
       </div>
 
       <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 8px;">

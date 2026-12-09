@@ -20,7 +20,7 @@
       <select id="class_id" name="class_id" class="form-control" required>
         <option value="">-- Choose Class --</option>
         {% for c in classes %}
-          <option value="{{ c.id }}">{{ c.name }} (Grade {{ c.grade }})</option>
+          <option value="{{ c.id }}">{{ c.name }} ({{ c.grade | gradeLabel }})</option>
         {% endfor %}
       </select>
     </div>

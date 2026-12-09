@@ -12,7 +12,7 @@
 <section class="card learning-analytics-section" aria-labelledby="assignment-progress-title">
   <div class="learning-analytics-section-heading"><div><h2 class="card-title" id="assignment-progress-title">Assignment progress by learning area</h2><p>Compare submissions and marking across your classes.</p></div></div>
   {% if assignments.length %}
-  <div class="table-responsive"><table class="data-table learning-analytics-table learning-assignment-analytics-table"><thead><tr><th>Class</th><th>Subject</th><th>Assignments</th><th>Assigned</th><th>Submitted</th><th>Awaiting marking</th><th>Marked</th><th>Average</th></tr></thead><tbody>{% for row in assignments %}<tr><td>Grade {{ row.grade }} · {{ row.class_name }}</td><td>{{ row.subject_name }}</td><td>{{ row.assignment_count }}</td><td>{{ row.assigned_learners }}</td><td>{{ row.submissions }}</td><td>{{ row.awaiting_marking }}</td><td>{{ row.marked_submissions }}</td><td>{% if row.average_percentage !== null and row.average_percentage !== undefined %}{{ row.average_percentage }}%{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-responsive"><table class="data-table learning-analytics-table learning-assignment-analytics-table"><thead><tr><th>Class</th><th>Subject</th><th>Assignments</th><th>Assigned</th><th>Submitted</th><th>Awaiting marking</th><th>Marked</th><th>Average</th></tr></thead><tbody>{% for row in assignments %}<tr><td>{{ row.grade | gradeLabel }} · {{ row.class_name }}</td><td>{{ row.subject_name }}</td><td>{{ row.assignment_count }}</td><td>{{ row.assigned_learners }}</td><td>{{ row.submissions }}</td><td>{{ row.awaiting_marking }}</td><td>{{ row.marked_submissions }}</td><td>{% if row.average_percentage !== null and row.average_percentage !== undefined %}{{ row.average_percentage }}%{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
   {% else %}
   <div class="learning-analytics-empty"><p>No assignment activity yet. Create an assignment to see submissions here.</p><a class="btn btn-secondary btn-sm" href="/learning/assignments">Open assignments</a></div>
   {% endif %}
@@ -20,7 +20,27 @@
 <section class="card learning-analytics-section" aria-labelledby="course-engagement-title">
   <div class="learning-analytics-section-heading"><div><h2 class="card-title" id="course-engagement-title">Free course engagement</h2><p>See who is active, who has finished, and how practice is going.</p></div><a class="card-link" href="/learning/courses/manage">Manage courses</a></div>
   {% if courses.length %}
-  <div class="table-responsive"><table class="data-table learning-analytics-table learning-course-analytics-table"><thead><tr><th>Course</th><th>Learning area</th><th>Status</th><th>Active learners</th><th>Completed</th><th>Practice attempts</th><th>Practice average</th></tr></thead><tbody>{% for course in courses %}<tr><td><a class="learning-course-analytics-link" href="/learning/courses/{{ course.id }}">{{ course.title }}</a><small>View course outcomes and reteaching needs</small></td><td>{{ course.subject_name or course.category }}</td><td><span class="badge {% if course.status == 'published' %}badge-success{% elif course.status == 'pending_review' %}badge-warning{% else %}badge-neutral{% endif %}">{{ course.status | replace('_',' ') | title }}</span></td><td>{{ course.active_learners }}</td><td>{{ course.completed_learners }}</td><td>{{ course.practice_attempts }}</td><td>{% if course.average_percentage !== null and course.average_percentage !== undefined %}{{ course.average_percentage }}%{% else %}—{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-responsive"><table class="data-table stack-cards learning-analytics-table learning-course-analytics-table">
+    <colgroup><col class="learning-course-column"><col class="learning-learners-column"><col class="learning-practice-column"></colgroup>
+    <thead><tr><th>Course and learning area</th><th>Learners</th><th>Practice</th></tr></thead>
+    <tbody>{% for course in courses %}
+    <tr>
+      <td data-label="Course and learning area">
+        <a class="learning-course-analytics-link" href="/learning/courses/{{ course.id }}">{{ course.title }}</a>
+        <small>{{ course.subject_name or course.category }}</small>
+        <span class="badge {% if course.status == 'published' %}badge-success{% elif course.status == 'pending_review' %}badge-warning{% else %}badge-neutral{% endif %}">{{ course.status | replace('_',' ') | title }}</span>
+      </td>
+      <td data-label="Learners" class="learning-course-analytics-metrics">
+        <span><strong>{{ course.active_learners }}</strong> active</span>
+        <span><strong>{{ course.completed_learners }}</strong> completed</span>
+      </td>
+      <td data-label="Practice" class="learning-course-analytics-metrics">
+        <span><strong>{{ course.practice_attempts }}</strong> attempts</span>
+        <span><strong>{% if course.average_percentage !== null and course.average_percentage !== undefined %}{{ course.average_percentage }}%{% else %}—{% endif %}</strong> average</span>
+      </td>
+    </tr>
+    {% endfor %}</tbody>
+  </table></div>
   {% else %}
   <div class="learning-analytics-empty"><p>No free course activity yet. Published courses will appear here as learners take part.</p><a class="btn btn-secondary btn-sm" href="/learning/courses/manage">Open courses</a></div>
   {% endif %}

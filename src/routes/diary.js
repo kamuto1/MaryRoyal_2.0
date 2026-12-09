@@ -75,6 +75,9 @@ router.get('/', requireAuth, requireDiaryAccess, async (req, res, next) => {
 
     let messages = [];
     let limits = null;
+    const canViewRecords = ['director', 'head_teacher'].includes(user.role);
+    const recordsSearch = String(req.query.records_q || '').trim();
+    let recordMessages = [];
 
     if (isStaff) {
       limits = await getSenderLimits(user.id);
@@ -123,11 +126,39 @@ router.get('/', requireAuth, requireDiaryAccess, async (req, res, next) => {
       );
     }
 
+    if (canViewRecords) {
+      const recordParams = [];
+      let recordWhere = '';
+      if (recordsSearch.length >= 2) {
+        recordParams.push(`%${recordsSearch}%`);
+        recordWhere = `WHERE dm.subject ILIKE $1 OR dm.body ILIKE $1
+                       OR p.full_name ILIKE $1 OR c.name ILIKE $1`;
+      }
+      recordMessages = await queryAll(
+        `SELECT dm.*, p.full_name AS sender_name, p.role AS sender_role,
+                c.name AS class_name,
+                (SELECT STRING_AGG(dr.learner_names, ', ')
+                 FROM diary_recipients dr WHERE dr.message_id = dm.id) AS learners,
+                (SELECT COUNT(*) FROM diary_recipients dr WHERE dr.message_id = dm.id) AS recipient_count,
+                (SELECT COUNT(*) FROM diary_replies rp WHERE rp.message_id = dm.id) AS reply_count
+         FROM diary_messages dm
+         JOIN profiles p ON p.id = dm.sender_id
+         LEFT JOIN classes c ON c.id = dm.grade_wide_class_id
+         ${recordWhere}
+         ORDER BY dm.sent_at DESC
+         LIMIT 200`,
+        recordParams
+      );
+    }
+
     res.render('diary/index.njk', {
       title: 'Teacher-to-Parent Diary',
       messages,
       isStaff,
       isParent,
+      canViewRecords,
+      recordMessages,
+      recordsSearch,
       limits,
       flash_success: req.query.success || null,
       flash_error: req.query.error || null
@@ -149,29 +180,8 @@ router.get('/records', requireAuth, requireDiaryAccess, async (req, res, next) =
       });
     }
     const q = String(req.query.q || '').trim();
-    const params = [];
-    let where = 'WHERE 1=1';
-    if (q.length >= 2) {
-      params.push(`%${q}%`);
-      where += ` AND (dm.subject ILIKE $${params.length} OR dm.body ILIKE $${params.length} OR p.full_name ILIKE $${params.length} OR c.name ILIKE $${params.length})`;
-    }
-    const messages = await queryAll(
-      `SELECT dm.*, p.full_name AS sender_name, p.role AS sender_role,
-              c.name AS class_name,
-              (SELECT STRING_AGG(dr.learner_names, ', ') FROM diary_recipients dr WHERE dr.message_id = dm.id) AS learners,
-              (SELECT COUNT(*) FROM diary_recipients dr WHERE dr.message_id = dm.id) AS recipient_count,
-              (SELECT COUNT(*) FROM diary_replies rp WHERE rp.message_id = dm.id) AS reply_count
-       FROM diary_messages dm
-       JOIN profiles p ON p.id = dm.sender_id
-       LEFT JOIN classes c ON c.id = dm.grade_wide_class_id
-       ${where}
-       ORDER BY dm.sent_at DESC LIMIT 200`,
-      params
-    );
-    res.render('diary/records.njk', {
-      title: 'Diary Records', messages, q,
-      flash_success: req.query.success || null
-    });
+    const query = q.length >= 2 ? `?records_q=${encodeURIComponent(q)}` : '';
+    res.redirect(`/diary${query}#records`);
   } catch (err) { next(err); }
 });
 

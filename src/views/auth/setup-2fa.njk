@@ -5,7 +5,11 @@
 {% block content %}
 <div class="auth-wrap auth-login auth-2fa">
   <aside class="auth-panel auth-learner-panel" aria-label="Mary Royal School learner">
-    <img class="auth-learner-image" src="/static/img/learner-auth.svg" alt="A learner reading a book at school">
+    <div class="auth-learner-slideshow" data-auth-slideshow role="region" aria-roledescription="carousel" aria-label="Mary Royal School highlights">
+      <img class="auth-learner-image is-active" src="/static/img/auth-2fa-community-1.webp" alt="Mary Royal School community at an outdoor school event">
+      <img class="auth-learner-image" src="/static/img/auth-2fa-community-2.webp" alt="Mary Royal School learners and staff celebrating together" aria-hidden="true" hidden>
+      <button class="btn btn-secondary btn-sm auth-learner-slideshow-control" type="button" data-auth-slideshow-toggle aria-pressed="false" hidden>Pause slides</button>
+    </div>
     <div class="auth-learner-caption">
       <p class="auth-form-kicker">MARY ROYAL SCHOOL</p>
       <h2>Learn. Grow. Shine.</h2>
@@ -72,4 +76,5 @@
     </div>
   </section>
 </div>
+<script src="/static/js/auth-slideshow.min.js?v={{ assetVersion }}" defer></script>
 {% endblock %}

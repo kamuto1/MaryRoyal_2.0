@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/static/css/learning.min.css?v={{ assetVersion }}">
   {% block head %}{% endblock %}
 </head>
-{% set isAuthChallenge = currentPath in ['/verify-2fa', '/setup-2fa', '/reset-2fa'] %}
+{% set isAuthChallenge = currentPath in ['/verify-2fa', '/setup-2fa', '/reset-2fa', '/accounts/change-password', '/privacy/accept'] %}
 <body class="{% block bodyClass %}{% if isAuthChallenge %}auth auth-challenge{% endif %}{% endblock %}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications{% endif %}>
   <a class="sr-only" href="#main">Skip to main content</a>
 
@@ -26,6 +26,21 @@
         <span class="topbar-name">MRS</span>
       </span>
     </a>
+    <div class="topbar-search" data-global-search>
+      <button type="button" class="topbar-search-toggle" aria-label="Search the school system"
+              aria-expanded="false" aria-controls="global-search-panel" data-global-search-toggle>
+        <span aria-hidden="true">{{ icon('search', 'b-icon', 19) }}</span>
+      </button>
+      <div class="global-search-panel" id="global-search-panel" hidden>
+        <label class="sr-only" for="global-search-input">Search the school system</label>
+        <input id="global-search-input" type="search" class="form-control" placeholder="Search learners, staff, classes and more"
+               autocomplete="off" maxlength="80" role="combobox" aria-autocomplete="list"
+               aria-haspopup="listbox" aria-expanded="false" aria-controls="global-search-results"
+               aria-describedby="global-search-status" aria-busy="false" data-global-search-input>
+        <ul class="global-search-results" id="global-search-results" role="listbox" aria-label="Search suggestions" hidden data-global-search-results></ul>
+        <p class="global-search-status" id="global-search-status" role="status" aria-live="polite" data-global-search-status></p>
+      </div>
+    </div>
     <span class="topbar-spacer"></span>
     <span class="topbar-user">
       <span class="avatar" aria-hidden="true">{{ (user.full_name or 'U').split(' ')[0][0] }}{{ (user.full_name or '').split(' ')[1][0] if (user.full_name or '').split(' ')[1] else '' }}</span>
@@ -139,6 +154,7 @@
   </dialog>
 
   <script src="/static/js/app.min.js?v={{ assetVersion }}" defer></script>
+  <script src="/static/js/global-search.min.js?v={{ assetVersion }}" defer></script>
   {% if user %}
   <script>
     (function () {

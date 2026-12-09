@@ -34,7 +34,7 @@
           <select class="form-control" id="class_id" name="class_id" required>
             <option value="">Choose your class</option>
             {% for c in classes %}
-            <option value="{{ c.id }}"{% if state.class_id == c.id %} selected{% endif %}>Grade {{ c.grade }} · {{ c.name }}</option>
+            <option value="{{ c.id }}"{% if state.class_id == c.id %} selected{% endif %}>{{ c.grade | gradeLabel }} · {{ c.name }}</option>
             {% endfor %}
           </select>
         </div>
@@ -47,8 +47,8 @@
 
   {# ---------------- STEP 2: SUBJECT ---------------- #}
   {% if step == 2 %}
-    <h2>Step 2 of 6 — Which subject are you teaching?</h2>
-    <p class="form-hint">Class: <strong>{{ selectedClass.name }}</strong> (Grade {{ selectedClass.grade }}). Subjects you teach in this class only.</p>
+    <h2>Step 2 of 6 — Which learning area are you teaching?</h2>
+    <p class="form-hint">Class: <strong>{{ selectedClass.name }}</strong> ({{ selectedClass.grade | gradeLabel }}). Learning areas come from class assignments and active Curriculum Assistant schemes.</p>
     <form method="POST" action="{{ action }}">
       <input type="hidden" name="step" value="2">
       <input type="hidden" name="class_id" value="{{ state.class_id }}">
@@ -76,7 +76,7 @@
   {# ---------------- STEP 3: LESSON ---------------- #}
   {% if step == 3 %}
     <h2>Step 3 of 6 — Choose a strand and sub-strand</h2>
-    <p class="form-hint">Active Curriculum Assistant strands for Grade {{ selectedClass.grade }} · {{ selectedSubject.name }}. Choose any strand; it is not restricted by week or term.</p>
+    <p class="form-hint">Active Curriculum Assistant strands for {{ selectedClass.grade | gradeLabel }} · {{ selectedSubject.name }}. Choose any strand; it is not restricted by week or term.</p>
     {% if selectedCurriculumLesson %}
       <div class="card" style="margin-bottom: 1rem; border-left: 4px solid var(--color-primary);">
         <h3 style="margin-top: 0;">Selected lesson summary</h3>
@@ -106,7 +106,7 @@
           {% for design in designs %}
           <label class="choice-option" style="display: block; border: 1px solid #d5dce6; border-radius: 8px; padding: 0.5rem 0.7rem; margin-bottom: 0.4rem; cursor: pointer;">
             <input type="radio" name="design_source_id" value="{{ design.id }}" {% if state.design_source_id == design.id %}checked{% endif %}>
-            {{ design.subject }} · Grade {{ design.grade }} · Term {{ design.term }} {{ design.year }} · verified {{ design.verified_at | date('short') }}
+            {{ design.subject }} · {{ design.grade | gradeLabel }} · Term {{ design.term }} {{ design.year }} · verified {{ design.verified_at | date('short') }}
           </label>
           {% endfor %}
         </div>
@@ -114,7 +114,7 @@
       {% if curriculumLessons.length %}
         {% for lesson in curriculumLessons %}
           <label class="choice-option" style="display: block; border: 1px solid #d5dce6; border-radius: 8px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer;">
-            <input type="radio" name="curriculum_lesson_key" value="{{ lesson.lesson_key }}" required {% if state.curriculum_lesson_key == lesson.lesson_key %}checked{% endif %}>
+            <input type="radio" name="curriculum_lesson_key" value="{{ lesson.lesson_key }}" required {% if state.curriculum_lesson_key == lesson.lesson_key or curriculumLessons.length == 1 %}checked{% endif %}>
             <strong>{{ lesson.sub_strand }}</strong>
             <div class="form-hint" style="margin-left: 1.4rem;">{{ lesson.strand }}{% if lesson.outcomes %}<br><strong>Learning outcomes:</strong> {{ lesson.outcomes }}{% endif %}</div>
           </label>
@@ -126,7 +126,7 @@
       {% elif subStrands.length %}
         {% for ss in subStrands %}
           <label class="choice-option" style="display: block; border: 1px solid #d5dce6; border-radius: 8px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer;">
-            <input type="radio" name="sub_strand_id" value="{{ ss.id }}" required {% if state.sub_strand_id == ss.id %}checked{% endif %}>
+            <input type="radio" name="sub_strand_id" value="{{ ss.id }}" required {% if state.sub_strand_id == ss.id or subStrands.length == 1 %}checked{% endif %}>
             <strong>{{ ss.item_text }}</strong>
             <div class="form-hint" style="margin-left: 1.4rem;">{{ ss.strand_title }}{% if ss.source_page %} · KICD p.{{ ss.source_page }}{% endif %}</div>
           </label>
@@ -201,7 +201,7 @@
     <p class="form-hint">Please check your choices. Learning outcomes and lesson details come from the selected curriculum source.</p>
     <table class="data-table" style="margin-bottom: 1.25rem;">
       <tbody>
-        <tr><th style="width: 35%;">Class</th><td>{{ selectedClass.name }} (Grade {{ selectedClass.grade }})</td></tr>
+        <tr><th style="width: 35%;">Class</th><td>{{ selectedClass.name }} ({{ selectedClass.grade | gradeLabel }})</td></tr>
         <tr><th>Subject</th><td>{{ selectedSubject.name }}</td></tr>
         <tr><th>Lesson / sub-strand</th><td>{{ selectedSubStrand.item_text }}{% if selectedSubStrand.strand_title %} ({{ selectedSubStrand.strand_title }}){% endif %}</td></tr>
         {% if selectedCurriculumLesson %}<tr><th>Curriculum Assistant</th><td>{{ selectedCurriculumLesson.outcomes.join('; ') }}</td></tr>{% endif %}

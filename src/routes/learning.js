@@ -236,7 +236,269 @@ function assignmentFlash(code) {
   })[String(code || '')] || null;
 }
 
-router.get('/', (req, res) => {
+async function getLearningHubCourses(user) {
+  if (user.role === 'learner') {
+    const learner = await queryOne(
+      `SELECT learner.id, class.grade
+       FROM learners learner LEFT JOIN classes class ON class.id = learner.class_id
+       WHERE learner.user_id = $1 AND learner.status = 'active'`,
+      [user.id]
+    );
+    if (!learner) return {
+      total: 0, totalLabel: 'available courses', emptyMessage: 'Your learner profile is not linked to a class yet.', items: []
+    };
+
+    const grade = Number(learner.grade || 3);
+    const band = grade >= 1 && grade <= 3 ? [1, 3]
+      : grade >= 4 && grade <= 6 ? [4, 6]
+        : grade >= 7 && grade <= 9 ? [7, 9] : null;
+    if (!band) return {
+      total: 0, totalLabel: 'available courses', emptyMessage: 'Your class level does not have a course catalogue yet.', items: []
+    };
+
+    const courses = await queryAll(
+      `WITH matched_courses AS (
+         SELECT course.id, course.title, course.category, course.grade_min, course.grade_max,
+                course.published_at, course.created_at,
+                enrollment.id AS enrollment_id,
+                COUNT(lesson.id)::int AS lesson_count,
+                COUNT(progress.id) FILTER (WHERE progress.completed_at IS NOT NULL)::int AS completed_lessons
+         FROM learning_courses course
+         LEFT JOIN learning_course_enrollments enrollment
+           ON enrollment.course_id = course.id AND enrollment.learner_id = $1 AND enrollment.status <> 'withdrawn'
+         LEFT JOIN learning_course_lessons lesson ON lesson.course_id = course.id
+         LEFT JOIN learning_lesson_progress progress
+           ON progress.lesson_id = lesson.id AND progress.enrollment_id = enrollment.id
+         WHERE course.status = 'published'
+           AND course.grade_min >= $2 AND course.grade_max <= $3
+         GROUP BY course.id, enrollment.id
+       )
+       SELECT matched_courses.*, COUNT(*) OVER()::int AS total_count,
+              COUNT(*) FILTER (WHERE enrollment_id IS NOT NULL) OVER()::int AS enrolled_count
+       FROM matched_courses
+       ORDER BY published_at DESC NULLS LAST, created_at DESC, (enrollment_id IS NOT NULL) DESC
+       LIMIT 5`,
+      [learner.id, band[0], band[1]]
+    );
+    return {
+      total: Number(courses[0]?.total_count || 0),
+      totalLabel: 'available courses',
+      emptyMessage: 'No published courses match your class yet.',
+      secondary: { value: Number(courses[0]?.enrolled_count || 0), label: 'in progress' },
+      items: courses.map(course => ({
+        title: course.title,
+        href: `/learning/courses/${course.id}`,
+        detail: `${course.category} · Grade ${course.grade_min}${course.grade_max !== course.grade_min ? `–${course.grade_max}` : ''}`,
+        progress: course.lesson_count
+          ? Math.round(Number(course.completed_lessons) * 100 / Number(course.lesson_count))
+          : 0,
+        progressLabel: `${course.completed_lessons} of ${course.lesson_count} lessons completed`
+      }))
+    };
+  }
+
+  const canReviewProgress = ['developer', 'director', 'head_teacher', 'deputy'].includes(user.role);
+  const courses = await queryAll(
+    `WITH published_courses AS (
+       SELECT course.id, course.author_id, course.title, course.category, course.grade_min, course.grade_max,
+              course.published_at, course.created_at,
+              (SELECT COUNT(*)::int FROM learning_course_enrollments enrollment
+               WHERE enrollment.course_id = course.id AND enrollment.status <> 'withdrawn') AS enrolled_count,
+              (SELECT COUNT(*)::int FROM learning_course_enrollments enrollment
+               WHERE enrollment.course_id = course.id AND enrollment.status = 'completed') AS completed_count
+       FROM learning_courses course
+       WHERE course.status = 'published'
+     )
+     SELECT published_courses.*, COUNT(*) OVER()::int AS total_count
+     FROM published_courses
+     ORDER BY published_at DESC NULLS LAST, created_at DESC
+     LIMIT 5`
+  );
+  return {
+    total: Number(courses[0]?.total_count || 0),
+    totalLabel: 'published courses',
+    emptyMessage: 'No published courses are available yet.',
+    items: courses.map(course => {
+      const canViewProgress = canReviewProgress || course.author_id === user.id;
+      const enrolled = Number(course.enrolled_count || 0);
+      const completed = Number(course.completed_count || 0);
+      return {
+        title: course.title,
+        href: `/learning/courses/${course.id}`,
+        detail: `${course.category} · Grade ${course.grade_min}${course.grade_max !== course.grade_min ? `–${course.grade_max}` : ''}`,
+        progress: canViewProgress && enrolled ? Math.round(completed * 100 / enrolled) : null,
+        progressLabel: `${completed} of ${enrolled} learners completed`,
+        status: canViewProgress && !enrolled ? 'No learner progress yet' : null
+      };
+    })
+  };
+}
+
+async function getLearningHubAssignments(user) {
+  const role = user.role;
+  if (TEACHING_ROLES.includes(role) || role === 'director') {
+    const schoolWide = role === 'director';
+    const assignments = await queryAll(
+      `WITH assignment_summary AS (
+         SELECT assignment.id, assignment.title, assignment.assignment_type, assignment.status,
+                assignment.due_at, assignment.created_at,
+                class.name AS class_name, class.grade, subject.name AS subject_name,
+                COUNT(DISTINCT recipient.learner_id)::int AS recipient_count,
+                COUNT(DISTINCT submission.id)::int AS submission_count,
+                COUNT(DISTINCT submission.id) FILTER (WHERE submission.status = 'awaiting_marking')::int AS marking_count
+         FROM learning_assignments assignment
+         LEFT JOIN classes class ON class.id = assignment.class_id
+         JOIN subjects subject ON subject.id = assignment.subject_id
+         LEFT JOIN learning_assignment_recipients recipient ON recipient.assignment_id = assignment.id
+         LEFT JOIN learning_submissions submission
+           ON submission.assignment_id = assignment.id AND submission.learner_id = recipient.learner_id
+         WHERE ($2::boolean OR assignment.teacher_id = $1)
+         GROUP BY assignment.id, class.name, class.grade, subject.name
+       )
+       SELECT assignment_summary.*, COUNT(*) OVER()::int AS total_count
+       FROM assignment_summary
+       ORDER BY created_at DESC, due_at NULLS LAST
+       LIMIT 5`,
+      [user.id, schoolWide]
+    );
+    return {
+      total: Number(assignments[0]?.total_count || 0),
+      totalLabel: 'assignments',
+      emptyMessage: 'No assignments have been created for these classes yet.',
+      items: assignments.map(assignment => {
+        const recipients = Number(assignment.recipient_count);
+        const submitted = Number(assignment.submission_count);
+        return {
+          title: assignment.title,
+          href: `/learning/assignments/${assignment.id}`,
+          detail: `${assignment.class_name || 'Class'} · ${assignment.subject_name} · ${submitted} of ${recipients} submitted`,
+          dueAt: assignment.due_at,
+          progress: recipients ? Math.min(100, Math.round(submitted * 100 / recipients)) : 0,
+          progressLabel: `${submitted} of ${recipients} learners submitted`,
+          status: assignment.status === 'published' ? `${assignment.marking_count} awaiting marking` : assignment.status
+        };
+      })
+    };
+  }
+
+  if (role === 'learner') {
+    const learner = await queryOne(
+      'SELECT id FROM learners WHERE user_id = $1 AND status = $2',
+      [user.id, 'active']
+    );
+    if (!learner) return {
+      total: 0, totalLabel: 'assignments', emptyMessage: 'Your learner profile is not linked to an account yet.', items: []
+    };
+    const assignments = await queryAll(
+      `SELECT assignment.id, assignment.title, assignment.assignment_type, assignment.due_at,
+              COALESCE(submission.status, recipient.status) AS work_status,
+              COUNT(*) OVER()::int AS total_count
+       FROM learning_assignment_recipients recipient
+       JOIN learning_assignments assignment ON assignment.id = recipient.assignment_id
+       LEFT JOIN learning_submissions submission
+         ON submission.assignment_id = assignment.id AND submission.learner_id = recipient.learner_id
+       WHERE recipient.learner_id = $1 AND assignment.status = 'published'
+       ORDER BY assignment.published_at DESC NULLS LAST, assignment.due_at NULLS LAST
+       LIMIT 5`,
+      [learner.id]
+    );
+    return {
+      total: Number(assignments[0]?.total_count || 0),
+      totalLabel: 'assigned tasks',
+      emptyMessage: 'Your teacher has not assigned any classwork or homework yet.',
+      items: assignments.map(assignment => ({
+        title: assignment.title,
+        href: `/learning/assignments/${assignment.id}`,
+        detail: assignment.assignment_type.replace('_', ' '),
+        dueAt: assignment.due_at,
+        status: String(assignment.work_status || 'assigned').replace('_', ' ')
+      }))
+    };
+  }
+
+  const assignments = await queryAll(
+    `SELECT assignment.id, assignment.title, assignment.assignment_type, assignment.due_at,
+            learner.full_name AS learner_name, COALESCE(submission.status, recipient.status) AS work_status,
+            COUNT(*) OVER()::int AS total_count
+     FROM guardians guardian
+     JOIN learner_guardians link ON link.guardian_id = guardian.id
+     JOIN learners learner ON learner.id = link.learner_id AND learner.status = 'active'
+     JOIN learning_assignment_recipients recipient ON recipient.learner_id = learner.id
+     JOIN learning_assignments assignment
+       ON assignment.id = recipient.assignment_id AND assignment.status = 'published'
+     LEFT JOIN learning_submissions submission
+       ON submission.assignment_id = assignment.id AND submission.learner_id = learner.id
+     WHERE guardian.user_id = $1
+     ORDER BY assignment.published_at DESC NULLS LAST, assignment.due_at NULLS LAST, learner.full_name
+     LIMIT 5`,
+    [user.id]
+  );
+  return {
+    total: Number(assignments[0]?.total_count || 0),
+    totalLabel: 'child assignments',
+    emptyMessage: 'No classwork or homework is available for your linked learners yet.',
+    items: assignments.map(assignment => ({
+      title: assignment.title,
+      href: `/learning/assignments/${assignment.id}`,
+      detail: `${assignment.learner_name} · ${assignment.assignment_type.replace('_', ' ')}`,
+      dueAt: assignment.due_at,
+      status: String(assignment.work_status || 'assigned').replace('_', ' ')
+    }))
+  };
+}
+
+async function getLearningHubLiveClasses(user) {
+  const learner = user.role === 'learner';
+  const leadership = ['developer', 'director', 'head_teacher', 'deputy'].includes(user.role);
+  const params = [];
+  let scope = '';
+  if (learner) {
+    params.push(user.id);
+    scope = `AND meeting.status = 'live'
+      AND meeting.started_at > NOW() - INTERVAL '4 hours'
+      AND classroom.id = (
+        SELECT learner.class_id FROM learners learner
+        WHERE learner.user_id = $1 AND learner.status = 'active'
+      )`;
+  } else {
+    params.push(user.id, leadership);
+    scope = `AND meeting.started_at > NOW() - INTERVAL '7 days'
+      AND ($2::boolean OR meeting.teacher_id = $1 OR EXISTS (
+        SELECT 1 FROM class_subjects assignment
+        JOIN classes assigned_class ON assigned_class.id = assignment.class_id
+        WHERE assignment.class_id = meeting.class_id
+          AND assignment.subject_id = meeting.subject_id
+          AND (assignment.teacher_id = $1 OR assigned_class.class_teacher_id = $1)
+      ))`;
+  }
+  const meetings = await queryAll(
+    `SELECT meeting.id, meeting.title, meeting.status, meeting.started_at,
+            classroom.name AS class_name, classroom.grade, subject.name AS subject_name,
+            COUNT(*) OVER()::int AS total_count,
+            COUNT(*) FILTER (WHERE meeting.status = 'live') OVER()::int AS live_count
+     FROM live_classrooms meeting
+     JOIN classes classroom ON classroom.id = meeting.class_id
+     JOIN subjects subject ON subject.id = meeting.subject_id
+     WHERE TRUE ${scope}
+     ORDER BY (meeting.status = 'live') DESC, meeting.started_at DESC
+     LIMIT 5`,
+    params
+  );
+  return {
+    total: Number(meetings[0]?.live_count || 0),
+    totalLabel: 'live now',
+    emptyMessage: learner ? 'Your teacher has not started a live lesson for your class yet.' : 'No live classes or recent lessons to show.',
+    secondary: { value: Number(meetings[0]?.total_count || 0), label: 'recent lessons' },
+    items: meetings.map(meeting => ({
+      title: meeting.title,
+      href: meeting.status === 'live' ? `/learning/live/${meeting.id}` : null,
+      detail: `${meeting.class_name} · Grade ${meeting.grade} · ${meeting.subject_name}`,
+      status: meeting.status === 'live' ? 'Live now' : 'Ended'
+    }))
+  };
+}
+
+router.get('/', measured('learning.hub.loaded', async (req, res, setOutcome) => {
   const role = req.session.user.role;
   const modules = [];
   const canManageCourses = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'].includes(role);
@@ -249,8 +511,8 @@ router.get('/', (req, res) => {
       icon: 'curriculum',
       title: 'Courses',
       description: role === 'learner'
-        ? 'Explore self-paced courses and continue where you left off.'
-        : 'Create, manage and review courses for independent learning.',
+        ? 'Explore courses for your class and track your learning progress.'
+        : 'Browse published courses and review learner progress.',
       action: role === 'learner' ? 'Explore courses' : 'Open courses'
     });
   }
@@ -260,8 +522,8 @@ router.get('/', (req, res) => {
       icon: 'book',
       title: 'Assignments & homework',
       description: role === 'teacher' || role === 'senior_teacher'
-        ? 'Create classroom work and review learner submissions.'
-        : 'See classwork, homework, due dates and feedback in one place.',
+        ? 'Follow assignment submissions and marking progress.'
+        : 'See assigned work, submission status and due dates.',
       action: role === 'teacher' || role === 'senior_teacher' ? 'Manage assignments' : 'View assignments'
     });
   }
@@ -271,13 +533,14 @@ router.get('/', (req, res) => {
       icon: 'video',
       title: 'Live classes',
       description: role === 'learner'
-        ? 'Join a live lesson started by your teacher.'
-        : 'Teach live and meet securely with learners in your classes.',
+        ? 'See live lessons for your class and join from here.'
+        : 'See active live lessons and recent classroom activity.',
       action: role === 'learner' ? 'Join a lesson' : 'Open live classes'
     });
   }
 
   if (!modules.length) {
+    setOutcome('forbidden');
     return res.status(403).render('error.njk', {
       title: 'E-learning',
       code: 403,
@@ -285,8 +548,21 @@ router.get('/', (req, res) => {
     });
   }
 
+  const summaries = await Promise.all([
+    modules.some(module => module.title === 'Courses') ? getLearningHubCourses(req.session.user) : null,
+    modules.some(module => module.title === 'Assignments & homework') ? getLearningHubAssignments(req.session.user) : null,
+    modules.some(module => module.title === 'Live classes') ? getLearningHubLiveClasses(req.session.user) : null
+  ]);
+  const byTitle = new Map([
+    ['Courses', summaries[0]],
+    ['Assignments & homework', summaries[1]],
+    ['Live classes', summaries[2]]
+  ]);
+  modules.forEach(module => Object.assign(module, byTitle.get(module.title)));
+
+  setOutcome('success');
   return res.render('learning/index.njk', { title: 'E-learning', modules });
-});
+}));
 
 router.get('/assignments', async (req, res, next) => {
   try {

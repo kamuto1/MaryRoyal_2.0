@@ -73,7 +73,7 @@
         {% for c in registerData.classes %}
         <tr>
           <td><strong>{{ c.class_name }}</strong></td>
-          <td>Grade {{ c.grade }}</td>
+          <td>{{ c.grade | gradeLabel }}</td>
           <td>{{ c.class_teacher or '—' }}</td>
           <td>{{ c.enrolled }}</td>
           <td style="color: var(--success); font-weight: 600;">{{ c.present }}</td>

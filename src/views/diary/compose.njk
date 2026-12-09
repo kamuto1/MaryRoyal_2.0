@@ -83,7 +83,7 @@
       <select name="grade_id" class="form-control">
         <option value="">-- No grade-wide send --</option>
         {% for c in classes %}
-        <option value="{{ c.id }}" {% if draft.grade_id == c.id %}selected{% endif %}>{{ c.name }} (Grade {{ c.grade }})</option>
+        <option value="{{ c.id }}" {% if draft.grade_id == c.id %}selected{% endif %}>{{ c.name }} ({{ c.grade | gradeLabel }})</option>
         {% endfor %}
       </select>
     </div>

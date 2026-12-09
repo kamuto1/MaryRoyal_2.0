@@ -71,7 +71,7 @@
 
   <!-- Document control fields (same grid as the .docx download) -->
   <div class="lp-meta">
-    <div><span class="lp-label">Class</span><br><strong>{{ plan.class_name or (content.header.className if content.header else '-') }} (Grade {{ plan.class_grade if plan.class_grade is defined else (content.header.grade if content.header else '-') }})</strong></div>
+    <div><span class="lp-label">Class</span><br><strong>{{ plan.class_name or (content.header.className if content.header else '-') }} ({{ (plan.class_grade if plan.class_grade is defined else (content.header.grade if content.header else '-')) | gradeLabel }})</strong></div>
     <div><span class="lp-label">Subject</span><br><strong>{{ plan.subject_name or (content.header.subject if content.header else '-') }}</strong></div>
     <div><span class="lp-label">Teacher</span><br><strong>{{ plan.teacher_name or (content.header.teacher if content.header else '-') }}</strong></div>
     <div><span class="lp-label">Date</span><br><strong>{{ plan.plan_date | date or (content.header.date if content.header else '-') }}</strong></div>

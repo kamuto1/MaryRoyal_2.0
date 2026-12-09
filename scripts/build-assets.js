@@ -14,6 +14,10 @@ const assets = [
   ['public/css/scheme-review.css', 'css'],
   ['public/css/leave-mobile.css', 'css'],
   ['public/js/app.js', 'js'],
+  ['public/js/global-search.js', 'js'],
+  ['public/js/auth-slideshow.js', 'js'],
+  ['public/js/learning-hub-preview.js', 'js'],
+  ['public/js/welfare-member-status.js', 'js'],
   ['public/js/scheme-pdf-preview.js', 'js'],
   ['public/js/live-classroom.js', 'js']
 ];

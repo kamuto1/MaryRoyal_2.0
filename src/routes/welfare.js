@@ -5,6 +5,7 @@ const router = express.Router();
 const { query, queryOne, queryAll, transaction, authQuery } = require('../db/connection');
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { createNotification, notifyRoles, notifyUsers } = require('../lib/notifications');
+const { metric } = require('@vercel/functions');
 
 // ============================================================
 // Helpers
@@ -150,7 +151,7 @@ router.get('/', requireAuth, requireRole('director'), async (req, res, next) => 
        FROM welfare_applications wa
        JOIN welfare_members wm ON wm.id = wa.member_id
        JOIN profiles p ON p.id = wm.user_id
-       WHERE wa.status IN ('pending','approved')
+       WHERE wa.status = 'pending'
        ORDER BY wa.applied_at DESC`
     );
 
@@ -247,6 +248,7 @@ router.get('/member', requireAuth, requireRole(...MEMBER_ROLES), async (req, res
 
     const applications = await queryAll(
       `SELECT wa.id, wa.type, wa.amount, wa.status, wa.applied_at, wa.purpose, wa.decline_reason,
+              CASE WHEN wa.type = 'loan' THEN COALESCE(wl.status, wa.status) ELSE wa.status END AS display_status,
               (SELECT json_agg(json_build_object(
                 'capacity', apr.capacity, 'decision', apr.decision,
                 'reason', apr.reason, 'decided_at', apr.decided_at,
@@ -254,6 +256,7 @@ router.get('/member', requireAuth, requireRole(...MEMBER_ROLES), async (req, res
               )) FROM welfare_approvals apr JOIN profiles p2 ON p2.id = apr.approved_by
               WHERE apr.application_id = wa.id) AS approvals
        FROM welfare_applications wa
+       LEFT JOIN welfare_loans wl ON wl.application_id = wa.id
        WHERE wa.member_id = $1
        ORDER BY wa.applied_at DESC`,
       [member.id]
@@ -364,6 +367,30 @@ router.get('/member', requireAuth, requireRole(...MEMBER_ROLES), async (req, res
       flash_error: req.query.error || null
     });
   } catch (err) { next(err); }
+});
+
+router.get('/member/status', requireAuth, requireRole(...MEMBER_ROLES), requireWelfareMember, async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
+
+  try {
+    const applications = await queryAll(
+      `SELECT wa.id,
+              CASE WHEN wa.type = 'loan' THEN COALESCE(wl.status, wa.status) ELSE wa.status END AS status
+       FROM welfare_applications wa
+       LEFT JOIN welfare_loans wl ON wl.application_id = wa.id
+       WHERE wa.member_id = $1
+       ORDER BY wa.applied_at DESC`,
+      [req.welfareMemberId]
+    );
+    outcome = 'success';
+    res.set('Cache-Control', 'no-store').json({ applications });
+  } catch (err) {
+    next(err);
+  } finally {
+    metric('welfare.member_status.polled', 1, { outcome });
+    metric('welfare.member_status.duration_ms', performance.now() - startedAt, { outcome });
+  }
 });
 
 // ============================================================
@@ -579,39 +606,76 @@ router.post('/contributions/:id/delete', requireAuth, async (req, res, next) => 
 // POST /welfare/contribute — Record a contribution
 // ============================================================
 router.post('/contribute', requirePrivilege('record_welfare'), async (req, res, next) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
   try {
     const { member_id, amount, month } = req.body;
     if (!member_id || !amount || !month) {
-      return res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?error=' + encodeURIComponent('member_id, amount, and month are required.'));
+      outcome = 'validation_error';
+      return redirectContribution(req, res, 'error', 'member_id, amount, and month are required.');
     }
     const amt = parseFloat(amount);
     if (isNaN(amt) || amt <= 0) {
-      return res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?error=' + encodeURIComponent('Amount must be a positive number.'));
+      outcome = 'validation_error';
+      return redirectContribution(req, res, 'error', 'Amount must be a positive number.');
     }
     // month → first day of month
     const monthDate = new Date(month);
     monthDate.setDate(1);
     const monthStr = monthDate.toISOString().split('T')[0];
 
+    const member = await queryOne(
+      `SELECT wm.user_id, p.full_name
+       FROM welfare_members wm
+       JOIN profiles p ON p.id = wm.user_id
+       WHERE wm.id = $1 AND wm.active = TRUE`,
+      [member_id]
+    );
+    if (!member) {
+      outcome = 'not_found';
+      return redirectContribution(req, res, 'error', 'Choose an active welfare member.');
+    }
+
     const receiptNo = await nextReceiptNo();
     const userId = req.session.user.id;
 
-    const contrib = await queryOne(
-      `INSERT INTO welfare_contributions (member_id, amount, month, recorded_by, receipt_no)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id`,
-      [member_id, amt, monthStr, userId, receiptNo]
-    );
-    await logAudit(userId, 'INSERT', 'welfare_contributions', contrib.id, null, { member_id, amount: amt, month: monthStr, receipt_no: receiptNo });
+    await transaction(async (client) => {
+      const contrib = await client.query(
+        `INSERT INTO welfare_contributions (member_id, amount, month, recorded_by, receipt_no)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id`,
+        [member_id, amt, monthStr, userId, receiptNo]
+      );
+      await logAudit(userId, 'INSERT', 'welfare_contributions', contrib.rows[0].id, null, {
+        member_id, amount: amt, month: monthStr, receipt_no: receiptNo
+      });
+      await createNotification(
+        member.user_id,
+        'welfare',
+        `A contribution of KES ${amt.toLocaleString()} was recorded for ${monthStr.slice(0, 7)}. Receipt: ${receiptNo}.`
+      );
+    });
 
-    res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?success=' + encodeURIComponent(`Contribution recorded. Receipt: ${receiptNo}`));
+    outcome = 'success';
+    return redirectContribution(req, res, 'success', `Contribution recorded for ${member.full_name}. Receipt: ${receiptNo}`);
   } catch (err) {
     if (err.code === '23505') { // unique violation
-      return res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?error=' + encodeURIComponent('A contribution for this member and month already exists.'));
+      outcome = 'conflict';
+      return redirectContribution(req, res, 'error', 'A contribution for this member and month already exists.');
     }
     next(err);
+  } finally {
+    metric('welfare.contributions.recorded', 1, { outcome });
+    metric('welfare.contributions.duration_ms', performance.now() - startedAt, { outcome });
   }
 });
+
+function redirectContribution(req, res, kind, message) {
+  const isDirector = req.session.user.role === 'director';
+  const path = isDirector ? '/welfare' : '/welfare/record';
+  const anchor = isDirector ? '#contributions' : '#contribution-entry';
+  return res.redirect(`${path}?${kind}=${encodeURIComponent(message)}${anchor}`);
+}
 
 // ============================================================
 // POST /welfare/apply — New application (advance or loan)
@@ -784,8 +848,8 @@ router.post('/approvals/:id/approve', requireAuth, requireWelfareChairOrDirector
           instalment = principal * monthlyRate * Math.pow(1 + monthlyRate, term) / (Math.pow(1 + monthlyRate, term) - 1);
         }
         await query(
-          `INSERT INTO welfare_loans (application_id, principal, interest_rate, term_months, monthly_instalment, disbursed_at)
-           VALUES ($1, $2, $3, $4, $5, NOW())`,
+          `INSERT INTO welfare_loans (application_id, principal, interest_rate, term_months, monthly_instalment, disbursed_at, status)
+           VALUES ($1, $2, $3, $4, $5, NOW(), 'active')`,
           [appId, principal, rate, term, Math.round(instalment * 100) / 100]
         );
       }
@@ -969,9 +1033,17 @@ router.post('/members/:userId/privilege', requireAuth, requireRole('director'), 
     const targetUserId = req.params.userId;
     const { privilege, action } = req.body; // action = 'grant' | 'revoke'
     const actorId = req.session.user.id;
+    const requestedReturnTo = String(req.body.return_to || '');
+    const returnTo = /^\/welfare(?:#privilege-member-[0-9a-f-]{36})?$/i.test(requestedReturnTo)
+      ? requestedReturnTo
+      : '/welfare#privileges';
+    const redirectWithMessage = (kind, message) => {
+      const [path, fragment] = returnTo.split('#');
+      return res.redirect(`${path}?${kind}=${encodeURIComponent(message)}${fragment ? `#${fragment}` : ''}`);
+    };
 
     if (!privilege || !['grant','revoke'].includes(action)) {
-      return res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?error=' + encodeURIComponent('Invalid privilege or action.'));
+      return redirectWithMessage('error', 'Invalid privilege or action.');
     }
 
     const targetUser = await queryOne(`SELECT full_name FROM profiles WHERE id = $1`, [targetUserId]);
@@ -983,7 +1055,7 @@ router.post('/members/:userId/privilege', requireAuth, requireRole('director'), 
         [targetUserId, privilege]
       );
       if (existing) {
-        return res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?error=' + encodeURIComponent('This privilege is already active.'));
+        return redirectWithMessage('error', 'This privilege is already active.');
       }
       const priv = await queryOne(
         `INSERT INTO user_privileges (user_id, privilege, granted_by) VALUES ($1, $2, $3) RETURNING id`,
@@ -994,14 +1066,14 @@ router.post('/members/:userId/privilege', requireAuth, requireRole('director'), 
       const msg = `${privLabel} privilege granted to ${targetUser?.full_name || 'user'}`;
       await createNotification(targetUserId, 'welfare', msg);
 
-      res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?success=' + encodeURIComponent(msg));
+      return redirectWithMessage('success', msg);
     } else {
       const existing = await queryOne(
         `SELECT id FROM user_privileges WHERE user_id = $1 AND privilege = $2 AND revoked_at IS NULL`,
         [targetUserId, privilege]
       );
       if (!existing) {
-        return res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?error=' + encodeURIComponent('No active privilege found to revoke.'));
+        return redirectWithMessage('error', 'No active privilege found to revoke.');
       }
       await query(
         `UPDATE user_privileges SET revoked_at = NOW(), revoked_by = $1 WHERE id = $2`,
@@ -1012,7 +1084,7 @@ router.post('/members/:userId/privilege', requireAuth, requireRole('director'), 
       const msg = `${privLabel} privilege revoked from ${targetUser?.full_name || 'user'}`;
       await createNotification(targetUserId, 'welfare', msg);
 
-      res.redirect((req.session.user.role === 'director' ? '/welfare' : '/welfare/record') + '?success=' + encodeURIComponent(msg));
+      return redirectWithMessage('success', msg);
     }
   } catch (err) { next(err); }
 });

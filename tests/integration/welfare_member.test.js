@@ -19,6 +19,7 @@ function money(value) {
 const fx = {};
 const createdProfiles = [];
 const createdMembers = [];
+const contributionTestReceipts = [];
 const originalSettings = {};
 
 async function memberIdFor(userId) {
@@ -110,6 +111,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  for (const receiptNo of contributionTestReceipts) {
+    await authQuery(
+      `DELETE FROM user_notifications
+       WHERE user_id = $1 AND section = 'welfare' AND message LIKE $2`,
+      [fx.teacher.id, `%${receiptNo}%`]
+    );
+  }
   const memberIds = [fx.teacherMemberId, fx.staffMemberId, fx.danielMemberId, fx.estherMemberId].filter(Boolean);
   for (const id of memberIds) {
     const appIds = (await authQuery(`SELECT id FROM welfare_applications WHERE member_id=$1`, [id])).rows.map(r => r.id);
@@ -248,6 +256,47 @@ describe('Welfare privilege and recording forms', () => {
     expect(contrib).not.toBeNull();
     expect(parseFloat(contrib.amount)).toBe(1234);
     expect(contrib.receipt_no).toMatch(/^WLF-\d{4}-\d{4}$/);
+    contributionTestReceipts.push(contrib.receipt_no);
+    const notification = await authQueryOne(
+      `SELECT message FROM user_notifications
+       WHERE user_id = $1 AND section = 'welfare' AND message LIKE $2
+       ORDER BY created_at DESC LIMIT 1`,
+      [fx.teacher.id, `%${contrib.receipt_no}%`]
+    );
+    expect(notification?.message).toContain(contrib.receipt_no);
+  });
+
+  it('notifies the member when a director records a contribution', async () => {
+    const director = await loginAs('director');
+    const month = '2099-11-01';
+    await authQuery(
+      'DELETE FROM welfare_contributions WHERE member_id = $1 AND month = $2',
+      [fx.teacherMemberId, month]
+    );
+
+    const response = await director.post('/welfare/contribute').type('form').send({
+      member_id: fx.teacherMemberId,
+      amount: '4321.25',
+      month: '2099-11'
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toContain('/welfare?success=');
+    expect(response.headers.location).toContain('#contributions');
+    const contribution = await authQueryOne(
+      `SELECT receipt_no FROM welfare_contributions
+       WHERE member_id = $1 AND month = $2`,
+      [fx.teacherMemberId, month]
+    );
+    contributionTestReceipts.push(contribution.receipt_no);
+    const notification = await authQueryOne(
+      `SELECT message FROM user_notifications
+       WHERE user_id = $1 AND section = 'welfare'
+         AND message LIKE $2
+       ORDER BY created_at DESC LIMIT 1`,
+      [fx.teacher.id, `%${contribution.receipt_no}%`]
+    );
+    expect(notification?.message).toContain(contribution.receipt_no);
   });
 });
 
@@ -286,6 +335,25 @@ describe('Welfare application click-through', () => {
     expect(new Set(approvals.rows.map(r => r.approved_by)).size).toBe(2);
   });
 
+  it('removes a fully approved application from the pending dashboard list', async () => {
+    const application = await authQueryOne(
+      `INSERT INTO welfare_applications (member_id, type, amount, purpose)
+       VALUES ($1, 'advance', 2387.65, 'Pending list fixture') RETURNING id`,
+      [fx.estherMemberId]
+    );
+    const teacher = await loginAs('teacher');
+    const director = await loginAs('director');
+    const chairApproval = await teacher.post(`/welfare/approvals/${application.id}/approve`);
+    const directorApproval = await director.post(`/welfare/approvals/${application.id}/approve`);
+    expect(chairApproval.status).toBe(302);
+    expect(directorApproval.status).toBe(302);
+
+    const dashboard = await director.get('/welfare');
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.text).not.toContain('2,387.65');
+    expect((await director.get('/welfare/approvals')).text).toContain('Back to Welfare');
+  });
+
   it('refuses a loan while the Director has not set the interest rate', async () => {
     await authQuery(`UPDATE welfare_settings SET value=NULL WHERE key='loan_interest_rate'`);
     const staff = await loginAs('staff');
@@ -312,12 +380,17 @@ describe('Welfare application click-through', () => {
     expect((await teacher.post(`/welfare/approvals/${app.id}/approve`)).status).toBe(302);
     // One approval is not disbursement: no loan row and no due date yet.
     expect(await authQueryOne(`SELECT id FROM welfare_loans WHERE application_id=$1`, [app.id])).toBeNull();
+    const pendingStatus = await daniel.get('/welfare/member/status');
+    expect(pendingStatus.status).toBe(200);
+    expect(pendingStatus.body.applications.find(application => application.id === app.id)?.status).toBe('pending');
+
     const director = await loginAs('director');
     expect((await director.post(`/welfare/approvals/${app.id}/approve`)).status).toBe(302);
 
-    const loan = await authQueryOne(`SELECT id, principal, disbursed_at, term_months, monthly_instalment FROM welfare_loans WHERE application_id=$1`, [app.id]);
+    const loan = await authQueryOne(`SELECT id, principal, disbursed_at, term_months, monthly_instalment, status FROM welfare_loans WHERE application_id=$1`, [app.id]);
     expect(loan).not.toBeNull();
     expect(parseFloat(loan.principal)).toBe(1000);
+    expect(loan.status).toBe('active');
     // DEC-046: the second approval stamps disbursed_at.
     expect(loan.disbursed_at).not.toBeNull();
     expect(Date.now() - new Date(loan.disbursed_at).getTime()).toBeLessThan(5 * 60 * 1000);
@@ -330,10 +403,16 @@ describe('Welfare application click-through', () => {
 
     const dashboard = await daniel.get('/welfare/member');
     expect(dashboard.status).toBe(200);
+    expect(dashboard.text).toContain(`data-application-id="${app.id}"`);
+    expect(dashboard.text).toContain('data-status="active"');
     expect(dashboard.text).toContain(money(1000));
     expect(dashboard.text).toContain(money(900));
     expect(dashboard.text).toContain('WLF-');
     expect(dashboard.text).toContain('Next Instalment');
+
+    const activeStatus = await daniel.get('/welfare/member/status');
+    expect(activeStatus.status).toBe(200);
+    expect(activeStatus.body.applications.find(application => application.id === app.id)?.status).toBe('active');
 
     // DEC-046: instalment due dates derive from disbursed_at, not application date.
     const base = new Date(loan.disbursed_at);

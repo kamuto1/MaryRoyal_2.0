@@ -4,7 +4,7 @@
 <div class="learning-library">
   <header class="learning-library-head learning-page-hero">
     <div class="learning-page-hero-copy">
-      <p class="learning-eyebrow">Independent learning · Grade {{ grade }}</p>
+      <p class="learning-eyebrow">Independent learning · {{ grade | gradeLabel }}</p>
       <h1>My Learning</h1>
       <p class="subtitle">Pick a course, learn at your own pace, and come back whenever you’re ready.</p>
       <div class="learning-hero-actions">
@@ -32,7 +32,7 @@
   <section class="learning-band-section" id="learning-catalogue" aria-labelledby="learning-band-title">
     <div class="learning-band-heading">
       <div><p class="learning-eyebrow">Made for your class</p><h2 id="learning-band-title">{{ band.label }}</h2><p class="text-muted">Explore courses for Grades {{ band.min }}–{{ band.max }}.</p></div>
-      <div class="learning-catalogue-summary"><span class="badge badge-info">Grade {{ grade }}</span><span class="learning-count-pill">{{ courses.length }} course{% if courses.length != 1 %}s{% endif %}</span></div>
+      <div class="learning-catalogue-summary"><span class="badge badge-info">{{ grade | gradeLabel }}</span><span class="learning-count-pill">{{ courses.length }} course{% if courses.length != 1 %}s{% endif %}</span></div>
     </div>
     {% if courses.length %}
     <div class="learning-course-filters" data-course-filters hidden role="search" aria-label="Find a course">
@@ -53,7 +53,7 @@
       <article class="card learning-course-card" data-learning-course data-category="{{ course.category | lower }}">
         <div class="learning-course-art" aria-hidden="true"><img src="/img/course-cover.svg" alt=""><span>{{ icon('book', 'b-icon', 22) }}</span><small>SELF-PACED COURSE</small></div>
         <div class="learning-course-card-content">
-          <div class="learning-course-card-top"><span class="badge badge-info">{{ course.category }}</span><span class="learning-grade-label">Grade {{ course.grade_min }}{% if course.grade_max != course.grade_min %}–{{ course.grade_max }}{% endif %}</span></div>
+          <div class="learning-course-card-top"><span class="badge badge-info">{{ course.category }}</span><span class="learning-grade-label">{{ course.grade_min | gradeLabel }}{% if course.grade_max != course.grade_min %}–{{ course.grade_max | gradeLabel }}{% endif %}</span></div>
           <h3><a href="/learning/courses/{{ course.id }}">{{ course.title }}</a></h3>
           <p class="learning-course-description">{{ course.description }}</p>
           <div class="learning-course-meta" aria-label="Course details"><span>{{ course.difficulty | title }}</span><span>{{ course.duration_minutes }} min</span><span>{{ course.lesson_count }} lessons</span></div>

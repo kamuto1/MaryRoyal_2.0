@@ -141,7 +141,7 @@
       {% for s in schemes %}
         <tr>
           <td data-label="Subject"><strong>{{ s.subject_name }}</strong></td>
-          <td data-label="Class / Grade">{{ s.class_name }} (Grade {{ s.grade }})</td>
+          <td data-label="Class / Grade">{{ s.class_name }} ({{ s.grade | gradeLabel }})</td>
           <td data-label="Term / Year">Term {{ s.term }}, {{ s.year }}</td>
           <td data-label="Status">
             <span class="badge {% if s.status in ['saved', 'approved'] %}badge-success{% elif s.status == 'returned' %}badge-danger{% else %}badge-warning{% endif %}">

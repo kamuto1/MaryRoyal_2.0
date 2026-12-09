@@ -61,11 +61,11 @@
     <div class="lp-motto">Motto: Hard Works Pays</div>
     <div class="print-doc-title">LESSON PLAN</div>
     <div class="lp-subtitle">DAILY CBE LESSON PLAN</div>
-    <div class="lp-source">Source: Curriculum Assistant: {{ lesson.subject }} Grade {{ lesson.grade }} &middot; Week {{ lesson.week }} Lesson {{ lesson.lesson_no }}</div>
+    <div class="lp-source">Source: Curriculum Assistant: {{ lesson.subject }} {{ lesson.grade | gradeLabel }} &middot; Week {{ lesson.week }} Lesson {{ lesson.lesson_no }}</div>
   </div>
 
   <div class="lp-meta">
-    <div><span class="lp-label">Class</span><br><strong>Grade {{ lesson.grade }}</strong></div>
+    <div><span class="lp-label">Class</span><br><strong>{{ lesson.grade | gradeLabel }}</strong></div>
     <div><span class="lp-label">Subject</span><br><strong>{{ lesson.subject }}</strong></div>
     <div><span class="lp-label">Teacher</span><br><strong>_______________________</strong></div>
     <div><span class="lp-label">Date</span><br><strong>{{ lesson.completed_at | date }}</strong></div>
