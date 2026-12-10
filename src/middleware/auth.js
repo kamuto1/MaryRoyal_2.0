@@ -1,7 +1,6 @@
 // Authentication and authorization middleware
 
 const { queryOne, authQuery, markRequestAuditRecorded } = require('../db/connection');
-const { PRIVACY_NOTICE_VERSION } = require('../lib/privacy-notice');
 const TWO_FA_ROLES = ['developer', 'director', 'head_teacher', 'accountant'];
 const WELFARE_STAFF_ROLES = [
   'teacher', 'senior_teacher', 'deputy', 'head_teacher',
@@ -15,7 +14,7 @@ async function requireAuth(req, res, next) {
   }
   const path = (req.originalUrl || req.path).split('?')[0];
   const isPrivacyAcceptancePage = path === '/privacy/accept';
-  if (req.session.user.privacy_notice_version !== PRIVACY_NOTICE_VERSION
+  if (!req.session.user.privacy_notice_version
       && !isPrivacyAcceptancePage && path !== '/logout') {
     return res.redirect('/privacy/accept');
   }

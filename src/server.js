@@ -17,7 +17,6 @@ const {
 const { getUserShellState } = require('./lib/notifications');
 const { verifyRequestOrigin } = require('./middleware/csrf');
 const { logAudit } = require('./middleware/auth');
-const { PRIVACY_NOTICE_VERSION } = require('./lib/privacy-notice');
 const { getCurrentSchoolYear } = require('./lib/school-year');
 const { gradeLabel } = require('./lib/grade-label');
 const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
@@ -250,7 +249,7 @@ app.use((req, res, next) => {
   const user = req.session?.user;
   const path = req.originalUrl.split('?')[0];
   const allowed = ['/login', '/logout', '/privacy', '/privacy/accept'];
-  if (!user || user.privacy_notice_version === PRIVACY_NOTICE_VERSION
+  if (!user || user.privacy_notice_version
       || allowed.includes(path) || path.startsWith('/static/')) {
     return next();
   }

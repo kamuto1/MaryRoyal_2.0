@@ -71,5 +71,22 @@ describe('Privacy notice', () => {
       [profileId, PRIVACY_NOTICE_VERSION]
     );
     expect(record).toEqual({ notice_version: PRIVACY_NOTICE_VERSION });
+
+    await authQuery(
+      `UPDATE privacy_notice_acknowledgements
+       SET notice_version = 'previous-version'
+       WHERE profile_id = $1`,
+      [profileId]
+    );
+    await agent.post('/logout').type('form').send({});
+    const returningLogin = await agent.post('/login').type('form').send({
+      username, password: 'password', login_intent: 'manual'
+    });
+    expect(returningLogin.status).toBe(302);
+    expect(returningLogin.headers.location).toBe('/dashboard');
+
+    const alreadyAcknowledged = await agent.get('/privacy/accept');
+    expect(alreadyAcknowledged.status).toBe(302);
+    expect(alreadyAcknowledged.headers.location).toBe('/dashboard');
   });
 });

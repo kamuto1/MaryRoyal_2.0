@@ -19,7 +19,7 @@ function safeLoginRedirect(value) {
 
 function getPostAuthDestination(req) {
   const user = req.session.user;
-  if (user.privacy_notice_version !== PRIVACY_NOTICE_VERSION) return '/privacy/accept';
+  if (!user.privacy_notice_version) return '/privacy/accept';
   if (user.must_change_password) {
     delete req.session.afterLoginRedirect;
     return '/accounts/change-password';
@@ -78,7 +78,7 @@ router.get('/privacy', (req, res) => {
 });
 
 router.get('/privacy/accept', requireAuth, (req, res) => {
-  if (req.session.user.privacy_notice_version === PRIVACY_NOTICE_VERSION) {
+  if (req.session.user.privacy_notice_version) {
     return res.redirect(getPostAuthDestination(req));
   }
   res.set('Cache-Control', 'no-store');
@@ -259,8 +259,9 @@ router.post('/login', loginLimiter, async (req, res) => {
     const acknowledgement = await authQueryOne(
       `SELECT notice_version
        FROM privacy_notice_acknowledgements
-       WHERE profile_id = $1 AND notice_version = $2`,
-      [profile.id, PRIVACY_NOTICE_VERSION]
+       WHERE profile_id = $1
+       LIMIT 1`,
+      [profile.id]
     );
 
     // Rotate the session identifier after authentication to prevent fixation.
