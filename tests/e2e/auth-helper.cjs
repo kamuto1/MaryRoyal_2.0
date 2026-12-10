@@ -15,6 +15,12 @@ async function login(page, username, password = 'password') {
   await page.click('button[type="submit"]');
   await page.waitForURL(url => url.pathname !== '/login', { timeout: 10000 });
 
+  if (page.url().includes('/privacy/accept')) {
+    await page.check('#privacy-acknowledged');
+    await page.click('form[action="/privacy/accept"] button[type="submit"]');
+    await page.waitForURL(url => !url.pathname.includes('/privacy/accept'));
+  }
+
   if (page.url().includes('/setup-2fa')) {
     const secret = (await page.locator('#totp-manual-key').textContent())?.trim();
     if (!secret) throw new Error(`Could not read 2FA setup key for ${username}.`);

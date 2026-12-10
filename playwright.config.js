@@ -1,5 +1,7 @@
 // @ts-check
 const { defineConfig, devices } = require('@playwright/test');
+const port = process.env.PORT || 3000;
+const baseURL = `http://localhost:${port}`;
 
 module.exports = defineConfig({
   testDir: './tests/e2e',
@@ -10,7 +12,7 @@ module.exports = defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL,
     trace: 'on-first-retry',
   },
   projects: [
@@ -30,8 +32,8 @@ module.exports = defineConfig({
   ],
   webServer: {
     command: 'node tests/e2e/start-server.cjs',
-    url: 'http://localhost:3000/login',
-    reuseExistingServer: !process.env.CI,
+    url: `${baseURL}/login`,
+    reuseExistingServer: false,
     timeout: 15000,
   },
 });
