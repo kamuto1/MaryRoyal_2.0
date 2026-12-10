@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { authenticateTestUser } from './auth-helper.js';
 
 describe('Deputy dashboard', () => {
-  it('counts classes without querying a nonexistent status column', async () => {
+  it('places quick actions before academic approvals and counts classes', async () => {
     const deputy = await authenticateTestUser('deputy');
     const response = await deputy.get('/dashboard');
 
     expect(response.status).toBe(200);
     expect(response.text).not.toContain('Server Error');
+    expect(response.text.indexOf('aria-label="Quick actions"'))
+      .toBeLessThan(response.text.indexOf('aria-labelledby="deputy-approvals-title"'));
   });
 });
 

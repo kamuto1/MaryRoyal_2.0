@@ -14,7 +14,11 @@ const {
 } = require('../lib/kicd-extractor');
 const { extractLayoutTree } = require('../lib/layout-extractor');
 const { HEADERS, parseCurriculumCsv, serializeCurriculumCsv } = require('../lib/curriculum-csv');
-const { importCurriculumScheme, approveImportedCurriculumScheme } = require('../lib/curriculum-import');
+const {
+  importCurriculumScheme,
+  archivePendingCurriculumSchemes,
+  approveImportedCurriculumScheme
+} = require('../lib/curriculum-import');
 const { resolveWeekProgress, isWeekUnlocked } = require('../lib/curriculum-progress');
 const { buildCoverageStats, groupCoverageByGrade } = require('../lib/curriculum-dashboard');
 const { ALL_LEARNING_AREAS, curriculumGradesForSection } = require('../lib/school-sections');
@@ -768,7 +772,16 @@ router.post('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROL
     });
   });
 }, async (req, res, next) => {
+  const startedAt = performance.now();
+  let uploadMetricsRecorded = false;
+  const recordUploadMetrics = outcome => {
+    if (uploadMetricsRecorded) return;
+    uploadMetricsRecorded = true;
+    metric('curriculum.csv.uploads', 1, { outcome });
+    metric('curriculum.csv.upload.duration_ms', performance.now() - startedAt, { outcome });
+  };
   const renderError = (status, message) => {
+    recordUploadMetrics('rejected');
     if (req.headers.accept && req.headers.accept.includes('application/json')) {
       return res.status(status).json({ success: false, error: message });
     }
@@ -842,7 +855,7 @@ router.post('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROL
           const groupHash = crypto.createHash('sha256')
             .update(`${fileHash}:${group.subjectCode}:${subject.toLowerCase()}`)
             .digest('hex');
-          imported.push(await importCurriculumScheme(client, {
+          const result = await importCurriculumScheme(client, {
             grade: parsed.grade,
             subject,
             year: group.year,
@@ -853,7 +866,18 @@ router.post('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROL
             uploadedBy: req.session.user.id,
             uploadedByRole: req.session.user.role,
             lessons: group.lessons
-          }));
+          });
+          const superseded = await archivePendingCurriculumSchemes(client, {
+            grade: parsed.grade,
+            subject,
+            year: group.year,
+            uploaderRole: req.session.user.role,
+            replacementSchemeId: result.schemeId
+          });
+          imported.push({
+            ...result,
+            supersededSchemeIds: superseded.map(item => item.schemeId)
+          });
         }
         return imported;
       });
@@ -864,7 +888,8 @@ router.post('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROL
           subject: result.subject,
           year: result.year,
           lesson_count: result.lessonCount,
-          source_file: req.file.originalname
+          source_file: req.file.originalname,
+          superseded_scheme_ids: result.supersededSchemeIds
         });
       }
       try {
@@ -874,7 +899,16 @@ router.post('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROL
       } catch (notificationError) {
         console.error('Curriculum CSV saved, but reviewer notification could not be sent', notificationError);
       }
-      const message = `Upload complete: ${parsed.lessons.length} lessons across ${parsed.groups.length} learning areas are saved and awaiting academic approval.`;
+      const supersededCount = results.reduce(
+        (total, result) => total + result.supersededSchemeIds.length,
+        0
+      );
+      const replacementNote = supersededCount
+        ? ` ${supersededCount} older unapproved version${supersededCount === 1 ? '' : 's'} for matching learning areas were archived and will be retained for 30 days.`
+        : '';
+      const message = `Upload complete: ${parsed.lessons.length} lessons across ${parsed.groups.length} learning areas are saved and awaiting academic approval.${replacementNote}`;
+      recordUploadMetrics('success');
+      metric('curriculum.csv.pending_versions_superseded', supersededCount);
       if (req.headers.accept && req.headers.accept.includes('application/json')) {
         return res.json({ success: true, message });
       }
@@ -887,6 +921,7 @@ router.post('/upload-scheme', requireAuth, requireRole(...REVISED_CSV_UPLOAD_ROL
     if (err.code === '23505' || err.message === 'This exact CSV has already been imported.') {
       return renderError(409, 'This exact CSV has already been imported. Upload a revised file with a different set of lessons.');
     }
+    recordUploadMetrics('error');
     next(err);
   }
 });
@@ -2143,7 +2178,17 @@ router.get('/:sourceId/review', requireAuth, requireRole(...REVIEW_ROLES), async
     // Get current approved items for this grade + subject to show as potential parents
     const existingStrands = await queryAll(
       `SELECT id, item_text, item_type FROM curriculum_items
-       WHERE grade = $1 AND subject = $2 AND item_type IN ('strand', 'sub_strand') AND superseded_at IS NULL
+       WHERE grade = $1 AND subject = $2 AND item_type IN ('strand', 'sub_strand')
+         AND superseded_at IS NULL
+         AND (
+           source_id IS NULL
+           OR EXISTS (
+             SELECT 1 FROM curriculum_sources source
+             WHERE source.id = curriculum_items.source_id
+               AND source.status = 'approved'
+               AND COALESCE(source.archived, FALSE) = FALSE
+           )
+         )
        ORDER BY item_type DESC, item_text ASC`,
       [source.grade, source.subject]
     );

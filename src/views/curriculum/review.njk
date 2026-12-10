@@ -13,7 +13,8 @@
     <h1>Review &middot; {{ source.grade | gradeLabel }} {{ source.subject }}</h1>
     <p class="subtitle">
       Uploaded {{ source.created_at | date('short') }} by {{ source.uploader_name or 'System' }} &middot;
-      {% if source.status == 'approved' %}<span class="badge badge-success">Approved — visible to teachers</span>
+      {% if source.archived %}<span class="badge badge-warning">Superseded by a newer upload</span>
+      {% elif source.status == 'approved' %}<span class="badge badge-success">Approved — visible to teachers</span>
       {% else %}<span class="badge badge-warning">Pending approval — hidden from teachers</span>{% endif %}
       &middot; <a href="/curriculum/{{ source.id }}/progress">Processing log</a>
       {% if source.term %}&middot; Term {{ source.term }} {{ source.year }}{% endif %}
@@ -49,12 +50,16 @@
 
 {% if source.source_type == 'school_scheme' %}
 <section class="card" aria-labelledby="scheme-review-title">
+  {% if source.archived %}
+  <p class="alert alert-info" role="status">This version was superseded by a newer upload. It is retained for audit and recovery, and cannot be approved.</p>
+  {% endif %}
   <div class="card-header">
     <div>
       <h2 id="scheme-review-title">{{ scheme.title | replace('Grade 0', 'PG / PP1 / PP2 (EYE)') }}</h2>
       <p class="subtitle">{{ scheme.year }} · {{ schemeLessons.length }} lesson entries · Version status: {{ scheme.status | replace('_', ' ') }}</p>
     </div>
-    {% if scheme.status == 'pending_approval' %}<span class="badge badge-warning">Awaiting academic approval</span>
+    {% if source.archived %}<span class="badge badge-warning">Superseded</span>
+    {% elif scheme.status == 'pending_approval' %}<span class="badge badge-warning">Awaiting academic approval</span>
     {% else %}<span class="badge badge-success">Approved</span>{% endif %}
   </div>
   {% if flash_success %}<p class="alert alert-success" role="status">{{ flash_success }}</p>{% endif %}

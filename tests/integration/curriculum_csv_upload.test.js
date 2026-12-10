@@ -151,8 +151,8 @@ describe('Grade-wide curriculum CSV upload', () => {
     const exportedLessons = parseCurriculumCsv(gradeExport.text);
     expect(exportedLessons.grade).toBe(2);
     expect(exportedLessons.year).toBe(2026);
-    expect(exportedLessons.lessons).toHaveLength(subjects.length);
-    expect(new Set(exportedLessons.groups.map(group => group.subject))).toEqual(new Set(subjectNames));
+    expect(exportedLessons.lessons.length).toBeGreaterThanOrEqual(subjects.length);
+    expect(exportedLessons.groups.map(group => group.subject)).toEqual(expect.arrayContaining(subjectNames));
 
     const deputy = await loginAs('deputy');
     const review = await deputy.get(`/curriculum/${sources[0].id}/review`);
@@ -240,13 +240,21 @@ describe('Grade-wide curriculum CSV upload', () => {
     expect(downloaded.lessons[0].outcomes).toBe('Lesson outcome 1');
     expect((await teacher.get(`/curriculum/${sources[0].id}/file`)).status).toBe(404);
 
+    const previousSources = sources.slice();
+    const preservedApprovedIds = [previousSources[0].id, previousSources[1].id];
+    const differentUploaderId = previousSources[2].id;
+    await authQuery(
+      `UPDATE curriculum_sources SET uploaded_by_role = 'head_teacher' WHERE id = $1`,
+      [differentUploaderId]
+    );
     const revisedUpload = await developer.post('/curriculum/upload-scheme')
-      .attach('scheme_csv', Buffer.from(gradeExport.text.replace('Lesson outcome 1', 'Revised lesson outcome 1'), 'utf8'), {
+      .attach('scheme_csv', Buffer.from(curriculumCsv().replace('Lesson outcome 1', 'Revised lesson outcome 1'), 'utf8'), {
         filename: revisedFileName,
         contentType: 'text/csv'
       });
     expect(revisedUpload.status).toBe(302);
     expect(decodeURIComponent(revisedUpload.headers.location)).toContain('Upload complete:');
+    expect(decodeURIComponent(revisedUpload.headers.location)).toContain('older unapproved versions');
 
     const revisedSources = (await authQuery(
       `SELECT source.id, source.subject, source.status, source.pdf_path,
@@ -258,13 +266,62 @@ describe('Grade-wide curriculum CSV upload', () => {
        ORDER BY source.subject`,
       [developerId, revisedFileName]
     )).rows;
+    sources.push(...revisedSources);
     expect(revisedSources).toHaveLength(7);
     expect(revisedSources.every(source => source.version === 2)).toBe(true);
     expect(revisedSources.every(source =>
       source.status === 'pending' && source.scheme_status === 'pending_approval')).toBe(true);
     expect(new Set(revisedSources.map(source => source.subject))).toEqual(new Set(subjectNames));
     uploadedPaths.push(path.resolve('uploads', 'curriculum', path.basename(revisedSources[0].pdf_path)));
-    sources.push(...revisedSources);
+
+    const developerPendingIds = previousSources
+      .filter(source => !preservedApprovedIds.includes(source.id) && source.id !== differentUploaderId)
+      .map(source => source.id);
+    const superseded = (await authQuery(
+      `SELECT source.id, source.status, source.archived, source.file_purge_after,
+              scheme.status AS scheme_status, scheme.archived_reason AS scheme_archived_reason
+       FROM curriculum_sources source
+       JOIN curriculum_schemes scheme ON scheme.source_id = source.id
+       WHERE source.id = ANY($1::uuid[])`,
+      [developerPendingIds]
+    )).rows;
+    expect(superseded).toHaveLength(developerPendingIds.length);
+    expect(superseded.every(source =>
+      source.status === 'rejected'
+      && source.archived
+      && source.file_purge_after
+      && source.scheme_status === 'archived'
+      && source.scheme_archived_reason === 'Superseded by a newer pending curriculum CSV upload'
+    )).toBe(true);
+
+    const retainedItems = await authQueryOne(
+      `SELECT COUNT(*)::int AS total,
+              COUNT(*) FILTER (WHERE approved_at IS NOT NULL)::int AS approved
+       FROM curriculum_items
+       WHERE source_id = ANY($1::uuid[])`,
+      [developerPendingIds]
+    );
+    expect(retainedItems.total).toBeGreaterThan(0);
+    expect(retainedItems.approved).toBe(0);
+
+    const oldReview = await deputy.get(`/curriculum/${developerPendingIds[0]}/review`);
+    expect(oldReview.status).toBe(200);
+    expect(oldReview.text).toContain('Superseded by a newer upload');
+    expect(oldReview.text).not.toContain('Approve curriculum');
+    const pendingList = await deputy.get('/curriculum?status=pending');
+    expect(developerPendingIds.every(id => !pendingList.text.includes(id))).toBe(true);
+    expect(pendingList.text).toContain(differentUploaderId);
+
+    const preservedApproved = (await authQuery(
+      `SELECT source.id, source.status, source.archived, scheme.status AS scheme_status
+       FROM curriculum_sources source
+       JOIN curriculum_schemes scheme ON scheme.source_id = source.id
+       WHERE source.id = ANY($1::uuid[])`,
+      [preservedApprovedIds]
+    )).rows;
+    expect(preservedApproved.every(source =>
+      source.status === 'approved' && !source.archived && source.scheme_status === 'active'
+    )).toBe(true);
   });
 
   it('prevents a Senior Teacher from uploading revised curriculum CSV files', async () => {

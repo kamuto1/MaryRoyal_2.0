@@ -48,6 +48,26 @@
     </div>
   </section>
 
+  <section class="dash-section" aria-label="Quick actions">
+    <div class="dash-section-head">
+      <div>
+        <h2 class="dash-section-title">Quick actions</h2>
+        <p class="dash-section-note">Where you need to go next</p>
+      </div>
+    </div>
+    <div class="dash-tiles">
+      {% for link in quickLinks %}
+      <a href="{{ link.url }}" class="dash-tile">
+        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
+        <span>
+          <span class="dash-tile-title">{{ link.title }}</span>
+          <span class="dash-tile-meta">{{ link.desc }}</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+
   <section class="dash-section" aria-labelledby="deputy-approvals-title">
     <div class="dash-section-head">
       <div>
@@ -102,24 +122,5 @@
     {% include "dashboard/subject-progress.njk" %}
   </section>
 
-  <section class="dash-section" aria-label="Quick actions">
-    <div class="dash-section-head">
-      <div>
-        <h2 class="dash-section-title">Quick actions</h2>
-        <p class="dash-section-note">Where you need to go next</p>
-      </div>
-    </div>
-    <div class="dash-tiles">
-      {% for link in quickLinks %}
-      <a href="{{ link.url }}" class="dash-tile">
-        <span class="dash-tile-icon">{{ icon(link.icon or 'arrow-right', 'b-icon', 18) }}</span>
-        <span>
-          <span class="dash-tile-title">{{ link.title }}</span>
-          <span class="dash-tile-meta">{{ link.desc }}</span>
-        </span>
-      </a>
-      {% endfor %}
-    </div>
-  </section>
 </div>
 {% endblock %}

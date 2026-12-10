@@ -27,6 +27,11 @@ async function importCurriculumScheme(client, options) {
     throw new Error('A curriculum scheme must contain at least one lesson.');
   }
 
+  await client.query(
+    'SELECT pg_advisory_xact_lock(hashtext($1))',
+    [`curriculum-scheme:${grade}:${String(subject).trim().toLowerCase()}:${year}`]
+  );
+
   const duplicate = await client.query(
     'SELECT id FROM curriculum_schemes WHERE file_hash = $1 LIMIT 1',
     [fileHash]
@@ -179,6 +184,49 @@ async function importCurriculumScheme(client, options) {
   return { schemeId, sourceId, version, lessonCount: lessons.length, subject, year };
 }
 
+async function archivePendingCurriculumSchemes(
+  client,
+  { grade, subject, year, uploaderRole = 'developer', replacementSchemeId }
+) {
+  const pending = await client.query(
+    `SELECT scheme.id AS scheme_id, scheme.source_id
+     FROM curriculum_schemes scheme
+     JOIN curriculum_sources source ON source.id = scheme.source_id
+     WHERE scheme.grade = $1
+       AND LOWER(scheme.subject) = LOWER($2)
+       AND scheme.year = $3
+       AND scheme.status = 'pending_approval'
+       AND scheme.id <> $5
+       AND source.status = 'pending'
+       AND source.source_type = 'school_scheme'
+       AND source.uploaded_by_role = $4
+       AND COALESCE(source.archived, FALSE) = FALSE
+     FOR UPDATE OF scheme, source`,
+    [grade, subject, year, uploaderRole, replacementSchemeId]
+  );
+  if (!pending.rows.length) return [];
+
+  const schemeIds = pending.rows.map(row => row.scheme_id);
+  const sourceIds = pending.rows.map(row => row.source_id);
+  const archivedReason = 'Superseded by a newer pending curriculum CSV upload';
+
+  await client.query(
+    `UPDATE curriculum_schemes
+     SET status = 'archived', archived_at = NOW(), archived_reason = $2, updated_at = NOW()
+     WHERE id = ANY($1::uuid[])`,
+    [schemeIds, archivedReason]
+  );
+  await client.query(
+    `UPDATE curriculum_sources
+     SET status = 'rejected', archived = TRUE, archived_at = NOW(),
+         archived_reason = $2, file_purge_after = NOW() + INTERVAL '30 days',
+         updated_at = NOW()
+     WHERE id = ANY($1::uuid[]) AND status = 'pending'`,
+    [sourceIds, archivedReason]
+  );
+  return pending.rows.map(row => ({ schemeId: row.scheme_id, sourceId: row.source_id }));
+}
+
 async function approveImportedCurriculumScheme(client, sourceId, approverId, approvalOrigin = 'human') {
   const pending = await client.query(
     `SELECT id, grade, subject, year, uploaded_by
@@ -263,4 +311,9 @@ async function approveImportedCurriculumScheme(client, sourceId, approverId, app
   return scheme;
 }
 
-module.exports = { importCurriculumScheme, approveImportedCurriculumScheme, lessonSourceText };
+module.exports = {
+  importCurriculumScheme,
+  archivePendingCurriculumSchemes,
+  approveImportedCurriculumScheme,
+  lessonSourceText
+};
