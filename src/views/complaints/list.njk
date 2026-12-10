@@ -13,6 +13,9 @@
   </div>
   <div class="complaints-header-actions">
     <a href="/complaints/new" class="btn btn-primary">+ Submit Complaint</a>
+    {% if user.role in ['teacher', 'senior_teacher'] %}
+    <a href="/messages" class="btn btn-outline">Private message to leadership</a>
+    {% endif %}
     <a href="/feedback" class="btn btn-outline">Anonymous feedback</a>
     {% if user.role in ['director', 'head_teacher'] %}
     <a href="/feedback/manage" class="btn btn-secondary">Review anonymous feedback</a>

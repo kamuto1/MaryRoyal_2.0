@@ -21,10 +21,10 @@ async function loginAs(username, password = 'password') {
   return authenticateTestUser(username, password);
 }
 
-async function upload(agent, grade = '0') {
+async function upload(agent, grade = '0', subject = SUBJECT) {
   const metadata = {
     grade,
-    subject: SUBJECT,
+    subject,
     term: '1',
     year: '2026',
     fileName: FILE_NAME,
@@ -60,15 +60,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (!documentId) {
-    const row = await authQueryOne(
-      `SELECT id, file_path FROM curriculum_scheme_documents WHERE subject=$1`,
-      [SUBJECT]
-    );
-    documentId = row?.id || null;
-    storedPath = row?.file_path || null;
-  }
-  if (documentId) await authQuery(`DELETE FROM curriculum_scheme_documents WHERE id=$1`, [documentId]);
+  await authQuery(`DELETE FROM curriculum_scheme_documents WHERE subject LIKE $1`, [`${SUBJECT}%`]);
   if (storedPath) storedFiles.delete(fileStorage.keyFromUploadPath(storedPath));
   storedFiles.clear();
   vi.restoreAllMocks();
@@ -81,10 +73,8 @@ describe('Scheme PDF library', () => {
     for (const username of ['headteacher', 'deputy', 'seniorteacher']) {
       expect((await (await loginAs(username)).get('/schemes/documents/upload')).status).toBe(200);
     }
-    for (const username of ['teacher', 'director']) {
-      const user = await loginAs(username);
-      expect((await user.get('/schemes/documents/upload')).status).toBe(403);
-    }
+    expect((await (await loginAs('teacher')).get('/schemes/documents/upload')).status).toBe(403);
+    expect((await (await loginAs('director')).get('/schemes/documents/upload')).status).toBe(200);
 
     const uploaded = await upload(developer);
     expect(uploaded.status).toBe(200);
@@ -150,16 +140,26 @@ describe('Scheme PDF library', () => {
     expect(rows.rows).toHaveLength(1);
   });
 
-  it('does not expose the upload form to a Director or allow a non-uploader role POST', async () => {
+  it('allows the Director to start a scheme PDF upload', async () => {
     const director = await loginAs('director');
-    expect((await director.get('/schemes/documents/upload')).status).toBe(403);
-    const response = await director.post('/schemes/documents/upload')
-      .field('grade', '0')
-      .field('subject', `${SUBJECT}-director`)
-      .field('term', '1')
-      .field('year', '2026');
-    expect(response.status).toBe(403);
-    expect((await director.post('/schemes/documents/upload/sign').type('form').send({})).status).toBe(403);
-    expect((await director.post('/schemes/documents/upload/complete').type('form').send({})).status).toBe(403);
+    expect((await director.get('/schemes/documents/upload')).status).toBe(200);
+    const uploaded = await upload(director, '1', `${SUBJECT} director`);
+    expect(uploaded.status).toBe(200);
+    expect(uploaded.body.success).toBe(true);
+    const row = await authQueryOne(
+      `SELECT uploaded_by, status FROM curriculum_scheme_documents WHERE subject=$1`,
+      [`${SUBJECT} director`]
+    );
+    expect(row).toMatchObject({
+      uploaded_by: expect.any(String),
+      status: 'pending'
+    });
+  });
+
+  it('continues to block a non-uploader role from starting a scheme PDF upload', async () => {
+    const teacher = await loginAs('teacher');
+    expect((await teacher.get('/schemes/documents/upload')).status).toBe(403);
+    expect((await teacher.post('/schemes/documents/upload/sign').type('form').send({})).status).toBe(403);
+    expect((await teacher.post('/schemes/documents/upload/complete').type('form').send({})).status).toBe(403);
   });
 });

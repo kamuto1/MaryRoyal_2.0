@@ -331,6 +331,15 @@ body.live-classroom-page .learning-nav { display: none; }
   color: var(--text-on-accent);
   box-shadow: var(--shadow-xs);
 }
+.learning-dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: stretch; gap: 14px; }
+.learning-dashboard-card {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr); align-content: start; gap: 14px;
+  padding: 20px; border-radius: var(--radius-xl);
+}
+.learning-dashboard-card .learning-hub-card-copy { min-width: 0; }
+.learning-dashboard-card .learning-hub-card-summary,
+.learning-dashboard-card .learning-hub-action { grid-column: 1 / -1; }
+.learning-dashboard-card .learning-hub-action { width: 100%; }
 .learning-nav-links {
   display: flex;
   flex: 1 1 auto;
@@ -365,7 +374,35 @@ body.live-classroom-page .learning-nav { display: none; }
 }
 .learning-nav-links a:focus-visible { outline-color: var(--text-on-accent); }
 
-.learning-hub { max-width: 1160px; margin-inline: auto; }
+.learning-dashboard { max-width: 1160px; margin-inline: auto; }
+.learning-dashboard-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding: 24px; margin-bottom: 16px; border: 1px solid var(--accent-100);
+  border-radius: var(--radius-xl); background: var(--accent-50);
+}
+.learning-dashboard-hero h1 { margin: 0; color: var(--text-primary); font-size: clamp(1.7rem, 3vw, 2.2rem); line-height: 1.15; text-wrap: balance; }
+.learning-dashboard-intro { max-width: 64ch; margin: 8px 0 0; color: var(--text-secondary); text-wrap: pretty; }
+.learning-dashboard-mark {
+  display: grid; flex: 0 0 56px; width: 56px; height: 56px; place-items: center;
+  border: 1px solid var(--accent-200); border-radius: 17px; background: var(--bg-primary); color: var(--accent-700);
+}
+.learning-dashboard-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-bottom: 18px;
+}
+.learning-dashboard-stat {
+  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 94px;
+  padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--bg-primary); color: var(--text-primary); text-decoration: none;
+}
+.learning-dashboard-stat:hover { border-color: var(--accent-200); box-shadow: var(--shadow-xs); }
+.learning-dashboard-stat-icon {
+  display: grid; flex: 0 0 40px; width: 40px; height: 40px; place-items: center;
+  border-radius: 12px; background: var(--accent-50); color: var(--accent-700);
+}
+.learning-dashboard-stat-copy { display: grid; min-width: 0; gap: 2px; }
+.learning-dashboard-stat-copy strong { color: var(--text-primary); font-size: 1.25rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.learning-dashboard-stat-copy > span { color: var(--text-secondary); font-size: .82rem; font-weight: 650; }
+.learning-dashboard-stat-copy small { color: var(--text-tertiary); font-size: .74rem; }
 .learning-hub-heading { margin-bottom: 20px; }
 .learning-hub-heading h1 { margin: 0; color: var(--text-primary); text-wrap: balance; }
 .learning-hub-heading .subtitle { max-width: 68ch; margin: 6px 0 0; color: var(--text-secondary); text-wrap: pretty; }
@@ -420,7 +457,7 @@ body.live-classroom-page .learning-nav { display: none; }
 .learning-hub-preview-empty,.learning-hub-preview-more { margin: 0; color: var(--text-tertiary); font-size: .8rem; }
 .learning-hub-preview-toggle { min-height: 36px; padding: 6px 10px; font-size: .8rem; }
 .learning-hub-action { min-height: 44px; }
-.learning-hub :focus-visible { outline: 2px solid var(--accent-600); outline-offset: 3px; }
+.learning-dashboard :focus-visible { outline: 2px solid var(--accent-600); outline-offset: 3px; }
 
 .learning-library,
 .learning-manage,
@@ -824,6 +861,12 @@ body.live-classroom-page .learning-nav { display: none; }
   .learning-course-hero { grid-template-columns: 1fr; padding: 20px; }
   .learning-course-action-panel { align-items: stretch; }
   .learning-hub-card { padding: 18px; }
+  .learning-dashboard-hero { align-items: flex-start; padding: 20px; }
+  .learning-dashboard-mark { flex-basis: 44px; width: 44px; height: 44px; }
+  .learning-dashboard-summary { grid-template-columns: 1fr; gap: 8px; }
+  .learning-dashboard-stat { min-height: 76px; padding: 12px; }
+  .learning-dashboard-card { grid-template-columns: 40px minmax(0, 1fr); padding: 16px; }
+  .learning-dashboard-card .learning-hub-icon { width: 40px; height: 40px; }
   .learning-progress-section { padding: 15px; }
   .learning-analytics-page>.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .learning-lesson-row { grid-template-columns: 36px minmax(0, 1fr) auto !important; }

@@ -18,7 +18,7 @@
       <div>
         <p class="privacy-eyebrow">
           Privacy Notice · Version {{ privacyNoticeVersion or '1.0' }}
-          {% if acknowledgementRequired %}· Required before continuing{% else %}· Draft for School Approval{% endif %}
+          {% if acknowledgementRequired %}· Required before continuing{% endif %}
         </p>
         <h1>Data Protection &amp; Privacy Notice</h1>
         <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
@@ -31,12 +31,13 @@
     </p>
   </header>
 
-  <aside class="privacy-draft" role="note">
-    <strong>School review required — this notice is not legal advice or a compliance certificate.</strong>
+  <aside class="privacy-responsibility" role="note">
+    <strong>Who is responsible?</strong>
     <p>
-      The school should confirm its lawful bases, service providers, access controls, retention
-      periods, and verified contact details. Acknowledging this notice is not a substitute for any
-      separate consent required for a learner’s information.
+      Mary Royal School manages the information in this portal. Hosting, database and file-storage
+      providers may process information on the School’s behalf to operate the service. This notice
+      describes the portal’s current use; it is not a substitute for any consent or other legal
+      requirement that may apply to a particular record.
     </p>
   </aside>
 
@@ -84,47 +85,48 @@
   </section>
 
   <section class="privacy-section" aria-labelledby="operational-guidelines">
-    <h2 id="operational-guidelines">School Operational Guidelines</h2>
+    <h2 id="operational-guidelines">Information we use and why</h2>
     <p>
-      Mary Royal School is responsible for the information and records held in this system. The
-      portal may store learner identity and admission details, attendance, CBC assessment information,
-      parent and guardian contacts, health and safeguarding details, learning activity, messages,
-      staff information, and school fee statements. The school uses these records for education,
-      learner welfare, communication, admissions, and accounting, and should collect only what is
-      needed for those purposes.
+      The portal may store learner identity and admission details, attendance, CBC assessment
+      information, parent and guardian contacts, health and safeguarding details, learning activity,
+      messages, staff information, and school fee statements. The School uses these records to
+      provide education, support learner welfare, communicate with families and staff, manage
+      admissions, and maintain school accounts. Users should provide information that is accurate
+      and relevant to the school activity being recorded.
     </p>
 
     <h3>Who can see school information</h3>
     <p>
       Access is provided through individual school accounts and role-based permissions. Some
-      sensitive profile information is limited to designated school roles, but access controls are
-      not yet uniform across every profile and record. Keep passwords private, sign out on shared
-      devices, and contact the School Office if information appears to be visible to the wrong person.
+      sensitive profile information is limited to designated school roles. Permissions vary by
+      feature and assigned responsibilities. Keep passwords private, sign out on shared devices,
+      and contact the School Office if information appears to be visible to the wrong person.
     </p>
 
     <h3>Children’s information and lawful basis</h3>
     <p>
-      Before processing a child’s personal data, the school should identify and document the
-      applicable lawful basis, explain the use in age-appropriate language, and protect the child’s
-      best interests. Obtain and record verifiable parent or guardian consent where consent is the
-      lawful basis or is otherwise required.
+      Learner information is used to support school administration, teaching, assessment, attendance,
+      communication and welfare. The School should explain these uses in age-appropriate language
+      and obtain parent or guardian consent where consent is the applicable basis or is otherwise
+      required. Acknowledging this notice confirms that it has been read; it is not itself consent
+      for every use of a learner’s information.
     </p>
 
     <h3>Requests and available controls</h3>
     <p>
-      A parent or guardian may contact the School Office to request access, correction, restriction,
-      objection, or deletion where applicable. The school should verify the requester, consider
-      legal record-keeping duties, and document its decision. Some reports can be printed or
-      exported, but a complete learner-data export and an in-app anonymization or deletion workflow
-      are not currently available.
+      A learner, parent or guardian, or staff member may contact the School Office to ask about
+      information held in the portal or request a correction. Requests to access, restrict, object
+      to, or delete information will be considered where applicable. The School may need to verify
+      the requester and retain records required for school or legal purposes. Some reports can be
+      printed or exported; a complete in-app learner-data export or deletion workflow is not
+      available.
     </p>
 
     <h3>Retention and secure disposal</h3>
     <p>
-      Records should be kept only as long as needed for school and legal purposes, then securely
-      deleted or anonymized. The portal does not yet enforce a complete retention schedule across
-      learner records. The school must approve and publish its retention schedule before production
-      use; available file-retention jobs cover only selected categories.
+      Records should be kept only for as long as needed for school operations and applicable
+      record-keeping requirements, then securely deleted or anonymized. Retention periods depend
+      on the record type; not every record category currently has an automated deletion schedule.
     </p>
 
     <h3>Use of automated drafting</h3>
@@ -138,7 +140,7 @@
   <section class="privacy-contact" aria-labelledby="privacy-contact-title">
     <div>
       <h2 id="privacy-contact-title">Questions or account assistance?</h2>
-      <p>Contact the Office of the Director &amp; Head Teacher through the school office’s verified current contact details.</p>
+      <p>Contact the School Office or the Director &amp; Head Teacher using the School’s verified contact details.</p>
       <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
     </div>
     {% if not acknowledgementRequired %}

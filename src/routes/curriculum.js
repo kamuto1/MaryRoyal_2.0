@@ -453,6 +453,7 @@ const schemeUpload = multer({
  */
 router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, next) => {
   try {
+    const { page, limit, offset } = paginate(req, 15);
     const clauses = ['COALESCE(cs.archived, FALSE) = FALSE'];
     const params = [];
     const search = String(req.query.q || '').trim();
@@ -484,6 +485,13 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
       clauses.push(`cs.grade = $${params.length}`);
     }
 
+    const totalRow = await queryOne(
+      `SELECT COUNT(*) AS total
+       FROM curriculum_sources cs
+       WHERE ${clauses.join(' AND ')}`,
+      params
+    );
+    const total = Number(totalRow?.total || 0);
     const sources = await queryAll(
       `SELECT cs.*, p.full_name AS uploader_name,
         scheme.id AS scheme_id, scheme.title AS scheme_title, scheme.status AS scheme_status,
@@ -496,8 +504,9 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
        LEFT JOIN profiles p ON cs.uploaded_by = p.id
        LEFT JOIN curriculum_schemes scheme ON scheme.source_id = cs.id
        WHERE ${clauses.join(' AND ')}
-       ORDER BY (cs.status = 'pending') DESC, cs.created_at DESC`,
-      params
+       ORDER BY (cs.status = 'pending') DESC, cs.created_at DESC, cs.id DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limit, offset]
     );
     for (const source of sources) {
       source.can_approve = canApproveCurriculumSource(source, req.session.user);
@@ -512,6 +521,13 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
       gradeParams
     );
 
+    const baseParams = new URLSearchParams();
+    if (search) baseParams.set('q', search);
+    if (statusFilter) baseParams.set('status', statusFilter);
+    if (Number.isInteger(gradeFilter) && gradeFilter >= 0 && gradeFilter <= 9) {
+      baseParams.set('grade', String(gradeFilter));
+    }
+
     res.render('curriculum/list.njk', {
       title: 'Curriculum Sources',
       sources,
@@ -520,6 +536,10 @@ router.get('/', requireAuth, requireRole(...PROGRESS_ROLES), async (req, res, ne
       search,
       statusFilter,
       gradeFilter,
+      page,
+      total,
+      totalPages: Math.ceil(total / limit) || 1,
+      baseUrl: baseParams.size ? `/curriculum?${baseParams.toString()}` : '/curriculum',
       canUpload: UPLOAD_ROLES.includes(role),
       canUploadCsv: CSV_UPLOAD_VISIBLE_ROLES.includes(role),
       canReview: APPROVE_ROLES.includes(role) || VERIFY_ROLES.includes(role),

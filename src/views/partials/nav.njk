@@ -39,7 +39,6 @@
       { href: '/exams', icon: 'exams', label: 'Examinations' }
     ]},
     { label: 'Personal', items: [
-      { href: '/messages', icon: 'chat', label: 'Private message to leadership' },
       { href: '/complaints', icon: 'complaints', label: 'Complaints & inquiries' },
       { href: '/leave', icon: 'leave', label: 'Leave' }
     ]},
@@ -152,6 +151,7 @@
       { href: '/learning', icon: 'book', label: 'E-learning' },
       { href: '/curriculum/assistant', icon: 'search', label: 'Curriculum assistant' },
       { href: '/schemes', icon: 'schemes', label: 'Design schemes of work' },
+      { href: '/schemes/documents/upload', icon: 'upload', label: 'Upload scheme PDF' },
       { href: '/exams', icon: 'exams', label: 'Examinations' },
       { href: '/curriculum', icon: 'curriculum', label: 'Curriculum designs' },
       { href: '/lesson-plans', icon: 'records', label: 'Lesson plans' },
@@ -305,3 +305,10 @@
   </div>
 </div>
 {% endfor %}
+
+<div class="sidebar-section">
+  <div class="sidebar-heading">Information</div>
+  <div class="sidebar-nav">
+    {{ navLink({ href: '/privacy', icon: 'shield', label: 'Privacy notice' }) }}
+  </div>
+</div>

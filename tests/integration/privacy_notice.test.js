@@ -30,10 +30,10 @@ describe('Privacy notice', () => {
 
     expect(notice.status).toBe(200);
     expect(notice.text).toContain('Data Protection &amp; Privacy Notice');
-    expect(notice.text).toContain('Draft for School Approval');
-    expect(notice.text).toContain('Records entered here are school records, managed by Mary Royal School.');
+    expect(notice.text).toContain('Who is responsible?');
+    expect(notice.text).toContain('Mary Royal School manages the information in this portal.');
     expect(notice.text).toMatch(/not currently recorded as a\s+dedicated sensitive-access event/);
-    expect(notice.text).toContain('complete learner-data export');
+    expect(notice.text).toContain('complete in-app learner-data export');
     expect(login.status).toBe(200);
     expect(login.text).toContain('href="/privacy"');
   });

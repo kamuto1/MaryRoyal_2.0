@@ -135,7 +135,7 @@ router.get('/parents', requireAuth, requireRole(...PARENT_DIRECTORY_ROLES), asyn
   const startedAt = performance.now();
   let outcome = 'error';
   try {
-    const { page, limit, offset } = paginate(req);
+    const { page, limit, offset } = paginate(req, 10);
     const search = String(req.query.search || '').trim();
     const directoryCte = `
       WITH directory AS (

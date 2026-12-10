@@ -29,9 +29,11 @@ describe('E-learning hub', () => {
       expect(response.text).toContain('id="learning-hub-title">E-learning');
       for (const href of role.links) expect(response.text).toContain(`href="${href}"`);
       expect(response.text).toContain('class="learning-hub-card-summary"');
-      expect(response.text).toContain('class="learning-hub-card-counts"');
+      expect(response.text).toContain('class="learning-dashboard-summary"');
+      expect(response.text).toContain('learning-dashboard-card');
       expect(response.text).toContain('class="learning-nav"');
       expect(response.text).toContain('href="/learning"');
+      expect(response.text).toContain('href="/privacy"');
     }
 
     const parent = await authenticateTestUser('parent');

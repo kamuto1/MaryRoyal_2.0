@@ -1,27 +1,39 @@
 {% extends "layouts/base.njk" %}
 {% block title %}E-learning - Mary Royal School{% endblock %}
 {% block content %}
-<section class="learning-hub" aria-labelledby="learning-hub-title">
-  <header class="learning-hub-heading">
-    <p class="learning-eyebrow">One place for classroom and independent learning</p>
-    <h1 id="learning-hub-title">E-learning</h1>
-    <p class="subtitle">Choose what you need and pick up right where learning happens.</p>
+<section class="learning-dashboard" aria-labelledby="learning-hub-title">
+  <header class="learning-dashboard-hero">
+    <div>
+      <p class="learning-eyebrow">Your learning workspace</p>
+      <h1 id="learning-hub-title">E-learning</h1>
+      <p class="learning-dashboard-intro">A clear view of courses, assignments and live lessons. Choose an area to continue.</p>
+    </div>
+    <span class="learning-dashboard-mark" aria-hidden="true">{{ icon('book', 'b-icon', 26) }}</span>
   </header>
 
-  <div class="learning-hub-grid" aria-label="E-learning areas">
+  <section class="learning-dashboard-summary" aria-label="Learning overview">
+    {% for module in modules %}
+    <a class="learning-dashboard-stat" href="{{ module.href }}">
+      <span class="learning-dashboard-stat-icon" aria-hidden="true">{{ icon(module.icon, 'b-icon', 18) }}</span>
+      <span class="learning-dashboard-stat-copy">
+        <strong>{{ module.total }}</strong>
+        <span>{{ module.totalLabel }}</span>
+        {% if module.secondary %}<small>{{ module.secondary.value }} {{ module.secondary.label }}</small>{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+  </section>
+
+  <div class="learning-dashboard-grid" aria-label="E-learning areas">
     {% for module in modules %}
     {% set previewId = 'learning-hub-preview-' + loop.index %}
-    <article class="card learning-hub-card" aria-labelledby="learning-hub-card-{{ loop.index }}">
+    <article class="card learning-hub-card learning-dashboard-card" aria-labelledby="learning-hub-card-{{ loop.index }}">
       <span class="learning-hub-icon" aria-hidden="true">{{ icon(module.icon, 'b-icon', 22) }}</span>
       <div class="learning-hub-card-copy">
         <h2 id="learning-hub-card-{{ loop.index }}">{{ module.title }}</h2>
         <p>{{ module.description }}</p>
       </div>
       <div class="learning-hub-card-summary">
-        <div class="learning-hub-card-counts" aria-label="{{ module.total }} {{ module.totalLabel }}">
-          <span><strong>{{ module.total }}</strong><small>{{ module.totalLabel }}</small></span>
-          {% if module.secondary %}<span><strong>{{ module.secondary.value }}</strong><small>{{ module.secondary.label }}</small></span>{% endif %}
-        </div>
         {% if module.items.length %}
         <ul class="learning-hub-preview-list" id="{{ previewId }}">
           {% for item in module.items %}

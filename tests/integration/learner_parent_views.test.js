@@ -135,6 +135,9 @@ describe('Stage F: Learner & Parent Views Scoping', () => {
       expect(directory.text).toContain('Parents &amp; Guardians');
       expect(directory.text).toContain('Linked learners');
       expect(directory.text).toContain('Parent accounts &amp; guardians');
+      const pagedDirectory = await directorAgent.get('/learners/parents');
+      expect(pagedDirectory.status).toBe(200);
+      expect(pagedDirectory.text).toContain('Page 1 of');
 
       const guardian = await authQueryOne(
         'SELECT id FROM guardians WHERE user_id = $1',

@@ -26,7 +26,7 @@
 <section class="card card-flush">
   <div class="card-header">
     <h2>{{ icon('file-text', 'b-icon', 17) }} Curriculum files</h2>
-    <span class="list-row-meta">{{ sources.length }} document{{ '' if sources.length == 1 else 's' }}</span>
+    <span class="list-row-meta">{{ total }} document{{ '' if total == 1 else 's' }}</span>
   </div>
 
   <form method="GET" action="/curriculum" class="filter-form curriculum-filter-form">
@@ -114,9 +114,6 @@
               {% else %}
               {% if s.source_type in ['official_kicd', 'school_design'] %}
               <a href="/curriculum/{{ s.id }}/document" class="btn btn-sm btn-primary">Open design</a>
-              {% if s.can_approve %}
-              <span class="list-row-meta">Approval is available in the PDF viewer</span>
-              {% endif %}
               {% else %}
               {% if s.can_approve %}
               <form action="/curriculum/{{ s.id }}/approve-source" method="POST" class="inline-form">
@@ -142,6 +139,8 @@
       </tbody>
     </table>
   </div>
+  <p class="curriculum-list-page-size">Showing up to 15 curriculum files per page.</p>
+  {% include "partials/pagination.njk" %}
   {% else %}
   <div class="empty-state">
     {{ icon('upload', 'b-icon', 30) }}

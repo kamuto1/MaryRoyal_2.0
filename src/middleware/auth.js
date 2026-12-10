@@ -203,9 +203,9 @@ async function canAccessClass(userId, classId) {
 }
 
 // Pagination helper
-function paginate(req) {
+function paginate(req, pageSize = 25) {
   const page = Math.max(1, parseInt(req.query.page) || 1);
-  const limit = 25;
+  const limit = pageSize;
   const offset = (page - 1) * limit;
   return { page, limit, offset };
 }

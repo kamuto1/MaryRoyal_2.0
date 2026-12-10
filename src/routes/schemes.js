@@ -12,7 +12,7 @@ const fileStorage = require('../lib/file-storage');
 const { gradeLabel } = require('../lib/grade-label');
 
 const DOCUMENT_ROLES = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'];
-const DOCUMENT_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
+const DOCUMENT_UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'director'];
 const DOCUMENT_REVIEW_ROLES = ['deputy', 'senior_teacher', 'head_teacher'];
 const schemePdfUpload = multer({
   storage: multer.memoryStorage(),

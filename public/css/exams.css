@@ -12,13 +12,13 @@
 .exam-page-heading .btn-primary:hover { border-color: var(--accent-100); background: var(--accent-100); color: var(--accent-900); }
 .exam-eyebrow { margin: 0 0 5px; color: var(--accent-700); font-size: .82rem; font-weight: 650; }
 .exam-heading-actions,.exam-session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.exam-launcher { display: grid; grid-template-columns: minmax(210px, .7fr) minmax(0, 1.8fr); gap: 22px; align-items: center; padding: 20px; border: 1px solid var(--accent-700); border-inline-start: 4px solid var(--accent-300); border-radius: 14px; background: var(--accent-700); color: var(--text-on-accent); box-shadow: var(--shadow-sm); }
+.exam-launcher { display: grid; grid-template-columns: minmax(210px, .7fr) minmax(0, 1.8fr); gap: 22px; align-items: center; padding: 20px; border: 1px solid var(--accent-200); border-inline-start: 4px solid var(--accent-600); border-radius: 14px; background: var(--accent-50); color: var(--text-primary); box-shadow: var(--shadow-sm); }
 .exam-launcher-copy { display: flex; align-items: flex-start; gap: 12px; }
 .exam-launcher-copy h2,.exam-section-heading h2 { margin: 0; font-size: 1.1rem; }
-.exam-launcher-copy h2 { color: var(--text-on-accent); }
-.exam-launcher-copy p { color: var(--text-on-accent); }
+.exam-launcher-copy h2 { color: var(--text-primary); }
+.exam-launcher-copy p { color: var(--text-secondary); }
 .exam-section-heading p { margin: 5px 0 0; color: var(--text-secondary); font-size: .88rem; }
-.exam-launcher-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; color: var(--text-on-accent); background: var(--accent-600); }
+.exam-launcher-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; color: var(--accent-800); background: var(--accent-100); }
 .exam-launcher-form { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) auto; align-items: end; gap: 12px; }
 .exam-field { min-width: 0; }
 .exam-field label { display: block; margin-bottom: 6px; color: var(--text-on-accent); font-size: .82rem; font-weight: 650; }
