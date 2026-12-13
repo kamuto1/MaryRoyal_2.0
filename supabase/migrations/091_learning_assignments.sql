@@ -315,7 +315,7 @@ CREATE POLICY learning_submissions_read ON learning_submissions FOR SELECT TO mr
       WHERE assignment.id = assignment_id AND assignment.teacher_id = app_user_id()
     )
   );
-DROP POLICY IF EXISTS learning_submissions_learner_write ON learning_submissions;
+DROP POLICY IF EXISTS learning_submissions_learner_insert ON learning_submissions;
 CREATE POLICY learning_submissions_learner_insert ON learning_submissions FOR INSERT TO mrs_app
   WITH CHECK (
     app_learning_learner_has_assignment(assignment_id, app_user_id())
