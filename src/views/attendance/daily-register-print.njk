@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>{{ title }} - Mary Royal School</title>
+  <title>{{ title }} - {{ schoolName }}</title>
   <style>
     :root {
       --royal-blue: #002EA8;
@@ -128,7 +128,7 @@
     <div class="header">
       <img src="/static/img/logo.webp" alt="School Crest" class="crest">
       <div class="header-text">
-        <div class="school-title">MARY ROYAL SCHOOL</div>
+        <div class="school-title">{{ schoolName | upper }}</div>
         <div class="school-sub">P.O. Box 7774 - 40100, Kisumu - Kenya &bull; Tel: 0718 216374 / 0765 216374</div>
         <div class="doc-title">DAILY SCHOOL ATTENDANCE REGISTER</div>
       </div>

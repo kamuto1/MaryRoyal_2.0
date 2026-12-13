@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}Compose Diary Message | Mary Royal School{% endblock %}
+{% block title %}Compose Diary Message | {{ schoolName }}{% endblock %}
 
 {% macro draftFields() %}
   <input type="hidden" name="grade_id" value="{{ draft.grade_id }}">

@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}Fee Receipt {{ receipt.receipt_no }} - Mary Royal School{% endblock %}
+{% block title %}Fee Receipt {{ receipt.receipt_no }} - {{ schoolName }}{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="/static/css/finance-documents.min.css?v={{ assetVersion }}">
@@ -19,7 +19,7 @@
 <article class="fee-receipt printable-card">
   <header class="fee-receipt-header">
     <div>
-      <p class="fee-receipt-school">MARY ROYAL SCHOOL</p>
+      <p class="fee-receipt-school">{{ schoolName | upper }}</p>
       <p class="fee-receipt-address">P.O. Box 7774 · 40100 Kisumu · Kenya</p>
       <p class="fee-receipt-contact">Tel: 0718 216374 / 0765 216374 · maryroyalschool81@gmail.com</p>
     </div>

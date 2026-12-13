@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}Sign in - Mary Royal School{% endblock %}
+{% block title %}Sign in - {{ schoolName }}{% endblock %}
 {% block bodyClass %}auth{% endblock %}
 
 {% block content %}
@@ -8,7 +8,7 @@
   <section class="auth-panel" aria-labelledby="welcome-title">
     <div class="auth-school-mark">
       <img src="/static/img/logo.webp" alt="" width="64" height="64">
-      <span>Mary Royal School</span>
+      <span>{{ schoolName }}</span>
     </div>
     <div class="auth-message">
       <h1 id="welcome-title">Learning with purpose.<br>Growing with confidence.</h1>
@@ -20,7 +20,7 @@
     <div class="auth-card">
       <div class="auth-form-brand" aria-hidden="true">
         <img src="/static/img/logo.webp" alt="" width="40" height="40">
-        <span>Mary Royal School</span>
+        <span>{{ schoolName }}</span>
       </div>
       <div class="auth-form-heading">
         <p class="auth-form-kicker">School portal</p>
@@ -36,7 +36,7 @@
         {% if redirect %}<input type="hidden" name="redirect" value="{{ redirect }}">{% endif %}
         <div class="form-group">
           <label class="form-label" for="username">Username, email or phone</label>
-          <input class="form-control" type="text" id="username" name="username" value="{{ username or '' }}" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="For example, name@mrs.ac.ke">
+          <input class="form-control" type="text" id="username" name="username" value="{{ username or '' }}" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter your username or school email">
         </div>
         <div class="form-group">
           <label class="form-label" for="password">Password</label>
@@ -52,7 +52,7 @@
       </form>
       <div class="auth-foot">Need help signing in? Contact the school office.</div>
     </div>
-    <p class="auth-privacy">School records are managed by Mary Royal School. <a href="/privacy">Read the privacy notice</a></p>
+    <p class="auth-privacy">School records are managed by {{ schoolName }}. <a href="/privacy">Read the privacy notice</a></p>
   </section>
 </div>
 {% endblock %}

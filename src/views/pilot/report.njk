@@ -8,7 +8,7 @@
   <div>
     <a href="/dashboard" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Dashboard</a>
     <h1>Pilot Implementation & Feedback Report</h1>
-    <p class="subtitle">Direct mapping of Mary Royal School requirements with verbatim feedback preserved beside every built capability.</p>
+    <p class="subtitle">Direct mapping of {{ schoolName }} requirements with verbatim feedback preserved beside every built capability.</p>
   </div>
   <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
     <form method="POST" action="/pilot/seed" style="display: inline;">
@@ -111,7 +111,7 @@
   <div class="card" style="text-align: center; padding: 3rem;">
     <h2>No Pilot Report Generated Yet</h2>
     <p style="color: #666; max-width: 500px; margin: 0 auto 1.5rem auto;">
-      Click "Seed Feedback Items" to populate the requirements from the Mary Royal School pilot review, then click "Generate Draft Report".
+      Click "Seed Feedback Items" to populate the requirements from the {{ schoolName }} pilot review, then click "Generate Draft Report".
     </p>
     <form method="POST" action="/pilot/seed" style="display: inline;">
       <button type="submit" class="btn btn-primary">Seed Feedback Items Now</button>

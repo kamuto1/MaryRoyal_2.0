@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}{{ title }} - Mary Royal School{% endblock %}
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
 
 {% block content %}
 <div class="header-action">
@@ -125,9 +125,9 @@
   </div>
   <div class="register-paper">
     <header class="register-paper-header">
-      <img src="/img/logo.webp" alt="Mary Royal School crest" width="56" height="56">
+      <img src="/img/logo.webp" alt="{{ schoolName }} crest" width="56" height="56">
       <div class="register-paper-school">
-        <h2>MARY ROYAL SCHOOL</h2>
+        <h2>{{ schoolName | upper }}</h2>
         <p>P.O. Box {{ poBox or '7774 - 40100' }}, Kisumu - Kenya</p>
       </div>
       <strong>CLASS ATTENDANCE REGISTER</strong>

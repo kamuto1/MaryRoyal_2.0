@@ -1,12 +1,12 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}Staff Directory - Mary Royal School{% endblock %}
+{% block title %}Staff Directory - {{ schoolName }}{% endblock %}
 
 {% block content %}
 <div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
   <div>
     <h1>Staff Directory</h1>
-    <p style="color: var(--text-muted); margin-bottom: 0;">Academic and administrative staff members of Mary Royal School.</p>
+    <p style="color: var(--text-muted); margin-bottom: 0;">Academic and administrative staff members of {{ schoolName }}.</p>
   </div>
   {% if canCreate %}
   <div>

@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}{{ title }} - Mary Royal School{% endblock %}
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
 
 {% block head %}
 <style>
@@ -142,9 +142,9 @@
 {% block content %}
 
 <header class="timetable-print-header">
-  <img src="/img/logo.webp" alt="Mary Royal School crest">
+  <img src="/img/logo.webp" alt="{{ schoolName }} crest">
   <div>
-    <h2>MARY ROYAL SCHOOL</h2>
+    <h2>{{ schoolName | upper }}</h2>
     <p>P.O. Box 7774-40100 Kisumu</p>
     <p>{{ sectionLabel or 'School' }} · {{ cls.name }} · Class Teacher: {{ cls.class_teacher_name or 'Unassigned' }}</p>
   </div>

@@ -1,5 +1,5 @@
 {% extends "layouts/base.njk" %}
-{% block title %}My question bank - Mary Royal School{% endblock %}
+{% block title %}My question bank - {{ schoolName }}{% endblock %}
 {% block content %}
 <div class="flex-between" style="gap:16px;flex-wrap:wrap;margin-bottom:20px;"><div><a class="btn btn-secondary btn-sm" href="/learning/assignments">Back to assignments</a><h1 style="margin-top:16px;">My question bank</h1><p class="subtitle">Save questions you can reuse in future assignments. Correct answers remain private to your account.</p></div><a class="btn btn-primary" href="/learning/assignments/new">Create assignment</a></div>
 {% if flash_success == 'saved' %}<div class="alert alert-success" role="status">Question saved to your bank.</div>{% elif flash_success == 'deleted' %}<div class="alert alert-success" role="status">Question removed from your bank.</div>{% endif %}

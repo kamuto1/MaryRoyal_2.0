@@ -1,5 +1,5 @@
 {% extends "layouts/base.njk" %}
-{% block title %}{{ 'Edit course' if editingCourseId else 'Create a free course' }} - Mary Royal School{% endblock %}
+{% block title %}{{ 'Edit course' if editingCourseId else 'Create a free course' }} - {{ schoolName }}{% endblock %}
 {% block content %}
 <div class="learning-authoring">
   <a class="btn btn-secondary btn-sm" href="/learning/courses/manage">Back to free courses</a>

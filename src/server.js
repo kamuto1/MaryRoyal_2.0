@@ -49,6 +49,24 @@ if (process.env.NODE_ENV === 'production' && !/^[a-f\d]{64}$/i.test(process.env.
 }
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString('hex');
 const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const schoolIdentity = (() => {
+  const defaults = { name: 'Mary Royal School', abbreviation: 'MRS' };
+  if (!process.env.SCHOOL_CONFIG_JSON) return defaults;
+
+  let config;
+  try {
+    config = JSON.parse(process.env.SCHOOL_CONFIG_JSON);
+  } catch {
+    throw new Error('SCHOOL_CONFIG_JSON must contain valid JSON.');
+  }
+  const identity = config?.identity || {};
+  return {
+    name: typeof identity.name === 'string' && identity.name.trim() ? identity.name.trim() : defaults.name,
+    abbreviation: typeof identity.abbreviation === 'string' && identity.abbreviation.trim()
+      ? identity.abbreviation.trim()
+      : defaults.abbreviation
+  };
+})();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -436,7 +454,8 @@ env.addFilter('gradeLabel', gradeLabel);
 app.use(async (req, res, next) => {
   res.locals.user = req.session?.user || null;
   res.locals.currentPath = req.path;
-  res.locals.schoolName = 'Mary Royal School';
+  res.locals.schoolName = schoolIdentity.name;
+  res.locals.schoolAbbreviation = schoolIdentity.abbreviation;
   res.locals.schoolMotto = 'Nurturing Excellence Through CBE';
   res.locals.year = getCurrentSchoolYear();
   res.locals.currentYear = getCurrentSchoolYear();

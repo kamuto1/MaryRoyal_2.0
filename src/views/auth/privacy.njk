@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}Data Protection &amp; Privacy Notice - Mary Royal School{% endblock %}
+{% block title %}Data Protection &amp; Privacy Notice - {{ schoolName }}{% endblock %}
 {% block bodyClass %}{% if acknowledgementRequired %}privacy-page privacy-acceptance-page auth auth-challenge{% else %}privacy-page{% if user %} has-user-shell{% endif %}{% endif %}{% endblock %}
 
 {% block content %}
@@ -14,18 +14,18 @@
     <a class="privacy-back" href="/login">{{ icon('arrow-left', 'b-icon', 16) }} Back to Sign In</a>
     {% endif %}
     <div class="privacy-brand">
-      <img src="/static/img/logo.webp" alt="Mary Royal School logo" width="64" height="64">
+      <img src="/static/img/logo.webp" alt="{{ schoolName }} logo" width="64" height="64">
       <div>
         <p class="privacy-eyebrow">
           Privacy Notice · Version {{ privacyNoticeVersion or '1.0' }}
           {% if acknowledgementRequired %}· Required before continuing{% endif %}
         </p>
         <h1>Data Protection &amp; Privacy Notice</h1>
-        <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
+        <p class="privacy-location">{{ schoolName }}</p>
       </div>
     </div>
     <p class="privacy-lead">
-      Mary Royal School is responsible for the learner, family, staff and school records kept in
+      {{ schoolName }} is responsible for the learner, family, staff and school records kept in
       this portal. This notice explains what information may be stored, why the school uses it,
       who can access it, and how to ask a question or request a correction.
     </p>
@@ -34,7 +34,7 @@
   <aside class="privacy-responsibility" role="note">
     <strong>Who is responsible?</strong>
     <p>
-      Mary Royal School manages the information in this portal. Hosting, database and file-storage
+      {{ schoolName }} manages the information in this portal. Hosting, database and file-storage
       providers may process information on the School’s behalf to operate the service. This notice
       describes the portal’s current use; it is not a substitute for any consent or other legal
       requirement that may apply to a particular record.
@@ -76,7 +76,7 @@
       <span class="privacy-card-icon" aria-hidden="true">{{ icon('file', 'b-icon', 20) }}</span>
       <h2>School records and service providers</h2>
       <p>
-        Records entered here are school records, managed by Mary Royal School. Hosting, database
+        Records entered here are school records, managed by {{ schoolName }}. Hosting, database
         and file-storage providers configured by the school may process information to operate the
         portal. The school should confirm provider locations and safeguards. The portal does not
         currently load third-party analytics trackers.
@@ -141,7 +141,7 @@
     <div>
       <h2 id="privacy-contact-title">Questions or account assistance?</h2>
       <p>Contact the School Office or the Director &amp; Head Teacher using the School’s verified contact details.</p>
-      <p class="privacy-location">Mary Royal School · Obunga, Kisumu, Kenya</p>
+      <p class="privacy-location">{{ schoolName }}</p>
     </div>
     {% if not acknowledgementRequired %}
     <a class="btn btn-primary" href="/login">Back to Sign In</a>
@@ -166,6 +166,6 @@
   </section>
   {% endif %}
 
-  <footer class="privacy-footer">Mary Royal School · Hard work pays</footer>
+  <footer class="privacy-footer">{{ schoolName }}</footer>
 </article>
 {% endblock %}

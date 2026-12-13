@@ -1,6 +1,6 @@
 {% extends "layouts/base.njk" %}
 
-{% block title %}Classes Management - Mary Royal School{% endblock %}
+{% block title %}Classes Management - {{ schoolName }}{% endblock %}
 
 {% block content %}
 <div class="flex-between" style="margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
@@ -53,7 +53,7 @@
 <div class="card flex-between" style="align-items: center; flex-wrap: wrap; gap: 12px;">
   <div>
     <h3 class="card-title" style="margin-bottom: 4px;">Subjects Curriculum Catalog</h3>
-    <p style="color: var(--text-muted); margin-bottom: 0; font-size: 14px;">Manage standard subjects taught at Mary Royal School.</p>
+    <p style="color: var(--text-muted); margin-bottom: 0; font-size: 14px;">Manage standard subjects taught at {{ schoolName }}.</p>
   </div>
   <a href="/classes/subjects" class="btn btn-secondary">View All Subjects {{ icon('arrow-right', 'b-icon', 13) }}</a>
 </div>

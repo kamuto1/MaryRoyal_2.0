@@ -8,7 +8,7 @@
     document.documentElement.dataset.theme = 'light';
     document.documentElement.dataset.themePreference = 'forced';
   </script>
-  <title>{% block title %}Mary Royal School{% endblock %}</title>
+  <title>{% block title %}{{ schoolName }}{% endblock %}</title>
   <link rel="icon" type="image/png" href="/static/img/favicon.png">
   <link rel="stylesheet" href="/static/css/style.min.css?v=7-{{ assetVersion }}">
   <link rel="stylesheet" href="/static/css/learning.min.css?v={{ assetVersion }}">
@@ -20,10 +20,10 @@
 
   {% if user and not isAuthChallenge %}
   <header class="topbar">
-    <a href="/dashboard" class="topbar-brand" aria-label="Mary Royal School home">
+    <a href="/dashboard" class="topbar-brand" aria-label="{{ schoolName }} home">
       <img src="/static/img/logo-sm.png" alt="" class="topbar-crest" width="34" height="34">
       <span>
-        <span class="topbar-name">MRS</span>
+        <span class="topbar-name">{{ schoolAbbreviation }}</span>
       </span>
     </a>
     <div class="topbar-search" data-global-search>
