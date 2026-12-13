@@ -286,6 +286,8 @@ ALTER TABLE library_book_loans
   ADD CONSTRAINT library_book_loans_status_check
   CHECK (status IN ('awaiting_receipt', 'issued', 'return_requested', 'returned', 'lost'));
 ALTER TABLE library_book_loans
+  DROP CONSTRAINT IF EXISTS library_book_loans_loss_details_check;
+ALTER TABLE library_book_loans
   ADD CONSTRAINT library_book_loans_loss_details_check
   CHECK (status <> 'lost' OR (lost_at IS NOT NULL AND lost_by IS NOT NULL));
 
