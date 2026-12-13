@@ -55,7 +55,14 @@ async function migrate() {
       }
 
       const filePath = path.join(MIGRATIONS_DIR, file);
-      const sql = fs.readFileSync(filePath, 'utf8');
+      let sql = fs.readFileSync(filePath, 'utf8');
+      // A previous deployment may have created a policy before its migration
+      // history was recorded. Replacing policies from the migration source is
+      // safe and makes a retried migration converge on the declared policy.
+      sql = sql.replace(
+        /(^|\n)([ \t]*CREATE POLICY\s+("[^"]+"|[A-Za-z_][A-Za-z0-9_]*)\s+ON\s+("[^"]+"|[A-Za-z_][A-Za-z0-9_]*))/gim,
+        (_match, lineBreak, statement, policy, table) => `${lineBreak}DROP POLICY IF EXISTS ${policy} ON ${table};\n${statement}`,
+      );
       const nonTransactional = /^--\s*pg-delta:\s*transaction=false\s*$/i.test(sql.split(/\r?\n/, 1)[0] || '');
 
       console.log(`  → Applying ${file}...`);
