@@ -1,19 +1,19 @@
 ALTER TABLE anonymous_teacher_messages
-  ADD COLUMN reply_key_hash TEXT
+  ADD COLUMN IF NOT EXISTS reply_key_hash TEXT
     CHECK (reply_key_hash IS NULL OR reply_key_hash ~ '^[0-9a-f]{64}$');
 
-CREATE UNIQUE INDEX idx_anonymous_teacher_message_reply_key
+CREATE UNIQUE INDEX IF NOT EXISTS idx_anonymous_teacher_message_reply_key
   ON anonymous_teacher_messages (reply_key_hash)
   WHERE reply_key_hash IS NOT NULL;
 
-CREATE TABLE anonymous_teacher_message_replies (
+CREATE TABLE IF NOT EXISTS anonymous_teacher_message_replies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   message_id UUID NOT NULL REFERENCES anonymous_teacher_messages(id) ON DELETE CASCADE,
   body TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 2000),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_anonymous_message_replies_message_created
+CREATE INDEX IF NOT EXISTS idx_anonymous_message_replies_message_created
   ON anonymous_teacher_message_replies (message_id, created_at);
 
 ALTER TABLE anonymous_teacher_message_replies ENABLE ROW LEVEL SECURITY;
