@@ -17,6 +17,16 @@ const databaseUrl = new URL(
   process.env.DATABASE_URL || process.env.POSTGRES_URL || 'postgresql://postgres:postgres@localhost:5432/postgres'
 );
 
+// node-postgres replaces the explicit `ssl` config when SSL parameters are
+// present in `connectionString`. On Vercel, remove them so the bundled
+// Supabase CA below remains active and the server certificate is verified.
+const poolDatabaseUrl = new URL(databaseUrl);
+if (supabaseSsl) {
+  for (const parameter of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) {
+    poolDatabaseUrl.searchParams.delete(parameter);
+  }
+}
+
 if (process.env.VERCEL
     && /^db\..+\.supabase\.co$/i.test(databaseUrl.hostname)
     && databaseUrl.port !== '6543') {
@@ -24,7 +34,7 @@ if (process.env.VERCEL
 }
 
 const pool = new Pool({
-  connectionString: databaseUrl.toString(),
+  connectionString: poolDatabaseUrl.toString(),
   ...(supabaseSsl ? { ssl: supabaseSsl } : {}),
   max: poolMax,
   connectionTimeoutMillis: 10000,
