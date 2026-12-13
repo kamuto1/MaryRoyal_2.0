@@ -1,0 +1,50 @@
+name: Reset Demo School data
+
+on:
+  schedule:
+    # 23:00 in Nairobi (Africa/Nairobi, UTC+3).
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-school-nightly-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    name: Restore Demo School sample data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Require Demo School database URL
+        env:
+          DEMO_SCHOOL_DATABASE_URL: ${{ secrets.DEMO_SCHOOL_DATABASE_URL }}
+        run: |
+          test -n "$DEMO_SCHOOL_DATABASE_URL" || { echo "Missing DEMO_SCHOOL_DATABASE_URL repository secret"; exit 1; }
+
+      - name: Apply pending Demo School migrations
+        env:
+          DATABASE_URL: ${{ secrets.DEMO_SCHOOL_DATABASE_URL }}
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/certs/supabase-prod-ca-2021.crt
+        run: npm run db:migrate
+
+      - name: Restore the Demo School baseline
+        env:
+          DATABASE_URL: ${{ secrets.DEMO_SCHOOL_DATABASE_URL }}
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/certs/supabase-prod-ca-2021.crt
+        run: node scripts/reset-demo-school.js

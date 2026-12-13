@@ -1,0 +1,58 @@
+name: Deploy Supabase migrations
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "supabase/migrations/**"
+      - "src/db/migrate.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/supabase-migrations.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-production-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Migrate both school databases
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Require both database URLs
+        env:
+          MARY_ROYAL_DATABASE_URL: ${{ secrets.MARY_ROYAL_DATABASE_URL }}
+          DEMO_SCHOOL_DATABASE_URL: ${{ secrets.DEMO_SCHOOL_DATABASE_URL }}
+        run: |
+          test -n "$MARY_ROYAL_DATABASE_URL" || { echo "Missing MARY_ROYAL_DATABASE_URL repository secret"; exit 1; }
+          test -n "$DEMO_SCHOOL_DATABASE_URL" || { echo "Missing DEMO_SCHOOL_DATABASE_URL repository secret"; exit 1; }
+
+      - name: Migrate Mary Royal School
+        env:
+          DATABASE_URL: ${{ secrets.MARY_ROYAL_DATABASE_URL }}
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/certs/supabase-prod-ca-2021.crt
+        run: npm run db:migrate
+
+      - name: Migrate Demo School
+        env:
+          DATABASE_URL: ${{ secrets.DEMO_SCHOOL_DATABASE_URL }}
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/certs/supabase-prod-ca-2021.crt
+        run: npm run db:migrate
