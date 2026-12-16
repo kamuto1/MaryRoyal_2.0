@@ -1,0 +1,39 @@
+name: Keep school portals responsive
+
+on:
+  schedule:
+    # Five-minute checks keep Hobby-plan Functions from sitting idle for long.
+    # Offset the first run to avoid GitHub's busiest minute of the hour.
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-school-portals-warm
+  cancel-in-progress: true
+
+jobs:
+  check-health:
+    name: ${{ matrix.school }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - school: Mary Royal
+            health_url: https://maryroyal-school-system.vercel.app/healthz
+          - school: Demo School
+            health_url: https://demoschool-lime.vercel.app/healthz
+    steps:
+      - name: Wake portal and verify database health
+        env:
+          HEALTH_URL: ${{ matrix.health_url }}
+        run: |
+          response="$(curl --retry 2 --retry-delay 5 --retry-all-errors --max-time 30 --fail --silent --show-error "$HEALTH_URL")"
+          if [[ "$response" != '{"status":"ok"}' ]]; then
+            echo "Unexpected health response from $HEALTH_URL"
+            exit 1
+          fi
