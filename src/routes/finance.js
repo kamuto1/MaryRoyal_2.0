@@ -783,7 +783,12 @@ router.get('/receipts/:receiptNo/pdf', requireAuth, requireReceiptAccess, async 
 
     const pdf = await generateReceiptPdf(details.receipt, details);
     const filename = String(details.receipt.receipt_no).replace(/[^A-Za-z0-9_-]/g, '_');
-    res.type('application/pdf');
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Length': String(pdf.length)
+    });
     res.attachment(`${filename}.pdf`).send(pdf);
   } catch (err) {
     next(err);

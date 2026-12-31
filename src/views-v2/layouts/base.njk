@@ -46,6 +46,7 @@
   {% if showShell %}
   {# ============================ MOBILE APP BAR ============================ #}
   <header class="v2-appbar" aria-label="School app bar">
+    <a href="/dashboard" class="v2-appbar__back" data-v2-history-back aria-label="Go back">{{ ui.icon('arrow-left', 19) }}</a>
     <a href="/dashboard" class="v2-appbar__brand" aria-label="{{ schoolName }} dashboard">
       <img src="/static/img/logo-sm.png" alt="" width="32" height="32">
     </a>
@@ -56,7 +57,10 @@
     <button type="button" class="v2-iconbtn v2-appbar__action" data-v2-search-open aria-label="Search the school system" aria-haspopup="dialog">
       {{ ui.icon('search', 21) }}
     </button>
-    {% if user %}<span class="v2-appbar__initials" aria-label="Signed in as {{ user.full_name }}">{{ ui.avatar(user.full_name, 'sm') }}</span>{% endif %}
+    <button type="button" class="v2-iconbtn v2-appbar__notifications" data-v2-notifications-open aria-label="Notifications{% if unreadSections and unreadSections.length %}, {{ unreadSections.length }} sections with updates{% endif %}" aria-haspopup="dialog" aria-controls="v2-notifications-sheet" aria-expanded="false">
+      {{ ui.icon('bell', 21) }}<span class="v2-dot" data-notification-dot aria-hidden="true"{% if not (unreadSections and unreadSections.length) %} hidden{% endif %}></span>
+    </button>
+    {% if user %}<button type="button" class="v2-appbar__initials" data-v2-more-open aria-label="Account and menu for {{ user.full_name }}" aria-haspopup="dialog" aria-controls="v2-more-sheet" aria-expanded="false">{{ ui.avatar(user.full_name, 'sm') }}</button>{% endif %}
   </header>
 
   {# ============================ DESKTOP SIDEBAR ============================ #}
@@ -267,6 +271,25 @@
     </section>
   </div>
   {% endif %}
+
+  <div class="v2-sheet v2-notifications-sheet" id="v2-notifications-sheet" data-v2-notifications-sheet hidden>
+    <button type="button" class="v2-sheet__backdrop" data-v2-notifications-close tabindex="-1" aria-label="Close notifications"></button>
+    <section class="v2-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="v2-notifications-title">
+      <div class="v2-sheet__handle" aria-hidden="true"></div>
+      <div class="v2-notifications-sheet__head">
+        <div><p class="v2-eyebrow">School updates</p><h2 class="v2-sheet__title" id="v2-notifications-title">Notifications</h2></div>
+        <button type="button" class="v2-iconbtn" data-v2-notifications-close aria-label="Close notifications">{{ ui.icon('close', 20) }}</button>
+      </div>
+      <div class="v2-sheet__scroll">
+        {% for group in nav.groups %}{% for item in group.items %}{% if item.unread > 0 %}
+        <a href="{{ item.href }}" class="v2-sheet__row v2-notification-row">
+          <span class="v2-sheet__icon">{{ ui.icon(item.icon, 20) }}</span><span class="v2-sheet__text"><strong>{{ item.label }}</strong><small>New activity is waiting in this section</small></span><span class="v2-badge v2-badge--danger">{{ item.unreadLabel }}</span>{{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}
+        </a>
+        {% endif %}{% endfor %}{% endfor %}
+        {% if not (unreadSections and unreadSections.length) %}<div class="v2-empty v2-empty--inline"><span class="v2-empty__icon">{{ ui.icon('bell', 22) }}</span><p class="v2-empty__title">You’re all caught up</p><p class="v2-empty__copy">New school activity will appear here.</p></div>{% endif %}
+      </div>
+    </section>
+  </div>
 
   {# ============================ SEARCH DIALOG (MOBILE + DESKTOP) ============================ #}
   {% if user %}

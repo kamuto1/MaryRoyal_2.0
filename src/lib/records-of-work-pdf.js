@@ -1,6 +1,10 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const PDFDocument = require('pdfkit');
+
+const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 
 const SCHOOL_NAME = 'MARY ROYAL SCHOOL';
 const SCHOOL_ADDRESS = 'P.O. Box 7774 - 40100, Kisumu - Kenya';
@@ -28,6 +32,7 @@ function drawHeader(doc, metadata, columns) {
   const contentWidth = doc.page.width - PAGE_MARGIN * 2;
   let y = PAGE_MARGIN;
 
+  if (fs.existsSync(LOGO_PATH)) doc.image(LOGO_PATH, PAGE_MARGIN, y - 2, { fit: [46, 46] });
   doc.fillColor(SCHOOL_BLUE).font('Helvetica-Bold').fontSize(18)
     .text(SCHOOL_NAME, PAGE_MARGIN, y, { width: contentWidth, align: 'center' });
   y += 22;

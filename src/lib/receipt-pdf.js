@@ -1,4 +1,8 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const PDFDocument = require('pdfkit');
+
+const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 
 const ROYAL_BLUE = '#002EA8';
 const MUTED = '#46506A';
@@ -62,12 +66,15 @@ function generateReceiptPdf(receipt, totals) {
   const receiptBoxWidth = 180;
   const receiptBoxX = right - receiptBoxWidth;
 
+  if (fs.existsSync(LOGO_PATH)) doc.image(LOGO_PATH, left, 37, { fit: [48, 48] });
+  const brandX = left + 60;
+  const brandWidth = contentWidth - 60;
   doc.font('Helvetica-Bold').fontSize(18).fillColor(ROYAL_BLUE)
-    .text('MARY ROYAL SCHOOL', left, 38, { width: contentWidth, align: 'center' });
+    .text('MARY ROYAL SCHOOL', brandX, 38, { width: brandWidth });
   doc.font('Helvetica').fontSize(8.5).fillColor(MUTED)
-    .text('P.O. Box 7774 · 40100 Kisumu · Kenya', left, 62, { width: contentWidth, align: 'center' });
-  doc.text('Tel: 0718 216374 / 0765 216374  |  maryroyalschool81@gmail.com', left, 76, {
-    width: contentWidth, align: 'center'
+    .text('P.O. Box 7774 · 40100 Kisumu · Kenya', brandX, 62, { width: brandWidth });
+  doc.text('Tel: 0718 216374 / 0765 216374  |  maryroyalschool81@gmail.com', brandX, 76, {
+    width: brandWidth
   });
 
   drawCard(doc, receiptBoxX, 100, receiptBoxWidth, 58);

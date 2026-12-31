@@ -78,6 +78,11 @@ a:hover { color: var(--color-brand-hover); }
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
   border-bottom: 1px solid var(--color-border);
 }
+.v2-appbar__back {
+  display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px;
+  color: var(--color-text-secondary); border-radius: var(--radius-md); text-decoration: none;
+}
+.v2-appbar__back:hover { background: var(--color-surface-2); color: var(--color-text); }
 .v2-appbar__brand {
   display: grid; place-items: center; flex: none;
   width: 44px; height: 44px; border-radius: var(--radius-md);
@@ -1954,6 +1959,19 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
     --tabbar-h: 56px;
   }
   .v2-body .v2-main { padding-left: var(--gutter-mobile); padding-right: var(--gutter-mobile); }
+  .v2-body .v2-appbar { gap: 2px; padding-inline: 5px; }
+  .v2-body .v2-appbar__back { display: inline-grid; place-items: center; flex: none; width: 40px; height: 44px; color: var(--color-text-secondary); border-radius: var(--radius-md); text-decoration: none; }
+  .v2-body .v2-appbar__back:hover { background: var(--color-surface-2); color: var(--color-text); }
+  .v2-body .v2-appbar__brand { width: 34px; height: 44px; }
+  .v2-body .v2-appbar__brand img { width: 29px; height: 29px; }
+  .v2-body .v2-appbar__title { padding-left: 2px; }
+  .v2-body .v2-appbar__action, .v2-body .v2-appbar__notifications { width: 40px; height: 44px; }
+  .v2-body .v2-appbar__initials { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--radius-full); background: var(--color-brand-soft); color: var(--color-brand-text); }
+  .v2-body .v2-notifications-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 0 var(--space-4) var(--space-3); border-bottom: 1px solid var(--color-border); }
+  .v2-body .v2-notifications-sheet__head .v2-eyebrow { margin-bottom: 3px; }
+  .v2-body .v2-notification-row { min-height: 64px; }
+  .v2-body .v2-notification-row .v2-sheet__text { flex: 1; min-width: 0; }
+  .v2-body .v2-notification-row .v2-sheet__text small { display: block; color: var(--color-text-secondary); margin-top: 2px; }
   .v2-body .v2-stack--lg { gap: 16px; }
   .v2-body .v2-card--pad { padding: 12px; }
   .v2-body .v2-hero, .v2-body .v2-page-head { padding: 14px; gap: 10px; }
