@@ -24,7 +24,6 @@
       </form>
       {% endif %}
       {% if plan.status in ['saved', 'approved'] %}
-      <a href="/lesson-plans/{{ plan.id }}/print" class="v2-btn v2-btn--outline v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print Plan</span></a>
       <a href="/lesson-plans/{{ plan.id }}/download.docx" class="v2-btn v2-btn--outline v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download .docx</span></a>
       {% endif %}
       {% if plan.status == 'approved' %}

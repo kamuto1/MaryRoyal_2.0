@@ -6,6 +6,7 @@ const { query, queryOne, queryAll, transaction, authQuery } = require('../db/con
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { createNotification, notifyRoles, notifyUsers } = require('../lib/notifications');
 const { metric } = require('@vercel/functions');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 
 // ============================================================
 // Helpers
@@ -504,6 +505,23 @@ router.get('/approvals', requireAuth, requireWelfareChairOrDirector, async (req,
 
     // Load settings for computing max loan/advance in view
     const settings = await getSettings();
+    const schemeTotals = await queryOne(
+      `SELECT COALESCE((SELECT SUM(amount) FROM welfare_contributions),0) AS contributions,
+              COALESCE((SELECT SUM(wl.principal) FROM welfare_loans wl WHERE wl.status='active'),0) AS active_loan_principal,
+              COALESCE((SELECT SUM(wl.principal-COALESCE(repaid.amount,0)) FROM welfare_loans wl
+                LEFT JOIN (SELECT loan_id,SUM(amount) AS amount FROM welfare_repayments GROUP BY loan_id) repaid ON repaid.loan_id=wl.id
+                WHERE wl.status='active'),0) AS outstanding_loan_balance`
+    );
+    const ownWelfare = await queryOne(
+      `SELECT wm.id,COALESCE(contributions.total,0) AS contributions,COALESCE(loans.balance,0) AS loan_balance
+       FROM welfare_members wm
+       LEFT JOIN (SELECT member_id,SUM(amount) AS total FROM welfare_contributions GROUP BY member_id) contributions ON contributions.member_id=wm.id
+       LEFT JOIN (SELECT wa.member_id,SUM(wl.principal-COALESCE(repaid.amount,0)) AS balance FROM welfare_loans wl
+         JOIN welfare_applications wa ON wa.id=wl.application_id
+         LEFT JOIN (SELECT loan_id,SUM(amount) AS amount FROM welfare_repayments GROUP BY loan_id) repaid ON repaid.loan_id=wl.id
+         WHERE wl.status='active' GROUP BY wa.member_id) loans ON loans.member_id=wm.id
+       WHERE wm.user_id=$1 LIMIT 1`, [user.id]
+    );
 
     res.render('welfare/approvals.njk', {
       title: 'Welfare Approvals Queue',
@@ -512,6 +530,8 @@ router.get('/approvals', requireAuth, requireWelfareChairOrDirector, async (req,
       isDirector,
       isChair,
       isHeadTeacher,
+      schemeTotals,
+      ownWelfare,
       currentUserId: user.id,
       flash_success: req.query.success || null,
       flash_error: req.query.error || null
@@ -686,8 +706,52 @@ function redirectContribution(req, res, kind, message) {
 // ============================================================
 // POST /welfare/apply — New application (advance or loan)
 // ============================================================
+router.post('/apply/validate-step', requireAuth, requireWelfareMember, async (req, res, next) => {
+  try {
+    const step = String(req.body._wizard_step || '');
+    const type = String(req.body.type || '');
+    if (step === '1') {
+      return ['advance', 'loan'].includes(type)
+        ? wizardStepResponse(req, res, 'welfare-application', 1, 3)
+        : res.status(400).json({ ok: false, message: 'Choose an advance or loan.' });
+    }
+    if (step !== '2') return res.status(400).json({ ok: false, message: 'This application step is invalid.' });
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok: false, message: 'Enter an amount greater than zero.' });
+    const { pool } = require('../db/connection');
+    const settingsRes = await pool.query('SELECT key, value FROM welfare_settings');
+    const settings = Object.fromEntries(settingsRes.rows.map(row => [row.key, row.value]));
+    if (type === 'advance') {
+      const maximum = Number(settings.max_advance_kes || 3000);
+      const outstanding = await queryOne(
+        `SELECT COUNT(*)::int AS count FROM welfare_applications
+         WHERE member_id=$1 AND type='advance' AND status IN ('pending','approved')`,
+        [req.welfareMemberId]
+      );
+      if (amount > maximum) return res.status(400).json({ ok: false, message: `Advances are limited to KES ${maximum.toLocaleString()}.` });
+      if (Number(outstanding?.count || 0) >= Number(settings.max_advance_outstanding || 1)) {
+        return res.status(400).json({ ok: false, message: 'You already have an outstanding advance.' });
+      }
+    } else if (type === 'loan') {
+      if (!settings.loan_interest_rate) return res.status(400).json({ ok: false, message: 'The Director must configure the loan interest rate before loan applications can proceed.' });
+      const [contributions, outstanding] = await Promise.all([
+        queryOne('SELECT COALESCE(SUM(amount),0) AS total FROM welfare_contributions WHERE member_id=$1', [req.welfareMemberId]),
+        queryOne(`SELECT COALESCE(SUM(wl.principal-COALESCE(rep.paid,0)),0) AS total
+          FROM welfare_loans wl JOIN welfare_applications wa ON wa.id=wl.application_id
+          LEFT JOIN (SELECT loan_id,SUM(amount) AS paid FROM welfare_repayments GROUP BY loan_id) rep ON rep.loan_id=wl.id
+          WHERE wa.member_id=$1 AND wl.status='active'`, [req.welfareMemberId])
+      ]);
+      const limit = Number(contributions?.total || 0) * Number(settings.loan_max_pct_contributions || 60) / 100 - Number(outstanding?.total || 0);
+      if (amount > limit) return res.status(400).json({ ok: false, message: `The amount is above your available loan limit of KES ${Math.max(0, limit).toLocaleString()}.` });
+    } else return res.status(400).json({ ok: false, message: 'Choose an advance or loan first.' });
+    return wizardStepResponse(req, res, 'welfare-application', 2, 3);
+  } catch (error) { return next(error); }
+});
+
 router.post('/apply', requireAuth, requireWelfareMember, async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'welfare-application', 3, '/welfare/member?error=' + encodeURIComponent('Complete each application step before submitting.'), 'redirect');
+    if (blocked) return blocked;
     const { type, amount, purpose } = req.body;
     const memberId = req.welfareMemberId;
     const userId = req.session.user.id;

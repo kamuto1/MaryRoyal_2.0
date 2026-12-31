@@ -235,6 +235,7 @@ router.post('/:id/assign-teacher', requireAuth, requireRole(...MANAGE_ROLES), as
     const { subject_id, teacher_id } = req.body;
 
     if (!subject_id) {
+      if (req.accepts('json')) return res.status(400).json({ ok: false, message: 'Subject is required.' });
       return res.redirect(`/classes/${classId}?error=Subject+is+required`);
     }
 
@@ -264,7 +265,11 @@ router.post('/:id/assign-teacher', requireAuth, requireRole(...MANAGE_ROLES), as
       });
     }
 
-    res.redirect(`/classes/${classId}?assigned=1`);
+    if (req.accepts('json')) {
+      const teacher = teacher_id ? await queryOne('SELECT full_name FROM profiles WHERE id = $1', [teacher_id]) : null;
+      return res.json({ ok: true, subject_id, teacher_id: teacher_id || '', teacher_name: teacher?.full_name || '', message: 'Assignment saved.' });
+    }
+    return res.redirect(`/classes/${classId}?assigned=1`);
   } catch (err) {
     next(err);
   }

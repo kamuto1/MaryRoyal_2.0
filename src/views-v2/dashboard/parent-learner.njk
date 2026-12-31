@@ -14,13 +14,23 @@
     <article class="v2-stat v2-stat--brand"><p class="v2-stat__label">Fee balance</p><p class="v2-stat__value">{{ learner.balance | currency }}</p><p class="v2-stat__sub">{{ 'Outstanding' if learner.balance > 0 else 'No balance due' }}</p></article>
     <article class="v2-stat v2-stat--success"><p class="v2-stat__label">Fees paid</p><p class="v2-stat__value">{{ learner.total_paid | currency }}</p><p class="v2-stat__sub">Payments recorded this school year</p></article>
   </section>
-  <section class="v2-card v2-stack" aria-labelledby="learner-actions-title">
-    <div class="v2-section-head"><div><h2 class="v2-section-title" id="learner-actions-title">Learner services</h2><p class="v2-section-note">Open results, fees or attendance for {{ learner.full_name }}.</p></div></div>
-    <div class="v2-grid v2-grid--cards">
-      <a class="v2-card v2-tile" href="/exams/my-results?learner_id={{ learner.id }}"><span class="v2-tile__icon">{{ ui.icon('results',22) }}</span><strong>Report cards</strong><span>View and download exam reports</span></a>
-      <a class="v2-card v2-tile" href="/finance/my-statement?learner_id={{ learner.id }}"><span class="v2-tile__icon">{{ ui.icon('finance',22) }}</span><strong>Fees and M-Pesa</strong><span>Payment history, receipts and pay now</span></a>
-      <a class="v2-card v2-tile" href="/attendance/learner/me?learner_id={{ learner.id }}"><span class="v2-tile__icon">{{ ui.icon('calendar',22) }}</span><strong>Attendance</strong><span>Attendance records and summaries</span></a>
-    </div>
+  <section class="v2-grid v2-grid--cards" aria-label="Learner progress and services">
+    <article class="v2-card v2-stack v2-card--pad">
+      <div class="v2-section-head"><h2 class="v2-section-title">Report cards</h2><a class="v2-btn v2-btn--secondary v2-btn--sm" href="/exams/my-results?learner_id={{ learner.id }}">View all</a></div>
+      {% for report in reportCards %}<div class="v2-row v2-row--between v2-parent-overview-row"><span><strong>{{ report.name }}</strong><small>Term {{ report.term }} · {{ report.year }}</small></span><span class="v2-badge v2-badge--info">{{ report.average or '—' }}%</span></div>{% else %}<p class="v2-small v2-muted">No report cards are available yet.</p>{% endfor %}
+    </article>
+    <article class="v2-card v2-stack v2-card--pad">
+      <div class="v2-section-head"><h2 class="v2-section-title">Attendance</h2><a class="v2-btn v2-btn--secondary v2-btn--sm" href="/attendance/learner/me?learner_id={{ learner.id }}">Details</a></div>
+      {% set attendanceRate = (learner.attendance.present / learner.attendance.total * 100) if learner.attendance.total else 0 %}
+      <p class="v2-stat__value">{{ attendanceRate | round(0) }}%</p><p class="v2-small v2-muted">{{ learner.attendance.present }} present of {{ learner.attendance.total }} recorded days in {{ year }}</p>
+      {% for record in recentAttendance %}<div class="v2-row v2-row--between v2-parent-overview-row"><span>{{ record.date | date('short') }}</span><span class="v2-badge v2-badge--{{ 'success' if record.status == 'present' else 'danger' }}">{{ record.status | capitalize }}</span></div>{% endfor %}
+    </article>
+    <article class="v2-card v2-stack v2-card--pad">
+      <div class="v2-section-head"><h2 class="v2-section-title">Fees and payments</h2><a class="v2-btn v2-btn--primary v2-btn--sm" href="/finance/my-statement?learner_id={{ learner.id }}">Pay now</a></div>
+      <p class="v2-small v2-muted">Balance due</p><strong class="v2-parent-overview-balance">{{ learner.balance | currency }}</strong>
+      {% for payment in payments %}<div class="v2-parent-overview-payment"><span><strong>{{ payment.payment_date | date('short') }}</strong><small>{{ payment.method | capitalize }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</small></span><span><strong>{{ payment.amount | currency }}</strong>{% if payment.receipt_no %}<a href="/finance/receipts/{{ payment.receipt_no }}/pdf">Receipt PDF</a>{% endif %}</span></div>{% else %}<p class="v2-small v2-muted">No payments recorded.</p>{% endfor %}
+    </article>
   </section>
+  <style>.v2-parent-overview-row{padding:.55rem 0;border-bottom:1px solid var(--color-border)}.v2-parent-overview-row>span:first-child{display:grid;gap:.15rem}.v2-parent-overview-row small,.v2-parent-overview-payment small{display:block;color:var(--color-text-secondary);font-size:.78rem}.v2-parent-overview-balance{font-size:1.5rem;color:var(--color-danger-text)}.v2-parent-overview-payment{display:flex;justify-content:space-between;gap:.75rem;padding:.65rem 0;border-top:1px solid var(--color-border)}.v2-parent-overview-payment>span:last-child{text-align:right}.v2-parent-overview-payment a{display:block;color:var(--color-brand-text);font-size:.78rem;font-weight:700}@media(max-width:767px){.v2-parent-overview-payment{font-size:.85rem}}</style>
 </div>
 {% endblock %}

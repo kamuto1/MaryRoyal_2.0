@@ -15,7 +15,6 @@
       {% endif %}
       {% if user.role != 'teacher' %}
       <a href="/exams/term-report/{{ year }}/{{ term }}/{{ learner.id }}.pdf" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 18) }}<span>Download report card</span></a>
-      <button data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 18) }}<span>Print report card</span></button>
       {% else %}
       <span class="v2-badge v2-badge--neutral">View only</span>
       {% endif %}

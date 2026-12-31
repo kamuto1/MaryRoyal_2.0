@@ -20,8 +20,8 @@
 
 {% block content %}
 <div class="no-print flex-between flex-wrap gap-2" style="max-width: 800px; margin: 0 auto 20px;">
-  <a href="/payroll/{{ staff.id }}" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Payroll</a>
-  <button data-print class="btn btn-primary">{{ icon('printer', 'b-icon', 15) }} Print Payslip</button>
+  <a href="{{ returnTo }}" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back</a>
+  <a href="/payroll/{{ staff.id }}/slip.pdf" class="btn btn-primary">{{ icon('download', 'b-icon', 15) }} Download Payslip</a>
 </div>
 
 <div class="payslip-container" style="max-width: 800px; margin: 0 auto; background: white; border: 2px solid var(--royal-blue); border-radius: 8px; padding: 36px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">

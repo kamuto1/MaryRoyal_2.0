@@ -5,6 +5,7 @@ const { query, queryOne, queryAll } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, validateRequired } = require('../middleware/auth');
 const { notifyRoles } = require('../lib/notifications');
 const { metric } = require('@vercel/functions');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 
 // Cryptographic non-reversible hash of user-agent + daily salt
 // NO IP, NO user ID, NO persistent device ID
@@ -25,6 +26,15 @@ router.get('/', (req, res) => {
   });
 });
 
+router.post('/validate-step', (req, res) => {
+  const validCategories = ['suggestion', 'concern', 'recommendation', 'other'];
+  const body = String(req.body.body || '').trim();
+  if (String(req.body._wizard_step || '') !== '1') return res.status(400).json({ ok: false, message: 'This feedback step is invalid.' });
+  if (!validCategories.includes(req.body.category)) return res.status(400).json({ ok: false, message: 'Choose a feedback category.' });
+  if (body.length < 5 || body.length > 10000) return res.status(400).json({ ok: false, message: 'Enter a message between 5 and 10,000 characters.' });
+  return wizardStepResponse(req, res, 'anonymous-feedback', 1, 1);
+});
+
 // ---------------------------------------------------------------------------
 // POST /feedback - Submit anonymous feedback
 // CRITICAL: Store NO user ID, NO IP address, NO device ID
@@ -33,8 +43,11 @@ router.post('/', async (req, res, next) => {
   const startedAt = performance.now();
   let outcome = 'error';
   try {
+    const blocked = guardWizardSubmission(req, res, 'anonymous-feedback', 1, 'Complete the feedback step before submitting.', 'feedback/form.njk');
+    if (blocked) return blocked;
     const { category, body } = req.body;
     const errors = validateRequired(['category', 'body'], req.body);
+    if (String(body || '').trim().length < 5) errors.push('Feedback must be at least five characters.');
     if (errors.length > 0) {
       outcome = 'invalid';
       return res.status(400).render('feedback/form.njk', {

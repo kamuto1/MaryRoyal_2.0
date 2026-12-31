@@ -4,6 +4,16 @@
 {% block title %}{{ title }} - {{ schoolName }}{% endblock %}
 
 {% block content %}
+<style>
+  .v2-timetable-day-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: stretch; }
+  .v2-timetable-mobile-row { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .2rem; align-content: start; padding: .7rem .8rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg); }
+  .v2-timetable-mobile-time { display: flex; justify-content: space-between; gap: .5rem; color: var(--color-text-secondary); font-size: var(--text-xs); }
+  .v2-timetable-mobile-subject { font-weight: 700; }
+  .v2-timetable-mobile-teacher,.v2-timetable-mobile-empty { color: var(--color-text-tertiary); font-size: var(--text-sm); }
+  .v2-timetable-break-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .65rem .8rem; border: 1px dashed var(--color-border); border-radius: var(--radius-md); color: var(--color-text-secondary); background: var(--color-bg-subtle); }
+  .v2-timetable-mobile-add { justify-self: start; min-height: 40px; }
+  @media (max-width: 600px) { .v2-timetable-day-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
 <div class="v2-stack v2-stack--lg">
   <header class="v2-page-head v2-print-header" style="margin-bottom: var(--space-4);">
     <div class="v2-page-head__copy">
@@ -16,7 +26,6 @@
     </div>
     <div class="v2-page-head__actions">
       <a href="/timetable/{{ cls.id }}/pdf" class="v2-btn v2-btn--primary">{{ ui.icon('download', 18) }}<span>Download PDF</span></a>
-      <button type="button" data-print class="v2-btn v2-btn--secondary">{{ ui.icon('print', 18) }}<span>Print Timetable</span></button>
       {% if canManage %}
       <form method="POST" action="/timetable/{{ cls.id }}/auto-generate" class="v2-form" style="display: inline;">
         <button type="submit" class="v2-btn v2-btn--secondary" title="Built locally by the school timetable rules — no external AI service">{{ ui.icon('sparkle', 18) }}<span>Generate timetable</span></button>

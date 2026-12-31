@@ -21,7 +21,7 @@
         <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('file', 18) }}<span>Generate Draft Report</span></button>
       </form>
       {% if report %}
-      <a href="/pilot/print" class="v2-btn v2-btn--secondary" target="_blank" rel="noopener">{{ ui.icon('print', 18) }}<span>Print Report</span></a>
+      <a href="/pilot/download.pdf" class="v2-btn v2-btn--secondary" download>{{ ui.icon('download', 18) }}<span>Download report PDF</span></a>
       {% endif %}
     </div>
   </header>

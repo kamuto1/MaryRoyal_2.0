@@ -25,9 +25,8 @@
     </div>
     <div class="v2-profile-hero__actions">
       {% if user.id == learner.user_id %}<a href="/accounts/change-password" class="v2-btn v2-btn--secondary">{{ ui.icon('lock',18) }}<span>Change password</span></a>{% endif %}
-      <a href="/learners/{{ learner.id }}/print-slip" target="_blank" class="v2-btn v2-btn--secondary">{{ ui.icon('print', 18) }}<span>Print slip</span></a>
+      <a href="/learners/{{ learner.id }}/print-form.pdf" class="v2-btn v2-btn--primary">{{ ui.icon('download', 18) }}<span>Download admission form</span></a>
       {% if user.role in ['secretary', 'deputy', 'senior_teacher', 'head_teacher', 'director'] %}
-      <a href="/learners/{{ learner.id }}/print-form" target="_blank" class="v2-btn v2-btn--secondary">{{ ui.icon('file', 18) }}<span>Full form</span></a>
       {% endif %}
       {% if user.role in ['developer', 'director', 'head_teacher'] and learner.user_id %}
       <form method="POST" action="/accounts/{{ learner.user_id }}/reset-password" data-v2-confirm="Reset the password for {{ learner.full_name }}? Their current session will end.">

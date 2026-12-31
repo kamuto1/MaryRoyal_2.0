@@ -1,37 +1,54 @@
 {% extends "layouts/base.njk" %}
 {% import "partials/ui.njk" as ui %}
-
 {% block title %}Fee Receipt {{ receipt.receipt_no }} - {{ schoolName }}{% endblock %}
-
 {% block content %}
-<div class="v2-stack v2-stack--md">
-  <div class="v2-actions no-print">
-    <a href="{% if user.role == 'parent' %}/learners/{{ receipt.learner_id }}{% else %}/finance/payments{% endif %}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Back</span></a>
-    {% if user.role != 'parent' %}<a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--secondary">{{ ui.icon('plus', 14) }}<span>Record another</span></a>{% endif %}
-    <a href="/finance/receipts/{{ receipt.receipt_no }}/pdf" class="v2-btn v2-btn--primary">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
-    <button data-print class="v2-btn v2-btn--secondary">{{ ui.icon('print', 14) }}<span>Print receipt</span></button>
+<div class="v2-stack v2-stack--md mrs-receipt-page">
+  {% if paymentConfirmed %}
+  <div class="v2-toast-stack" aria-live="polite">
+    <div class="v2-toast v2-toast--success" role="status" data-v2-toast>
+      {{ ui.icon('success', 19) }}
+      <div class="v2-toast__body"><strong>Payment confirmed</strong><span>The official receipt is ready.</span></div>
+      <button type="button" class="v2-toast__close" data-v2-toast-dismiss aria-label="Dismiss payment confirmation">{{ ui.icon('close', 17) }}</button>
+    </div>
   </div>
-
-  <article class="v2-card v2-card--pad fee-receipt fee-receipt--compact" aria-label="Official fee receipt">
-    <header class="fee-receipt__brand">
-      <img class="fee-receipt__logo" src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="48" height="48">
-      <div><p class="v2-eyebrow">Official school receipt</p><h1>{{ schoolName | upper }}</h1><p class="v2-small v2-muted">P.O. Box 7774 · 40100 Kisumu · Kenya</p></div>
+  {% endif %}
+  <div class="v2-actions no-print">
+    <a href="{% if user.role == 'parent' %}/dashboard/children/{{ receipt.learner_id }}{% elseif user.role == 'learner' %}/dashboard{% else %}/finance/payments{% endif %}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Back</span></a>
+    {% if user.role not in ['parent', 'learner'] %}<a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--secondary">{{ ui.icon('plus', 14) }}<span>Record another</span></a>{% endif %}
+    <a href="/finance/receipts/{{ receipt.receipt_no }}/pdf" class="v2-btn v2-btn--primary">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
+  </div>
+  <article class="mrs-receipt" aria-label="Official fee receipt">
+    <header class="mrs-receipt__school">
+      <img src="/static/img/logo.webp" alt="Mary Royal School crest" width="60" height="60">
+      <div><h1>MARY ROYAL PRIMARY &amp; JUNIOR SCHOOL</h1><p>P.O. Box 40100 · Kisumu, Kenya · +254 718 216 374</p><p>maryroyalschool81@gmail.com · Hard Work Pays</p></div>
     </header>
-    <div class="fee-receipt__number"><strong>{{ receipt.receipt_no }}</strong><span>{{ receipt.receipt_date | date('long') }}</span></div>
-    <div class="fee-receipt__amount"><span>Amount received</span><strong>{{ receipt.amount | currency }}</strong></div>
-    <dl class="fee-receipt__details">
-      <div><dt>Learner</dt><dd>{{ receipt.learner_name }}</dd></div>
-      <div><dt>Admission / class</dt><dd>{{ receipt.admission_no }} · {{ receipt.class_name or '—' }}</dd></div>
-      <div><dt>Payer</dt><dd>{{ receipt.payer_name or 'Parent / guardian' }}</dd></div>
-      <div><dt>Payment time</dt><dd>{{ receipt.payment_date | date('long') }}{% if receipt.recorded_at %} · {{ receipt.recorded_at | date('short') }}{% endif %}</dd></div>
-      <div><dt>Method / reference</dt><dd>{{ receipt.method | capitalize }}{% if receipt.reference %} · {{ receipt.reference }}{% endif %}</dd></div>
-      <div><dt>Received by</dt><dd>{{ receipt.received_by_name or 'Accounts Office' }}</dd></div>
+    <div class="mrs-receipt__banner"><div><span>OFFICIAL RECEIPT</span><strong>{{ receipt.receipt_no }}</strong></div><div class="mrs-receipt__status">ISSUED &amp; PAID</div></div>
+    <div class="mrs-receipt__amount"><span>Amount received</span><strong>{{ receipt.amount | currency }}</strong></div>
+    <dl class="mrs-receipt__details">
+      <div><dt>Learner</dt><dd>{{ receipt.learner_name | title }}</dd></div><div><dt>Admission number</dt><dd>{{ receipt.admission_no or '—' }}</dd></div>
+      <div><dt>Class / grade</dt><dd>{{ receipt.class_name or '—' }}</dd></div><div><dt>Academic term</dt><dd>Term {{ term or '—' }} · {{ invoiceYear or payYear }}</dd></div>
+      <div><dt>Date received</dt><dd>{{ receipt.payment_date | date('long') }}</dd></div><div><dt>Payment method</dt><dd>{{ receipt.method | capitalize }}</dd></div>
+      <div><dt>Received by</dt><dd>{{ receipt.received_by_name or 'Accounts Office' }}</dd></div><div><dt>Payer</dt><dd>{{ receipt.payer_name or 'Parent / guardian' }}</dd></div>
     </dl>
-    <footer class="fee-receipt__footer">Thank you for your payment · Keep this receipt for your records</footer>
+    <section class="mrs-receipt__particulars" aria-labelledby="receipt-particulars-title">
+      <h2 id="receipt-particulars-title">Invoice particulars</h2>
+      <div class="v2-table-wrap"><table class="v2-table"><thead><tr><th>Description</th><th>Category</th><th class="is-num">Amount</th></tr></thead><tbody>
+        {% for item in feeItems %}<tr><td>{{ item.description or 'School fees' }}</td><td>{{ item.category or 'School fees' }}</td><td class="is-num">{{ item.amount | currency }}</td></tr>{% else %}<tr><td>{{ receipt.fee_section or 'School fees' }}</td><td>Payment</td><td class="is-num">{{ receipt.amount | currency }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
+    <dl class="mrs-receipt__totals"><div><dt>Total invoice</dt><dd>{{ totalFee | currency }}</dd></div><div><dt>Amount paid on this receipt</dt><dd>{{ receipt.amount | currency }}</dd></div><div class="is-balance"><dt>Remaining term balance</dt><dd>{{ balanceRemaining | currency }}</dd></div></dl>
+    <p class="mrs-receipt__reference">Receipt reference: {{ receipt.reference or receipt.receipt_no }} · Payment status: CONFIRMED &amp; CLEARED</p>
+    <p class="mrs-receipt__notice">NOTICE: Fees once paid are non-refundable and non-transferable. Retain this receipt as proof of payment. Payment must be made through official Mary Royal School channels.</p>
+    <div class="mrs-receipt__signatures"><div>Authorized Bursar / Accountant stamp and signature</div><div>Head Teacher / Director official endorsement</div></div>
+    <footer>Mary Royal Primary &amp; Junior School · P.O. Box 40100, Kisumu · Official Finance Document · Generated {{ generatedAt | dateTime }} EAT</footer>
   </article>
 </div>
 {% endblock %}
-
 {% block scripts %}
+<style>
+.mrs-receipt{width:min(100%,52rem);margin-inline:auto;padding:clamp(1.1rem,3vw,2rem);background:#fff;border:1px solid #d7e1f1;border-radius:1.1rem;box-shadow:0 8px 24px rgba(19,48,98,.08);color:#18243a}.mrs-receipt__school{display:flex;align-items:center;gap:1rem;padding-bottom:1rem;border-bottom:2px solid #1d4fc2}.mrs-receipt__school img{object-fit:contain;flex:none}.mrs-receipt__school h1{margin:0;color:#1649b8;font-size:clamp(1rem,2.6vw,1.35rem)}.mrs-receipt__school p{margin:.2rem 0;color:#5b6b84;font-size:.85rem}.mrs-receipt__banner{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:1rem;padding:1rem;background:#eef4ff;border-radius:.75rem}.mrs-receipt__banner div:first-child{display:grid;gap:.2rem}.mrs-receipt__banner span{color:#1649b8;font-size:.72rem;font-weight:800;letter-spacing:.08em}.mrs-receipt__banner strong{font-size:1.2rem}.mrs-receipt__status{padding:.35rem .7rem;border-radius:999px;background:#dff4e9;color:#167047;font-weight:800;font-size:.75rem}.mrs-receipt__amount{display:grid;gap:.2rem;padding:1rem;margin-top:.8rem;background:#f2f6ff;border-radius:.75rem}.mrs-receipt__amount span{color:#5b6b84;font-size:.82rem}.mrs-receipt__amount strong{color:#1649b8;font-size:1.7rem}.mrs-receipt__details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1.5rem;margin:1rem 0}.mrs-receipt__details div{padding:.65rem 0;border-bottom:1px solid #e1e7f0}.mrs-receipt dt{color:#5b6b84;font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.035em}.mrs-receipt dd{margin:.25rem 0 0;font-weight:650;overflow-wrap:anywhere}.mrs-receipt__particulars h2{font-size:1rem;color:#1649b8}.mrs-receipt__totals{display:grid;gap:.55rem;max-width:25rem;margin:1rem 0 0 auto}.mrs-receipt__totals div{display:flex;justify-content:space-between;gap:1rem}.mrs-receipt__totals dt{font-size:.84rem;text-transform:none;letter-spacing:0}.mrs-receipt__totals dd{margin:0;font-weight:750}.mrs-receipt__totals .is-balance{padding-top:.55rem;border-top:1px solid #ccd7e8;color:#a92828}.mrs-receipt__reference,.mrs-receipt__notice{color:#5b6b84;font-size:.82rem}.mrs-receipt__notice{padding:.65rem;background:#fff8e6;border-radius:.5rem}.mrs-receipt__signatures{display:grid;grid-template-columns:1fr 1fr;gap:2rem;margin:2.4rem 0 1rem}.mrs-receipt__signatures div{padding-top:.4rem;border-top:1px solid #8492a7;text-align:center;color:#5b6b84;font-size:.78rem}.mrs-receipt footer{padding-top:.8rem;border-top:1px solid #d7e1f1;text-align:center;color:#5b6b84;font-size:.73rem}
+@media(max-width:600px){.mrs-receipt__details{grid-template-columns:1fr 1fr;gap:0 .8rem}.mrs-receipt .v2-table{min-width:34rem}}
+@media print{@page{size:A4;margin:12mm}.mrs-receipt-page{display:block}.mrs-receipt{width:100%;padding:0;border:0;border-radius:0;box-shadow:none}.mrs-receipt__school h1{font-size:15pt}.mrs-receipt__details{gap:0 12mm}.mrs-receipt__particulars .v2-table{min-width:0!important}.mrs-receipt__particulars{break-inside:avoid}.mrs-receipt__signatures{break-inside:avoid}}
+</style>
 <script>document.addEventListener('click',function(event){if(event.target.closest('[data-print]'))window.print();});</script>
 {% endblock %}

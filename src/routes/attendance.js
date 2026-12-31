@@ -424,6 +424,7 @@ router.get('/daily-register/download', requireAuth, requireRole(...REGISTER_ROLE
       generateRegisterExcel,
       recordRegisterDownload
     } = require('../lib/daily_register');
+    const { createDailyRegisterPdf } = require('../lib/daily-register-pdf');
 
     const registerData = await compileDailyRegister(targetDate);
     await recordRegisterDownload(targetDate, req.session.user.id, format);
@@ -432,6 +433,11 @@ router.get('/daily-register/download', requireAuth, requireRole(...REGISTER_ROLE
       const buffer = await generateRegisterExcel(registerData);
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="MaryRoyal_DailyRegister_${targetDate}.xlsx"`);
+      return res.send(buffer);
+    } else if (format === 'pdf') {
+      const buffer = await createDailyRegisterPdf({ ...registerData, summaryOnly: true }, req.app.locals.schoolName || 'Mary Royal School');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="MaryRoyal_DailyRegister_${targetDate}.pdf"`);
       return res.send(buffer);
     } else {
       return res.render('attendance/daily-register-print.njk', {
@@ -469,7 +475,9 @@ router.get('/class-register', requireAuth, requireRole(...REGISTER_ACCESS_ROLES)
       ),
       queryAll(`SELECT DISTINCT stream FROM classes WHERE stream IS NOT NULL AND stream <> '' ORDER BY stream`)
     ]);
-    const selectedRegister = filters.classId === 'all' || !filters.weeks ? null : registers[0] || null;
+    // A class can be opened for review before term length and dates are set.
+    // Keep the roster preview available; those fields are required only for exports.
+    const selectedRegister = filters.classId === 'all' ? null : registers[0] || null;
     const queryForClass = classId => classRegisterQuery({ ...filters, classId });
     const exportLinks = {
       pdf: `/attendance/class-register/export?${classRegisterQuery(filters, { format: 'pdf' })}`,

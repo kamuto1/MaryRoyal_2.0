@@ -3,6 +3,7 @@ const router = express.Router();
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, validateRequired } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 
 // Can approve/decline leave
 function canDecideLeave(role) {
@@ -95,13 +96,36 @@ router.get('/apply', requireAuth, async (req, res, next) => {
   }
 });
 
+router.post('/apply/validate-step', requireAuth, async (req, res, next) => {
+  try {
+    const { _wizard_step: step, leave_type: leaveType, start_date: startDate, end_date: endDate, reason } = req.body;
+    const validTypes = ['annual', 'sick', 'personal', 'maternity', 'paternity', 'compassionate', 'other'];
+    if (step === '1') {
+      if (!validTypes.includes(leaveType) || !startDate || !endDate) return res.status(400).json({ ok: false, message: 'Choose a leave type and both dates.' });
+      const start = new Date(`${startDate}T00:00:00Z`); const end = new Date(`${endDate}T00:00:00Z`);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return res.status(400).json({ ok: false, message: 'Enter valid dates. The end date must not be before the start date.' });
+      if (leaveType === 'annual') {
+        const taken = await queryOne(`SELECT COALESCE(SUM(end_date - start_date + 1),0) AS days_taken FROM leave_requests WHERE staff_id=$1 AND leave_type='annual' AND status IN ('approved','pending') AND EXTRACT(YEAR FROM start_date)=EXTRACT(YEAR FROM $2::date)`, [req.session.user.id, startDate]);
+        const requested = Math.floor((end - start) / 86400000) + 1;
+        if (Number(taken?.days_taken || 0) + requested > 21) return res.status(400).json({ ok: false, message: 'This request exceeds your remaining 21-day annual leave allowance.' });
+      }
+      return wizardStepResponse(req, res, 'leave-request', 1, 3);
+    }
+    if (step === '2') return reason && reason.trim().length >= 5 ? wizardStepResponse(req, res, 'leave-request', 2, 3) : res.status(400).json({ ok: false, message: 'Add a short reason of at least five characters.' });
+    return res.status(400).json({ ok: false, message: 'This step is not valid.' });
+  } catch (error) { return next(error); }
+});
+
 // ---------------------------------------------------------------------------
 // POST /leave/apply - Submit request
 // ---------------------------------------------------------------------------
 router.post('/apply', requireAuth, async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'leave-request', 3, 'Complete each leave request step before submitting.');
+    if (blocked) return blocked;
     const { leave_type, start_date, end_date, reason } = req.body;
     const errors = validateRequired(['leave_type', 'start_date', 'end_date'], req.body);
+    if (!reason || reason.trim().length < 5) errors.push('A reason of at least five characters is required.');
     if (errors.length > 0) {
       return res.render('leave/apply.njk', {
         title: 'Apply for Leave',

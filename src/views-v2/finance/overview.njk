@@ -13,7 +13,7 @@
     </div>
     <div class="v2-hero__actions">
       <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
-      <a href="/finance/mpesa/prompt" data-modal-page="Prompt parent to pay" class="v2-btn v2-btn--secondary">{{ ui.icon('phone', 18) }}<span>Send M-Pesa prompt</span></a>
+      <a href="/finance/mpesa/prompt" data-modal-page="Prompt parent to pay" data-modal-size="compact" class="v2-btn v2-btn--secondary">{{ ui.icon('phone', 18) }}<span>Send M-Pesa prompt</span></a>
       <a href="/finance/balances" class="v2-btn v2-btn--secondary">{{ ui.icon('users', 18) }}<span>Learner Balances</span></a>
     </div>
   </header>
@@ -201,7 +201,7 @@
             <td class="is-num" style="font-weight: 700; color: var(--color-brand-text);">{{ p.amount | currency }}</td>
             <td class="is-num">
               {% if p.receipt_no %}
-              <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Receipt</span></a>
+              <a href="/finance/receipts/{{ p.receipt_no }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download receipt</span></a>
               {% endif %}
             </td>
           </tr>
@@ -315,7 +315,7 @@
             <td><small>{{ p.received_by_name or 'System' }}</small></td>
             <td class="is-num">
               {% if p.receipt_no %}
-              <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Receipt</span></a>
+              <a href="/finance/receipts/{{ p.receipt_no }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download receipt</span></a>
               {% endif %}
             </td>
           </tr>

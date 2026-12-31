@@ -142,7 +142,7 @@
     if (!link.dataset.modalPage) return;
     event.preventDefault();
     var dialog = document.createElement('dialog');
-    dialog.className = 'v2-workspace-dialog';
+    dialog.className = 'v2-workspace-dialog' + (link.dataset.modalSize === 'compact' ? ' v2-workspace-dialog--compact' : '');
     dialog.setAttribute('aria-label', link.dataset.modalPage);
     var bar = document.createElement('div');
     bar.className = 'v2-workspace-dialog__bar';
@@ -159,11 +159,19 @@
     frame.src = link.href;
     var initialUrl = new URL(link.href, location.href);
     var pageChanged = false;
+    var paymentConfirmationShown = false;
     frame.addEventListener('load', function () {
       try {
         frame.contentDocument.documentElement.classList.add('v2-embedded');
         var current = new URL(frame.contentWindow.location.href);
         pageChanged = current.origin === location.origin && (current.pathname !== initialUrl.pathname || current.search !== initialUrl.search);
+        if (current.origin === location.origin && initialUrl.pathname === '/finance/payments/record' && /^\/finance\/receipts\/[^/]+$/.test(current.pathname)) {
+          if (!paymentConfirmationShown) {
+            paymentConfirmationShown = true;
+            if (typeof window.v2Toast === 'function') window.v2Toast('Payment confirmed. The official receipt is ready.', 'success');
+            window.setTimeout(function () { if (dialog.open) dialog.close(); }, 2600);
+          }
+        }
       } catch (_) {}
     });
     dialog.append(bar, frame);

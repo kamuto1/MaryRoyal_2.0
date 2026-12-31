@@ -1,5 +1,6 @@
 {% extends "layouts/base.njk" %}
 {% import "partials/ui.njk" as ui %}
+{% import "partials/wizard-controls.njk" as wizard %}
 
 {% block title %}Compose Diary Message - {{ schoolName }}{% endblock %}
 
@@ -88,7 +89,10 @@
       <h2 class="v2-section-title" id="message-heading">{{ ui.icon('edit', 18) }} Message</h2>
     </div>
 
-    <form method="POST" action="/diary/preview" class="v2-form" style="padding: var(--space-4);">
+    <form method="POST" action="/diary/preview" class="v2-form" novalidate data-wizard data-wizard-flow="diary-compose" data-wizard-validate="/diary/compose/validate-step" style="padding: var(--space-4);">
+      {{ wizard.controls(3, 'action', 'submit', 'Review recipients and continue') }}
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Audience">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Choose message audience</legend>
       <div class="v2-field">
         <label class="v2-label">Grade-wide target (optional)</label>
         <select name="grade_id" class="v2-select">
@@ -112,7 +116,9 @@
         </div>
         {% for l in chips %}<input type="hidden" name="learner_ids" value="{{ l.id }}">{% endfor %}
       </div>
-
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Message">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Write the message</legend>
       <div class="v2-field">
         <label class="v2-label" for="subject">Subject <span class="v2-req" aria-hidden="true">*</span></label>
         <input type="text" id="subject" name="subject" class="v2-input" required value="{{ draft.subject }}" placeholder="Term 1 progress and class project">
@@ -127,11 +133,14 @@
         <input type="checkbox" id="allow_replies" name="allow_replies" value="true" {% if draft.allow_replies %}checked{% endif %}>
         <label for="allow_replies" class="v2-label" style="margin: 0;">Allow parent replies to this message</label>
       </div>
-
-      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
-        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('arrow-right', 16) }}<span>Preview &amp; confirm targeting</span></button>
-        <a href="/diary" class="v2-btn v2-btn--secondary">Cancel</a>
-      </div>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Review">
+        <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Review message</legend>
+        <dl class="v2-review-list"><div><dt>Grade</dt><dd data-wizard-review-for="grade_id"></dd></div><div><dt>Subject</dt><dd data-wizard-review-for="subject"></dd></div><div><dt>Message</dt><dd data-wizard-review-for="body"></dd></div><div><dt>Parent replies</dt><dd data-wizard-review-for="allow_replies"></dd></div></dl>
+        <p class="v2-small v2-muted">Continue to the recipient preview before sending. This step does not send the message.</p>
+      </fieldset>
+      <div data-wizard-inline-error class="v2-alert v2-alert--danger" role="alert" hidden></div>
+      <div class="v2-actions v2-actions--end" style="margin-top:var(--space-3);"><a href="/diary" class="v2-btn v2-btn--secondary">Cancel</a></div>
     </form>
   </section>
 

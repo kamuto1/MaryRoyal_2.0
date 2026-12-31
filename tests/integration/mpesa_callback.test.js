@@ -96,7 +96,7 @@ describe('M-Pesa callback reconciliation', () => {
     expect(await authQueryOne(
       `SELECT receipt_no FROM receipts WHERE payment_id = $1`,
       [paymentRequest.payment_id]
-    )).toMatchObject({ receipt_no: expect.stringMatching(/^REC-\d{4}-\d{4}$/) });
+    )).toMatchObject({ receipt_no: expect.stringMatching(/^MRR-\d{4}-\d{6}$/) });
 
     const duplicate = await request(app).post(callbackUrl).send(payload);
     expect(duplicate.status).toBe(200);

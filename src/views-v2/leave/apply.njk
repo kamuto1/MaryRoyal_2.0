@@ -1,5 +1,6 @@
 {% extends "layouts/base.njk" %}
 {% import "partials/ui.njk" as ui %}
+{% import "partials/wizard-controls.njk" as wizard %}
 
 {% block title %}Apply for Leave - {{ schoolName }}{% endblock %}
 
@@ -19,7 +20,10 @@
   {% endif %}
 
   <section class="v2-card v2-card--pad v2-stack" style="max-width: 600px;">
-    <form method="POST" action="/leave/apply" class="v2-form">
+    <form method="POST" action="/leave/apply" class="v2-form" novalidate data-wizard data-wizard-flow="leave-request" data-wizard-validate="/leave/apply/validate-step">
+      {{ wizard.controls(3) }}
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Dates and type">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Leave type and dates</legend>
       <div class="v2-field">
         <label class="v2-label" for="leave_type">Leave Type <span class="v2-req" aria-hidden="true">*</span></label>
         <select id="leave_type" name="leave_type" class="v2-select" required>
@@ -46,15 +50,22 @@
         </div>
       </div>
 
-      <div class="v2-field">
-        <label class="v2-label" for="reason">Reason / Remarks</label>
-        <textarea id="reason" name="reason" class="v2-textarea" rows="4" placeholder="Briefly describe the circumstances or handover arrangements...">{{ formData.reason }}</textarea>
-      </div>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Reason">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Reason and handover</legend>
 
-      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
-        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Submit Application</span></button>
-        <a href="/leave" class="v2-btn v2-btn--secondary">Cancel</a>
+      <div class="v2-field">
+        <label class="v2-label" for="reason">Reason / Remarks <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea id="reason" name="reason" class="v2-textarea" rows="4" minlength="5" maxlength="2000" placeholder="Briefly describe the circumstances or handover arrangements..." required>{{ formData.reason }}</textarea>
       </div>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Review">
+        <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Review leave request</legend>
+        <dl class="v2-review-list"><div><dt>Leave type</dt><dd data-wizard-review-for="leave_type"></dd></div><div><dt>Start date</dt><dd data-wizard-review-for="start_date"></dd></div><div><dt>End date</dt><dd data-wizard-review-for="end_date"></dd></div><div><dt>Reason</dt><dd data-wizard-review-for="reason"></dd></div></dl>
+      </fieldset>
+
+      <div data-wizard-inline-error class="v2-alert v2-alert--danger" role="alert" hidden></div>
+      <div class="v2-actions"><a href="/leave" class="v2-btn v2-btn--ghost">Cancel</a></div>
     </form>
   </section>
 </div>

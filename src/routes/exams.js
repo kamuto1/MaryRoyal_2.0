@@ -78,6 +78,7 @@ const upload = multer({
 
 const { calculateGrade, commentForGrade } = require('../lib/grading');
 const { getCurrentSchoolYear } = require('../lib/school-year');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 const { curriculumGradesForSection } = require('../lib/school-sections');
 
 function sectionGradesForUser(user) {
@@ -464,8 +465,31 @@ const handleCreateExam = async (req, res, next) => {
   }
 };
 
-router.post('/', requireAuth, requireRole('deputy', 'head_teacher', 'senior_teacher', 'director'), handleCreateExam);
-router.post('/new', requireAuth, requireRole('deputy', 'head_teacher', 'senior_teacher', 'director'), handleCreateExam);
+router.post('/validate-step', requireAuth, requireRole('deputy', 'head_teacher', 'senior_teacher', 'director'), async (req, res) => {
+  const { _wizard_step: step, name, term, year, max_marks: maxMarks, assessment_stage: stage, assessment_stage_label: stageLabel } = req.body;
+  if (!['1', '2'].includes(step)) return res.status(400).json({ ok: false, message: 'This exam setup step is invalid.' });
+  if (step === '1') {
+    if (!name || !name.trim()) return res.status(400).json({ ok: false, message: 'Enter an exam title.' });
+    if (![1, 2, 3].includes(Number(term))) return res.status(400).json({ ok: false, message: 'Choose Term 1, 2, or 3.' });
+    if (!Number.isInteger(Number(year)) || Number(year) < 2020 || Number(year) > 2100) return res.status(400).json({ ok: false, message: 'Enter an academic year from 2020 to 2100.' });
+    if (!['opening', 'mid_term', 'end_term', 'custom'].includes(stage)) return res.status(400).json({ ok: false, message: 'Choose an assessment type.' });
+    return wizardStepResponse(req, res, 'exam-setup', 1, 3);
+  }
+  if (!Number.isInteger(Number(maxMarks)) || Number(maxMarks) < 1 || Number(maxMarks) > 500) return res.status(400).json({ ok: false, message: 'Maximum marks must be between 1 and 500.' });
+  if (stage === 'custom' && (!stageLabel || !stageLabel.trim() || stageLabel.trim().length > 80)) return res.status(400).json({ ok: false, message: 'Enter a custom assessment name of 1 to 80 characters.' });
+  return wizardStepResponse(req, res, 'exam-setup', 2, 3);
+});
+
+router.post('/', requireAuth, requireRole('deputy', 'head_teacher', 'senior_teacher', 'director'), (req, res, next) => {
+  const blocked = guardWizardSubmission(req, res, 'exam-setup', 3, 'Complete each exam setup step before activation.');
+  if (blocked) return blocked;
+  return handleCreateExam(req, res, next);
+});
+router.post('/new', requireAuth, requireRole('deputy', 'head_teacher', 'senior_teacher', 'director'), (req, res, next) => {
+  const blocked = guardWizardSubmission(req, res, 'exam-setup', 3, 'Complete each exam setup step before activation.');
+  if (blocked) return blocked;
+  return handleCreateExam(req, res, next);
+});
 
 const EXAM_MANAGEMENT_ROLES = ['deputy', 'head_teacher', 'senior_teacher', 'director'];
 

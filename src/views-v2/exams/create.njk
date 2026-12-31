@@ -1,95 +1,40 @@
 {% extends "layouts/base.njk" %}
 {% import "partials/ui.njk" as ui %}
-
+{% import "partials/wizard-controls.njk" as wizard %}
 {% block title %}Create New Examination — {{ schoolName }}{% endblock %}
-
 {% block content %}
 <div class="v2-stack v2-stack--lg">
-  <header class="v2-page-head">
-    <div class="v2-page-head__copy">
-      <a href="/exams" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Examinations</span></a>
-      <p class="v2-eyebrow">Exams · Create</p>
-      <h1 class="v2-page-title">Create New Examination</h1>
-      <p class="v2-page-sub">Add an opening, mid-term or end-term assessment for the school year.</p>
-    </div>
-  </header>
-
-  {% if errors and errors.length > 0 %}
-  <div class="v2-alert v2-alert--danger" role="alert" style="margin-bottom: var(--space-4);">
-    {{ ui.icon('warning', 18) }}
-    <div><strong>Please correct the following errors:</strong><ul>{% for err in errors %}<li>{{ err }}</li>{% endfor %}</ul></div>
-  </div>
-  {% endif %}
-
-  <section class="v2-card v2-card--pad v2-stack" style="max-width: 720px;">
-    <form method="POST" action="/exams" class="v2-form">
-      <div class="v2-field">
-        <label class="v2-label" for="name">Exam Title <span class="v2-req" aria-hidden="true">*</span></label>
-        <input type="text" id="name" name="name" class="v2-input" placeholder="e.g. Term 1 2027 Mid-Term Assessment" value="{{ data.name or '' }}" required>
-      </div>
-
-      <div class="v2-form-grid">
-        <div class="v2-field">
-          <label class="v2-label" for="assessment_stage">Assessment section</label>
-          <select id="assessment_stage" name="assessment_stage" class="v2-select" required>
-            {% for stage in [
-              { value: 'opening', label: 'Opening exams' },
-              { value: 'mid_term', label: 'Midterm exams' },
-              { value: 'end_term', label: 'End term exams' }
-            ] %}
-            <option value="{{ stage.value }}"{% if data.assessment_stage == stage.value or (not data.assessment_stage and stage.value == 'mid_term') %} selected{% endif %}>{{ stage.label }}</option>
-            {% endfor %}
-            <option value="custom"{% if data.assessment_stage == 'custom' %} selected{% endif %}>Custom assessment</option>
-          </select>
+  <header class="v2-page-head"><div class="v2-page-head__copy"><a href="/exams" class="v2-panel__link" style="margin-bottom:var(--space-2);">{{ ui.icon('arrow-left',15) }}<span>Back to Examinations</span></a><p class="v2-eyebrow">Exams · Create</p><h1 class="v2-page-title">Create New Examination</h1><p class="v2-page-sub">Set the assessment details, check the scoring scale and confirm.</p></div></header>
+  {% if errors and errors.length %}<div class="v2-alert v2-alert--danger" role="alert">{{ ui.icon('warning',18) }}<div><strong>Please correct the following errors:</strong><ul>{% for err in errors %}<li>{{ err }}</li>{% endfor %}</ul></div></div>{% endif %}
+  <section class="v2-card v2-card--pad v2-stack" style="max-width:720px;">
+    <form method="POST" action="/exams" class="v2-form" novalidate data-wizard data-wizard-flow="exam-setup" data-wizard-validate="/exams/validate-step">
+      {{ wizard.controls(3) }}
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Assessment">
+        <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Assessment details</legend>
+        <div class="v2-field"><label class="v2-label" for="name">Exam Title <span class="v2-req">*</span></label><input type="text" id="name" name="name" class="v2-input" placeholder="e.g. Term 1 2027 Mid-Term Assessment" value="{{ data.name or '' }}" maxlength="120" required></div>
+        <div class="v2-form-grid">
+          <div class="v2-field"><label class="v2-label" for="assessment_stage">Assessment section</label><select id="assessment_stage" name="assessment_stage" class="v2-select" required><option value="opening"{% if data.assessment_stage == 'opening' %} selected{% endif %}>Opening exams</option><option value="mid_term"{% if data.assessment_stage == 'mid_term' or not data.assessment_stage %} selected{% endif %}>Midterm exams</option><option value="end_term"{% if data.assessment_stage == 'end_term' %} selected{% endif %}>End term exams</option><option value="custom"{% if data.assessment_stage == 'custom' %} selected{% endif %}>Custom assessment</option></select></div>
+          <div class="v2-field"><label class="v2-label" for="term">Term <span class="v2-req">*</span></label><select id="term" name="term" class="v2-select" required><option value="1"{% if data.term == 1 or not data.term %} selected{% endif %}>Term 1</option><option value="2"{% if data.term == 2 %} selected{% endif %}>Term 2</option><option value="3"{% if data.term == 3 %} selected{% endif %}>Term 3</option></select></div>
+          <div class="v2-field"><label class="v2-label" for="year">Academic Year <span class="v2-req">*</span></label><input type="number" id="year" name="year" class="v2-input" value="{{ data.year or currentYear or 2027 }}" min="2020" max="2100" required></div>
         </div>
-        <div class="v2-field">
-          <label class="v2-label" for="term">Term <span class="v2-req" aria-hidden="true">*</span></label>
-          <select id="term" name="term" class="v2-select" required>
-            <option value="1" {% if data.term == 1 or not data.term %}selected{% endif %}>Term 1</option>
-            <option value="2" {% if data.term == 2 %}selected{% endif %}>Term 2</option>
-            <option value="3" {% if data.term == 3 %}selected{% endif %}>Term 3</option>
-          </select>
-        </div>
-        <div class="v2-field">
-          <label class="v2-label" for="year">Academic Year <span class="v2-req" aria-hidden="true">*</span></label>
-          <input type="number" id="year" name="year" class="v2-input" value="{{ data.year or currentYear or 2027 }}" required>
-        </div>
-        <div class="v2-field">
-          <label class="v2-label" for="max_marks">Maximum Marks <span class="v2-req" aria-hidden="true">*</span></label>
-          <input type="number" id="max_marks" name="max_marks" class="v2-input" value="{{ data.max_marks or 100 }}" min="1" max="500" required>
-        </div>
-      </div>
-
-      <details id="exam-custom-stage" class="v2-field"{% if data.assessment_stage == 'custom' %} open{% endif %}>
-        <summary class="v2-label">+ Add another assessment type</summary>
-        <div class="v2-field" style="margin-top: var(--space-3);">
-          <label class="v2-label" for="assessment_stage_label">Custom assessment name</label>
-          <input id="assessment_stage_label" name="assessment_stage_label" class="v2-input" value="{{ data.assessment_stage_label or '' }}" maxlength="80" aria-describedby="assessment-stage-help">
-          <small id="assessment-stage-help" class="v2-hint">For example, "Mid-year assessment" or "Mock exam".</small>
-        </div>
-      </details>
-
-      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
-        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg" id="saveExamBtn">{{ ui.icon('add', 18) }}<span>Create Examination</span></button>
-        <a href="/exams" class="v2-btn v2-btn--secondary">Cancel</a>
-      </div>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Scoring and custom label">
+        <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Scoring and assessment label</legend>
+        <div class="v2-field"><label class="v2-label" for="max_marks">Maximum Marks <span class="v2-req">*</span></label><input type="number" id="max_marks" name="max_marks" class="v2-input" value="{{ data.max_marks or 100 }}" min="1" max="500" required></div>
+        <div class="v2-field" id="exam-custom-stage"{% if data.assessment_stage != 'custom' %} hidden{% endif %}><label class="v2-label" for="assessment_stage_label">Custom assessment name</label><input id="assessment_stage_label" name="assessment_stage_label" class="v2-input" value="{{ data.assessment_stage_label or '' }}" maxlength="80"><small class="v2-hint">Required for a custom assessment. Example: Mid-year assessment.</small></div>
+        <p class="v2-note">Results use the Mary Royal School EE1–BE2 score bands.</p>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Review">
+        <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Review examination</legend>
+        <dl class="v2-review-list"><div><dt>Exam title</dt><dd data-wizard-review-for="name"></dd></div><div><dt>Assessment type</dt><dd data-wizard-review-for="assessment_stage"></dd></div><div><dt>Term</dt><dd data-wizard-review-for="term"></dd></div><div><dt>Academic year</dt><dd data-wizard-review-for="year"></dd></div><div><dt>Maximum marks</dt><dd data-wizard-review-for="max_marks"></dd></div></dl>
+        <p class="v2-small v2-muted">Confirming creates and activates this examination.</p>
+      </fieldset>
+      <div data-wizard-inline-error class="v2-alert v2-alert--danger" role="alert" hidden></div>
+      <div class="v2-actions"><a href="/exams" class="v2-btn v2-btn--ghost">Cancel</a></div>
     </form>
   </section>
 </div>
 {% endblock %}
-
 {% block scripts %}
-<script>
-  (function () {
-    var stage = document.getElementById('assessment_stage');
-    var customStage = document.getElementById('exam-custom-stage');
-    if (!stage || !customStage) return;
-    stage.addEventListener('change', function () {
-      customStage.open = stage.value === 'custom';
-    });
-    customStage.addEventListener('toggle', function () {
-      if (customStage.open) stage.value = 'custom';
-    });
-  })();
-</script>
+<script>(function(){var stage=document.getElementById('assessment_stage'),custom=document.getElementById('exam-custom-stage');if(stage&&custom)stage.addEventListener('change',function(){custom.hidden=stage.value!=='custom';var input=custom.querySelector('input');input.required=stage.value==='custom';});})();</script>
 {% endblock %}

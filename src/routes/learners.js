@@ -11,6 +11,7 @@ const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, paginate, logAudit, canEditLearner, canAccessClass, canViewFinance, validateRequired } = require('../middleware/auth');
 const { metric } = require('@vercel/functions');
+const { generateAdmissionFormPdf } = require('../lib/admission-form-pdf');
 const kenyaCounties = require('../../public/data/kenya-locations.json').counties;
 
 // Multer storage in memory so we can compress photos with sharp before writing to disk
@@ -689,7 +690,7 @@ router.post(
 // ---------------------------------------------------------------------------
 router.get('/admissions', requireAuth, requireRole(...ADMISSION_ROLES), async (req, res, next) => {
   try {
-    const admissions = await queryAll(
+    const [admissions, admissionCounts] = await Promise.all([queryAll(
       `SELECT a.id, a.learner_data, a.status, a.photo_path, a.birth_cert_path, a.created_at, a.learner_id,
               p.full_name AS submitted_by_name,
               l.admission_no
@@ -697,11 +698,21 @@ router.get('/admissions', requireAuth, requireRole(...ADMISSION_ROLES), async (r
        LEFT JOIN profiles p ON a.submitted_by = p.id
        LEFT JOIN learners l ON a.learner_id = l.id
        ORDER BY COALESCE(a.updated_at, a.created_at) DESC`
-    );
+    ), queryOne(
+      `SELECT
+         (SELECT COUNT(*)::int FROM admissions WHERE status='approved') AS admitted,
+         (SELECT COUNT(*)::int FROM admissions WHERE status='draft') AS drafts,
+         (SELECT COUNT(*)::int FROM admissions WHERE status='draft'
+           AND (COALESCE(learner_data->>'full_name','')=''
+             OR COALESCE(learner_data->>'dob','')=''
+             OR COALESCE(learner_data #>> '{guardian,full_name}','')=''
+             OR COALESCE(learner_data #>> '{guardian,phone}','')='')) AS incomplete`
+    )]);
 
     res.render('learners/admissions.njk', {
       title: 'Admissions List',
-      admissions
+      admissions,
+      admissionCounts: admissionCounts || { admitted: 0, drafts: 0, incomplete: 0 }
     });
   } catch (err) {
     next(err);
@@ -976,57 +987,46 @@ router.get('/:id/print-form', requireAuth, requireRole(...ADMISSION_ROLES), asyn
   }
 });
 
+router.get('/:id/print-form.pdf', requireAuth, async (req, res, next) => {
+  try {
+    const learner = await queryOne(`SELECT l.*, c.name AS class_name, c.grade
+      FROM learners l LEFT JOIN classes c ON c.id=l.class_id WHERE l.id=$1`, [req.params.id]);
+    if (!learner) return res.status(404).render('error.njk', { title: 'Not Found', message: 'Learner not found.', code: 404 });
+    if (!ADMISSION_ROLES.includes(req.session.user.role)) {
+      const linked = req.session.user.role === 'parent'
+        ? await queryOne('SELECT 1 FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id WHERE g.user_id=$1 AND lg.learner_id=$2 LIMIT 1', [req.session.user.id, learner.id])
+        : req.session.user.role === 'learner' && learner.user_id === req.session.user.id;
+      if (!linked) return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can download only a linked learner’s admission form.', code: 403 });
+    }
+    const guardians = await queryAll(`SELECT g.*, lg.is_primary FROM guardians g
+      JOIN learner_guardians lg ON g.id=lg.guardian_id WHERE lg.learner_id=$1 ORDER BY lg.is_primary DESC`, [learner.id]);
+    const legacyGuardians = guardians.length ? guardians : [
+      learner.parent1_name && { full_name: learner.parent1_name, phone: learner.parent1_phone, email: learner.parent1_email, relationship: learner.parent1_relationship, id_number: learner.parent1_id_no, occupation: learner.parent1_occupation, is_primary: true },
+      learner.parent2_name && { full_name: learner.parent2_name, phone: learner.parent2_phone, email: learner.parent2_email, relationship: learner.parent2_relationship, id_number: learner.parent2_id_no, occupation: learner.parent2_occupation, is_primary: false }
+    ].filter(Boolean);
+    const logoPath = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+    const pdf = await generateAdmissionFormPdf({ learner, guardians: legacyGuardians, schoolName: req.app.locals.schoolName, schoolAddress: req.app.locals.schoolAddress, logoPath });
+    const safeName = String(learner.full_name || learner.admission_no || learner.id).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+    res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' })
+      .attachment(`${safeName}-admission-form.pdf`).send(pdf);
+  } catch (error) { next(error); }
+});
+
 router.get('/admission-forms.zip', requireAuth, requireRole(...ADMISSION_ROLES), async (req, res, next) => {
   try {
     const learners = await queryAll(
-      `SELECT l.id,l.full_name,l.admission_no,l.dob,l.gender,l.nationality,l.residence,l.status,
-              c.name AS class_name, primary_guardian.full_name AS guardian_name,
-              primary_guardian.phone AS guardian_phone, primary_guardian.relationship
-       FROM learners l LEFT JOIN classes c ON c.id=l.class_id
-       LEFT JOIN LATERAL (
-         SELECT g.full_name,g.phone,g.relationship FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id
-         WHERE lg.learner_id=l.id ORDER BY lg.is_primary DESC LIMIT 1
-       ) primary_guardian ON TRUE
-       ORDER BY l.full_name`
+      `SELECT l.*, c.name AS class_name, c.grade FROM learners l
+       LEFT JOIN classes c ON c.id=l.class_id ORDER BY l.full_name`
     );
     if (!learners.length) return res.redirect('/learners?error=No+learner+forms+are+available');
     const archive = new JSZip();
-    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
-    const moneyDate = value => value ? new Date(value).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi' }) : '—';
+    const logoPath = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
     for (const learner of learners) {
-      const doc = new PDFDocument({ size: 'A4', margin: 46, info: { Title: `Admission form ${learner.admission_no || learner.full_name}`, Author: 'Mary Royal School' } });
-      const chunks = []; doc.on('data', chunk => chunks.push(chunk));
-      const complete = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
-      if (fs.existsSync(logo)) doc.image(logo, 46, 42, { fit: [54, 54] });
-      doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(18).text('MARY ROYAL SCHOOL', 112, 48);
-      doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text('Learner admission record · Kisumu, Kenya', 112, 73);
-      doc.moveTo(46, 108).lineTo(550, 108).strokeColor('#2563EB').lineWidth(2).stroke();
-      doc.fillColor('#172033').font('Helvetica-Bold').fontSize(15).text('LEARNER ADMISSION FORM', 46, 126);
-      doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text(`Prepared ${moneyDate(new Date())}`, 46, 149);
-      const fields = [
-        ['Full name', learner.full_name], ['Admission number', learner.admission_no], ['Class', learner.class_name],
-        ['Date of birth', moneyDate(learner.dob)], ['Gender', learner.gender], ['Nationality', learner.nationality],
-        ['Residence', learner.residence], ['Status', learner.status], ['Parent / guardian', learner.guardian_name],
-        ['Relationship', learner.relationship], ['Guardian phone', learner.guardian_phone]
-      ];
-      let y = 186;
-      for (let i = 0; i < fields.length; i += 1) {
-        const col = i % 2; if (col === 0 && i > 0) y += 58;
-        const x = col === 0 ? 46 : 305;
-        doc.roundedRect(x, y, 244, 48, 5).fillAndStroke('#F1F5FE', '#DCE3EF');
-        doc.fillColor('#5D6B82').font('Helvetica-Bold').fontSize(7).text(fields[i][0].toUpperCase(), x + 10, y + 8, { width: 224 });
-        doc.fillColor('#172033').font('Helvetica').fontSize(10).text(String(fields[i][1] || '—'), x + 10, y + 22, { width: 224, ellipsis: true });
-      }
-      y += 92;
-      doc.fillColor('#172033').font('Helvetica-Bold').fontSize(9).text('School notes', 46, y);
-      doc.moveTo(46, y + 48).lineTo(285, y + 48).strokeColor('#8A98AE').stroke();
-      doc.text('Parent / guardian signature', 46, y + 54, { width: 239, align: 'center' });
-      doc.moveTo(311, y + 48).lineTo(550, y + 48).strokeColor('#8A98AE').stroke();
-      doc.text('School approval and stamp', 311, y + 54, { width: 239, align: 'center' });
-      doc.fillColor('#5D6B82').font('Helvetica').fontSize(8).text('Mary Royal School · Confidential learner record', 46, 760, { width: 504, align: 'center' });
-      doc.end();
+      const guardians = await queryAll(`SELECT g.*,lg.is_primary FROM learner_guardians lg
+        JOIN guardians g ON g.id=lg.guardian_id WHERE lg.learner_id=$1 ORDER BY lg.is_primary DESC`, [learner.id]);
+      const complete = await generateAdmissionFormPdf({ learner, guardians, schoolName: req.app.locals.schoolName, schoolAddress: req.app.locals.schoolAddress, logoPath });
       const filename = String(learner.admission_no || learner.id).replace(/[^A-Za-z0-9_-]/g, '_');
-      archive.file(`${filename}-admission-form.pdf`, await complete);
+      archive.file(`${filename}-admission-form.pdf`, complete);
     }
     const buffer = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     res.set({ 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).attachment('mary-royal-admission-forms.zip').send(buffer);

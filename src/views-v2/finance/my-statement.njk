@@ -66,12 +66,13 @@
         </div>
       </div>
       <div class="v2-actions" style="margin-top: var(--space-3);">
-        <button type="submit" class="v2-btn v2-btn--primary v2-btn--block"{% if not mpesaConfigured %} disabled{% endif %}><span class="mpesa-submit-spinner" aria-hidden="true" hidden></span>{{ ui.icon('wallet', 18) }}<span data-mpesa-submit-label>Pay with M-Pesa</span></button>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--block"{% if not mpesaConfigured %} disabled{% endif %}><span class="mpesa-submit-spinner" aria-hidden="true" hidden></span><img class="v2-mpesa-mark" src="/images/mpesa-logo.webp" alt="" width="46" height="22"><span data-mpesa-submit-label>Pay with M-Pesa</span></button>
       </div>
     </form>
     <dialog class="v2-dialog v2-parent-mpesa-dialog" id="parent-mpesa-{{ learner.id }}" aria-labelledby="parent-mpesa-title-{{ learner.id }}">
       <div class="v2-dialog__body">
         <button type="button" class="v2-iconbtn v2-parent-mpesa-dialog__close" data-mpesa-close aria-label="Close">{{ ui.icon('close', 18) }}</button>
+        <img class="v2-parent-mpesa-dialog__logo" src="/images/mpesa-logo.webp" alt="M-Pesa" width="100" height="48">
         <p class="v2-eyebrow">M-Pesa payment</p>
         <h2 class="v2-dialog__title" id="parent-mpesa-title-{{ learner.id }}">Approve on your phone</h2>
         <p class="v2-dialog__text">A payment prompt is being sent to the number above.</p>
@@ -142,6 +143,7 @@
 .v2-parent-mpesa-dialog__status{margin:.5rem 0 0;color:var(--color-text-secondary)}
 .v2-parent-mpesa-dialog__status[data-tone="success"]{color:var(--color-success-text);font-weight:700}.v2-parent-mpesa-dialog__status[data-tone="danger"]{color:var(--color-danger-text);font-weight:700}
 .v2-parent-mpesa-dialog__receipt{margin-top:1rem}.v2-parent-mpesa-dialog__receipt .v2-btn{margin:.25rem}
+.v2-mpesa-mark{width:46px;height:22px;object-fit:contain;background:#fff;border-radius:.25rem;padding:2px}.v2-parent-mpesa-dialog__logo{object-fit:contain;margin:0 auto .5rem}
 .v2-parent-receipt-link{color:var(--color-brand-text);font-weight:700;text-decoration:underline;text-underline-offset:.15em}
 @media(max-width:767px){.v2-parent-dashboard .v2-grid--stats{grid-template-columns:1fr}.v2-parent-dashboard .v2-parent-fee-row{grid-template-columns:auto minmax(0,1fr);gap:.6rem}.v2-parent-dashboard .v2-parent-fee-row__balance{grid-column:2}.v2-parent-dashboard .v2-parent-fee-row > .v2-btn{grid-column:2;width:100%}.v2-parent-dashboard .v2-parent-hero__count{margin-top:.75rem}}
 @media(max-width:767px){.v2-parent-dashboard .v2-grid--stats{grid-template-columns:repeat(2,minmax(0,1fr))}.v2-parent-dashboard .v2-grid--stats > :only-child{grid-column:1/-1}.v2-parent-dashboard .v2-parent-fee-list{display:grid;gap:.75rem}.v2-parent-dashboard .v2-parent-fee-row{grid-template-columns:auto minmax(0,1fr);padding:.85rem}.v2-parent-dashboard .v2-parent-fee-row__main small{white-space:normal}.v2-parent-dashboard .v2-parent-fee-row__balance{grid-column:2}.v2-parent-dashboard .v2-parent-fee-row > .v2-btn{grid-column:1/-1}}
@@ -158,7 +160,7 @@
     function busy(value){button.disabled=value;spinner.hidden=!value;label.textContent=value?'Waiting for payment…':'Pay with M-Pesa'}
     function show(message,tone){status.textContent=message;status.dataset.tone=tone||''}
     async function poll(id){
-      for(var i=0;i<100;i+=1){
+      for(var i=0;i<90;i+=1){
         await new Promise(function(resolve){setTimeout(resolve,3000)});
         var response=await fetch('/finance/mpesa/request/'+encodeURIComponent(id),{credentials:'same-origin',headers:{Accept:'application/json'}});
         if(!response.ok)throw new Error('Could not check the payment status. Your request may still be pending.');
@@ -173,7 +175,7 @@
         }
         if(result.status==='review'){progress.hidden=true;show('The payment needs school verification before it can be recorded.','danger');busy(false);return}
       }
-      show('The prompt is still waiting. Complete it on your phone; this screen will keep checking.','');poll(id).catch(function(error){progress.hidden=true;show(error.message,'danger');busy(false)});
+      progress.hidden=true;show('No response from user. The payment was not confirmed. You can try again.','danger');busy(false);
     }
     form.addEventListener('submit',async function(event){
       event.preventDefault();busy(true);receipt.hidden=true;progress.hidden=false;show('Sending prompt to your phone…');

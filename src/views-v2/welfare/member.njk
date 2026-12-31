@@ -1,5 +1,6 @@
 {% extends "layouts/base.njk" %}
 {% import "partials/ui.njk" as ui %}
+{% import "partials/wizard-controls.njk" as wizard %}
 
 {% block title %}Welfare Scheme — My Account - {{ schoolName }}{% endblock %}
 
@@ -76,15 +77,21 @@
     <div class="v2-section-head">
       <h2 class="v2-section-title" id="apply-heading">Apply for Advance or Loan</h2>
     </div>
-    <form method="POST" action="/welfare/apply" class="v2-form" style="padding: var(--space-4); max-width: 520px;">
+    <form method="POST" action="/welfare/apply" class="v2-form" novalidate data-wizard data-wizard-flow="welfare-application" data-wizard-validate="/welfare/apply/validate-step" style="padding: var(--space-4); max-width: 520px;">
+      {{ wizard.controls(3) }}
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Application type">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Choose application type</legend>
+      <div class="v2-field">
+        <label class="v2-label" for="type">Type <span class="v2-req" aria-hidden="true">*</span></label>
+        <select name="type" id="type" class="v2-select" required>
+          <option value="advance">Advance (up to KES 3,000)</option>
+          <option value="loan">Loan</option>
+        </select>
+      </div>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Amount and purpose">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Amount and purpose</legend>
       <div class="v2-form-grid">
-        <div class="v2-field">
-          <label class="v2-label" for="type">Type <span class="v2-req" aria-hidden="true">*</span></label>
-          <select name="type" id="type" class="v2-select" required>
-            <option value="advance">Advance (up to KES 3,000)</option>
-            <option value="loan">Loan</option>
-          </select>
-        </div>
         <div class="v2-field">
           <label class="v2-label" for="amount">Amount (KES) <span class="v2-req" aria-hidden="true">*</span></label>
           <input type="number" name="amount" id="amount" class="v2-input" min="1" step="0.01" required placeholder="Enter amount">
@@ -94,9 +101,12 @@
         <label class="v2-label" for="purpose">Purpose (optional)</label>
         <textarea name="purpose" id="purpose" class="v2-textarea" rows="2" placeholder="Purpose of this application"></textarea>
       </div>
-      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-3);">
-        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Submit Application</span></button>
-      </div>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Review">
+        <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Review application</legend>
+        <dl class="v2-review-list"><div><dt>Type</dt><dd data-wizard-review-for="type"></dd></div><div><dt>Amount</dt><dd data-wizard-review-for="amount"></dd></div><div><dt>Purpose</dt><dd data-wizard-review-for="purpose"></dd></div></dl>
+      </fieldset>
+      <div data-wizard-inline-error class="v2-alert v2-alert--danger" role="alert" hidden></div>
     </form>
   </section>
 

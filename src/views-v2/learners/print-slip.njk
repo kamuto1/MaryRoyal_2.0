@@ -29,7 +29,7 @@
 <main class="v2-stack v2-stack--lg admission-print">
   <div class="v2-actions v2-print-actions">
     <a class="v2-btn v2-btn--secondary" href="/learners/{{ learner.id }}">{{ ui.icon('arrow-left', 16) }}<span>Back to learner</span></a>
-    <button class="v2-btn v2-btn--primary" type="button" data-print>{{ ui.icon('print', 16) }}<span>Print / Save PDF</span></button>
+    <a class="v2-btn v2-btn--primary" href="/learners/{{ learner.id }}/print-form.pdf" download>{{ ui.icon('download', 16) }}<span>Download admission form</span></a>
   </div>
   <header class="admission-print__brand">
     <img src="/static/img/logo-sm.png" alt="{{ schoolName }} crest">

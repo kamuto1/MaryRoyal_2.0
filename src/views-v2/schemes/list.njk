@@ -158,7 +158,7 @@
         <div class="v2-actions v2-actions--end">
           <a href="/schemes/{{ s.id }}" class="v2-btn v2-btn--sm {% if canReview and s.status in ['submitted', 'pending_approval'] %}v2-btn--primary{% else %}v2-btn--secondary{% endif %}">{% if canReview and s.status in ['submitted', 'pending_approval'] %}{{ ui.icon('eye', 14) }}<span>Review scheme</span>{% elif readOnlyReviewer %}{{ ui.icon('eye', 14) }}<span>View</span>{% else %}{{ ui.icon('edit', 14) }}<span>View / Edit</span>{% endif %}</a>
           {% if s.status == 'saved' %}
-          <a href="/schemes/{{ s.id }}/print" class="v2-btn v2-btn--primary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print</span></a>
+          <a href="/schemes/{{ s.id }}/download.pdf" class="v2-btn v2-btn--primary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
           {% endif %}
         </div>
       </article>
@@ -197,7 +197,7 @@
               <div class="v2-actions v2-actions--end">
                 <a href="/schemes/{{ s.id }}" class="v2-btn v2-btn--sm {% if canReview and s.status in ['submitted', 'pending_approval'] %}v2-btn--primary{% else %}v2-btn--secondary{% endif %}">{% if canReview and s.status in ['submitted', 'pending_approval'] %}{{ ui.icon('eye', 14) }}<span>Review scheme</span>{% elif readOnlyReviewer %}{{ ui.icon('eye', 14) }}<span>View</span>{% else %}{{ ui.icon('edit', 14) }}<span>View / Edit</span>{% endif %}</a>
                 {% if s.status == 'saved' %}
-                <a href="/schemes/{{ s.id }}/print" class="v2-btn v2-btn--primary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print</span></a>
+                <a href="/schemes/{{ s.id }}/download.pdf" class="v2-btn v2-btn--primary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
                 {% endif %}
               </div>
             </td>

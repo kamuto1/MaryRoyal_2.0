@@ -51,7 +51,6 @@
         <div class="v2-actions">
           <a href="/lesson-plans/{{ p.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>View / Edit</span></a>
           {% if p.status in ['saved', 'approved'] %}
-          <a href="/lesson-plans/{{ p.id }}/print" class="v2-btn v2-btn--primary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print</span></a>
           <a href="/lesson-plans/{{ p.id }}/download.docx" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>.docx</span></a>
           {% endif %}
         </div>
@@ -86,7 +85,6 @@
               <div class="v2-actions v2-actions--end">
                 <a href="/lesson-plans/{{ p.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>View / Edit</span></a>
                 {% if p.status in ['saved', 'approved'] %}
-                <a href="/lesson-plans/{{ p.id }}/print" class="v2-btn v2-btn--primary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print</span></a>
                 <a href="/lesson-plans/{{ p.id }}/download.docx" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>.docx</span></a>
                 {% endif %}
               </div>

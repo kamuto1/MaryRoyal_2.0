@@ -60,7 +60,7 @@
         </dl>
         <div class="v2-actions v2-actions--end">
           <a href="/payroll/{{ s.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit</span></a>
-          <a href="/payroll/{{ s.id }}/slip" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Slip</span></a>
+          <a href="/payroll/{{ s.id }}/slip?return_to=%2Fpayroll" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('download', 14) }}<span>Download payslip</span></a>
         </div>
       </article>
       {% else %}
@@ -103,7 +103,7 @@
             <td class="is-num">
               <div class="v2-actions v2-actions--end">
                 <a href="/payroll/{{ s.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit</span></a>
-                <a href="/payroll/{{ s.id }}/slip" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Slip</span></a>
+                <a href="/payroll/{{ s.id }}/slip?return_to=%2Fpayroll" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('download', 14) }}<span>Download payslip</span></a>
               </div>
             </td>
           </tr>

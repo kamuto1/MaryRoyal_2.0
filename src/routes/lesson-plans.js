@@ -12,6 +12,7 @@ const { createNotification, notifyRoles } = require('../lib/notifications');
 const { metric } = require('@vercel/functions');
 const { DAILY_PLAN_LIMIT } = require('../lib/kicd-assistant');
 const { getCurrentSchoolYear } = require('../lib/school-year');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 const { sectionOf } = require('../lib/school-sections');
 const {
   activeCurriculumLessons,
@@ -1175,8 +1176,38 @@ router.get('/create', requireAuth, requireRole(...TEACHING_ROLES), async (req, r
   } catch (err) { next(err); }
 });
 
+router.post('/create/validate-step', requireAuth, requireRole(...TEACHING_ROLES), async (req, res, next) => {
+  try {
+    const step = String(req.body._wizard_step || '');
+    const classes = await curriculumClassesFor(req);
+    const targetClass = classes.find(item => item.id === req.body.class_id);
+    if (!targetClass) return res.status(400).json({ ok: false, message: 'Choose a class you are allowed to teach.' });
+    if (step === '1') {
+      const subjects = await curriculumSubjectsForClass(req, targetClass);
+      return wizardStepResponse(req, res, 'lesson-plan', 1, 4, { options: { subject_id: [{ value: '', label: 'Choose subject' }, ...subjects.map(subject => ({ value: subject.id, label: subject.name }))] } });
+    }
+    const subjects = await curriculumSubjectsForClass(req, targetClass);
+    const targetSubject = subjects.find(item => item.id === req.body.subject_id);
+    if (!targetSubject) return res.status(400).json({ ok: false, message: 'Choose a subject assigned to the selected class.' });
+    if (step === '2') {
+      const lessons = await curriculumLessonsFor(targetClass.grade, targetSubject.name);
+      return wizardStepResponse(req, res, 'lesson-plan', 2, 4, { options: { curriculum_lesson_key: [{ value: '', label: 'Choose an approved lesson' }, ...lessons.map(lesson => ({ value: lesson.lesson_key, label: `${lesson.strand} · ${lesson.sub_strand} · ${lesson.lesson_id}` }))] } });
+    }
+    if (step === '3') {
+      const date = String(req.body.plan_date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T00:00:00Z`).getTime())) return res.status(400).json({ ok: false, message: 'Choose a valid lesson date.' });
+      const lessons = await curriculumLessonsFor(targetClass.grade, targetSubject.name);
+      if (!lessons.some(lesson => lesson.lesson_key === req.body.curriculum_lesson_key)) return res.status(400).json({ ok: false, message: 'Choose a lesson from the approved curriculum for this class and subject.' });
+      return wizardStepResponse(req, res, 'lesson-plan', 3, 4);
+    }
+    return res.status(400).json({ ok: false, message: 'This lesson plan step is invalid.' });
+  } catch (error) { return next(error); }
+});
+
 router.post('/create', requireAuth, requireRole(...TEACHING_ROLES), async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'lesson-plan', 4, '/lesson-plans/create?error=' + encodeURIComponent('Complete each lesson plan step before submitting.'), 'redirect');
+    if (blocked) return blocked;
     const { class_id, subject_id, sub_strand_id, curriculum_lesson_key, plan_date } = req.body;
     const dateVal = plan_date || new Date().toISOString().split('T')[0];
     const classes = await curriculumClassesFor(req);

@@ -105,7 +105,7 @@ test.describe('Named click-throughs with outcome checks', () => {
     // reset-password test so the 5-per-day governance cap stays deterministic.
     await pool.query(`DELETE FROM audit_log WHERE action = 'RESET_PASSWORD' AND after_data::text LIKE '%e2e_reset_%'`);
     learner = l.rows[0];
-    receiptNo = r.rows[0]?.receipt_no || 'REC-2026-0001';
+    receiptNo = r.rows[0]?.receipt_no || 'MRR-2026-000001';
     classId = c.rows[0].id;
     grade = c.rows[0].grade;
     subjectId = s.rows[0].id;

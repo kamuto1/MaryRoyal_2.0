@@ -18,6 +18,12 @@
     </div>
   </header>
 
+  <section class="v2-grid v2-grid--cards" aria-label="Welfare scheme totals">
+    <article class="v2-card v2-card--pad"><p class="v2-stat__label">Scheme contributions</p><p class="v2-stat__value">{{ schemeTotals.contributions | currency }}</p><p class="v2-small v2-muted">All recorded staff contributions</p></article>
+    <article class="v2-card v2-card--pad"><p class="v2-stat__label">Outstanding loans</p><p class="v2-stat__value">{{ schemeTotals.outstanding_loan_balance | currency }}</p><p class="v2-small v2-muted">Active principal remaining</p></article>
+    {% if ownWelfare %}<article class="v2-card v2-card--tint v2-card--pad"><p class="v2-stat__label">My welfare account</p><p class="v2-stat__value">{{ ownWelfare.contributions | currency }}</p><p class="v2-small v2-muted">Contributions · {{ ownWelfare.loan_balance | currency }} loan balance</p></article>{% endif %}
+  </section>
+
   {% if not applications or not applications.length %}
   <div class="v2-card v2-card--tint" style="text-align: center; padding: var(--space-8); margin-bottom: var(--space-4);">
     {{ ui.icon('check-circle', 48, 'v2-muted') }}

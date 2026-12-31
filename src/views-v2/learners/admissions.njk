@@ -7,6 +7,13 @@
 <div class="v2-stack v2-stack--lg">
   {{ ui.pageHeader('Admissions management', 'Learner records', 'Manage new learner admissions and application drafts.', '/learners/admit', 'New admission', 'add') }}
 
+  <section class="v2-grid v2-grid--stats" aria-label="Admission totals">
+    <article class="v2-stat v2-stat--success"><span class="v2-stat__label">Admitted</span><strong class="v2-stat__value">{{ admissionCounts.admitted or 0 }}</strong><span class="v2-stat__sub">Completed learner records</span></article>
+    <article class="v2-stat v2-stat--brand"><span class="v2-stat__label">Drafts</span><strong class="v2-stat__value">{{ admissionCounts.drafts or 0 }}</strong><span class="v2-stat__sub">Saved applications</span></article>
+    <article class="v2-stat v2-stat--warning"><span class="v2-stat__label">Incomplete</span><strong class="v2-stat__value">{{ admissionCounts.incomplete or 0 }}</strong><span class="v2-stat__sub">Missing required details</span></article>
+  </section>
+  <div class="v2-actions v2-actions--end"><a href="/learners/admission-forms.zip" class="v2-btn v2-btn--secondary" download>{{ ui.icon('download', 16) }}<span>Download all admission forms (ZIP)</span></a></div>
+
   {% if admissions and admissions.length > 0 %}
   <div class="v2-only-mobile v2-stack">
     {% for adm in admissions %}
@@ -41,7 +48,7 @@
         </form>
         {% elif adm.learner_id %}
         <a href="/learners/{{ adm.learner_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">View learner</a>
-        <a href="/learners/{{ adm.learner_id }}/print-slip" target="_blank" rel="noopener" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 15) }}<span>Print slip</span></a>
+        <a href="/learners/{{ adm.learner_id }}/print-form.pdf" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('download', 15) }}<span>Download form</span></a>
         {% endif %}
       </div>
     </article>
@@ -94,7 +101,7 @@
               </form>
               {% elif adm.learner_id %}
               <a href="/learners/{{ adm.learner_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">View learner</a>
-              <a href="/learners/{{ adm.learner_id }}/print-slip" target="_blank" rel="noopener" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 15) }}<span>Print slip</span></a>
+              <a href="/learners/{{ adm.learner_id }}/print-form.pdf" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('download', 15) }}<span>Download form</span></a>
               {% endif %}
             </div>
           </td>

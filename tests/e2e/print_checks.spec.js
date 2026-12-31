@@ -29,7 +29,7 @@ test.describe('Stage F: Print Checks for Standard A4 Layout & Screen Controls Su
       examId: exam.rows[0]?.id,
       classId: cls.rows[0]?.id,
       staffId: staff.rows[0]?.id,
-      receiptNo: receipt.rows[0]?.receipt_no || 'REC-2026-0001',
+      receiptNo: receipt.rows[0]?.receipt_no || 'MRR-2026-000001',
       schemeId: scheme.rows[0]?.id
     };
   });

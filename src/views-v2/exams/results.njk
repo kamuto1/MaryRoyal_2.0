@@ -20,7 +20,6 @@
       {% if exam.assessment_stage == 'end_term' and user.role in ['director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary'] %}
       <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/class/{{ targetClass.id }}.pdf" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 18) }}<span>Download all report cards</span></a>
       {% endif %}
-      <button data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 18) }}<span>Print results</span></button>
     </div>
   </header>
 

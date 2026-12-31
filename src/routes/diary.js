@@ -5,6 +5,7 @@ const router = express.Router();
 const { query, queryOne, queryAll, transaction, authQuery } = require('../db/connection');
 const { requireAuth, logAudit } = require('../middleware/auth');
 const { notifyUsers } = require('../lib/notifications');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 
 const DIARY_STAFF_ROLES = ['teacher', 'senior_teacher', 'deputy', 'head_teacher', 'director'];
 const ALL_DIARY_ROLES = [...DIARY_STAFF_ROLES, 'parent'];
@@ -282,11 +283,49 @@ async function composeHandler(req, res, next) {
 router.get('/compose', requireAuth, requireDiarySender, composeHandler);
 router.post('/compose', requireAuth, requireDiarySender, composeHandler);
 
+router.post('/compose/validate-step', requireAuth, requireDiarySender, async (req, res, next) => {
+  try {
+    const step = String(req.body._wizard_step || '');
+    if (step === '1') {
+      const selected = Array.isArray(req.body.learner_ids) ? req.body.learner_ids.filter(Boolean) : (req.body.learner_ids ? [req.body.learner_ids] : []);
+      const gradeId = String(req.body.grade_id || '');
+      if (gradeId) {
+        const targetClass = await queryOne('SELECT id FROM classes WHERE id=$1', [gradeId]);
+        if (!targetClass) return res.status(400).json({ ok: false, message: 'Choose an available class.' });
+        if (['teacher', 'senior_teacher'].includes(req.session.user.role)) {
+          const teaches = await queryOne('SELECT 1 FROM class_subjects WHERE teacher_id=$1 AND class_id=$2 LIMIT 1', [req.session.user.id, gradeId]);
+          if (!teaches) return res.status(403).json({ ok: false, message: 'You cannot message a class you do not teach.' });
+        }
+      }
+      if (!gradeId && !selected.length) return res.status(400).json({ ok: false, message: 'Choose a grade or add at least one learner.' });
+      if (selected.length) {
+        const valid = await queryOne('SELECT COUNT(*)::int AS count FROM learners WHERE id=ANY($1::uuid[]) AND status=\'active\'', [selected]);
+        if (Number(valid?.count || 0) !== new Set(selected).size) return res.status(400).json({ ok: false, message: 'One or more selected learners are no longer active.' });
+        if (['teacher', 'senior_teacher'].includes(req.session.user.role)) {
+          const unauthorized = await queryOne(`SELECT 1 FROM learners l WHERE l.id=ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM class_subjects cs WHERE cs.class_id=l.class_id AND cs.teacher_id=$2) LIMIT 1`, [selected, req.session.user.id]);
+          if (unauthorized) return res.status(403).json({ ok: false, message: 'You cannot message a learner from a class you do not teach.' });
+        }
+      }
+      return wizardStepResponse(req, res, 'diary-compose', 1, 3);
+    }
+    if (step === '2') {
+      const subject = String(req.body.subject || '').trim();
+      const body = String(req.body.body || '').trim();
+      if (!subject || subject.length > 160) return res.status(400).json({ ok: false, message: 'Enter a subject between 1 and 160 characters.' });
+      if (!body || body.length > 10000) return res.status(400).json({ ok: false, message: 'Enter a message between 1 and 10,000 characters.' });
+      return wizardStepResponse(req, res, 'diary-compose', 2, 3);
+    }
+    return res.status(400).json({ ok: false, message: 'This diary message step is invalid.' });
+  } catch (error) { return next(error); }
+});
+
 // ============================================================
 // POST /diary/preview — Calculate Targeting & Preview
 // ============================================================
 router.post('/preview', requireAuth, requireDiarySender, async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'diary-compose', 3, '/diary/compose?error=' + encodeURIComponent('Complete the audience and message steps before previewing.'), 'redirect');
+    if (blocked) return blocked;
     const user = req.session.user;
     const { grade_id, learner_ids, subject, body, allow_replies } = req.body;
 

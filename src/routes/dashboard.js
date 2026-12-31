@@ -327,7 +327,22 @@ router.get('/children/:id', requireAuth, requireRole('parent'), async (req, res,
     );
     if (!learner) return res.status(404).render('error.njk', { title: 'Learner not found', message: 'This learner is not linked to your parent account.', code: 404 });
     learner.balance = Math.max(0, Number(learner.total_fee) - Number(learner.total_paid));
-    return res.render('dashboard/parent-learner.njk', { title: learner.full_name, learner, year: getCurrentSchoolYear() });
+    const [payments, attendance, recentAttendance, reportCards] = await Promise.all([
+      queryAll(`SELECT p.payment_date,p.amount,p.method,p.reference,r.receipt_no
+        FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id
+        WHERE p.learner_id=$1 ORDER BY p.payment_date DESC,p.created_at DESC LIMIT 12`, [learner.id]),
+      queryOne(`SELECT COUNT(*) AS total,COUNT(*) FILTER (WHERE ar.status='present') AS present
+        FROM attendance_records ar JOIN attendance_registers ag ON ag.id=ar.register_id WHERE ar.learner_id=$1 AND EXTRACT(YEAR FROM ag.date)=$2`, [learner.id, getCurrentSchoolYear()]),
+      queryAll(`SELECT ag.date,ar.status FROM attendance_records ar JOIN attendance_registers ag ON ag.id=ar.register_id
+        WHERE ar.learner_id=$1 ORDER BY ag.date DESC LIMIT 5`, [learner.id]),
+      queryAll(`SELECT e.id,e.name,e.term,e.year,e.assessment_stage,COUNT(m.id) AS marked,
+          ROUND(AVG(m.score / NULLIF(e.max_marks,0) * 100),1) AS average
+        FROM exams e JOIN marks m ON m.exam_id=e.id
+        WHERE m.learner_id=$1
+        GROUP BY e.id ORDER BY e.year DESC,e.term DESC,e.created_at DESC LIMIT 6`, [learner.id])
+    ]);
+    learner.attendance = { total: Number(attendance?.total || 0), present: Number(attendance?.present || 0) };
+    return res.render('dashboard/parent-learner.njk', { title: learner.full_name, learner, year: getCurrentSchoolYear(), payments, recentAttendance, reportCards });
   } catch (error) { next(error); }
 });
 
@@ -461,8 +476,17 @@ router.get('/', requireAuth, async (req, res, next) => {
             balance: Math.max(0, Number(l.total_fee) - Number(l.total_paid)),
             mpesaReady
           }));
+          extraData.recentPayments = await queryAll(
+            `SELECT p.payment_date,p.amount,p.method,p.reference,r.receipt_no,l.full_name AS learner_name,l.admission_no
+             FROM payments p JOIN learners l ON l.id=p.learner_id
+             JOIN learner_guardians lg ON lg.learner_id=l.id
+             LEFT JOIN receipts r ON r.payment_id=p.id
+             WHERE lg.guardian_id=$1
+             ORDER BY p.payment_date DESC,p.created_at DESC LIMIT 8`, [guardian.id]
+          );
         } else {
           extraData.learners = [];
+          extraData.recentPayments = [];
         }
       } catch (e) {
         console.warn('Parent data failed:', e.message);
