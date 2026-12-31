@@ -3,7 +3,7 @@ import { authenticateTestUser } from './auth-helper.js';
  * Stage E: Phase 3 Modules Verification Integration Tests
  * 
  * Verifies:
- * - Fees & Receipts (sequential REC-YYYY-0001, balances per learner/class/term, structure editable only by Director/HT, Accountant records payments)
+ * - Fees & Receipts (sequential MRR-YYYY-000001, balances per learner/class/term, structure editable only by Director/HT, Accountant records payments)
  * - Payroll (basic salary, statutory deductions PAYE/NSSF/SHA/Housing Levy, net pay, printable slip, access limited to HT/Director/Accountant)
  * - Leave (staff requests, Director/HT approve or decline with reason, full log visible to Director/HT, requester sees own)
  * - Anonymous Feedback (daily salt change, zero user/IP/device identifiers, rate limit without identity)
@@ -120,7 +120,7 @@ describe('Stage E: Phase 3 Modules Verification', () => {
       expect(tchrRes.status).toBe(403);
     });
 
-    it('Accountant records payments with strictly sequential receipts (REC-YYYY-0001) and no duplicates', async () => {
+    it('Accountant records payments with strictly sequential MRR receipts and no duplicates', async () => {
       const accountantAgent = await loginAs('accountant');
       const today = new Date().toISOString().split('T')[0];
 
@@ -164,7 +164,7 @@ describe('Stage E: Phase 3 Modules Verification', () => {
 
       expect(num2).toBe(num1 + 1); // Strictly sequential with no gaps
       expect(r1).not.toBe(r2); // No duplicates
-      expect(r2).toMatch(/^REC-\d{4}-\d{4}$/);
+      expect(r2).toMatch(/^MRR-\d{4}-\d{6}$/);
     });
 
     it('Calculates fee balances accurately per learner and class', async () => {

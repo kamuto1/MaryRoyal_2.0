@@ -1,0 +1,27 @@
+# Route and workflow audit
+
+Audit scope for this change set: prior user-reported issues, receipt routes, monthly finance report PDF, M-Pesa prompt/status flow, learner admission print routes, and the newly converted wizard forms. This is not a completed every-role crawl; routes requiring authenticated seeded users were not exercised in a browser during this pass.
+
+| Page / route | Role | Action | Expected | Observed / evidence | Severity | Fixed in commit |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/finance/receipts/:receiptNo` and `/pdf` | Finance staff, parent, learner | View/download receipt | Same MRR sample layout; access limited to staff or linked learner | Shared Nunjucks/PDF receipt renderer and parent/learner ownership checks are in source. Receipt PDF unit test passes; route-level access and rendered page still need seeded DB/browser verification. | High | Not committed |
+| `/finance/reports/monthly/:year/:month/pdf` | Director, Accountant, authorized finance roles | Download monthly report | Valid one-page report for empty/single payment month; paginated for larger months | Unit test parses empty and one-payment output as a one-page PDF. Live report download remains unverified. | High | Not committed |
+| `/finance/payments/receipts.zip` | Director, Accountant, Developer | Download a day's receipt PDFs | One PDF per receipt in a dated ZIP | Route uses the shared MRR renderer and learner name + receipt number filename. ZIP download still needs route-level verification. | Medium | Not committed |
+| `/finance/mpesa/prompt` and parent statement | Finance staff, parent | Send prompt, wait, receive result | Visible pending, success/receipt or failure/no-response state | UI polls and exposes result states; Vercel production variable names exist and credential variables remain encrypted. No Safaricom sandbox callback was executed. | High | Not committed |
+| `/learners/:id/print-form` | Admission roles | Open / print full form | Render professional form without 500 | Route and template were inspected; no recent runtime errors were found in the 30-minute production error window. The old quote reference is outside retained logs and was not reproduced against seeded data. | High | Not committed |
+| `/learners/admission-forms.zip` | Admission roles | Download all admission forms | ZIP with an individual form for each learner | Existing route uses the admission PDF generator and learner-specific filename. Download and permission matrix remain unverified. | Medium | Not committed |
+| Admission form | Secretary / admission roles | Enter details, save draft, upload, submit | Complete learner and family form | Kept as the existing full form per user direction. Admission submit and file-upload workflows remain unverified against seeded data. | High | Not committed |
+| Staff account form | Director, Head Teacher, Developer | Create staff | Server-validated account creation | Kept as the existing full form per user direction. No account was created in a seeded test DB. | High | Not committed |
+| Exam setup wizard | Deputy, Head Teacher, Senior Teacher, Director | Create exam | Server-validated setup and review | Three wizard steps and validation endpoint are present. Class/subject selection occurs in mark-entry sessions in the current data model. DB flow not run. | High | Not committed |
+| Lesson plan wizard | Teaching / academic roles | Choose class, subject, approved lesson | Server loads dependent options for each choice | Server-backed subject and approved lesson options were added; final database flow was not run. | High | Not committed |
+| Welfare application wizard | Welfare member | Apply for loan / advance | Apply configured caps and review | Three steps and server cap checks are present; DB workflow not run. | High | Not committed |
+| Leave request wizard | Staff | Submit leave | Validate dates, reasons and annual days | Three steps and server validation are present; Head Teacher approval flow was not exercised. | High | Not committed |
+| Diary compose wizard | Diary sender | Select recipients and send | Validate target permission and review before recipient preview | Three steps and server authorization/content validation are present; parent-thread and final send flows not exercised. | High | Not committed |
+| Anonymous feedback wizard | Any user | Submit feedback | One-step shared form with server validation | One-step wizard added. Anonymous DB write and admin notification were not exercised. | Medium | Not committed |
+| Remaining forms and roles | All ten roles | Crawl every route/action | No broken link, blank page, server error, permission leak | Not completed. See `docs/decisions.md` for workflows not yet converted and `docs/test/test-report.md` for test limits. | Blocker | — |
+
+## Production observations
+
+- Vercel reported no runtime errors in the last 30 minutes at audit time. This does not prove older learner-print requests succeeded.
+- Vercel listed the M-Pesa production environment variable names. Secret values were not decrypted or printed.
+- No live production deployment was made from this worktree.

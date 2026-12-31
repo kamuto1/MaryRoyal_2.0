@@ -1,0 +1,13 @@
+{% macro controls(stepCount, submitName='action', submitValue='submit', submitLabel='Confirm and submit') %}
+<div class="v2-wizard-progress" aria-live="polite">
+  <div class="v2-wizard-progress__labels"><span data-wizard-step-label>Step 1 of {{ stepCount }}</span><span data-wizard-step-name></span></div>
+  <div class="v2-wizard-progress__track" role="progressbar" aria-label="Form steps" aria-valuemin="1" aria-valuemax="{{ stepCount }}" aria-valuenow="1"><span data-wizard-progress-bar></span></div>
+</div>
+<div class="v2-wizard-actions">
+  <button type="button" class="v2-btn v2-btn--secondary" data-wizard-back hidden>Back</button>
+  <span class="v2-wizard-actions__spacer"></span>
+  <button type="button" class="v2-btn v2-btn--primary" data-wizard-next>Continue</button>
+  <button type="submit" name="{{ submitName }}" value="{{ submitValue }}" class="v2-btn v2-btn--primary" data-wizard-confirm>{{ submitLabel }}</button>
+</div>
+<p class="v2-sr-only" role="status" aria-live="polite" data-wizard-status></p>
+{% endmacro %}

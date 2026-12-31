@@ -1,5 +1,6 @@
 {% extends "layouts/base.njk" %}
 {% import "partials/ui.njk" as ui %}
+{% import "partials/wizard-controls.njk" as wizard %}
 
 {% block title %}Record Fee Payment - {{ schoolName }}{% endblock %}
 
@@ -18,7 +19,10 @@
   </header>
 
   <section class="v2-card v2-card--pad v2-stack">
-    <form method="POST" action="/finance/payments/record" class="v2-form" id="payment-form">
+    <form method="POST" action="/finance/payments/record" class="v2-form" id="payment-form" novalidate data-wizard data-wizard-validate="/finance/payments/record/validate-step">
+      {{ wizard.controls(3) }}
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Learner">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Choose learner</legend>
       <div class="v2-field">
         <label class="v2-label" for="learner_search">Select learner <span class="v2-req" aria-hidden="true">*</span></label>
         <input
@@ -41,6 +45,10 @@
         <input type="hidden" name="learner_id" id="learner_id" value="{{ selectedLearner.id if selectedLearner else '' }}">
         <small class="v2-hint" id="learner-search-hint">Type a name or admission number, then choose the matching active learner.</small>
       </div>
+      </fieldset>
+
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Payment details">
+      <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Payment details</legend>
 
       <div class="v2-field">
         <label class="v2-label" for="fee_section">Fee section <span class="v2-req" aria-hidden="true">*</span></label>
@@ -102,9 +110,13 @@
         <small class="v2-hint">Recommended for M-Pesa, Bank, and Cheque payments.</small>
       </div>
 
-      <div class="v2-dialog__actions v2-dialog__actions--sticky" style="margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--color-border);">
-        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg v2-btn--block">{{ ui.icon('check', 18) }}<span>Record Payment & Generate Receipt</span></button>
-      </div>
+      </fieldset>
+      <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Review">
+        <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Review payment</legend>
+        <dl class="v2-review-list"><div><dt>Learner</dt><dd data-wizard-review-for="learner_search"></dd></div><div><dt>Fee section</dt><dd data-wizard-review-for="fee_section"></dd></div><div><dt>Amount</dt><dd data-wizard-review-for="amount"></dd></div><div><dt>Method</dt><dd data-wizard-review-for="method"></dd></div><div><dt>Date</dt><dd data-wizard-review-for="payment_date"></dd></div><div><dt>Reference</dt><dd data-wizard-review-for="reference"></dd></div></dl>
+        <p class="v2-small v2-muted">Confirming records the payment and issues the official MRR receipt.</p>
+      </fieldset>
+      <div data-wizard-inline-error class="v2-alert v2-alert--danger" role="alert" hidden></div>
     </form>
   </section>
 </div>

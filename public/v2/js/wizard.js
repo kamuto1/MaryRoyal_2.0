@@ -1,0 +1,105 @@
+(function () {
+  'use strict';
+
+  function initialise(form) {
+    if (form.dataset.wizardReady === '1') return;
+    var steps = Array.from(form.querySelectorAll('[data-wizard-step]'));
+    if (!steps.length) return;
+    form.dataset.wizardReady = '1';
+    var current = 0;
+    var back = form.querySelector('[data-wizard-back]');
+    var next = form.querySelector('[data-wizard-next]');
+    var confirm = form.querySelector('[data-wizard-confirm]');
+    var label = form.querySelector('[data-wizard-step-label]');
+    var name = form.querySelector('[data-wizard-step-name]');
+    var status = form.querySelector('[data-wizard-status]');
+    var progress = form.querySelector('[data-wizard-progress-bar]');
+    var track = form.querySelector('[role="progressbar"][aria-label="Form steps"]');
+
+    function render(focus) {
+      steps.forEach(function (step, index) {
+        step.hidden = index !== current;
+        step.setAttribute('aria-hidden', index === current ? 'false' : 'true');
+      });
+      var total = steps.length;
+      if (label) label.textContent = 'Step ' + (current + 1) + ' of ' + total;
+      if (name) name.textContent = steps[current].dataset.stepName || '';
+      if (progress) progress.style.width = ((current + 1) / total * 100) + '%';
+      if (track) track.setAttribute('aria-valuenow', String(current + 1));
+      if (back) back.hidden = current === 0;
+      if (next) next.hidden = current === total - 1;
+      if (confirm) confirm.hidden = current !== total - 1;
+      if (status) status.textContent = '';
+      steps[current].querySelectorAll('[data-wizard-review-for]').forEach(function (output) {
+        var field = form.elements.namedItem(output.dataset.wizardReviewFor);
+        var value = field && field.value;
+        if (field && field.tagName === 'SELECT' && field.selectedOptions.length) value = field.selectedOptions[0].textContent;
+        output.textContent = value || '—';
+      });
+      if (focus) {
+        var heading = steps[current].querySelector('[data-wizard-heading]');
+        if (heading) heading.focus();
+        else {
+          var field = steps[current].querySelector('input:not([type="hidden"]),select,textarea,button');
+          if (field) field.focus();
+        }
+      }
+    }
+
+    function validateCurrent() {
+      var fields = Array.from(steps[current].querySelectorAll('input,select,textarea'));
+      for (var i = 0; i < fields.length; i += 1) {
+        var field = fields[i];
+        if (!field.checkValidity()) { field.reportValidity(); return false; }
+      }
+      return true;
+    }
+
+    async function verifyOnServer() {
+      var endpoint = form.dataset.wizardValidate;
+      if (!endpoint) return true;
+      var submit = next;
+      submit.disabled = true;
+      submit.setAttribute('aria-busy', 'true');
+      try {
+        var body = new URLSearchParams(new FormData(form));
+        body.set('_wizard_step', String(current + 1));
+        var response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: body });
+        var result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.message || 'Please check this step and try again.');
+        if (result.options) {
+          Object.keys(result.options).forEach(function (id) {
+            var select = form.querySelector('#' + CSS.escape(id));
+            if (!select) return;
+            select.replaceChildren.apply(select, result.options[id].map(function (item) {
+              var option = document.createElement('option'); option.value = item.value; option.textContent = item.label; return option;
+            }));
+          });
+        }
+        return true;
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Step validation failed.';
+        var alert = form.querySelector('[data-wizard-inline-error]');
+        if (alert) { alert.hidden = false; alert.textContent = error.message || 'Step validation failed.'; }
+        return false;
+      } finally {
+        submit.disabled = false;
+        submit.removeAttribute('aria-busy');
+      }
+    }
+
+    if (next) next.addEventListener('click', async function () {
+      if (!validateCurrent() || !(await verifyOnServer())) return;
+      current = Math.min(current + 1, steps.length - 1);
+      render(true);
+    });
+    if (back) back.addEventListener('click', function () { current = Math.max(current - 1, 0); render(true); });
+    form.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && form.closest('dialog')) form.closest('dialog').close();
+    });
+    render(false);
+  }
+
+  document.querySelectorAll('form[data-wizard]').forEach(initialise);
+  document.addEventListener('DOMContentLoaded', function () { document.querySelectorAll('form[data-wizard]').forEach(initialise); });
+})();

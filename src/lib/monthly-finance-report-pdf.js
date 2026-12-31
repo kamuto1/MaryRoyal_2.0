@@ -83,7 +83,7 @@ function generateMonthlyFinancePdf({ year, month, payments }) {
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i += 1) {
     doc.switchToPage(i);
-    const footerY = doc.page.height - 34;
+    const footerY = doc.page.height - 66;
     doc.moveTo(36, footerY).lineTo(doc.page.width - 36, footerY).lineWidth(.5).strokeColor(LINE).stroke();
     doc.fillColor(MUTED).font('Helvetica').fontSize(7).text(`Mary Royal School · Official finance report · Page ${i + 1} of ${range.count}`, 36, footerY + 9, { width: doc.page.width - 72, align: 'center' });
   }

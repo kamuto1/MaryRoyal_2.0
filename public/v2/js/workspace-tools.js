@@ -142,7 +142,7 @@
     if (!link.dataset.modalPage) return;
     event.preventDefault();
     var dialog = document.createElement('dialog');
-    dialog.className = 'v2-workspace-dialog';
+    dialog.className = 'v2-workspace-dialog' + (link.dataset.modalSize === 'compact' ? ' v2-workspace-dialog--compact' : '');
     dialog.setAttribute('aria-label', link.dataset.modalPage);
     var bar = document.createElement('div');
     bar.className = 'v2-workspace-dialog__bar';

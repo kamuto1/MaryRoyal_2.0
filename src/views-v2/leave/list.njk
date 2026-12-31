@@ -19,7 +19,7 @@
     </div>
     <div class="v2-page-head__actions">
       {% if not isManager and not isLogView %}
-      <a href="/leave/apply" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Apply for Leave</span></a>
+      <a href="/leave/apply" data-modal-page="Apply for Leave" data-modal-size="compact" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Apply for Leave</span></a>
       {% endif %}
       {% if isManager and not isLogView %}
       <a href="/leave/log" class="v2-btn v2-btn--secondary">{{ ui.icon('list-check', 18) }}<span>View Full Log</span></a>

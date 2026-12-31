@@ -664,6 +664,28 @@ router.get('/payments/record', requireAuth, canViewFinance, async (req, res, nex
   }
 });
 
+router.post('/payments/record/validate-step', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const step = String(req.body._wizard_step || '');
+    if (step === '1') {
+      const learnerId = String(req.body.learner_id || '');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(learnerId)) return res.status(400).json({ ok: false, message: 'Choose a learner from the matching suggestions.' });
+      const learner = await queryOne(`SELECT id FROM learners WHERE id=$1 AND status='active'`, [learnerId]);
+      return learner ? res.json({ ok: true }) : res.status(400).json({ ok: false, message: 'Choose an active learner.' });
+    }
+    if (step === '2') {
+      const amount = Number(req.body.amount);
+      const date = new Date(`${req.body.payment_date || ''}T00:00:00Z`);
+      if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok: false, message: 'Enter a payment amount greater than zero.' });
+      if (!['cash', 'mpesa', 'bank', 'cheque', 'other'].includes(req.body.method)) return res.status(400).json({ ok: false, message: 'Choose a valid payment method.' });
+      if (!RECORD_PAYMENT_FEE_SECTIONS.includes(req.body.fee_section)) return res.status(400).json({ ok: false, message: 'Choose a valid fee section.' });
+      if (Number.isNaN(date.getTime())) return res.status(400).json({ ok: false, message: 'Choose a valid payment date.' });
+      return res.json({ ok: true });
+    }
+    return res.status(400).json({ ok: false, message: 'This payment step is invalid.' });
+  } catch (error) { return next(error); }
+});
+
 // ---------------------------------------------------------------------------
 // POST /finance/payments/record - Record payment
 // Sequential receipt number (e.g. REC-2027-0001)
@@ -765,8 +787,26 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
   }
 });
 
-function requireReceiptAccess(req, res, next) {
-  if (req.session.user.role === 'parent') return next();
+async function requireReceiptAccess(req, res, next) {
+  const user = req.session.user;
+  if (['parent', 'learner'].includes(user.role)) {
+    try {
+      const owned = await queryOne(
+        `SELECT 1
+         FROM receipts r
+         JOIN payments p ON p.id = r.payment_id
+         LEFT JOIN learner_guardians lg ON lg.learner_id = p.learner_id
+         LEFT JOIN guardians g ON g.id = lg.guardian_id
+         WHERE r.receipt_no = $1
+           AND (($2 = 'parent' AND g.user_id = $3)
+             OR ($2 = 'learner' AND p.learner_id = $3))
+         LIMIT 1`,
+        [req.params.receiptNo, user.role, user.id]
+      );
+      if (!owned) return res.status(404).render('error.njk', { title: 'Receipt Not Found', message: 'This receipt is not available to your account.', code: 404 });
+      return next();
+    } catch (error) { return next(error); }
+  }
   return canViewFinance(req, res, next);
 }
 
@@ -804,27 +844,63 @@ async function loadReceiptDetails(receiptNo, user) {
     if (!linkedLearner) return null;
   }
 
+  if (user.role === 'learner') {
+    const ownsLearner = await queryOne('SELECT 1 FROM learners WHERE id = $1 AND user_id = $2 LIMIT 1', [receipt.learner_id, user.id]);
+    if (!ownsLearner) return null;
+  }
+
   const payYear = new Date(receipt.payment_date).getFullYear();
-  const expectedRes = await queryOne(
-    `SELECT COALESCE(SUM(amount), 0) AS total_fee
-     FROM fee_structures
-     WHERE (class_id = $1 OR class_id IS NULL) AND year = $2`,
+  const termRow = await queryOne(
+    `SELECT term, starts_on, ends_on, school_year AS year
+     FROM school_academic_terms
+     WHERE $1::date BETWEEN starts_on AND ends_on
+     ORDER BY school_year DESC LIMIT 1`, [receipt.payment_date]
+  );
+  const fallbackStructure = !termRow ? await queryOne(
+    `SELECT term, year FROM fee_structures WHERE class_id = $1 AND year = $2 ORDER BY term LIMIT 1`,
     [receipt.class_id, payYear]
+  ) : null;
+  const term = Number(termRow?.term || fallbackStructure?.term || 1);
+  const invoiceYear = Number(termRow?.year || fallbackStructure?.year || payYear);
+  let feeItems = await queryAll(
+    `SELECT item->>'label' AS description,
+            COALESCE(NULLIF(item->>'condition', ''), 'School fees') AS category,
+            COALESCE(NULLIF(item->>($3), '')::numeric, 0) AS amount
+     FROM grade_fee_schedules s
+     CROSS JOIN LATERAL jsonb_array_elements(s.fee_items) AS item
+     WHERE s.grade = (SELECT c.grade FROM classes c WHERE c.id = $1)
+       AND s.year = $2
+       AND COALESCE(NULLIF(item->>($3), '')::numeric, 0) > 0
+     ORDER BY item->>'label'`, [receipt.class_id, invoiceYear, `term${term}`]
   );
-  const paidRes = await queryOne(
-    `SELECT COALESCE(SUM(amount), 0) AS total_paid
-     FROM payments
+  if (!feeItems.length) {
+    const structure = await queryOne(
+      `SELECT description, amount FROM fee_structures WHERE class_id = $1 AND term = $2 AND year = $3`,
+      [receipt.class_id, term, invoiceYear]
+    );
+    if (structure) feeItems = [{ description: structure.description || 'School fees', category: 'School fees', amount: structure.amount }];
+  }
+  const totalFee = feeItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const paidRes = termRow ? await queryOne(
+    `SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payments
+     WHERE learner_id = $1 AND payment_date BETWEEN $2::date AND $3::date`,
+    [receipt.learner_id, termRow.starts_on, termRow.ends_on]
+  ) : await queryOne(
+    `SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payments
      WHERE learner_id = $1 AND EXTRACT(YEAR FROM payment_date) = $2`,
-    [receipt.learner_id, payYear]
+    [receipt.learner_id, invoiceYear]
   );
-  const totalFee = Number(expectedRes?.total_fee || 0);
   const totalPaid = Number(paidRes?.total_paid || 0);
   return {
     receipt,
     payYear,
+    term,
+    invoiceYear,
+    feeItems,
     totalFee,
     totalPaid,
-    balanceRemaining: Math.max(0, totalFee - totalPaid)
+    balanceRemaining: totalFee - totalPaid,
+    generatedAt: new Date()
   };
 }
 

@@ -60,16 +60,19 @@
     if (!sidebar) return;
     sidebar.classList.toggle('is-collapsed', collapsed);
     doc.body.classList.toggle('v2-sidebar-collapsed', collapsed);
+    root.dataset.sidebarCollapsed = collapsed ? 'true' : 'false';
     if (sidebarToggle) {
       sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
       sidebarToggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
     }
     if (persist) { try { localStorage.setItem('mrs-sidebar-collapsed', collapsed ? '1' : '0'); } catch (_) {} }
+    if (persist) root.dataset.sidebarReady = 'true';
   }
   if (sidebar && sidebarToggle) {
     var savedCollapsed = false;
     try { savedCollapsed = localStorage.getItem('mrs-sidebar-collapsed') === '1'; } catch (_) {}
     setSidebarCollapsed(savedCollapsed, false);
+    requestAnimationFrame(function () { root.dataset.sidebarReady = 'true'; });
     sidebarToggle.addEventListener('click', function () {
       setSidebarCollapsed(!sidebar.classList.contains('is-collapsed'), true);
     });
