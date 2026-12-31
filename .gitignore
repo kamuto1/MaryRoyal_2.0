@@ -10,3 +10,4 @@ test-results/
 playwright-report/
 uploads/
 supabase/.temp/
+.vercel
