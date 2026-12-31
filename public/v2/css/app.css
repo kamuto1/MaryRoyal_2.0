@@ -2064,6 +2064,19 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
   .v2-body .v2-tabbar__item:nth-child(3) .v2-tabbar__icon > svg { width: 21px; height: 21px; }
   .v2-body .v2-main { padding-bottom: calc(75px + var(--safe-bottom) + 14px); }
   .v2-body.v2-bare .v2-main { padding: 0; }
+  /* Bare account forms still render inside the signed-in shell, whose tab bar
+     is fixed over the viewport. Keep the final action reachable above it. */
+  .v2-body.v2-parent-account-create .v2-main {
+    padding-bottom: calc(92px + var(--safe-bottom));
+  }
+  .v2-body.v2-parent-account-create .parent-account-create__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v2-body.v2-parent-account-create .parent-account-create__actions .v2-btn {
+    width: 100%;
+    min-height: 48px;
+  }
   .v2-body .v2-filter-bar { gap: 8px; }
   .v2-body .v2-lesson-bullets li { margin-block: 3px; }
 }

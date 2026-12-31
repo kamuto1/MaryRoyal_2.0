@@ -126,13 +126,13 @@ describe('remaining learner, finance and parent workflows', () => {
     expect(view.text).toContain('Pay now');
   });
 
-  it('shows refreshed workflow counts on every role dashboard and recent parent payments', async () => {
+  it('removes activity cards from every role dashboard and shows recent parent payments', async () => {
     for (const username of ['director', 'headteacher', 'deputy', 'seniorteacher', 'secretary', 'accountant', 'teacher', 'learner', 'parent', 'staff', 'dev']) {
       const agent = await authenticateTestUser(username);
       const page = await agent.get('/dashboard');
       expect(page.status, username).toBe(200);
-      expect(page.text, username).toContain('Live school activity');
-      expect(page.text, username).toContain('Payments today');
+      expect(page.text, username).not.toContain('Live school activity');
+      expect(page.text, username).not.toContain('Payments today');
     }
     const parent = await authenticateTestUser('parent');
     const page = await parent.get('/dashboard');

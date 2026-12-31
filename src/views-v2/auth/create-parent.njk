@@ -3,7 +3,7 @@
 
 {% block title %}{{ title }} - {{ schoolName }}{% endblock %}
 
-{% block bodyClass %}v2-bare{% endblock %}
+{% block bodyClass %}v2-bare v2-parent-account-create{% endblock %}
 
 {% block content %}
 <div class="v2-stack v2-stack--lg" style="max-width: 680px; margin: 0 auto; padding: var(--space-8) var(--space-4);">
@@ -54,7 +54,7 @@
         <small id="learner-search-hint" class="v2-hint">Start typing a name; the matching learner is selected automatically.</small>
       </div>
 
-      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+      <div class="v2-actions v2-actions--end parent-account-create__actions" style="margin-top: var(--space-4);">
         <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('user-add', 18) }}<span>Create parent account</span></button>
       </div>
     </form>

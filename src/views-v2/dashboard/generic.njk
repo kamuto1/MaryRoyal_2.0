@@ -11,7 +11,6 @@
     'Welcome, ' ~ user.full_name,
     schoolName ~ ' · your personal workspace'
   ) }}
-  {{ parts.workflowSnapshot(extraData.workflowMetrics) }}
 
   {% if role == 'secretary' and extraData.dailyRegister and extraData.dailyRegister.isSchoolDay %}
     {% set dr = extraData.dailyRegister %}

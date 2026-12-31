@@ -513,18 +513,6 @@ router.get('/', requireAuth, async (req, res, next) => {
       ];
     }
 
-    extraData.workflowMetrics = await queryOne(
-      `SELECT
-         (SELECT COUNT(*)::int FROM admissions WHERE status='draft') AS draft_admissions,
-         (SELECT COUNT(*)::int FROM admissions WHERE status='approved') AS admitted,
-         (SELECT COUNT(*)::int FROM admissions WHERE status='draft'
-           AND (COALESCE(learner_data->>'full_name','')=''
-             OR COALESCE(learner_data->>'dob','')=''
-             OR COALESCE(learner_data #>> '{guardian,full_name}','')=''
-             OR COALESCE(learner_data #>> '{guardian,phone}','')='')) AS incomplete_admissions,
-         (SELECT COUNT(*)::int FROM payments WHERE payment_date=(now() AT TIME ZONE 'Africa/Nairobi')::date) AS payments_today`
-    );
-
     // Each role gets its own deliberate layout. generic.njk remains the safe
     // fallback for any role added without a dedicated dashboard.
     const templates = {
