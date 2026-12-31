@@ -4,7 +4,7 @@
 
 **Failed / blocked:** database integration and role-based browser checks are unavailable because the local PostgreSQL test endpoint is not reachable. The configured integration runner resets its dedicated test database, so it was not redirected to any school database. Browser screenshots, PDF/ZIP route downloads, Safaricom sandbox callbacks, and live access-control flows remain unverified.
 
-**Push/deploy:** the WIP branch is being prepared for push; no production deployment is allowed by the attached project brief. Branch: `wip/2026-12-31`. Implementation commit: `553fd59`.
+**Push/deploy:** WIP branch `wip/2026-12-31` was pushed to `origin`; no production deployment was made, as required by the attached project brief. Implementation commit: `553fd59`; audit and test report commit verified on the remote: `aac5d82`.
 
 **Defaults for Kennedy to review:** receipt motto rendered as “Hard Work Pays” while the supplied crest image appears to say “HARD WORKS PAYS”; separate fee invoice creation is not implemented because the current database has fee schedules and receipts but no invoice entity; staff temporary password remains generated and shown once; the current leave schema has no attachment field; the M-Pesa credentials are configured in Vercel but no sandbox payment was run.
 
