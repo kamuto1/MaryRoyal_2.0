@@ -27,6 +27,7 @@
   {% endif %}
 
   <form method="POST" action="/learners/admit" enctype="multipart/form-data" class="v2-form" id="admission-form">
+    {% if data.id %}<input type="hidden" name="draft_id" value="{{ data.id }}">{% endif %}
     <section class="v2-card v2-stack" aria-labelledby="section1-heading" style="margin-bottom: var(--space-5);">
       <h2 class="v2-card__title" id="section1-heading">1. Learner Identity</h2>
       <div class="v2-form-grid">

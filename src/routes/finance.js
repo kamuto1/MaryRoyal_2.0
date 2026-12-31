@@ -12,6 +12,7 @@ const {
 } = require('../middleware/auth');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const { generateReceiptPdf } = require('../lib/receipt-pdf');
+const { generateMonthlyFinancePdf } = require('../lib/monthly-finance-report-pdf');
 const { generateReceiptNumber } = require('../lib/receipt-number');
 const { isMpesaConfigured } = require('../lib/mpesa-daraja');
 const {
@@ -971,6 +972,37 @@ router.get('/reports', requireAuth, canViewFinance, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/reports/monthly/:year/:month/pdf', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const year = Number(req.params.year);
+    const month = Number(req.params.month);
+    if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
+      return res.status(400).render('error.njk', { title: 'Invalid report period', message: 'Choose a valid year and month for the finance report.', code: 400 });
+    }
+    const payments = await queryAll(
+      `SELECT p.payment_date, p.amount, p.method, p.reference, p.fee_section,
+              r.receipt_no, l.full_name AS learner_name, l.admission_no, c.name AS class_name,
+              issuer.full_name AS received_by
+       FROM payments p
+       JOIN learners l ON l.id = p.learner_id
+       LEFT JOIN classes c ON c.id = l.class_id
+       LEFT JOIN receipts r ON r.payment_id = p.id
+       LEFT JOIN profiles issuer ON issuer.id = r.issued_by
+       WHERE EXTRACT(YEAR FROM p.payment_date) = $1 AND EXTRACT(MONTH FROM p.payment_date) = $2
+       ORDER BY p.payment_date, l.full_name`,
+      [year, month]
+    );
+    const pdf = await generateMonthlyFinancePdf({ year, month, payments });
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="Mary-Royal-Finance-${year}-${String(month).padStart(2, '0')}.pdf"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Length': String(pdf.length)
+    }).send(pdf);
+  } catch (error) { next(error); }
 });
 
 // ---------------------------------------------------------------------------

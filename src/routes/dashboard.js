@@ -338,27 +338,13 @@ router.get('/', requireAuth, async (req, res, next) => {
       extraData.subjectProgress = subjectProgress;
     } else if (role === 'secretary') {
       quickLinks = [
-        { title: 'Academic Performance', desc: 'Exam reports and teacher feedback', url: '/exams/my-results', icon: 'results' },
-        { title: 'Teacher Diary', desc: 'Messages and announcements from teachers', url: '/diary', icon: 'mail' },
-        { title: 'Fees & Payments', desc: 'View statements and payment receipts', url: '/finance/my-statement', icon: 'finance' },
-        { title: 'Attendance Records', desc: 'Track daily learner attendance', url: '/attendance/learner/me', icon: 'calendar' },
-        { title: 'Complaints & Inquiries', desc: 'Submit and track concerns with school leadership', url: '/complaints', icon: 'complaints' },
-        { title: 'Feedback', desc: 'Send suggestions or feedback to administration', url: '/feedback', icon: 'feedback' }
+        { title: 'New admission', desc: 'Start or continue a learner application', url: '/learners/admit', icon: 'admissions' },
+        { title: 'Pending admissions', desc: 'Resume saved drafts and review submitted records', url: '/learners/admissions', icon: 'learners' },
+        { title: 'Record fee payment', desc: 'Enter a payment and download its receipt', url: '/finance/payments/record', icon: 'payments' },
+        { title: 'Payments list', desc: 'Find payments and re-download receipts', url: '/finance/payments', icon: 'receipt' },
+        { title: 'Daily attendance register', desc: 'Open and download the school register', url: '/attendance/daily-register', icon: 'calendar' },
+        { title: 'Finance reports', desc: 'View and download collection reports', url: '/finance/reports', icon: 'reports' }
       ];
-      const guardian = await queryOne(`SELECT id FROM guardians WHERE user_id = $1`, [user.id]);
-      if (guardian) {
-        const learners = await queryAll(
-          `SELECT l.id,l.full_name,l.admission_no,c.name AS class_name,
-                  COALESCE((SELECT SUM(fs.amount) FROM fee_structures fs WHERE fs.class_id=l.class_id AND fs.year=$2),0) AS total_fee,
-                  COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.learner_id=l.id AND EXTRACT(YEAR FROM p.payment_date)=$2),0) AS total_paid
-           FROM learners l LEFT JOIN classes c ON c.id=l.class_id
-           WHERE lg.guardian_id=$1 AND l.status='active'`,
-          [user.id, getCurrentSchoolYear()]
-        );
-        extraData.learners = learners.map(l => ({ ...l, balance: Math.max(0, Number(l.total_fee) - Number(l.total_paid)) }));
-      } else {
-        extraData.learners = [];
-      }
     } else if (role === 'accountant') {
       quickLinks = [
         { title: 'Fee Structures', desc: 'Manage fee structures by class and term', url: '/finance', icon: 'finance' },

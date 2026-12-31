@@ -59,14 +59,16 @@ const SECTIONS = {
     periods: [
       { start: '08:20', end: '08:55', label: 'Lesson 1' },
       { start: '08:55', end: '09:30', label: 'Lesson 2' },
-      { start: '09:30', end: '10:05', label: 'Lesson 3' },
-      { start: '10:05', end: '10:25', label: 'Tea Break', isBreak: true },
+      { start: '09:30', end: '09:50', label: 'Short Break', isBreak: true },
+      { start: '09:50', end: '10:25', label: 'Lesson 3' },
       { start: '10:25', end: '11:00', label: 'Lesson 4' },
-      { start: '11:00', end: '11:35', label: 'Lesson 5' },
-      { start: '11:35', end: '12:10', label: 'Lesson 6' },
-      { start: '12:10', end: '12:50', label: 'Lunch Break', isBreak: true },
-      { start: '12:50', end: '13:25', label: 'Lesson 7' },
-      { start: '13:25', end: '14:00', label: 'Lesson 8' }
+      { start: '11:00', end: '11:30', label: 'Tea Break', isBreak: true },
+      { start: '11:30', end: '12:05', label: 'Lesson 5' },
+      { start: '12:05', end: '12:40', label: 'Lesson 6' },
+      { start: '12:40', end: '14:00', label: 'Lunch Break', isBreak: true },
+      { start: '14:00', end: '14:40', label: 'Lesson 7' },
+      { start: '14:40', end: '15:10', label: 'Lesson 8' },
+      { start: '15:10', end: '16:00', label: 'Games / Activities', isBreak: true }
     ]
   },
   jss: {

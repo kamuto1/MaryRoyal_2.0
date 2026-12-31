@@ -302,6 +302,7 @@ router.post(
     try {
       const {
         action, // 'save_draft' or 'submit'
+        draft_id,
         full_name,
         dob,
         gender,
@@ -482,8 +483,12 @@ router.post(
         const temporaryPassword = crypto.randomBytes(12).toString('base64url');
         await transaction(async (client) => {
           // 1. Generate admission number (e.g., L0061)
-          const countRes = await client.query('SELECT COUNT(*) AS count FROM learners');
-          const nextCount = parseInt(countRes.rows[0].count, 10) + 1;
+          await client.query("SELECT pg_advisory_xact_lock(hashtext('mrs.admission-number'))");
+          const countRes = await client.query(
+            `SELECT COALESCE(MAX(SUBSTRING(admission_no FROM 2)::INTEGER), 0) + 1 AS next_number
+             FROM learners WHERE admission_no ~ '^L[0-9]+$'`
+          );
+          const nextCount = parseInt(countRes.rows[0].next_number, 10);
           admissionNo = `L${String(nextCount).padStart(4, '0')}`;
 
           // New learner credentials are random and must be changed on first sign-in.
@@ -606,11 +611,21 @@ router.post(
           }
 
           // 5. Record admission record as approved
-          await client.query(
-            `INSERT INTO admissions (learner_data, status, submitted_by, learner_id, photo_path, birth_cert_path)
-             VALUES ($1, 'approved', $2, $3, $4, $5)`,
-            [JSON.stringify(learnerData), req.session.user.id, createdLearnerId, photoPath, birthCertPath]
-          );
+          if (draft_id) {
+            const updatedDraft = await client.query(
+              `UPDATE admissions SET learner_data = $1, status = 'approved', learner_id = $2,
+                     photo_path = COALESCE($3, photo_path), birth_cert_path = COALESCE($4, birth_cert_path), updated_at = NOW()
+               WHERE id = $5 AND status = 'draft' RETURNING id`,
+              [JSON.stringify(learnerData), createdLearnerId, photoPath, birthCertPath, draft_id]
+            );
+            if (!updatedDraft.rowCount) throw new Error('This admission draft was already submitted or removed. Reopen pending admissions and try again.');
+          } else {
+            await client.query(
+              `INSERT INTO admissions (learner_data, status, submitted_by, learner_id, photo_path, birth_cert_path)
+               VALUES ($1, 'approved', $2, $3, $4, $5)`,
+              [JSON.stringify(learnerData), req.session.user.id, createdLearnerId, photoPath, birthCertPath]
+            );
+          }
 
           await logAudit(req.session.user.id, 'ADMIT_LEARNER', 'learners', createdLearnerId, null, {
             admission_no: admissionNo,
@@ -630,11 +645,19 @@ router.post(
         });
       } else {
         // Save as draft
-        const admRes = await query(
-          `INSERT INTO admissions (learner_data, status, submitted_by, photo_path, birth_cert_path)
-           VALUES ($1, 'draft', $2, $3, $4) RETURNING id`,
-          [JSON.stringify(learnerData), req.session.user.id, photoPath, birthCertPath]
-        );
+        const admRes = draft_id
+          ? await query(
+            `UPDATE admissions SET learner_data = $1, photo_path = COALESCE($2, photo_path),
+                   birth_cert_path = COALESCE($3, birth_cert_path), updated_at = NOW()
+             WHERE id = $4 AND status = 'draft' AND submitted_by = $5 RETURNING id`,
+            [JSON.stringify(learnerData), photoPath, birthCertPath, draft_id, req.session.user.id]
+          )
+          : await query(
+            `INSERT INTO admissions (learner_data, status, submitted_by, photo_path, birth_cert_path)
+             VALUES ($1, 'draft', $2, $3, $4) RETURNING id`,
+            [JSON.stringify(learnerData), req.session.user.id, photoPath, birthCertPath]
+          );
+        if (!admRes.rows.length) return res.status(409).render('error.njk', { title: 'Draft changed', message: 'This draft is no longer available. Return to Pending Admissions and reopen it.', code: 409 });
         admissionPersisted = true;
 
         await logAudit(req.session.user.id, 'SAVE_ADMISSION_DRAFT', 'admissions', admRes.rows[0].id, null, learnerData);
@@ -664,7 +687,7 @@ router.get('/admissions', requireAuth, requireRole(...ADMISSION_ROLES), async (r
        FROM admissions a
        LEFT JOIN profiles p ON a.submitted_by = p.id
        LEFT JOIN learners l ON a.learner_id = l.id
-       ORDER BY a.created_at DESC`
+       ORDER BY COALESCE(a.updated_at, a.created_at) DESC`
     );
 
     res.render('learners/admissions.njk', {
@@ -698,6 +721,7 @@ router.get('/admissions/:id/edit', requireAuth, requireRole(...ADMISSION_ROLES),
       errors: [],
       poBox: '7774 - 40100',
       data: {
+        ...admission.learner_data,
         id: admission.id,
         full_name: admission.learner_data?.full_name,
         dob: admission.learner_data?.dob,
@@ -705,12 +729,12 @@ router.get('/admissions/:id/edit', requireAuth, requireRole(...ADMISSION_ROLES),
         class_id: admission.learner_data?.class_id,
         residence: admission.learner_data?.residence,
         medical_notes: admission.learner_data?.medical_notes,
-        guardian_name: admission.learner_data?.guardian?.full_name,
-        guardian_phone: admission.learner_data?.guardian?.phone,
-        guardian_email: admission.learner_data?.guardian?.email,
-        guardian_relationship: admission.learner_data?.guardian?.relationship,
-        guardian_id_number: admission.learner_data?.guardian?.id_number,
-        guardian_occupation: admission.learner_data?.guardian?.occupation,
+        guardian_name: admission.learner_data?.guardian?.full_name || admission.learner_data?.parent1_name,
+        guardian_phone: admission.learner_data?.guardian?.phone || admission.learner_data?.parent1_phone,
+        guardian_email: admission.learner_data?.guardian?.email || admission.learner_data?.parent1_email,
+        guardian_relationship: admission.learner_data?.guardian?.relationship || admission.learner_data?.parent1_relationship,
+        guardian_id_number: admission.learner_data?.guardian?.id_number || admission.learner_data?.parent1_id_no,
+        guardian_occupation: admission.learner_data?.guardian?.occupation || admission.learner_data?.parent1_occupation,
         photo_path: admission.photo_path,
         birth_cert_path: admission.birth_cert_path,
         isDraft: true
