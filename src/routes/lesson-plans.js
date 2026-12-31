@@ -1166,12 +1166,9 @@ router.get('/create', requireAuth, requireRole(...TEACHING_ROLES), async (req, r
     const selectedSubject = subjects.find(s => s.id === selectedSubjectId) || null;
     const curriculumLessons = selectedClass && selectedSubject
       ? await curriculumLessonsFor(selectedClass.grade, selectedSubject.name) : [];
-    const subStrands = selectedClass && selectedSubject
-      ? await approvedSubStrands(selectedClass.grade, selectedSubject.name) : [];
-
     res.render('lesson-plans/create.njk', {
       title: 'Draft Lesson Plan', classes, subjects, selectedClassId, selectedSubjectId,
-      subStrands, curriculumLessons,
+      curriculumLessons,
       today: new Date().toISOString().split('T')[0],
       flash_error: req.query.error
     });

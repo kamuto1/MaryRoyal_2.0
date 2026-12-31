@@ -56,9 +56,6 @@
           {% endif %}
         {% endif %}
 
-        <div>
-          <button type="submit" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('filter', 14) }}<span>Update available strands</span></button>
-        </div>
       </form>
 
       <hr class="v2-divider" aria-hidden="true">
@@ -84,25 +81,14 @@
           </select>
           <div class="v2-note">{{ ui.icon('info', 15) }}<div>Showing active strands for this grade and learning area. Selection is not restricted by week or term.</div></div>
           {% else %}
-            {% if subStrands.length %}
-            <label class="v2-label" for="sub_strand_id">Approved curriculum sub-strand <span class="v2-req" aria-hidden="true">*</span></label>
-            <select id="sub_strand_id" name="sub_strand_id" class="v2-select" required>
-              <option value="">-- Select a sub-strand --</option>
-              {% for ss in subStrands %}
-              <option value="{{ ss.id }}"{% if subStrands.length == 1 %} selected{% endif %}>{{ ss.strand_title }} &middot; {{ ss.item_text }}{% if ss.source_page %} &middot; KICD p{{ ss.source_page }}{% endif %}</option>
-              {% endfor %}
-            </select>
-            <div class="v2-note">{{ ui.icon('info', 15) }}<div>No active imported scheme is available, so approved curriculum sub-strands are shown.</div></div>
-            {% else %}
             <label class="v2-label" for="curriculum_lesson_key">Curriculum Assistant strand</label>
             <select id="curriculum_lesson_key" name="curriculum_lesson_key" class="v2-select" disabled>
-              <option value="">No active strands are available</option>
+              <option value="">No approved Curriculum Assistant strands for this class and learning area</option>
             </select>
             <div class="v2-note v2-note--warning">
               {{ ui.icon('warning', 15) }}
-              <div><strong>No approved strands yet.</strong> No approved strands are available for this grade and learning area. Curriculum Assistant strands appear here after academic approval &mdash; ask the Deputy, Senior Teacher or Head Teacher to review the curriculum in Curriculum Sources.</div>
+              <div><strong>No approved strands yet.</strong> Approved strands from Curriculum Assistant will appear here automatically after academic approval.</div>
             </div>
-            {% endif %}
           {% endif %}
         </div>
 

@@ -47,7 +47,7 @@
     {% endif %}
     {% if learner.balance >= 1 %}
     {% if learner.mpesaCanPay %}
-    <form method="POST" action="/finance/mpesa/stk-push" class="v2-form" style="margin-bottom: var(--space-3);">
+    <form method="POST" action="/finance/mpesa/stk-push" class="v2-form" style="margin-bottom: var(--space-3);" data-parent-mpesa-form data-learner-name="{{ learner.full_name }}" data-learner-id="{{ learner.id }}">
       <input type="hidden" name="learner_id" value="{{ learner.id }}">
       <div class="v2-form-grid">
         <div class="v2-field">
@@ -60,9 +60,21 @@
         </div>
       </div>
       <div class="v2-actions" style="margin-top: var(--space-3);">
-        <button type="submit" class="v2-btn v2-btn--primary v2-btn--block"{% if not mpesaConfigured %} disabled{% endif %}>{{ ui.icon('wallet', 18) }}<span>Pay with M-Pesa</span></button>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--block"{% if not mpesaConfigured %} disabled{% endif %}><span class="mpesa-submit-spinner" aria-hidden="true" hidden></span>{{ ui.icon('wallet', 18) }}<span data-mpesa-submit-label>Pay with M-Pesa</span></button>
       </div>
     </form>
+    <dialog class="v2-dialog v2-parent-mpesa-dialog" id="parent-mpesa-{{ learner.id }}" aria-labelledby="parent-mpesa-title-{{ learner.id }}">
+      <div class="v2-dialog__body">
+        <button type="button" class="v2-iconbtn v2-parent-mpesa-dialog__close" data-mpesa-close aria-label="Close">{{ ui.icon('close', 18) }}</button>
+        <p class="v2-eyebrow">M-Pesa payment</p>
+        <h2 class="v2-dialog__title" id="parent-mpesa-title-{{ learner.id }}">Approve on your phone</h2>
+        <p class="v2-dialog__text">A payment prompt is being sent to the number above.</p>
+        <strong class="v2-parent-mpesa-dialog__amount" data-mpesa-amount></strong>
+        <div class="v2-parent-mpesa-dialog__progress" data-mpesa-progress aria-hidden="true"><span class="v2-spinner"></span></div>
+        <p class="v2-parent-mpesa-dialog__status" role="status" aria-live="polite" data-mpesa-status>Waiting for the M-Pesa prompt…</p>
+        <div class="v2-parent-mpesa-dialog__receipt" data-mpesa-receipt hidden></div>
+      </div>
+    </dialog>
     {% else %}
     <p class="v2-small v2-muted">
       {% if learner.mpesaRequest and learner.mpesaRequest.status in ['initiating', 'pending', 'review'] %}
@@ -90,11 +102,11 @@
           {% if learner.payments.length %}
           {% for payment in learner.payments %}
           <tr>
-            <td>{{ payment.payment_date | date('short') }}</td>
-            <td><span class="v2-badge v2-badge--info">{{ payment.method | capitalize }}</span></td>
-            <td>{{ payment.reference or '—' }}</td>
-            <td>{{ payment.receipt_no or '—' }}</td>
-            <td class="is-num" style="font-weight: 700; color: var(--color-brand-text);">{{ payment.amount | currency }}</td>
+            <td data-label="Date">{{ payment.payment_date | date('short') }}</td>
+            <td data-label="Method"><span class="v2-badge v2-badge--info">{{ payment.method | capitalize }}</span></td>
+            <td data-label="Reference">{{ payment.reference or '—' }}</td>
+            <td data-label="Receipt">{% if payment.receipt_no %}<a class="v2-parent-receipt-link" href="/finance/receipts/{{ payment.receipt_no }}/pdf" aria-label="Download receipt {{ payment.receipt_no }}">{{ payment.receipt_no }} · PDF</a>{% else %}—{% endif %}</td>
+            <td data-label="Amount" class="is-num" style="font-weight: 700; color: var(--color-brand-text);">{{ payment.amount | currency }}</td>
           </tr>
           {% endfor %}
           {% else %}
@@ -109,4 +121,64 @@
   {{ ui.emptyState('No linked learner account', 'Ask the school office to link this account to the correct learner.', '', '', 'fees') }}
   {% endif %}
 </div>
+{% endblock %}
+{% block scripts %}
+<style>
+.mpesa-submit-spinner{display:inline-block;width:1rem;height:1rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:parent-mpesa-spin .7s linear infinite;vertical-align:middle;margin-right:.5rem}
+@keyframes parent-mpesa-spin{to{transform:rotate(360deg)}}
+.v2-parent-mpesa-dialog{width:min(28rem,calc(100vw - 2rem));border:0;border-radius:1.25rem;padding:0;box-shadow:0 24px 64px rgba(15,23,42,.25)}
+.v2-parent-mpesa-dialog::backdrop{background:rgba(15,23,42,.5);backdrop-filter:blur(3px)}
+.v2-parent-mpesa-dialog .v2-dialog__body{position:relative;padding:2rem;text-align:center}
+.v2-parent-mpesa-dialog__close{position:absolute;right:1rem;top:1rem}
+.v2-parent-mpesa-dialog__amount{display:block;margin:1rem 0;font-size:1.75rem;color:var(--color-brand-text)}
+.v2-parent-mpesa-dialog__progress{display:grid;place-items:center;min-height:4rem}.v2-parent-mpesa-dialog__progress .v2-spinner{width:2.5rem;height:2.5rem;border-width:3px}
+.v2-parent-mpesa-dialog__status{margin:.5rem 0 0;color:var(--color-text-secondary)}
+.v2-parent-mpesa-dialog__status[data-tone="success"]{color:var(--color-success-text);font-weight:700}.v2-parent-mpesa-dialog__status[data-tone="danger"]{color:var(--color-danger-text);font-weight:700}
+.v2-parent-mpesa-dialog__receipt{margin-top:1rem}.v2-parent-mpesa-dialog__receipt .v2-btn{margin:.25rem}
+.v2-parent-receipt-link{color:var(--color-brand-text);font-weight:700;text-decoration:underline;text-underline-offset:.15em}
+@media(max-width:767px){.v2-parent-dashboard .v2-grid--stats{grid-template-columns:1fr}.v2-parent-dashboard .v2-parent-fee-row{grid-template-columns:auto minmax(0,1fr);gap:.6rem}.v2-parent-dashboard .v2-parent-fee-row__balance{grid-column:2}.v2-parent-dashboard .v2-parent-fee-row > .v2-btn{grid-column:2;width:100%}.v2-parent-dashboard .v2-parent-hero__count{margin-top:.75rem}}
+@media(max-width:767px){.v2-parent-dashboard .v2-grid--stats{grid-template-columns:repeat(2,minmax(0,1fr))}.v2-parent-dashboard .v2-grid--stats > :only-child{grid-column:1/-1}.v2-parent-dashboard .v2-parent-fee-list{display:grid;gap:.75rem}.v2-parent-dashboard .v2-parent-fee-row{grid-template-columns:auto minmax(0,1fr);padding:.85rem}.v2-parent-dashboard .v2-parent-fee-row__main small{white-space:normal}.v2-parent-dashboard .v2-parent-fee-row__balance{grid-column:2}.v2-parent-dashboard .v2-parent-fee-row > .v2-btn{grid-column:1/-1}}
+@media(max-width:767px){.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table,.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table tbody{display:block;width:100%}.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table tbody tr{display:grid;grid-template-columns:1fr auto;gap:.4rem .75rem;padding:.75rem;border:1px solid var(--color-border);border-radius:.75rem;margin:.5rem 0;background:var(--color-surface)}.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table tbody td{display:block;padding:.15rem 0;border:0;min-width:0;text-align:left;white-space:normal}.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table tbody td::before{content:attr(data-label);display:block;color:var(--color-text-secondary);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-bottom:.1rem}.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table tbody td:nth-child(3){display:none}.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table tbody td[data-label="Amount"]{text-align:right}.v2-table-wrap:has(.v2-parent-receipt-link) .v2-table tbody td[data-label="Amount"]::before{text-align:right}}
+</style>
+<script>
+(function(){
+  document.querySelectorAll('[data-parent-mpesa-form]').forEach(function(form){
+    var dialog=document.getElementById('parent-mpesa-'+form.dataset.learnerId);
+    if(!dialog)return;
+    var button=form.querySelector('button[type="submit"]'), spinner=button.querySelector('.mpesa-submit-spinner'), label=button.querySelector('[data-mpesa-submit-label]');
+    var status=dialog.querySelector('[data-mpesa-status]'), progress=dialog.querySelector('[data-mpesa-progress]'), receipt=dialog.querySelector('[data-mpesa-receipt]');
+    dialog.querySelector('[data-mpesa-close]').addEventListener('click',function(){dialog.close()});
+    function busy(value){button.disabled=value;spinner.hidden=!value;label.textContent=value?'Waiting for payment…':'Pay with M-Pesa'}
+    function show(message,tone){status.textContent=message;status.dataset.tone=tone||''}
+    async function poll(id){
+      for(var i=0;i<100;i+=1){
+        await new Promise(function(resolve){setTimeout(resolve,3000)});
+        var response=await fetch('/finance/mpesa/request/'+encodeURIComponent(id),{credentials:'same-origin',headers:{Accept:'application/json'}});
+        if(!response.ok)throw new Error('Could not check the payment status. Your request may still be pending.');
+        var result=await response.json();
+        if(result.status==='paid'){
+          progress.hidden=true;show('Payment received. The school has recorded it.','success');
+          if(result.receipt_no){receipt.hidden=false;var view=document.createElement('a'),download=document.createElement('a');view.className='v2-btn v2-btn--primary';view.href='/finance/receipts/'+encodeURIComponent(result.receipt_no);view.textContent='View receipt '+result.receipt_no;download.className='v2-btn v2-btn--secondary';download.href='/finance/receipts/'+encodeURIComponent(result.receipt_no)+'/pdf';download.textContent='Download PDF';receipt.replaceChildren(view,download)}
+          busy(false);return;
+        }
+        if(result.status==='failed'){
+          progress.hidden=true;show(result.result_description||'The M-Pesa payment failed. Check your balance and try again.','danger');busy(false);return;
+        }
+        if(result.status==='review'){progress.hidden=true;show('The payment needs school verification before it can be recorded.','danger');busy(false);return}
+      }
+      show('The prompt is still waiting. Complete it on your phone; this screen will keep checking.','');poll(id).catch(function(error){progress.hidden=true;show(error.message,'danger');busy(false)});
+    }
+    form.addEventListener('submit',async function(event){
+      event.preventDefault();busy(true);receipt.hidden=true;progress.hidden=false;show('Sending prompt to your phone…');
+      dialog.querySelector('[data-mpesa-amount]').textContent='KES '+new Intl.NumberFormat('en-KE').format(Number(form.elements.amount.value||0));
+      dialog.showModal();
+      try{
+        var response=await fetch(form.action,{method:'POST',body:new URLSearchParams(new FormData(form)),credentials:'same-origin',headers:{Accept:'application/json'}});
+        var result=await response.json();if(!response.ok)throw new Error(result.error||'The M-Pesa prompt could not be sent.');
+        show(result.message||'Prompt sent. Enter your M-Pesa PIN on your phone.');await poll(result.requestId);
+      }catch(error){progress.hidden=true;show(error.message||'The M-Pesa prompt failed.','danger');busy(false)}
+    });
+  });
+})();
+</script>
 {% endblock %}

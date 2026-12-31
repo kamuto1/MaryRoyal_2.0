@@ -231,7 +231,7 @@
       <div class="v2-sheet__head">
         <div class="v2-sheet__profile">
           {{ ui.avatar(user.full_name, 'md') }}
-          <div><strong>{{ user.full_name }}</strong><span>{{ roleLabel }}</span></div>
+          <div class="v2-sheet__identity"><strong>{{ user.full_name }}</strong><span>{{ roleLabel }}</span></div>
         </div>
         {% if user.role in ['developer','director','head_teacher','deputy','senior_teacher','secretary','accountant','teacher','non_teaching_staff'] %}
         <a href="/staff/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
@@ -244,6 +244,16 @@
         <h2 class="v2-sr" id="v2-sheet-title">School menu</h2>
       </div>
       <div class="v2-sheet__scroll" data-v2-sheet-scroll>
+        {% if user.role == 'parent' and extraData.learners and extraData.learners.length %}
+        <div class="v2-sheet__group">
+          <p class="v2-sheet__label">My children</p>
+          <ul class="v2-sheet__list">
+            {% for child in extraData.learners %}
+            <li><a href="/dashboard/children/{{ child.id }}" class="v2-sheet__row"><span class="v2-sheet__icon">{{ ui.avatar(child.full_name, 'sm') }}</span><span class="v2-sheet__text">{{ child.full_name }}{% if child.class_name %}<small>{{ child.class_name }}</small>{% endif %}</span>{{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
         {% for group in nav.moreGroups %}
         <div class="v2-sheet__group">
           <p class="v2-sheet__label">{{ group.label }}</p>

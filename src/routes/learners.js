@@ -11,6 +11,7 @@ const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, paginate, logAudit, canEditLearner, canAccessClass, canViewFinance, validateRequired } = require('../middleware/auth');
 const { metric } = require('@vercel/functions');
+const kenyaCounties = require('../../public/data/kenya-locations.json').counties;
 
 // Multer storage in memory so we can compress photos with sharp before writing to disk
 const upload = multer({
@@ -278,6 +279,7 @@ router.get('/admit', requireAuth, requireRole(...ADMISSION_ROLES), async (req, r
     res.render('learners/admit.njk', {
       title: 'New Admission Form',
       classes,
+      counties: kenyaCounties,
       errors: [],
       data: {},
       poBox: '7774 - 40100'
@@ -356,8 +358,8 @@ router.post(
       };
 
       const errors = [];
-      if (!full_name || !full_name.trim()) errors.push('Learner full name is required.');
       if (action === 'submit') {
+        if (!full_name || !full_name.trim()) errors.push('Learner full name is required.');
         if (!dob) errors.push('Date of birth is required.');
         if (!gender) errors.push('Gender is required.');
         if (!class_id && !class_applied_for) errors.push('Class assignment is required.');
@@ -383,6 +385,7 @@ router.post(
         return res.render('learners/admit.njk', {
           title: 'New Admission Form',
           classes,
+          counties: kenyaCounties,
           errors,
           data: req.body,
           poBox: '7774 - 40100'
@@ -663,6 +666,9 @@ router.post(
         if (!admRes.rows.length) return res.status(409).render('error.njk', { title: 'Draft changed', message: 'This draft is no longer available. Return to Pending Admissions and reopen it.', code: 409 });
         admissionPersisted = true;
 
+        if (req.accepts('json')) {
+          return res.json({ ok: true, draft_id: admRes.rows[0].id });
+        }
         await logAudit(req.session.user.id, 'SAVE_ADMISSION_DRAFT', 'admissions', admRes.rows[0].id, null, learnerData);
         return res.redirect('/learners/admissions');
       }
@@ -721,6 +727,7 @@ router.get('/admissions/:id/edit', requireAuth, requireRole(...ADMISSION_ROLES),
     res.render('learners/admit.njk', {
       title: 'Edit Admission Draft',
       classes,
+      counties: kenyaCounties,
       errors: [],
       poBox: '7774 - 40100',
       data: {

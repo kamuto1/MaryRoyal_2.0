@@ -67,12 +67,18 @@
 
         <div class="v2-field">
           <label class="v2-label" for="county">County</label>
-          <input type="text" id="county" name="county" class="v2-input" value="{{ data.county }}" placeholder="e.g. Kisumu">
+          <select id="county" name="county" class="v2-select" data-selected="{{ data.county or '' }}">
+            <option value="">-- Select County --</option>
+            {% for county in counties %}<option value="{{ county.name }}"{% if data.county == county.name %} selected{% endif %}>{{ county.name }}</option>{% endfor %}
+          </select>
         </div>
 
         <div class="v2-field">
           <label class="v2-label" for="sub_county">Sub-county</label>
-          <input type="text" id="sub_county" name="sub_county" class="v2-input" value="{{ data.sub_county }}" placeholder="e.g. Kisumu Central">
+          <select id="sub_county" name="sub_county" class="v2-select" data-selected="{{ data.sub_county or '' }}">
+            <option value="">-- Select Sub-county --</option>
+            {% for county in counties %}<optgroup label="{{ county.name }}" data-county-group="{{ county.name }}">{% for subCounty in county.subCounties %}<option value="{{ subCounty }}"{% if data.sub_county == subCounty %} selected{% endif %}>{{ subCounty }}</option>{% endfor %}</optgroup>{% endfor %}
+          </select>
         </div>
 
         <div class="v2-field">
@@ -271,10 +277,45 @@
       </div>
     </section>
 
+    <p id="admission-autosave-status" class="v2-small v2-muted" role="status" aria-live="polite">Draft saves automatically as you enter details.</p>
     <div class="v2-dialog__actions v2-dialog__actions--sticky" style="display: flex; gap: var(--space-3); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border);">
       <button type="submit" name="action" value="save_draft" class="v2-btn v2-btn--secondary v2-btn--lg">{{ ui.icon('save', 18) }}<span>Save as Draft</span></button>
       <button type="submit" name="action" value="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Submit Admission</span></button>
     </div>
   </form>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var county=document.getElementById('county'),subCounty=document.getElementById('sub_county');
+  if(!county||!subCounty)return;
+  var groups=Array.from(subCounty.querySelectorAll('optgroup[data-county-group]'));
+  function update(){
+    var value=county.value;
+    groups.forEach(function(group){var match=group.dataset.countyGroup===value;group.hidden=Boolean(value)&&!match;Array.from(group.options).forEach(function(option){option.disabled=Boolean(value)&&!match})});
+    if(value&&subCounty.selectedOptions[0]&&subCounty.selectedOptions[0].parentElement.dataset.countyGroup!==value)subCounty.value='';
+    subCounty.disabled=!value;
+  }
+  update();county.addEventListener('change',update);
+  var form=document.getElementById('admission-form');
+  if(form){
+    var timer=null,status=document.getElementById('admission-autosave-status'),saving=false,saveAgain=false;
+    async function saveDraft(){
+      if(saving){saveAgain=true;return} saving=true;status.textContent='Saving admission draft…';
+      try{
+        var body=new FormData(form);body.set('action','save_draft');
+        var response=await fetch(form.action,{method:'POST',body:body,credentials:'same-origin',headers:{Accept:'application/json'}});
+        var result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||'Draft could not be saved.');
+        var draft=form.querySelector('input[name="draft_id"]');if(!draft){draft=document.createElement('input');draft.type='hidden';draft.name='draft_id';form.appendChild(draft)}draft.value=result.draft_id;
+        status.textContent='Draft saved just now.';
+      }catch(error){status.textContent=error.message||'Draft save failed. Use Save as Draft before leaving.'}
+      finally{saving=false;if(saveAgain){saveAgain=false;clearTimeout(timer);timer=setTimeout(saveDraft,500)}}
+    }
+    form.addEventListener('input',function(event){if(event.target.matches('button,input[type="file"]'))return;clearTimeout(timer);timer=setTimeout(saveDraft,1200)});
+    form.addEventListener('change',function(){clearTimeout(timer);timer=setTimeout(saveDraft,1200)});
+    form.addEventListener('submit',function(event){var submitter=event.submitter;if(!submitter||submitter.value!=='submit')return;clearTimeout(timer);if(saving){event.preventDefault();var wait=setInterval(function(){if(!saving){clearInterval(wait);form.requestSubmit(submitter)}},100);return}submitter.disabled=true;submitter.setAttribute('aria-busy','true');var text=submitter.querySelector('span:last-child');if(text)text.textContent='Submitting admission…';var spinner=document.createElement('span');spinner.className='v2-spinner';spinner.setAttribute('aria-hidden','true');submitter.prepend(spinner)})
+  }
+})();
+</script>
 {% endblock %}

@@ -1,0 +1,26 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ learner.full_name }} - {{ schoolName }}{% endblock %}
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero v2-parent-hero">
+    <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/dashboard">{{ ui.icon('arrow-left',15) }}<span>Back to dashboard</span></a>
+    <p class="v2-hero__eyebrow">Learner overview · {{ year }}</p>
+    <h1 class="v2-hero__title">{{ learner.full_name }}</h1>
+    <p class="v2-hero__sub">Admission {{ learner.admission_no }} · {{ learner.class_name or 'Class not assigned' }}</p>
+  </header>
+  <section class="v2-grid v2-grid--stats" aria-label="Learner overview">
+    <article class="v2-stat v2-stat--brand"><p class="v2-stat__label">Fee balance</p><p class="v2-stat__value">{{ learner.balance | currency }}</p><p class="v2-stat__sub">{{ 'Outstanding' if learner.balance > 0 else 'No balance due' }}</p></article>
+    <article class="v2-stat v2-stat--success"><p class="v2-stat__label">Fees paid</p><p class="v2-stat__value">{{ learner.total_paid | currency }}</p><p class="v2-stat__sub">Payments recorded this school year</p></article>
+  </section>
+  <section class="v2-card v2-stack" aria-labelledby="learner-actions-title">
+    <div class="v2-section-head"><div><h2 class="v2-section-title" id="learner-actions-title">Learner services</h2><p class="v2-section-note">Open results, fees or attendance for {{ learner.full_name }}.</p></div></div>
+    <div class="v2-grid v2-grid--cards">
+      <a class="v2-card v2-tile" href="/exams/my-results?learner_id={{ learner.id }}"><span class="v2-tile__icon">{{ ui.icon('results',22) }}</span><strong>Results</strong><span>Exam reports and progress</span></a>
+      <a class="v2-card v2-tile" href="/finance/my-statement?learner_id={{ learner.id }}"><span class="v2-tile__icon">{{ ui.icon('finance',22) }}</span><strong>Fees and M-Pesa</strong><span>Payment history, receipts and pay now</span></a>
+      <a class="v2-card v2-tile" href="/attendance/learner/me?learner_id={{ learner.id }}"><span class="v2-tile__icon">{{ ui.icon('calendar',22) }}</span><strong>Attendance</strong><span>Attendance records and summaries</span></a>
+    </div>
+  </section>
+</div>
+{% endblock %}

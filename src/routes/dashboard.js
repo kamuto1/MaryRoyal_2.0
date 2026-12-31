@@ -312,6 +312,25 @@ async function getDirectorDashboardData() {
   }
 }
 
+router.get('/children/:id', requireAuth, requireRole('parent'), async (req, res, next) => {
+  try {
+    const learner = await queryOne(
+      `SELECT l.id, l.full_name, l.admission_no, c.name AS class_name,
+              COALESCE((SELECT SUM(fs.amount) FROM fee_structures fs WHERE fs.class_id=l.class_id AND fs.year=$2),0) AS total_fee,
+              COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.learner_id=l.id AND EXTRACT(YEAR FROM p.payment_date)=$2),0) AS total_paid
+       FROM learners l
+       JOIN learner_guardians lg ON lg.learner_id=l.id
+       JOIN guardians g ON g.id=lg.guardian_id
+       LEFT JOIN classes c ON c.id=l.class_id
+       WHERE l.id=$1 AND g.user_id=$3 AND l.status='active'`,
+      [req.params.id, getCurrentSchoolYear(), req.session.user.id]
+    );
+    if (!learner) return res.status(404).render('error.njk', { title: 'Learner not found', message: 'This learner is not linked to your parent account.', code: 404 });
+    learner.balance = Math.max(0, Number(learner.total_fee) - Number(learner.total_paid));
+    return res.render('dashboard/parent-learner.njk', { title: learner.full_name, learner, year: getCurrentSchoolYear() });
+  } catch (error) { next(error); }
+});
+
 router.get('/', requireAuth, async (req, res, next) => {
   try {
     const user = req.session.user;

@@ -7,7 +7,7 @@
           
 
         {% if canEditLesson %}<button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-open-dialog="assistantEditLessonDialog">{{ ui.icon('edit',16) }}<span>Edit lesson</span></button>{% endif %}
-        <span class="v2-badge v2-badge--success">{{ selectedLesson.lesson_type | capitalize }}</span>
+        <span class="v2-badge v2-badge--success">{% if selectedLesson.delivery_status == 'completed' %}Taught{% else %}{{ selectedLesson.lesson_type | capitalize }}{% endif %}</span>
         {% if nextLessonUrl %}<a href="{{ nextLessonUrl }}#assistant-selected-lesson" class="v2-btn v2-btn--primary v2-btn--sm">Next {{ ui.icon('arrow-right',14) }}</a>{% endif %}
         </div>
         <div class="v2-lesson-intro">

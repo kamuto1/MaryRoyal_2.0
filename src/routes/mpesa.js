@@ -30,6 +30,26 @@ function statementRedirect(res, learnerId, status) {
   return res.redirect(303, `/finance/my-statement?${params}`);
 }
 
+function parentWantsJson(req) {
+  return String(req.get('accept') || '').includes('application/json');
+}
+
+router.get('/request/:id', requireAuth, requireRole('parent'), async (req, res, next) => {
+  try {
+    const request = await queryOne(
+      `SELECT request.status, request.result_description, request.mpesa_receipt_number,
+              receipt.receipt_no
+       FROM mpesa_stk_requests request
+       LEFT JOIN payments payment ON payment.id = request.payment_id
+       LEFT JOIN receipts receipt ON receipt.payment_id = payment.id
+       WHERE request.id = $1 AND request.parent_id = $2`,
+      [req.params.id, req.session.user.id]
+    );
+    if (!request) return res.sendStatus(404);
+    return res.json(request);
+  } catch (error) { next(error); }
+});
+
 router.get('/prompt', requireAuth, requireRole(...FINANCE_ROLES), async (req, res, next) => {
   try {
     const learners = await query(
@@ -172,6 +192,7 @@ router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) =>
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
       outcome = 'invalid';
+      if (parentWantsJson(req)) return res.status(400).json({ error: 'Enter a valid Kenyan M-Pesa phone number.' });
       return statementRedirect(res, learnerId, 'invalid');
     }
     const amountText = typeof req.body.amount === 'string' ? req.body.amount : '';
@@ -181,6 +202,7 @@ router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) =>
         || !Number.isSafeInteger(amount)
         || amount < 1) {
       outcome = 'invalid';
+      if (parentWantsJson(req)) return res.status(400).json({ error: 'Enter a valid payment amount.' });
       return statementRedirect(res, learnerId, 'invalid');
     }
 
@@ -201,12 +223,14 @@ router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) =>
     );
     if (!learner) {
       outcome = 'unauthorized_learner';
+      if (parentWantsJson(req)) return res.status(403).json({ error: 'This learner is not linked to your parent account.' });
       return res.sendStatus(403);
     }
 
     const balance = Math.max(0, Number(learner.total_fee) - Number(learner.total_paid));
     if (amount > balance) {
       outcome = 'invalid';
+      if (parentWantsJson(req)) return res.status(400).json({ error: 'The amount is greater than the learner’s outstanding balance.' });
       return statementRedirect(res, learnerId, 'invalid');
     }
 
@@ -220,7 +244,7 @@ router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) =>
          ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
         [req.session.user.id, learnerId]
       );
-      if (active.rows[0]) return { pending: true };
+      if (active.rows[0]) return { pending: true, id: active.rows[0].id };
 
       await client.query(
         `INSERT INTO mpesa_stk_requests
@@ -232,6 +256,7 @@ router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) =>
     });
     if (created.pending) {
       outcome = 'pending';
+      if (parentWantsJson(req)) return res.status(202).json({ requestId: created.id, message: 'An M-Pesa prompt is already waiting. Complete it on your phone.' });
       return statementRedirect(res, learnerId, 'pending');
     }
 
@@ -252,10 +277,14 @@ router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) =>
     }
 
     outcome = 'accepted';
+    if (parentWantsJson(req)) {
+      return res.status(202).json({ requestId, message: 'Prompt sent. Approve the request on your phone.' });
+    }
     return statementRedirect(res, learnerId, 'sent');
   } catch (error) {
     if (error instanceof MpesaConfigurationError) {
       outcome = 'configuration';
+      if (parentWantsJson(req)) return res.status(503).json({ error: 'M-Pesa is not configured for this school yet.' });
       return statementRedirect(res, learnerId, 'setup');
     }
     if (requestId) {
@@ -273,6 +302,7 @@ router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) =>
     const reference = `MPESA-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     console.error(reference, error instanceof Error ? error.message : 'Unexpected STK Push error.');
     outcome = 'error';
+    if (parentWantsJson(req)) return res.status(502).json({ error: 'M-Pesa did not accept the prompt. Check the phone number and try again.' });
     return statementRedirect(res, learnerId, 'error');
   } finally {
     metric('mpesa.stk_push.requests', 1, { outcome });
