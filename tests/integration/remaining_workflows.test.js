@@ -103,6 +103,15 @@ describe('remaining learner, finance and parent workflows', () => {
       _wizard_flow: 'fee-payment', _wizard_instance: 'fee-flow-1', learner_id: learner.id, learner_search: 'selected', amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition', 'food']
     });
     expect(recorded.status).toBe(302);
+    expect(recorded.headers.location).toMatch(/^\/finance\/receipts\/[^?]+\?payment=confirmed$/);
+    const receiptNo = recorded.headers.location.match(/\/finance\/receipts\/([^?]+)/)[1];
+    const receipt = await accountant.get(`/finance/receipts/${receiptNo}?payment=confirmed`);
+    expect(receipt.status).toBe(200);
+    expect(receipt.text).toContain('Payment confirmed</strong>');
+    expect(receipt.text).toContain('The official receipt is ready.');
+    const paymentsList = await accountant.get('/finance/payments');
+    const firstReceipt = paymentsList.text.match(/href="\/finance\/receipts\/([^"]+)"/);
+    expect(firstReceipt && firstReceipt[1]).toBe(receiptNo);
     const payment = await authQueryOne(`SELECT fee_section FROM payments WHERE learner_id=$1 AND amount=100 ORDER BY created_at DESC LIMIT 1`, [learner.id]);
     expect(payment.fee_section).toBe('Tuition, Food');
 

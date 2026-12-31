@@ -159,13 +159,18 @@
     frame.src = link.href;
     var initialUrl = new URL(link.href, location.href);
     var pageChanged = false;
+    var paymentConfirmationShown = false;
     frame.addEventListener('load', function () {
       try {
         frame.contentDocument.documentElement.classList.add('v2-embedded');
         var current = new URL(frame.contentWindow.location.href);
         pageChanged = current.origin === location.origin && (current.pathname !== initialUrl.pathname || current.search !== initialUrl.search);
         if (current.origin === location.origin && initialUrl.pathname === '/finance/payments/record' && /^\/finance\/receipts\/[^/]+$/.test(current.pathname)) {
-          dialog.close();
+          if (!paymentConfirmationShown) {
+            paymentConfirmationShown = true;
+            if (typeof window.v2Toast === 'function') window.v2Toast('Payment confirmed. The official receipt is ready.', 'success');
+            window.setTimeout(function () { if (dialog.open) dialog.close(); }, 2600);
+          }
         }
       } catch (_) {}
     });
