@@ -946,6 +946,11 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
 .v2-check-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-2); }
 @media (min-width: 640px) { .v2-check-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .v2-check-grid .v2-check { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-subtle); }
+.v2-fee-section-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.v2-fee-section-picker .v2-check { align-items: center; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-subtle); }
+.v2-fee-section-picker .v2-check:has(input:checked) { border-color: var(--color-brand-border); background: var(--color-brand-soft); }
+.v2-fee-section-picker__all { grid-column: 1 / -1; }
+.v2-fee-section-picker__all span { display: block; }
 .v2-alert ul { margin: 6px 0 0 18px; padding: 0; }
 .v2-profile-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 /* Attendance register button group */
@@ -1918,8 +1923,8 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
 .v2-filter-disclosure > summary::marker { color: var(--color-brand-text); }
 .v2-filter-disclosure[open] > .v2-filter-bar { margin-top: .9rem; }
 .v2-workspace-dialog {
-  width: min(900px, calc(100vw - 2rem));
-  height: min(850px, calc(100dvh - 2rem));
+  width: min(820px, calc(100vw - 2rem));
+  height: min(780px, calc(100dvh - 2rem));
   max-width: none;
   max-height: none;
   padding: 0;
@@ -1928,6 +1933,10 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
   background: var(--color-surface);
   color: var(--color-text);
   overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  :root { --topbar-h: 58px; --sidebar-w: 248px; --content-max: 1160px; --gutter-desktop: 26px; --text-base: 15px; --text-lg: 17px; --text-xl: 20px; --text-2xl: 25px; --text-3xl: 32px; }
 }
 .v2-workspace-dialog[open] { display: flex; flex-direction: column; }
 .v2-workspace-dialog--compact { width: min(490px, calc(100vw - 2rem)); height: min(720px, calc(100dvh - 2rem)); }

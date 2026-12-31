@@ -38,3 +38,8 @@ The shared SSR wizard controls and plain JavaScript controller are in `src/views
 ## Verification gaps
 
 The unit suite covers shared application modules but does not yet have dedicated browser tests for wizard Back/value retention, close-before-confirm, bypass rejection, dependent options for two selections, keyboard/screen-reader flow, or phone-width layout. Database integration testing could not start in the available environment because the local PostgreSQL test server was unavailable.
+
+## Fee section selection and desktop density
+
+- Fee payment entry supports any combination of Tuition, Uniform, Food, Transport, Activity and Other, including a select-all choice. The entered amount remains one payment row and is associated with the selected sections as a readable comma-separated value. This preserves one receipt per payment and compatibility with existing payment history. The server rejects empty or invalid section selections; older callers with a single `fee_section` value remain supported.
+- Desktop presentation uses a smaller content width, top bar, sidebar and type scale, and a more compact workspace dialog. These overrides apply only at desktop widths; mobile sizing and navigation remain on the existing rules.

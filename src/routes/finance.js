@@ -14,6 +14,7 @@ const { getCurrentSchoolYear } = require('../lib/school-year');
 const { generateReceiptPdf } = require('../lib/receipt-pdf');
 const { generateMonthlyFinancePdf } = require('../lib/monthly-finance-report-pdf');
 const { generateReceiptNumber } = require('../lib/receipt-number');
+const { FEE_SECTIONS: RECORD_PAYMENT_FEE_SECTIONS, normalizeFeeSections } = require('../lib/fee-sections');
 const JSZip = require('jszip');
 const PDFDocument = require('pdfkit');
 const { isMpesaConfigured } = require('../lib/mpesa-daraja');
@@ -627,8 +628,6 @@ router.get('/payments/receipts.zip', requireAuth, requireRole('director', 'accou
 // GET /finance/payments/record - Form to record payment
 // Roles: secretary, accountant, developer, head_teacher, director
 // ---------------------------------------------------------------------------
-const RECORD_PAYMENT_FEE_SECTIONS = ['tuition', 'uniform', 'food', 'transport', 'activity', 'other'];
-
 async function renderRecordPaymentForm(res, { formData = {}, error = null } = {}) {
   const learners = await queryAll(
     `SELECT l.id, l.admission_no, l.full_name, c.name AS class_name
@@ -638,12 +637,14 @@ async function renderRecordPaymentForm(res, { formData = {}, error = null } = {}
      ORDER BY l.admission_no ASC`
   );
   const learnerId = String(formData.learner_id || '');
+  const selectedFeeSections = normalizeFeeSections(formData.fee_sections || formData.fee_section, { defaultToTuition: true }) || ['tuition'];
 
   return res.render('finance/record-payment.njk', {
     title: 'Record Fee Payment',
     learners,
     selectedLearner: learners.find((learner) => learner.id === learnerId) || null,
     feeSections: RECORD_PAYMENT_FEE_SECTIONS,
+    selectedFeeSections,
     formData,
     today: new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Africa/Nairobi',
@@ -678,7 +679,7 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
       const date = new Date(`${req.body.payment_date || ''}T00:00:00Z`);
       if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok: false, message: 'Enter a payment amount greater than zero.' });
       if (!['cash', 'mpesa', 'bank', 'cheque', 'other'].includes(req.body.method)) return res.status(400).json({ ok: false, message: 'Choose a valid payment method.' });
-      if (!RECORD_PAYMENT_FEE_SECTIONS.includes(req.body.fee_section)) return res.status(400).json({ ok: false, message: 'Choose a valid fee section.' });
+      if (!normalizeFeeSections(req.body.fee_sections || req.body.fee_section)) return res.status(400).json({ ok: false, message: 'Choose at least one valid fee section.' });
       if (Number.isNaN(date.getTime())) return res.status(400).json({ ok: false, message: 'Choose a valid payment date.' });
       return res.json({ ok: true });
     }
@@ -692,7 +693,7 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
 // ---------------------------------------------------------------------------
 router.post('/payments/record', requireAuth, canViewFinance, async (req, res, next) => {
   try {
-    const { learner_id, amount, method, payment_date, reference, fee_section } = req.body;
+    const { learner_id, amount, method, payment_date, reference } = req.body;
     const errors = validateRequired(['learner_id', 'amount', 'method', 'payment_date'], req.body);
     if (errors.length > 0) {
       return await renderRecordPaymentForm(res, { formData: req.body, error: errors.join(' ') });
@@ -725,13 +726,14 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
     }
 
     // Older callers post no section; tuition is the safe default.
-    const section = fee_section || 'tuition';
-    if (!RECORD_PAYMENT_FEE_SECTIONS.includes(section)) {
+    const selectedSections = normalizeFeeSections(req.body.fee_sections || req.body.fee_section, { defaultToTuition: true });
+    if (!selectedSections) {
       return await renderRecordPaymentForm(res, {
         formData: req.body,
-        error: `Fee section must be one of: ${RECORD_PAYMENT_FEE_SECTIONS.join(', ')}`
+        error: `Choose one or more fee sections: ${RECORD_PAYMENT_FEE_SECTIONS.join(', ')}`
       });
     }
+    const section = selectedSections.map((value) => value[0].toUpperCase() + value.slice(1)).join(', ');
 
     const validMethods = ['cash', 'mpesa', 'bank', 'cheque', 'other'];
     if (!validMethods.includes(method)) {

@@ -36,6 +36,12 @@
         if (field && field.tagName === 'SELECT' && field.selectedOptions.length) value = field.selectedOptions[0].textContent;
         output.textContent = value || '—';
       });
+      steps[current].querySelectorAll('[data-wizard-review-group]').forEach(function (output) {
+        var selected = Array.from(form.querySelectorAll('[name="' + CSS.escape(output.dataset.wizardReviewGroup) + '"]:checked'))
+          .filter(function (field) { return field.value !== 'all'; })
+          .map(function (field) { return field.closest('label') ? field.closest('label').textContent.trim() : field.value; });
+        output.textContent = selected.join(', ') || '—';
+      });
       if (focus) {
         var heading = steps[current].querySelector('[data-wizard-heading]');
         if (heading) heading.focus();
