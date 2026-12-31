@@ -14,7 +14,7 @@
     {% if role in ['teacher','senior_teacher','head_teacher','deputy','director','developer'] %}
     <div class="v2-page-head__actions">
       {% if canCreate %}
-      <a class="v2-btn v2-btn--primary" href="/learning/assignments/new">{{ ui.icon('add', 18) }}<span>Create assignment</span></a>
+      <a class="v2-btn v2-btn--primary" href="/learning/assignments/new" data-modal-page="Create assignment">{{ ui.icon('add', 18) }}<span>Create assignment</span></a>
       <a class="v2-btn v2-btn--secondary" href="/learning/question-bank">{{ ui.icon('clipboard', 18) }}<span>Question bank</span></a>
       {% endif %}
       <a class="v2-btn v2-btn--secondary" href="/learning/analytics">{{ ui.icon('chart-line', 18) }}<span>Learning analytics</span></a>
@@ -85,7 +85,7 @@
     <span class="v2-empty__icon" aria-hidden="true">{{ ui.icon('book', 26) }}</span>
     <h2 class="v2-empty__title">No learning tasks yet</h2>
     <p class="v2-empty__copy">{% if canCreate %}Create your first assignment and it will appear here with its class submissions.{% else %}Your teacher's assignments and homework will appear here.{% endif %}</p>
-    {% if canCreate %}<a class="v2-btn v2-btn--primary" href="/learning/assignments/new">Create assignment</a>{% endif %}
+    {% if canCreate %}<a class="v2-btn v2-btn--primary" href="/learning/assignments/new" data-modal-page="Create assignment">Create assignment</a>{% endif %}
   </section>
   {% endif %}
 </div>

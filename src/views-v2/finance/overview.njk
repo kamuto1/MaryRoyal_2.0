@@ -49,6 +49,13 @@
     {% endif %}
   </div>
 
+  {% set collectionRate = (totalCollected / totalExpected * 100) if totalExpected > 0 else 0 %}
+  {% set collectionBar = collectionRate if collectionRate < 100 else 100 %}
+  <section class="v2-fin-progress-card" aria-label="Fee collection progress">
+    <div class="v2-fin-progress-card__head"><div><p class="v2-eyebrow">Collection progress</p><h2>{{ totalCollected | currency }}</h2><p class="v2-section-note">Collected of {{ totalExpected | currency }} expected</p></div><span class="v2-badge v2-badge--success">{{ collectionRate | round(0) }}% collected</span></div>
+    <div class="v2-progress v2-progress--success" role="progressbar" aria-label="Fee collection progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ collectionBar | round(0) }}"><span style="width: {{ collectionBar }}%;"></span></div>
+  </section>
+
   <section class="v2-card v2-stack" aria-labelledby="class-breakdown-heading">
     <div class="v2-section-head">
       <h2 class="v2-section-title" id="class-breakdown-heading">Fee Summary by Class</h2>

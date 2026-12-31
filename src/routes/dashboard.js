@@ -4,6 +4,7 @@ const { query, queryOne, queryAll, authQuery, authQueryOne, transactionHandler }
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { curriculumGradesForSection } = require('../lib/school-sections');
 const { getCurrentSchoolYear } = require('../lib/school-year');
+const { isMpesaConfigured } = require('../lib/mpesa-daraja');
 const { metric } = require('@vercel/functions');
 
 async function getTeacherDashboardData(userId) {
@@ -433,7 +434,12 @@ router.get('/', requireAuth, async (req, res, next) => {
              WHERE lg.guardian_id = $1 AND l.status = 'active'`,
             [guardian.id, getCurrentSchoolYear()]
           );
-          extraData.learners = learners.map(l => ({ ...l, balance: Math.max(0, Number(l.total_fee) - Number(l.total_paid)) }));
+          const mpesaReady = isMpesaConfigured();
+          extraData.learners = learners.map(l => ({
+            ...l,
+            balance: Math.max(0, Number(l.total_fee) - Number(l.total_paid)),
+            mpesaReady
+          }));
         } else {
           extraData.learners = [];
         }

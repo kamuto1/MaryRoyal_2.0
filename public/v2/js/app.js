@@ -386,12 +386,13 @@
       var spinner = form.querySelector('[data-login-spinner]');
       var label = form.querySelector('[data-login-submit-label]');
       var progress = doc.querySelector('[data-login-progress]');
+      var progressCopy = progress && progress.querySelector('[data-login-progress-copy]');
       if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
       if (spinner) spinner.hidden = false;
       if (label) label.textContent = 'Signing in…';
       if (progress) {
         progress.hidden = false;
-        progress.textContent = 'Checking your school account and signing you in securely…';
+        if (progressCopy) progressCopy.textContent = 'Checking your school account and signing you in securely…';
       }
     });
   });

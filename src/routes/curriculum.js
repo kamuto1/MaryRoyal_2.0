@@ -2288,6 +2288,12 @@ router.post('/:sourceId/approve-source', requireAuth, requireRole(...VERIFY_ROLE
       : `${gradeLabel(source.grade)} ${source.subject} curriculum design verified and released to teachers.`;
     await notifyRoles(PROGRESS_ROLES, 'curriculum', message);
     outcome = 'success';
+    if (req.get('X-MRS-Async') === 'curriculum-approve') {
+      const refreshUrl = req.body?.from === 'list'
+        ? '/curriculum?flash=approved'
+        : `/curriculum/${source.id}/review?success=${encodeURIComponent(message)}`;
+      return res.json({ ok: true, message, refreshUrl });
+    }
     if (req.body?.from === 'list') {
       return res.redirect('/curriculum?flash=approved');
     }

@@ -89,6 +89,42 @@
     clearTimeout(timer);
     update(form, filterUrl(form), true);
   });
+  document.addEventListener('submit', async function (event) {
+    var form = event.target.closest('form[data-v2-async-approve]');
+    if (!form) return;
+    event.preventDefault();
+    var button = form.querySelector('button[type="submit"]');
+    if (form.dataset.submitting === '1') return;
+    form.dataset.submitting = '1';
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    try {
+      var response = await fetch(form.action, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { Accept: 'application/json', 'X-MRS-Async': 'curriculum-approve' },
+        body: new FormData(form)
+      });
+      var result = await response.json();
+      if (!response.ok || !result.ok || !result.refreshUrl) throw new Error(result.message || 'Approval could not be completed.');
+      var refresh = await fetch(result.refreshUrl, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } });
+      if (!refresh.ok || refresh.redirected) throw new Error('Approval was saved. Refresh the page to see the latest status.');
+      var html = await refresh.text();
+      var parsed = new DOMParser().parseFromString(html, 'text/html');
+      var nextMain = parsed.querySelector('main#main');
+      var currentMain = document.querySelector('main#main');
+      if (!nextMain || !currentMain) throw new Error('Approval was saved. Refresh the page to see the latest status.');
+      currentMain.replaceWith(nextMain);
+      if (parsed.title) document.title = parsed.title;
+      history.replaceState(history.state, '', result.refreshUrl);
+    } catch (error) {
+      if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
+      form.dataset.submitting = '';
+      var message = document.createElement('p');
+      message.className = 'v2-alert v2-alert--danger';
+      message.setAttribute('role', 'alert');
+      message.textContent = error.message || 'Approval could not be completed.';
+      form.insertAdjacentElement('beforebegin', message);
+    }
+  });
   document.addEventListener('click', function (event) {
     var link = event.target.closest('a[href]');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

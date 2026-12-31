@@ -82,7 +82,7 @@
               <div class="v2-itemrow__meta">{{ slot.class_name }} · {{ slot.start_time }}–{{ slot.end_time }}</div>
             </div>
             <div class="v2-itemrow__side">
-              <a href="/lesson-plans/new?class_id={{ slot.class_id }}&subject_id={{ slot.subject_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Plan</a>
+              <a href="/lesson-plans/new?class_id={{ slot.class_id }}&subject_id={{ slot.subject_id }}" data-modal-page="Create lesson plan" class="v2-btn v2-btn--secondary v2-btn--sm">Plan</a>
             </div>
           </div>
           {% endfor %}

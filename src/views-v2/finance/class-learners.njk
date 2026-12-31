@@ -13,7 +13,7 @@
       <p class="v2-page-sub">Per-learner payment status for {{ currentYear }}. {{ totalItems }} learner{{ 's' if totalItems != 1 else '' }}.</p>
     </div>
     <div class="v2-page-head__actions">
-      <a href="/finance/payments/record?class_id={{ targetClass.id }}" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
+      <a href="/finance/payments/record?class_id={{ targetClass.id }}" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
     </div>
   </header>
 

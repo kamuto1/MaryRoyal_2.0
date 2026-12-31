@@ -5,30 +5,50 @@
 {% block title %}Parent Dashboard - {{ schoolName }}{% endblock %}
 
 {% block content %}
-<div class="v2-stack v2-stack--lg v2-dashboard">
-  {{ parts.hero(
-    'Parent / guardian portal · ' ~ year,
-    'Good day, ' ~ user.full_name,
-    "Follow your children's progress, fees and school messages.",
-    '/diary', 'Teacher diary', 'mail'
-  ) }}
+<div class="v2-stack v2-stack--lg v2-dashboard v2-parent-dashboard">
+  <header class="v2-hero v2-parent-hero">
+    <p class="v2-hero__eyebrow">Parent portal · {{ year }}</p>
+    <h1 class="v2-hero__title">Good day, {{ user.full_name }}</h1>
+    <p class="v2-hero__sub">Follow your children’s progress, fees and school messages.</p>
+    {% if extraData.learners and extraData.learners.length %}
+    <nav class="v2-parent-hero__children" aria-label="Linked children">
+      {% for ch in extraData.learners %}<a href="/exams/my-results?learner_id={{ ch.id }}">{{ ch.full_name }}{% if ch.class_name %} · {{ ch.class_name }}{% endif %}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  </header>
+
+  <section class="v2-grid v2-grid--stats" aria-label="Family summary">
+    {{ parts.stat('Linked children', stats['Linked Children'], 'Learners linked to your account', 'learners', 'brand') }}
+    {{ parts.stat('Diary messages', stats['Diary Messages'], 'Teacher messages and announcements', 'mail', 'success', '/diary', 'Open teacher diary') }}
+  </section>
+
+  {% if extraData.learners and extraData.learners.length %}
+  <section class="v2-card v2-stack" aria-labelledby="parent-fees-title">
+    <div class="v2-section-head">
+      <div><h2 class="v2-section-title" id="parent-fees-title">Upcoming fee balances</h2><p class="v2-section-note">Choose a child to review the statement and pay securely.</p></div>
+      <a class="v2-btn v2-btn--ghost v2-btn--sm" href="/finance/my-statement">All statements {{ ui.icon('arrow-right', 15) }}</a>
+    </div>
+    <div class="v2-parent-fee-list">
+      {% for ch in extraData.learners %}
+      <article class="v2-parent-fee-row">
+        <span class="v2-parent-fee-row__avatar">{{ ui.avatar(ch.full_name, 'sm') }}</span>
+        <span class="v2-parent-fee-row__main"><strong>{{ ch.full_name }}</strong><small>{{ ch.class_name or 'Class not assigned' }} · Adm {{ ch.admission_no }}</small></span>
+        <span class="v2-parent-fee-row__balance{% if ch.balance > 0 %} has-balance{% endif %}">{% if ch.balance > 0 %}{{ ch.balance | currency }} due{% else %}No balance{% endif %}</span>
+        <a class="v2-btn v2-btn--{{ 'primary' if ch.balance > 0 and ch.mpesaReady else 'secondary' }} v2-btn--sm" href="/finance/my-statement?learner_id={{ ch.id }}" aria-label="{% if ch.balance > 0 and ch.mpesaReady %}Pay {{ ch.full_name }} fees with M-Pesa{% else %}View {{ ch.full_name }} fee statement{% endif %}">
+          {% if ch.balance > 0 and ch.mpesaReady %}{{ ui.icon('wallet', 16) }}<span>Pay with M-Pesa</span>{% else %}<span>View statement</span>{% endif %}
+        </a>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 
   {% if stats['Diary Messages'] and stats['Diary Messages'] != 'All read' %}
   <div class="v2-callout v2-callout--warning" role="status">
-    <div>
-      <div class="v2-callout__title">{{ ui.icon('mail', 18) }} {{ stats['Diary Messages'] }}</div>
-      <div class="v2-callout__copy">New messages from teachers are waiting in your diary.</div>
-    </div>
+    <div><div class="v2-callout__title">{{ ui.icon('mail', 18) }} {{ stats['Diary Messages'] }}</div><div class="v2-callout__copy">New messages from teachers are waiting in your diary.</div></div>
     <a href="/diary" class="v2-btn v2-btn--secondary">Open diary</a>
   </div>
   {% endif %}
-
-  <section aria-label="Family summary">
-    <div class="v2-grid v2-grid--stats">
-      {{ parts.stat('Linked children', stats['Linked Children'], 'Learners linked to your account', 'learners', 'brand') }}
-      {{ parts.stat('Diary messages', stats['Diary Messages'], 'Teacher messages and announcements', 'mail', 'warning' if stats['Diary Messages'] and stats['Diary Messages'] != 'All read' else 'success', '/diary', 'Teacher Diary') }}
-    </div>
-  </section>
 
   <section aria-label="Quick actions">
     {{ ui.sectionHead('Quick actions', 'Reports, fees, attendance and support') }}
@@ -36,25 +56,17 @@
   </section>
 
   <section aria-labelledby="my-children-title">
-    {{ ui.sectionHead('My children', 'Reports, statements and attendance for each learner') }}
+    {{ ui.sectionHead('Linked children', 'Results, fee statements and attendance') }}
     <div class="v2-card">
       {% if extraData.learners and extraData.learners.length > 0 %}
       <div class="v2-child-grid">
         {% for ch in extraData.learners %}
         <article class="v2-child">
-          <div class="v2-panel__head">
-            <div>
-              <div class="v2-child__name">{{ ch.full_name }}</div>
-              <div class="v2-child__meta">Admission {{ ch.admission_no }} · Class {{ ch.class_name or 'Not assigned' }}</div>
-            </div>
-            {{ ui.avatar(ch.full_name, 'md') }}
-          </div>
-          <div>
-            <span class="v2-badge v2-badge--{{ 'danger' if ch.balance > 0 else 'success' }}">Fee balance: {{ ch.balance | currency }}</span>
-          </div>
+          <div class="v2-panel__head"><div><h3 class="v2-child__name" id="learner-{{ ch.id }}">{{ ch.full_name }}</h3><div class="v2-child__meta">Admission {{ ch.admission_no }} · {{ ch.class_name or 'Class not assigned' }}</div></div>{{ ui.avatar(ch.full_name, 'md') }}</div>
+          <div class="v2-parent-child__metrics"><span class="v2-badge v2-badge--{{ 'danger' if ch.balance > 0 else 'success' }}">{{ ch.balance | currency }} {{ 'due' if ch.balance > 0 else 'balance' }}</span></div>
           <div class="v2-child__actions">
-            <a href="/exams/my-results?learner_id={{ ch.id }}" class="v2-btn v2-btn--primary v2-btn--sm">Results &amp; Report Card</a>
-            <a data-modal-page="Fee statement and payment" href="/finance/my-statement?learner_id={{ ch.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Fee Statement</a>
+            <a href="/exams/my-results?learner_id={{ ch.id }}" class="v2-btn v2-btn--primary v2-btn--sm">Results</a>
+            <a data-modal-page="Fee statement and payment" href="/finance/my-statement?learner_id={{ ch.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Fees &amp; M-Pesa</a>
             <a href="/attendance/learner/me?learner_id={{ ch.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Attendance</a>
           </div>
         </article>

@@ -35,7 +35,7 @@
         <div>{{ error }}</div>
       </div>
       {% endif %}
-      <p class="v2-alert v2-alert--info" data-login-progress role="status" aria-live="polite" tabindex="-1" hidden></p>
+      <p class="v2-alert v2-alert--success" data-login-progress role="status" aria-live="polite" tabindex="-1" hidden><span class="v2-spinner v2-spinner--success" aria-hidden="true"></span><span data-login-progress-copy></span></p>
 
       <form method="POST" action="/login" autocomplete="off" class="v2-form" data-v2-login-form>
         <input type="hidden" name="login_intent" value="manual">

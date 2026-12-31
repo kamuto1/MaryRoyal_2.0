@@ -15,7 +15,7 @@
       </p>
     </div>
     <div class="v2-page-head__actions">
-      <a href="/complaints/new" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Submit Complaint</span></a>
+      <a href="/complaints/new" data-modal-page="Submit complaint" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Submit Complaint</span></a>
       {% if user.role in ['teacher', 'senior_teacher'] %}
       <a href="/messages" class="v2-btn v2-btn--secondary">{{ ui.icon('mail', 18) }}<span>Private message to leadership</span></a>
       {% endif %}

@@ -14,7 +14,7 @@
     <div class="v2-hero__actions">
       <a href="/curriculum" class="v2-btn v2-btn--primary">{{ ui.icon('book', 18) }}<span>Curriculum sources</span></a>
       {% if canUploadCsv %}
-      <a href="/curriculum/upload-scheme" class="v2-btn v2-btn--secondary">{{ ui.icon('upload', 18) }}<span>Grade CSVs</span></a>
+      <a href="/curriculum/upload-scheme" data-modal-page="Upload curriculum CSV" class="v2-btn v2-btn--secondary">{{ ui.icon('upload', 18) }}<span>Grade CSVs</span></a>
       {% endif %}
     </div>
   </header>
@@ -24,7 +24,7 @@
     <summary>Upload tools</summary>
     <div class="v2-actions">
       <a href="/curriculum/upload" data-modal-page="Upload curriculum design" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('upload', 16) }} Curriculum design</a>
-      <a href="/schemes/documents/upload" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('file', 16) }} Scheme PDF</a>
+      <a href="/schemes/documents/upload" data-modal-page="Upload scheme PDF" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('file', 16) }} Scheme PDF</a>
     </div>
   </details>
   {% endif %}
@@ -43,11 +43,11 @@
       <h2 class="v2-empty__title">No scheme has been added yet</h2>
       <p class="v2-empty__copy">Authorized school leaders can upload a validated CSV scheme. Teachers and school leaders can browse and search it after approval.</p>
       {% if canUploadCsv %}
-      <a href="/curriculum/upload-scheme" class="v2-btn v2-btn--primary" style="margin-top: var(--space-3);">{{ ui.icon('upload', 18) }}<span>Manage grade CSVs</span></a>
+      <a href="/curriculum/upload-scheme" data-modal-page="Upload curriculum CSV" class="v2-btn v2-btn--primary" style="margin-top: var(--space-3);">{{ ui.icon('upload', 18) }}<span>Manage grade CSVs</span></a>
       {% endif %}
       {% if canUpload %}
       <div class="v2-actions" style="margin-top: var(--space-3); justify-content: center;">
-        <a href="/schemes/documents/upload" class="v2-btn v2-btn--outline">{{ ui.icon('file', 18) }}<span>Upload scheme PDF</span></a>
+        <a href="/schemes/documents/upload" data-modal-page="Upload scheme PDF" class="v2-btn v2-btn--outline">{{ ui.icon('file', 18) }}<span>Upload scheme PDF</span></a>
         <a href="/curriculum/upload" data-modal-page="Upload curriculum design" class="v2-btn v2-btn--outline">{{ ui.icon('upload', 18) }}<span>Upload curriculum design</span></a>
       </div>
       {% endif %}

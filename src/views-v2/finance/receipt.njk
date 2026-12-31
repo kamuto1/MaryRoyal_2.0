@@ -8,7 +8,7 @@
   <a href="{% if user.role == 'parent' %}/learners/{{ receipt.learner_id }}{% else %}/finance{% endif %}" class="v2-panel__link">{{ ui.icon('arrow-left', 15) }}<span>Back</span></a>
   <div class="v2-actions">
     {% if user.role != 'parent' %}
-    <a href="/finance/payments/record" class="v2-btn v2-btn--secondary">{{ ui.icon('plus', 14) }}<span>Record another</span></a>
+    <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--secondary">{{ ui.icon('plus', 14) }}<span>Record another</span></a>
     {% endif %}
     <a href="/finance/receipts/{{ receipt.receipt_no }}/pdf" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
     <button data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 14) }}<span>Print receipt</span></button>

@@ -11,8 +11,8 @@
   </div>
   {% if user.role == 'developer' %}
   <div class="page-actions">
-    <a href="/curriculum/upload-scheme" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Upload scheme CSV</a>
-    <a href="/curriculum/upload" class="btn btn-outline">Upload curriculum design</a>
+    <a href="/curriculum/upload-scheme" data-modal-page="Upload curriculum CSV" class="btn btn-primary">{{ icon('upload', 'b-icon', 15) }} Upload scheme CSV</a>
+    <a href="/curriculum/upload" data-modal-page="Upload curriculum design" class="btn btn-outline">Upload curriculum design</a>
   </div>
   {% endif %}
 </header>

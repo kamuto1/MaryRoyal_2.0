@@ -16,7 +16,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#2563EB">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="{{ schoolAbbreviation }}">
@@ -26,8 +26,13 @@
   <link rel="icon" type="image/png" href="/static/img/favicon.png">
   <link rel="apple-touch-icon" href="/static/v2/img/apple-touch-icon.png">
   <script>
-    document.documentElement.dataset.theme = 'light';
-    document.documentElement.dataset.themePreference = 'user';
+    (function () {
+      var match = document.cookie.match(/(?:^|;\s*)mrs-theme=(light|dark)/);
+      var saved = match && match[1];
+      var preferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = saved || preferred;
+      if (saved) document.documentElement.dataset.themePreference = 'user';
+    })();
   </script>
   <title>{% block title %}{{ schoolName }}{% endblock %}</title>
   <link rel="stylesheet" href="/static/v2/css/tokens.css?v={{ assetVersion }}">
@@ -155,6 +160,7 @@
         </div>
         <a href="/accounts/change-password" class="v2-popover__row">{{ ui.icon('lock', 17) }}<span>Change password</span></a>
         <a href="/privacy" class="v2-popover__row">{{ ui.icon('shield', 17) }}<span>Privacy notice</span></a>
+        <button type="button" class="v2-popover__row" data-v2-theme-toggle aria-pressed="false">{{ ui.icon('moon', 17, 'v2-theme-icon v2-theme-icon--moon') }}{{ ui.icon('sun', 17, 'v2-theme-icon v2-theme-icon--sun') }}<span class="v2-theme-label">Dark appearance</span></button>
         <form method="POST" action="/logout" data-confirm-signout>
           <button type="submit" class="v2-popover__row v2-popover__row--danger">{{ ui.icon('logout', 17) }}<span>Sign out</span></button>
         </form>
@@ -253,6 +259,7 @@
         {% endfor %}
       </div>
       <div class="v2-sheet__foot">
+        <button type="button" class="v2-btn v2-btn--secondary" data-v2-theme-toggle aria-pressed="false">{{ ui.icon('moon', 18, 'v2-theme-icon v2-theme-icon--moon') }}{{ ui.icon('sun', 18, 'v2-theme-icon v2-theme-icon--sun') }}<span class="v2-theme-label">Dark appearance</span></button>
         <form method="POST" action="/logout" data-confirm-signout>
           <button type="submit" class="v2-btn v2-btn--danger-soft v2-btn--block">{{ ui.icon('logout', 18) }}<span>Sign out</span></button>
         </form>
