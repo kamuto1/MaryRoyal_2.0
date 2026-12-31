@@ -12,6 +12,7 @@ import { authQuery, authQueryOne } from '../../src/db/connection';
 const TEST_DATE = '2099-03-07';
 const DIRECTOR_TEST_DATE = '2099-03-08';
 const AUTO_PRESENT_TEST_DATE = '2099-03-09';
+const ZERO_TAP_TEST_DATE = '2099-03-10';
 
 async function loginAs(username, password = 'password') {
   return authenticateTestUser(username, password);
@@ -46,7 +47,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (fx.class?.id) {
-    for (const date of [TEST_DATE, DIRECTOR_TEST_DATE, AUTO_PRESENT_TEST_DATE]) {
+    for (const date of [TEST_DATE, DIRECTOR_TEST_DATE, AUTO_PRESENT_TEST_DATE, ZERO_TAP_TEST_DATE]) {
       const regs = await authQuery(
         `SELECT id FROM attendance_registers WHERE class_id = $1 AND date = $2`, [fx.class.id, date]
       );
@@ -71,9 +72,32 @@ describe('Attendance edit rules', () => {
     );
     expect(learners.rows.length).toBeGreaterThan(0);
     expect((res.text.match(/name="attendance\[[^"]+\]" id="att_input_[^"]+" value="present"/g) || []).length)
-      .toBe(learners.rows.length);
+      .toBe(learners.rows.length * 2); // one synchronized input per responsive layout
     expect(res.text).toContain(`id="presentCount">${learners.rows.length}</strong>`);
     expect(res.text).toContain('id="unmarkedCount">0</strong>');
+  });
+
+  it('saves a new register with no individual taps and updates the same date on repeat saves', async () => {
+    const teacher = await loginAs('teacher');
+    const learners = await authQuery(`SELECT id FROM learners WHERE class_id = $1 AND status = 'active' ORDER BY admission_no`, [fx.class.id]);
+    const first = await teacher.post(`/attendance/${fx.class.id}`).type('form').send({ date: ZERO_TAP_TEST_DATE });
+    expect(first.status).toBe(302);
+    let rows = await authQuery(`SELECT ar.status FROM attendance_records ar JOIN attendance_registers r ON r.id = ar.register_id WHERE r.class_id = $1 AND r.date = $2`, [fx.class.id, ZERO_TAP_TEST_DATE]);
+    expect(rows.rows).toHaveLength(learners.rows.length);
+    expect(rows.rows.every(row => row.status === 'present')).toBe(true);
+
+    const marks = Object.fromEntries(learners.rows.map((learner, index) => [learner.id, index === 0 ? 'absent' : (index === 1 ? 'sick' : 'present')]));
+    const second = await teacher.post(`/attendance/${fx.class.id}`).type('form').send({ date: ZERO_TAP_TEST_DATE, attendance: marks });
+    expect(second.status).toBe(302);
+    rows = await authQuery(`SELECT ar.status FROM attendance_records ar JOIN attendance_registers r ON r.id = ar.register_id WHERE r.class_id = $1 AND r.date = $2`, [fx.class.id, ZERO_TAP_TEST_DATE]);
+    expect(rows.rows).toHaveLength(learners.rows.length);
+    expect(rows.rows.filter(row => row.status === 'absent')).toHaveLength(1);
+    expect(rows.rows.filter(row => row.status === 'sick')).toHaveLength(1);
+    expect((await authQuery(`SELECT id FROM attendance_registers WHERE class_id = $1 AND date = $2`, [fx.class.id, ZERO_TAP_TEST_DATE])).rows).toHaveLength(1);
+    const reloaded = await teacher.get(`/attendance/${fx.class.id}?date=${ZERO_TAP_TEST_DATE}`);
+    expect(reloaded.status).toBe(200);
+    expect(reloaded.text).toContain('id="absentCount">1</strong>');
+    expect(reloaded.text).toContain('id="sickCount">1</strong>');
   });
 
   it('class teacher can re-edit a submitted register; audit records old/new status, time and name', async () => {
@@ -169,15 +193,18 @@ describe('Attendance edit rules', () => {
     const teacher = await loginAs('teacher');
     const res = await teacher.get(`/attendance/${fx.class.id}?date=${TEST_DATE}`);
     expect(res.status).toBe(200);
-    expect(res.text).toContain('Confirmed — view only');
+    expect(res.text).toContain('view only');
     expect(res.text).not.toContain('Mark All Present');
 
     const edit = await teacher.post(`/attendance/${fx.class.id}`).type('form').send({
       date: TEST_DATE,
       attendance: Object.fromEntries(await learnerStatuses())
     });
-    expect(edit.status).toBe(403);
-    expect(edit.text).toContain('confirmed');
+    expect(edit.status).toBe(302);
+    const locked = await teacher.get(edit.headers.location);
+    expect(locked.status).toBe(200);
+    expect(locked.text).toContain('This date is locked.');
+    expect(locked.text).toContain('was not changed');
   });
 
   it('manager amendment requires a reason and audits it', async () => {

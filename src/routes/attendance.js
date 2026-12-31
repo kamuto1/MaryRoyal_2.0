@@ -61,16 +61,24 @@ function classRegisterQuery(filters, extra = {}) {
 }
 
 function attendanceStatusFor(attendance, learnerId) {
-  const status = attendance && attendance[learnerId];
-  return ['present', 'absent', 'sick'].includes(status) ? status : '';
+  const raw = attendance && attendance[learnerId];
+  // The responsive register has a mobile card and a desktop row. Browsers
+  // submit both controls; accept them only when the synchronized values agree.
+  const values = Array.isArray(raw) ? raw : [raw];
+  const meaningful = values.filter(value => value !== '' && value != null);
+  if (!meaningful.length || meaningful.some(value => value !== meaningful[0])) return '';
+  return ['present', 'absent', 'sick', 'late', 'excused'].includes(meaningful[0]) ? meaningful[0] : '';
 }
 
 function hasInvalidAttendanceStatus(attendance) {
   if (attendance == null) return false;
   if (typeof attendance !== 'object' || Array.isArray(attendance)) return true;
-  return Object.values(attendance).some(status =>
-    status !== '' && !['present', 'absent', 'sick'].includes(status)
-  );
+  return Object.values(attendance).some(raw => {
+    const values = Array.isArray(raw) ? raw : [raw];
+    const meaningful = values.filter(value => value !== '' && value != null);
+    return meaningful.some(value => !['present', 'absent', 'sick', 'late', 'excused'].includes(value))
+      || (meaningful.length > 1 && meaningful.some(value => value !== meaningful[0]));
+  });
 }
 
 function formatTime(value) {
@@ -679,12 +687,16 @@ router.get('/:classId', requireAuth, requireRole(...STAFF_ROLES), async (req, re
     const presentCount = learners.filter(learner => learner.status === 'present').length;
     const absentCount = learners.filter(learner => learner.status === 'absent').length;
     const sickCount = learners.filter(learner => learner.status === 'sick').length;
+    const lateCount = learners.filter(learner => learner.status === 'late').length;
+    const excusedCount = learners.filter(learner => learner.status === 'excused').length;
     const dailySummary = {
       total: learners.length,
       present: presentCount,
       absent: absentCount,
       sick: sickCount,
-      unmarked: learners.length - presentCount - absentCount - sickCount
+      late: lateCount,
+      excused: excusedCount,
+      unmarked: learners.length - presentCount - absentCount - sickCount - lateCount - excusedCount
     };
 
     res.render('attendance/register.njk', {
@@ -706,7 +718,8 @@ router.get('/:classId', requireAuth, requireRole(...STAFF_ROLES), async (req, re
       secretaryViewOnly,
       flash_success: req.query.saved
         ? 'Attendance register saved successfully!'
-        : (req.query.amended ? 'Register amendment saved with reason.' : null)
+        : (req.query.amended ? 'Register amendment saved with reason.' : null),
+      locked: req.query.locked === '1'
     });
   } catch (err) {
     next(err);
@@ -720,13 +733,13 @@ router.get('/:classId', requireAuth, requireRole(...STAFF_ROLES), async (req, re
 router.post('/:classId', requireAuth, requireRole(...STAFF_ROLES), denySecretaryWrite, async (req, res, next) => {
   try {
     const classId = req.params.classId;
-    const { date, attendance } = req.body; // attendance is an object { [learnerId]: 'present' | 'absent' }
+    const { date, attendance } = req.body; // attendance is an object { [learnerId]: status }
     const registerDate = date || new Date().toISOString().split('T')[0];
     const user = req.session.user;
     if (hasInvalidAttendanceStatus(attendance)) {
       return res.status(400).render('error.njk', {
         title: 'Invalid attendance mark',
-        message: 'Choose Present, Absent or Sick for each marked learner.',
+        message: 'Choose a valid attendance status for each learner.',
         code: 400
       });
     }
@@ -747,8 +760,7 @@ router.post('/:classId', requireAuth, requireRole(...STAFF_ROLES), denySecretary
       [classId, registerDate]
     );
     if (existing?.confirmed_at) {
-      return accessDenied(res,
-        'This register has been confirmed and can no longer be edited by the class teacher. Only a Deputy, Head Teacher or Director can amend it, and they must record a reason.');
+      return res.redirect(`/attendance/${classId}?date=${encodeURIComponent(registerDate)}&locked=1`);
     }
 
     let registerId;
@@ -781,8 +793,9 @@ router.post('/:classId', requireAuth, requireRole(...STAFF_ROLES), denySecretary
       );
 
       for (const learner of learnersRes.rows) {
-        const status = attendanceStatusFor(attendance, learner.id);
-        if (!status) continue;
+        // The mark set is Present by default, so saving a newly opened register
+        // without touching an individual learner still records the whole class.
+        const status = attendanceStatusFor(attendance, learner.id) || 'present';
         await client.query(
           `INSERT INTO attendance_records (register_id, learner_id, status)
            VALUES ($1, $2, $3)
@@ -825,7 +838,7 @@ router.post('/:classId/amend', requireAuth, requireRole(...MANAGER_ROLES), async
     if (hasInvalidAttendanceStatus(attendance)) {
       return res.status(400).render('error.njk', {
         title: 'Invalid attendance mark',
-        message: 'Choose Present, Absent or Sick for each marked learner.',
+        message: 'Choose a valid attendance status for each learner.',
         code: 400
       });
     }

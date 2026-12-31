@@ -39,6 +39,11 @@
     <div><strong>Submitted at {{ submittedAt }}.</strong> You can still edit until it is confirmed.</div>
   </div>
   {% endif %}
+  {% if locked %}
+  <div class="v2-alert v2-alert--warning" role="status" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('lock', 18) }}<div><strong>This date is locked.</strong> The register was confirmed and was not changed. Ask a Deputy, Head Teacher or Director to amend it.</div>
+  </div>
+  {% endif %}
 
   <section class="v2-card v2-card--pad v2-stack" aria-labelledby="register-date-heading">
     <h2 class="v2-card__title" id="register-date-heading">Register Date & Quick Actions</h2>
@@ -82,6 +87,8 @@
         <span class="v2-muted">Sick</span>
         <strong class="v2-stat__value" style="color: var(--color-warning-text);" id="sickCount">{{ dailySummary.sick }}</strong>
       </div>
+      <div class="v2-stat-grid-2__item"><span class="v2-muted">Late</span><strong class="v2-stat__value" id="lateCount">{{ dailySummary.late }}</strong></div>
+      <div class="v2-stat-grid-2__item"><span class="v2-muted">Excused</span><strong class="v2-stat__value" id="excusedCount">{{ dailySummary.excused }}</strong></div>
       <div class="v2-stat-grid-2__item">
         <span class="v2-muted">Not marked</span>
         <strong class="v2-stat__value" id="unmarkedCount">{{ dailySummary.unmarked }}</strong>
@@ -125,6 +132,8 @@
           <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-present {% if l.status == 'present' %}v2-btn--active{% endif %}" data-v2-attendance-value="present" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'present' %}true{% else %}false{% endif %}">Present</button>
           <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-absent {% if l.status == 'absent' %}v2-btn--active{% endif %}" data-v2-attendance-value="absent" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'absent' %}true{% else %}false{% endif %}">Absent</button>
           <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-sick {% if l.status == 'sick' %}v2-btn--active{% endif %}" data-v2-attendance-value="sick" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'sick' %}true{% else %}false{% endif %}">Sick</button>
+          <button type="button" class="v2-btn v2-btn--attendance {% if l.status == 'late' %}v2-btn--active{% endif %}" data-v2-attendance-value="late" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'late' %}true{% else %}false{% endif %}">Late</button>
+          <button type="button" class="v2-btn v2-btn--attendance {% if l.status == 'excused' %}v2-btn--active{% endif %}" data-v2-attendance-value="excused" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'excused' %}true{% else %}false{% endif %}">Excused</button>
         </div>
         {% endif %}
       </article>
@@ -160,6 +169,8 @@
                 <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-present {% if l.status == 'present' %}v2-btn--active{% endif %}" data-v2-attendance-value="present" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'present' %}true{% else %}false{% endif %}">Present</button>
                 <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-absent {% if l.status == 'absent' %}v2-btn--active{% endif %}" data-v2-attendance-value="absent" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'absent' %}true{% else %}false{% endif %}">Absent</button>
                 <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-sick {% if l.status == 'sick' %}v2-btn--active{% endif %}" data-v2-attendance-value="sick" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'sick' %}true{% else %}false{% endif %}">Sick</button>
+                <button type="button" class="v2-btn v2-btn--attendance {% if l.status == 'late' %}v2-btn--active{% endif %}" data-v2-attendance-value="late" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'late' %}true{% else %}false{% endif %}">Late</button>
+                <button type="button" class="v2-btn v2-btn--attendance {% if l.status == 'excused' %}v2-btn--active{% endif %}" data-v2-attendance-value="excused" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'excused' %}true{% else %}false{% endif %}">Excused</button>
               </div>
             </td>
             {% else %}
@@ -207,50 +218,47 @@
     }
 
     function setAttendance(learnerId, status) {
-      const hidden = document.getElementById('att_input_' + learnerId);
-      if (!hidden) return;
+      const inputs = document.querySelectorAll('input[name="attendance[' + learnerId + ']"]');
+      if (!inputs.length) return;
       showAmendmentReason();
-      hidden.value = status;
-
-      const card = hidden.closest('[data-v2-attendance-row]');
-      if (card) {
-        const pBtn = card.querySelector('[data-v2-attendance-value="present"]');
-        const aBtn = card.querySelector('[data-v2-attendance-value="absent"]');
-        const sBtn = card.querySelector('[data-v2-attendance-value="sick"]');
-        [pBtn, aBtn, sBtn].forEach(btn => {
-          if (btn) {
-            const isActive = btn.getAttribute('data-v2-attendance-value') === status;
-            btn.classList.toggle('v2-btn--active', isActive);
-            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-          }
-        });
-      }
+      inputs.forEach(hidden => { hidden.value = status; });
+      document.querySelectorAll('[data-v2-attendance-id="' + learnerId + '"]').forEach(btn => {
+        const isActive = btn.getAttribute('data-v2-attendance-value') === status;
+        btn.classList.toggle('v2-btn--active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
       updateCounts();
     }
 
     function markAll(status) {
-      document.querySelectorAll('input[id^="att_input_"]').forEach(inp => {
-        setAttendance(inp.id.replace('att_input_', ''), status);
-      });
+      const ids = new Set(Array.from(document.querySelectorAll('input[id^="att_input_"]')).map(inp => inp.id.replace('att_input_', '')));
+      ids.forEach(id => setAttendance(id, status));
     }
 
     function updateCounts() {
-      const inputs = document.querySelectorAll('input[id^="att_input_"]');
+      const allInputs = Array.from(document.querySelectorAll('input[id^="att_input_"]'));
+      const inputs = Array.from(new Map(allInputs.map(inp => [inp.name, inp])).values());
       if (!inputs.length) return;
-      let present = 0, absent = 0, sick = 0, unmarked = 0;
+      let present = 0, absent = 0, sick = 0, late = 0, excused = 0, unmarked = 0;
       inputs.forEach(inp => {
         if (inp.value === 'present') present++;
         else if (inp.value === 'absent') absent++;
         else if (inp.value === 'sick') sick++;
+        else if (inp.value === 'late') late++;
+        else if (inp.value === 'excused') excused++;
         else unmarked++;
       });
       const pSpan = document.getElementById('presentCount');
       const aSpan = document.getElementById('absentCount');
       const sSpan = document.getElementById('sickCount');
+      const lSpan = document.getElementById('lateCount');
+      const eSpan = document.getElementById('excusedCount');
       const uSpan = document.getElementById('unmarkedCount');
       if (pSpan) pSpan.innerText = present;
       if (aSpan) aSpan.innerText = absent;
       if (sSpan) sSpan.innerText = sick;
+      if (lSpan) lSpan.innerText = late;
+      if (eSpan) eSpan.innerText = excused;
       if (uSpan) uSpan.innerText = unmarked;
     }
 
