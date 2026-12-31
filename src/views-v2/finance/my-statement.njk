@@ -18,6 +18,12 @@
   {% endif %}
 
   {% if learners and learners.length %}
+  {% if parentRole and parentListMode %}
+  <section class="v2-card v2-stack" aria-label="Linked learners">
+    <div class="v2-section-head"><div><h2 class="v2-section-title">Your children</h2><p class="v2-section-note">Select a learner to open their school dashboard.</p></div></div>
+    <div class="v2-stack">{% for learner in learners %}<a class="v2-parent-learner-link" href="/dashboard/children/{{ learner.id }}"><span><strong>{{ learner.full_name }}</strong><small>{{ learner.class_name or 'Class not assigned' }} · Adm {{ learner.admission_no }}</small></span>{{ ui.icon('chevron-right', 18) }}</a>{% endfor %}</div>
+  </section>
+  {% else %}
   {% for learner in learners %}
   <section class="v2-card v2-stack" aria-labelledby="learner-{{ learner.id }}" style="margin-bottom: var(--space-4);">
     <div class="v2-section-head">
@@ -32,8 +38,8 @@
     </div>
 
     {% if parentRole %}
-    {% if learner.mpesaRequest %}
-    <div class="v2-alert v2-alert--{{ 'success' if learner.mpesaRequest.status == 'paid' else 'danger' }}" role="status" style="margin-bottom: var(--space-3);">
+    {% if learner.mpesaRequest and learner.mpesaRequest.status in ['pending', 'initiating', 'review', 'paid'] %}
+    <div class="v2-alert v2-alert--{{ 'success' if learner.mpesaRequest.status == 'paid' else 'info' }}" role="status" style="margin-bottom: var(--space-3);">
       {% if learner.mpesaRequest.status == 'paid' %}
       M-Pesa payment received: {{ learner.mpesaRequest.mpesa_receipt_number }}.
       {% elif learner.mpesaRequest.status in ['pending', 'initiating'] %}
@@ -117,6 +123,7 @@
     </div>
   </section>
   {% endfor %}
+  {% endif %}
   {% else %}
   {{ ui.emptyState('No linked learner account', 'Ask the school office to link this account to the correct learner.', '', '', 'fees') }}
   {% endif %}
@@ -124,7 +131,7 @@
 {% endblock %}
 {% block scripts %}
 <style>
-.mpesa-submit-spinner{display:inline-block;width:1rem;height:1rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:parent-mpesa-spin .7s linear infinite;vertical-align:middle;margin-right:.5rem}
+.v2-parent-learner-link{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);color:var(--color-text);text-decoration:none}.v2-parent-learner-link>span:first-child{display:grid;gap:.2rem;flex:1}.v2-parent-learner-link small{color:var(--color-text-secondary)}.mpesa-submit-spinner{display:inline-block;width:1rem;height:1rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:parent-mpesa-spin .7s linear infinite;vertical-align:middle;margin-right:.5rem}
 @keyframes parent-mpesa-spin{to{transform:rotate(360deg)}}
 .v2-parent-mpesa-dialog{width:min(28rem,calc(100vw - 2rem));border:0;border-radius:1.25rem;padding:0;box-shadow:0 24px 64px rgba(15,23,42,.25)}
 .v2-parent-mpesa-dialog::backdrop{background:rgba(15,23,42,.5);backdrop-filter:blur(3px)}

@@ -156,6 +156,11 @@ router.get('/', requireAuth, requireRole('director'), async (req, res, next) => 
     );
 
     const settings = await getSettings();
+    const personalWelfare = await queryOne(
+      `SELECT wm.id, COALESCE((SELECT SUM(amount) FROM welfare_contributions WHERE member_id=wm.id),0) AS contributions,
+              COALESCE((SELECT SUM(wl.principal-COALESCE(repayments.paid,0)) FROM welfare_loans wl JOIN welfare_applications wa ON wa.id=wl.application_id LEFT JOIN (SELECT loan_id,SUM(amount) AS paid FROM welfare_repayments GROUP BY loan_id) repayments ON repayments.loan_id=wl.id WHERE wa.member_id=wm.id AND wl.status='active'),0) AS loans
+       FROM welfare_members wm WHERE wm.user_id=$1`, [req.session.user.id]
+    );
     const totalContributions = members.reduce((s, m) => s + parseFloat(m.total_contributions || 0), 0);
     const totalOutstanding = members.reduce((s, m) => s + parseFloat(m.outstanding_loan || 0), 0);
 
@@ -198,6 +203,7 @@ router.get('/', requireAuth, requireRole('director'), async (req, res, next) => 
       settings,
       totalContributions,
       totalOutstanding,
+      personalWelfare,
       eligible,
       staffWithPrivileges,
       recentContributions,

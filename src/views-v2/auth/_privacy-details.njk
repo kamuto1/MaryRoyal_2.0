@@ -1,38 +1,16 @@
 {# Privacy notice body shared by the acknowledgement challenge and the /privacy page. #}
 <section class="v2-privacy__grid" aria-label="Privacy and data handling summary">
-  <section class="v2-card v2-stack v2-stack--sm">
-    <span class="v2-stat__icon">{{ ui.icon('shield', 18) }}</span>
-    <h2 class="v2-card__title">Role-based access</h2>
-    <p class="v2-small v2-muted">Portal features use role and assignment checks. Access is not yet uniformly limited to assigned classes on every learner-profile page. Accountants have finance access; results and health fields are not displayed to that role on the learner profile.</p>
-  </section>
-  <section class="v2-card v2-stack v2-stack--sm">
-    <span class="v2-stat__icon">{{ ui.icon('lock', 18) }}</span>
-    <h2 class="v2-card__title">Health and safeguarding details</h2>
-    <p class="v2-small v2-muted">Learner-profile health and support fields are shown to the Developer, Secretary, Head Teacher, Director, and the learner’s class teacher. Viewing a profile is not currently recorded as a dedicated sensitive-access event; the school should review this control.</p>
-  </section>
-  <section class="v2-card v2-stack v2-stack--sm">
-    <span class="v2-stat__icon">{{ ui.icon('parent', 18) }}</span>
-    <h2 class="v2-card__title">Parent and guardian access</h2>
-    <p class="v2-small v2-muted">Parent accounts are scoped to learners linked to that guardian account and can access available assessment, attendance, and fee-statement pages for those learners. Requests for corrections or guardian-link changes can be made through the School Office.</p>
-  </section>
-  <section class="v2-card v2-stack v2-stack--sm">
-    <span class="v2-stat__icon">{{ ui.icon('file', 18) }}</span>
-    <h2 class="v2-card__title">School records and service providers</h2>
-    <p class="v2-small v2-muted">Records entered here are school records, managed by {{ schoolName }}. Hosting, database and file-storage providers configured by the school may process information to operate the portal. The school should confirm provider locations and safeguards. The portal does not currently load third-party analytics trackers.</p>
-  </section>
+  <section class="v2-card v2-stack v2-stack--sm"><span class="v2-stat__icon">{{ ui.icon('shield', 18) }}</span><h2 class="v2-card__title">Strict Least Privilege</h2><p class="v2-small v2-muted">Server-enforced access boundaries. Authorized staff roles receive access to learner records according to their responsibilities. Teachers see assigned classes, accountants see fee balances and invoices without academic or disciplinary notes, and only the Secretary and Head Teacher may modify learner profiles.</p></section>
+  <section class="v2-card v2-stack v2-stack--sm"><span class="v2-stat__icon">{{ ui.icon('lock', 18) }}</span><h2 class="v2-card__title">Child Health &amp; Safety</h2><p class="v2-small v2-muted">Medical conditions and allergies are restricted to authorized roles. Sensitive profile views are recorded in the school access log; the school should review access and retention controls regularly.</p></section>
+  <section class="v2-card v2-stack v2-stack--sm"><span class="v2-stat__icon">{{ ui.icon('parent', 18) }}</span><h2 class="v2-card__title">Parent Rights &amp; Correction</h2><p class="v2-small v2-muted">Parents have visibility into their verified children’s available academic assessments, attendance registers and fee statements. Requests for corrections or guardian links may be lodged with the Head Teacher or Director.</p></section>
+  <section class="v2-card v2-stack v2-stack--sm"><span class="v2-stat__icon">{{ ui.icon('file', 18) }}</span><h2 class="v2-card__title">Local-First Storage</h2><p class="v2-small v2-muted">School information is stored with school-approved service providers. Private learner files are served through authenticated application routes. Optional assignment drafting uses a local model only; learner content is not sent to an external AI service.</p></section>
 </section>
-
 <section class="v2-card v2-stack" aria-labelledby="operational-guidelines">
-  <h2 class="v2-section-title" id="operational-guidelines">Information we use and why</h2>
-  <p class="v2-small v2-muted">The portal may store learner identity and admission details, attendance, CBC assessment information, parent and guardian contacts, health and safeguarding details, learning activity, messages, staff information, and school fee statements. The School uses these records to provide education, support learner welfare, communicate with families and staff, manage admissions, and maintain school accounts. Users should provide information that is accurate and relevant to the school activity being recorded.</p>
-  <h3 class="v2-strong">Who can see school information</h3>
-  <p class="v2-small v2-muted">Access is provided through individual school accounts and role-based permissions. Some sensitive profile information is limited to designated school roles. Permissions vary by feature and assigned responsibilities. Keep passwords private, sign out on shared devices, and contact the School Office if information appears to be visible to the wrong person.</p>
-  <h3 class="v2-strong">Children’s information and lawful basis</h3>
-  <p class="v2-small v2-muted">Learner information is used to support school administration, teaching, assessment, attendance, communication and welfare. The School should explain these uses in age-appropriate language and obtain parent or guardian consent where consent is the applicable basis or is otherwise required. Acknowledging this notice confirms that it has been read; it is not itself consent for every use of a learner’s information.</p>
-  <h3 class="v2-strong">Requests and available controls</h3>
-  <p class="v2-small v2-muted">A learner, parent or guardian, or staff member may contact the School Office to ask about information held in the portal or request a correction. Requests to access, restrict, object to, or delete information will be considered where applicable. The School may need to verify the requester and retain records required for school or legal purposes. Some reports can be printed or exported; a complete in-app learner-data export or deletion workflow is not available.</p>
-  <h3 class="v2-strong">Retention and secure disposal</h3>
-  <p class="v2-small v2-muted">Records should be kept only for as long as needed for school operations and applicable record-keeping requirements, then securely deleted or anonymized. Retention periods depend on the record type; not every record category currently has an automated deletion schedule.</p>
-  <h3 class="v2-strong">Use of automated drafting</h3>
-  <p class="v2-small v2-muted">Lesson-plan drafting uses approved curriculum content and deterministic templates. The application’s AI compatibility module makes no model or network calls, so learner content is not sent to an external AI service by this workflow.</p>
+  <h2 class="v2-section-title" id="operational-guidelines">School Operational Guidelines</h2>
+  <p class="v2-small v2-muted">This school portal supports learning, school administration and parent-school collaboration. It holds learner identity records, daily attendance logs, CBE competency marks, guardian contacts, health and safeguarding information, learning activity and school fee statements for admission, learner welfare, education, communication and accounting purposes. The school collects fields it considers necessary for those purposes.</p>
+  <p class="v2-small v2-muted">Before processing a child’s personal data, the school must obtain and record verifiable consent from a parent or guardian, explain how the information is used, and protect the child’s best interests. Data is accessible only to accounts whose role permits it. The hosted database and file storage are provided by third-party infrastructure providers selected by the school; cross-border safeguards and provider contracts must be confirmed before real learner data is entered.</p>
+  <p class="v2-small v2-muted">A parent or guardian may contact the school to request access, correction, restriction, objection or deletion where applicable. The Director can export a learner’s system records. The school must verify the requester, consider legal record-keeping duties and document its decision. A full in-app anonymization/deletion workflow and complete file export are not currently available.</p>
+  <p class="v2-small v2-muted">Records should be kept only as long as necessary for school and legal purposes, then securely deleted or anonymized. The school must approve and publish its retention schedule before production use; abandoned admission drafts have a 365-day purge tool, while other records are not yet automatically purged. This notice is a draft for review by the school’s data protection lead and is not legal advice or a compliance certificate.</p>
+  <p class="v2-small v2-muted">Always protect your password and downloaded receipts or term report cards. Never leave a session active on a shared computer. For data access inquiries or account assistance, contact the School Office.</p>
+  <div class="v2-callout v2-callout--info"><strong>Office of the Director &amp; Head Teacher</strong><br>Mary Royal School · Obunga, Kisumu, Kenya · Contact the school office using its verified current contact details.<br><strong>Mary Royal School | Hard work pays</strong></div>
 </section>

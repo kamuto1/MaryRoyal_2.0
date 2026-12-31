@@ -70,6 +70,8 @@
           <span class="v2-small v2-muted" style="white-space: nowrap;">Applied {{ ddmmyy(req.created_at) }}</span>
         </div>
 
+        <dl class="v2-dl v2-mt-3"><div><dt>Start date</dt><dd>{{ req.start_date | date('short') }}</dd></div><div><dt>End date</dt><dd>{{ req.end_date | date('short') }}</dd></div><div><dt>Reason</dt><dd>{{ req.reason or 'No reason provided' }}</dd></div>{% if req.decision_reason %}<div><dt>Decision reason</dt><dd>{{ req.decision_reason }}</dd></div>{% endif %}</dl>
+
         {% if isManager and not isLogView and req.status == 'pending' %}
         <div class="v2-actions v2-actions--end" style="margin-top: var(--space-3);">
           <form method="POST" action="/leave/{{ req.id }}/decide" style="display: inline;">

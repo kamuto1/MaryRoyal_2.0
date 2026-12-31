@@ -23,6 +23,13 @@
     <article class="v2-stat v2-stat--danger"><div class="v2-stat__top"><span class="v2-stat__label">Loan balance</span><span class="v2-stat__icon">{{ ui.icon('money', 18) }}</span></div><div class="v2-stat__value" data-live-field="balance" data-live-format="currency">{{ totalOutstanding | currency }}</div></article>
   </div>
 
+  {% if personalWelfare %}
+  <section class="v2-grid v2-grid--2" aria-label="Your welfare account">
+    <article class="v2-stat v2-stat--info"><div class="v2-stat__top"><span class="v2-stat__label">Your contributions</span><span class="v2-stat__icon">{{ ui.icon('wallet',18) }}</span></div><div class="v2-stat__value">{{ personalWelfare.contributions | currency }}</div></article>
+    <article class="v2-stat v2-stat--warning"><div class="v2-stat__top"><span class="v2-stat__label">Your loan balance</span><span class="v2-stat__icon">{{ ui.icon('money',18) }}</span></div><div class="v2-stat__value">{{ personalWelfare.loans | currency }}</div></article>
+  </section>
+  {% endif %}
+
   <dialog id="welfareEnrolDialog" class="v2-dialog" aria-labelledby="enrol-heading">
     <div class="v2-dialog__body v2-stack">
       <div class="v2-section-head">

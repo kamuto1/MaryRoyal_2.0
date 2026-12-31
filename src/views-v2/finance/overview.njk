@@ -374,8 +374,8 @@
     </section>
     {% endif %}
 
-    <section class="v2-card v2-stack" aria-labelledby="active-structures-heading">
-      <h2 class="v2-card__title" id="active-structures-heading">Active Fee Structures ({{ currentYear }})</h2>
+    <details class="v2-card v2-stack v2-collapsible" aria-labelledby="active-structures-heading">
+      <summary class="v2-collapsible__summary"><span class="v2-card__title" id="active-structures-heading">Active Fee Structures ({{ currentYear }})</span><span class="v2-badge v2-badge--info">Show / hide</span></summary>
       <div class="v2-only-mobile v2-fee-card-grid">
         {% for s in structures %}
         <article class="v2-fee-card">
@@ -416,7 +416,7 @@
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
   </div>
 
   <section class="v2-card v2-stack" aria-labelledby="grade-schedules-heading">

@@ -15,8 +15,9 @@
     {% endif %}
   </header>
 
-  <section class="v2-grid v2-grid--stats" aria-label="Family summary">
-    {{ parts.stat('Diary messages', stats['Diary Messages'], 'Teacher messages and announcements', 'mail', 'success', '/diary', 'Open teacher diary') }}
+  <section aria-label="Quick actions">
+    {{ ui.sectionHead('Quick actions', 'Reports, fees, attendance and support') }}
+    {{ parts.tiles(quickLinks) }}
   </section>
 
   {% if extraData.learners and extraData.learners.length %}
@@ -46,11 +47,6 @@
     <a href="/diary" class="v2-btn v2-btn--secondary">Open diary</a>
   </div>
   {% endif %}
-
-  <section aria-label="Quick actions">
-    {{ ui.sectionHead('Quick actions', 'Reports, fees, attendance and support') }}
-    {{ parts.tiles(quickLinks) }}
-  </section>
 
 </div>
 {% endblock %}

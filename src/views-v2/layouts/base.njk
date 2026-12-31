@@ -143,7 +143,7 @@
             <a href="{{ item.href }}" class="v2-popover__row">
               <span class="v2-popover__icon">{{ ui.icon(item.icon, 18) }}</span>
               <span class="v2-popover__text"><strong>{{ item.label }}</strong><small>New activity in this section</small></span>
-              <span class="v2-badge v2-badge--brand" data-notification-badge="{{ item.section }}">{{ item.unreadLabel }}</span>
+              <span class="v2-badge v2-badge--danger" data-notification-badge="{{ item.section }}">{{ item.unreadLabel }}</span>
             </a>
           </li>
           {% endif %}{% endfor %}{% endfor %}
@@ -228,20 +228,9 @@
     <button type="button" class="v2-sheet__backdrop" data-v2-sheet-close tabindex="-1" aria-label="Close menu"></button>
     <section class="v2-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="v2-sheet-title">
       <div class="v2-sheet__handle" aria-hidden="true"></div>
-      <div class="v2-sheet__head">
-        <div class="v2-sheet__profile">
-          {{ ui.avatar(user.full_name, 'md') }}
-          <div class="v2-sheet__identity"><strong>{{ user.full_name }}</strong><span>{{ roleLabel }}</span></div>
-        </div>
-        {% if user.role in ['developer','director','head_teacher','deputy','senior_teacher','secretary','accountant','teacher','non_teaching_staff'] %}
-        <a href="/staff/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
-        {% elif user.role == 'learner' %}
-        <a href="/learners/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
-        {% elif user.role == 'parent' %}
-        <a href="/learners/parents/guardian/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
-        {% endif %}
+      <div class="v2-sheet__head v2-sheet__head--simple">
+        <div><p class="v2-eyebrow">{{ schoolAbbreviation }}</p><h2 class="v2-sheet__title" id="v2-sheet-title">School menu</h2></div>
         <button type="button" class="v2-iconbtn" data-v2-sheet-close aria-label="Close menu">{{ ui.icon('close', 20) }}</button>
-        <h2 class="v2-sr" id="v2-sheet-title">School menu</h2>
       </div>
       <div class="v2-sheet__scroll" data-v2-sheet-scroll>
         {% if user.role == 'parent' and extraData.learners and extraData.learners.length %}
@@ -263,7 +252,7 @@
               <a href="{{ item.href }}" class="v2-sheet__row{% if item.active %} is-active{% endif %}"{% if item.active %} aria-current="page"{% endif %}>
                 <span class="v2-sheet__icon">{{ ui.icon(item.icon, 20) }}</span>
                 <span class="v2-sheet__text">{{ item.label }}</span>
-                {% if item.unread > 0 %}<span class="v2-badge v2-badge--brand" data-notification-badge="{{ item.section }}">{{ item.unreadLabel }}</span>{% endif %}
+                {% if item.unread > 0 %}<span class="v2-badge v2-badge--danger" data-notification-badge="{{ item.section }}">{{ item.unreadLabel }}</span>{% endif %}
                 {{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}
               </a>
             </li>

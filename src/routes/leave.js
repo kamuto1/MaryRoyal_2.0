@@ -121,6 +121,12 @@ router.post('/apply', requireAuth, async (req, res, next) => {
       });
     }
 
+    if (leave_type === 'annual') {
+      const taken = await queryOne(`SELECT COALESCE(SUM(end_date - start_date + 1),0) AS days_taken FROM leave_requests WHERE staff_id=$1 AND leave_type='annual' AND status IN ('approved','pending') AND EXTRACT(YEAR FROM start_date)=EXTRACT(YEAR FROM $2::date)`, [req.session.user.id, start_date]);
+      const requested = Math.floor((new Date(`${end_date}T00:00:00Z`) - new Date(`${start_date}T00:00:00Z`)) / 86400000) + 1;
+      if (Number(taken?.days_taken || 0) + requested > 21) return res.render('leave/apply.njk', { title: 'Apply for Leave', flash_error: 'This request exceeds the remaining 21-day annual leave allowance.', formData: req.body, today: new Date().toISOString().split('T')[0] });
+    }
+
     if (new Date(end_date) < new Date(start_date)) {
       return res.render('leave/apply.njk', {
         title: 'Apply for Leave',
@@ -188,6 +194,12 @@ router.post('/:id/decide', requireAuth, async (req, res, next) => {
         message: 'Leave request not found.',
         code: 404
       });
+    }
+
+    if (decision === 'approved' && existing.leave_type === 'annual') {
+      const used = await queryOne(`SELECT COALESCE(SUM(end_date-start_date+1),0) AS days_taken FROM leave_requests WHERE staff_id=$1 AND id<>$2 AND leave_type='annual' AND status='approved' AND EXTRACT(YEAR FROM start_date)=EXTRACT(YEAR FROM $3::date)`, [existing.staff_id, id, existing.start_date]);
+      const requested = Math.round((new Date(existing.end_date).setUTCHours(0,0,0,0) - new Date(existing.start_date).setUTCHours(0,0,0,0)) / 86400000) + 1;
+      if (Number(used?.days_taken || 0) + requested > 21) return res.redirect('/leave?error=Approval+would+exceed+the+21-day+annual+leave+allowance');
     }
 
     await transaction(async (client) => {

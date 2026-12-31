@@ -26,6 +26,11 @@ const {
 } = require('../lib/grade-fee-schedule');
 const { createPdf: generateGradeFeePdf } = require('../lib/grade-fee-schedule-pdf');
 
+function safeDownloadName(value) {
+  const name = String(value || 'Learner').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  return name || 'Learner';
+}
+
 function isValidDateOnly(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -112,6 +117,7 @@ router.get('/my-statement', requireAuth, requireRole('learner', 'parent'), async
         };
       }),
       parentRole: user.role === 'parent',
+      parentListMode: user.role === 'parent' && !req.query.learner_id,
       currentYear,
       parentPhone: parentPhone?.phone || '',
       mpesaNotice: mpesaMessages[req.query.mpesa] || null,
@@ -602,14 +608,14 @@ router.get('/payments/receipts.zip', requireAuth, requireRole('director', 'accou
       return res.status(400).render('error.njk', { title: 'Choose a date', message: 'Choose a valid payment date for the receipt archive.', code: 400 });
     }
     const receipts = await queryAll(
-      `SELECT r.receipt_no FROM receipts r JOIN payments p ON p.id=r.payment_id
-       WHERE p.payment_date=$1 ORDER BY r.receipt_no`, [date]
+      `SELECT r.receipt_no, l.full_name AS learner_name FROM receipts r JOIN payments p ON p.id=r.payment_id JOIN learners l ON l.id=p.learner_id
+       WHERE p.payment_date=$1 ORDER BY l.full_name, r.receipt_no`, [date]
     );
     if (!receipts.length) return res.redirect(`/finance/payments?error=No+receipts+were+issued+on+that+date`);
     const archive = new JSZip();
     for (const row of receipts) {
       const details = await loadReceiptDetails(row.receipt_no, req.session.user);
-      if (details) archive.file(`${String(row.receipt_no).replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`, await generateReceiptPdf(details.receipt, details));
+      if (details) archive.file(`${safeDownloadName(details.receipt.learner_name)}-${String(row.receipt_no).replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`, await generateReceiptPdf(details.receipt, details));
     }
     const buffer = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     res.set({ 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -837,7 +843,7 @@ router.get('/receipts/:receiptNo/pdf', requireAuth, requireReceiptAccess, async 
     }
 
     const pdf = await generateReceiptPdf(details.receipt, details);
-    const filename = String(details.receipt.receipt_no).replace(/[^A-Za-z0-9_-]/g, '_');
+    const filename = safeDownloadName(details.receipt.learner_name);
     res.set({
       'Content-Type': 'application/pdf',
       'Cache-Control': 'private, no-store',

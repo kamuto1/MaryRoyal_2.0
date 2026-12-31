@@ -304,7 +304,7 @@ const PRIMARY_TABS = {
   accountant: ['/dashboard', '/finance', '/finance/payments', '/payroll'],
   developer: ['/dashboard', '/curriculum', '/dev', '/audit'],
   learner: ['/dashboard', '/exams/my-results', '/learning', '/timetable'],
-  parent: ['/dashboard', '/learning', '/finance/my-statement'],
+  parent: ['/dashboard', '/learning', '/exams/my-results', '/finance/my-statement'],
 };
 
 function sectionOf(item) {
@@ -356,9 +356,7 @@ function buildV2Navigation(user, userPrivileges, currentPath, notificationCounts
   }
   const tabs = preferred.slice(0, 4).map(item => ({
     ...item,
-    tabLabel: role === 'parent' && item.href === '/finance/my-statement'
-      ? 'Pay now'
-      : (TAB_LABELS[item.href] || item.label.split(' ')[0]),
+    tabLabel: TAB_LABELS[item.href] || item.label.split(' ')[0],
   }));
   const tabHrefs = new Set(tabs.map(t => t.href));
   const moreGroups = decoratedGroups

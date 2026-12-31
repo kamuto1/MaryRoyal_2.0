@@ -169,8 +169,9 @@ router.post('/staff-stk-push', requireAuth, requireRole(...FINANCE_ROLES), async
 router.get('/staff-request/:id', requireAuth, requireRole(...FINANCE_ROLES), async (req, res, next) => {
   try {
     const request = await queryOne(
-      `SELECT status, result_description, mpesa_receipt_number FROM mpesa_stk_requests
-       WHERE id = $1 AND initiated_by = $2`,
+      `SELECT request.status, request.result_description, request.mpesa_receipt_number, receipt.receipt_no
+       FROM mpesa_stk_requests request LEFT JOIN receipts receipt ON receipt.payment_id=request.payment_id
+       WHERE request.id = $1 AND request.initiated_by = $2`,
       [req.params.id, req.session.user.id]
     );
     if (!request) return res.sendStatus(404);

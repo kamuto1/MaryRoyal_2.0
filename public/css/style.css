@@ -3561,3 +3561,7 @@ body:not(.auth) .form-control {
   .v2-lesson-heading .v2-lesson-code { min-width: 0; overflow-wrap: anywhere; }
   .v2-lesson-heading > .v2-btn { flex: 0 0 auto; }
 }
+
+/* Refined school menu and desktop density */
+.v2-sheet__head--simple{background:#eef4ff;border-bottom:1px solid #d9e5ff;padding:1rem 1.25rem;color:#173a78}.v2-sheet__head--simple .v2-eyebrow{margin:0 0 .2rem;color:#466590}.v2-sheet__head--simple .v2-sheet__title{margin:0;font-size:1.08rem}.v2-sheet__head--simple .v2-iconbtn{background:rgba(255,255,255,.8);border-color:#d2def2}
+@media(min-width:1200px){.v2-container{max-width:1320px}.v2-stack--lg{gap:1.1rem}.v2-card--pad{padding:1.1rem}.v2-hero{padding:1.5rem}.v2-page-title{font-size:clamp(1.5rem,2vw,2rem)}}
