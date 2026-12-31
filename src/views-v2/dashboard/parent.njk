@@ -14,6 +14,7 @@
     <span class="v2-parent-hero__count">{{ ui.icon('learners', 18) }} {{ extraData.learners.length }} linked learner{{ 's' if extraData.learners.length != 1 }}</span>
     {% endif %}
   </header>
+  {{ parts.workflowSnapshot(extraData.workflowMetrics) }}
 
   <section aria-label="Quick actions">
     {{ ui.sectionHead('Quick actions', 'Reports, fees, attendance and support') }}
@@ -23,20 +24,16 @@
   {% if extraData.learners and extraData.learners.length %}
   <section class="v2-card v2-stack" aria-labelledby="parent-fees-title">
     <div class="v2-section-head">
-      <div><h2 class="v2-section-title" id="parent-fees-title">Upcoming fee balances</h2><p class="v2-section-note">Choose a child to review the statement and pay securely.</p></div>
-      <a class="v2-btn v2-btn--ghost v2-btn--sm" href="/finance/my-statement">All statements {{ ui.icon('arrow-right', 15) }}</a>
+      <div><h2 class="v2-section-title" id="parent-fees-title">Recent payments</h2><p class="v2-section-note">Latest payments recorded for your linked learners.</p></div>
+      <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/finance/my-statement">Fee statements {{ ui.icon('arrow-right', 15) }}</a>
     </div>
-    <div class="v2-parent-fee-list">
-      {% for ch in extraData.learners %}
-      <article class="v2-parent-fee-row">
-        <span class="v2-parent-fee-row__avatar">{{ ui.avatar(ch.full_name, 'sm') }}</span>
-        <span class="v2-parent-fee-row__main"><strong>{{ ch.full_name }}</strong><small>{{ ch.class_name or 'Class not assigned' }} · Adm {{ ch.admission_no }}</small></span>
-        <span class="v2-parent-fee-row__balance{% if ch.balance > 0 %} has-balance{% endif %}">{% if ch.balance > 0 %}{{ ch.balance | currency }} due{% else %}No balance{% endif %}</span>
-        <a class="v2-btn v2-btn--{{ 'primary' if ch.balance > 0 and ch.mpesaReady else 'secondary' }} v2-btn--sm" href="/finance/my-statement?learner_id={{ ch.id }}" aria-label="{% if ch.balance > 0 and ch.mpesaReady %}Pay {{ ch.full_name }} fees with M-Pesa{% else %}View {{ ch.full_name }} fee statement{% endif %}">
-          {% if ch.balance > 0 and ch.mpesaReady %}{{ ui.icon('wallet', 16) }}<span>Pay with M-Pesa</span>{% else %}<span>View statement</span>{% endif %}
-        </a>
+    <div class="v2-parent-recent-payments">
+      {% for payment in extraData.recentPayments %}
+      <article class="v2-parent-payment-row">
+        <div><strong>{{ payment.learner_name }}</strong><small>{{ payment.payment_date | date('short') }} · {{ payment.method | capitalize }}{% if payment.reference %} · {{ payment.reference }}{% endif %}</small></div>
+        <div class="v2-parent-payment-row__amount"><strong>{{ payment.amount | currency }}</strong>{% if payment.receipt_no %}<a href="/finance/receipts/{{ payment.receipt_no }}/pdf" download>{{ ui.icon('download', 14) }} Receipt</a>{% endif %}</div>
       </article>
-      {% endfor %}
+      {% else %}<p class="v2-small v2-muted">No payments have been recorded yet.</p>{% endfor %}
     </div>
   </section>
   {% endif %}
@@ -48,5 +45,6 @@
   </div>
   {% endif %}
 
+  <style>.v2-parent-recent-payments{display:grid}.v2-parent-payment-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.8rem 0;border-top:1px solid var(--color-border)}.v2-parent-payment-row>div:first-child{display:grid;gap:.2rem;min-width:0}.v2-parent-payment-row small{color:var(--color-text-secondary);font-size:.8rem}.v2-parent-payment-row__amount{text-align:right;display:grid;justify-items:end;gap:.25rem;white-space:nowrap}.v2-parent-payment-row__amount a{display:inline-flex;align-items:center;gap:.25rem;color:var(--color-brand-text);font-size:.78rem;font-weight:700}@media(max-width:767px){.v2-parent-payment-row{align-items:flex-start;font-size:.88rem}}</style>
 </div>
 {% endblock %}

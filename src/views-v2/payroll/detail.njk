@@ -11,7 +11,7 @@
     </div>
     <div class="flex gap-2">
       <a href="/payroll" class="btn btn-secondary">{{ icon('arrow-left', 'b-icon', 13) }} Back to Staff List</a>
-      <a href="/payroll/{{ staff.id }}/slip" class="btn btn-primary">{{ icon('printer', 'b-icon', 15) }} View Payslip</a>
+      <a href="/payroll/{{ staff.id }}/slip?return_to=%2Fpayroll%2F{{ staff.id }}" class="btn btn-primary">{{ icon('download', 'b-icon', 15) }} Download Payslip</a>
     </div>
   </div>
 

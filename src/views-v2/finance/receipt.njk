@@ -7,7 +7,6 @@
     <a href="{% if user.role == 'parent' %}/dashboard/children/{{ receipt.learner_id }}{% elseif user.role == 'learner' %}/dashboard{% else %}/finance/payments{% endif %}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Back</span></a>
     {% if user.role not in ['parent', 'learner'] %}<a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--secondary">{{ ui.icon('plus', 14) }}<span>Record another</span></a>{% endif %}
     <a href="/finance/receipts/{{ receipt.receipt_no }}/pdf" class="v2-btn v2-btn--primary">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
-    <button data-print class="v2-btn v2-btn--secondary">{{ ui.icon('print', 14) }}<span>Print receipt</span></button>
   </div>
   <article class="mrs-receipt" aria-label="Official fee receipt">
     <header class="mrs-receipt__school">

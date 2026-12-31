@@ -201,7 +201,7 @@
             <td class="is-num" style="font-weight: 700; color: var(--color-brand-text);">{{ p.amount | currency }}</td>
             <td class="is-num">
               {% if p.receipt_no %}
-              <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Receipt</span></a>
+              <a href="/finance/receipts/{{ p.receipt_no }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download receipt</span></a>
               {% endif %}
             </td>
           </tr>
@@ -315,7 +315,7 @@
             <td><small>{{ p.received_by_name or 'System' }}</small></td>
             <td class="is-num">
               {% if p.receipt_no %}
-              <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Receipt</span></a>
+              <a href="/finance/receipts/{{ p.receipt_no }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download receipt</span></a>
               {% endif %}
             </td>
           </tr>

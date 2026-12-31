@@ -36,7 +36,7 @@
         <div class="v2-itemrow">
           <div class="v2-itemrow__main">
             <div class="v2-itemrow__title">{{ s.subject_name }} <code class="v2-code">{{ s.subject_code or '—' }}</code></div>
-            <div class="v2-itemrow__meta">
+            <div class="v2-itemrow__meta" data-v2-assigned-teacher data-subject-id="{{ s.subject_id }}" data-teacher-id="{{ s.teacher_id or '' }}">
               {% if s.teacher_name %}<a href="/staff/{{ s.teacher_id }}">{{ s.teacher_name }}</a>{% else %}<span class="v2-badge v2-badge--danger">Unassigned</span>{% endif %}
             </div>
           </div>
@@ -64,7 +64,7 @@
           <tr>
             <td style="font-weight: 600;">{{ s.subject_name }}</td>
             <td><code class="v2-code">{{ s.subject_code or '—' }}</code></td>
-            <td>
+            <td data-v2-assigned-teacher data-subject-id="{{ s.subject_id }}" data-teacher-id="{{ s.teacher_id or '' }}">
               {% if s.teacher_name %}<a href="/staff/{{ s.teacher_id }}">{{ s.teacher_name }}</a>
               {% else %}<span class="v2-badge v2-badge--danger">Unassigned</span>{% endif %}
             </td>
@@ -188,6 +188,7 @@
     </div>
   </form>
 </dialog>
+<p id="assignTeacherStatus" class="v2-alert v2-alert--success" role="status" aria-live="polite" hidden></p>
 {% endif %}
 {% endblock %}
 
@@ -197,6 +198,8 @@
   (function () {
     var dialog = document.getElementById('assignTeacherModal');
     if (!dialog) return;
+    var form = dialog.querySelector('form');
+    var status = document.getElementById('assignTeacherStatus');
     document.querySelectorAll('[data-v2-assign-teacher]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var subj = document.getElementById('modal_subject_id');
@@ -205,6 +208,33 @@
         if (teacher) teacher.value = btn.getAttribute('data-teacher-id') || '';
         if (typeof dialog.showModal === 'function') dialog.showModal();
       });
+    });
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var submit = form.querySelector('button[type="submit"]');
+      status.hidden = true; status.className = 'v2-alert v2-alert--success';
+      var subject = form.elements.subject_id.value;
+      var teacher = form.elements.teacher_id.value;
+      var teacherName = form.elements.teacher_id.options[form.elements.teacher_id.selectedIndex]?.text || '';
+      submit.disabled = true; submit.setAttribute('aria-busy', 'true');
+      try {
+        var response = await fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        var result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.message || 'Assignment could not be saved.');
+        document.querySelectorAll('[data-v2-assigned-teacher][data-subject-id="' + subject + '"]').forEach(function (slot) {
+          slot.textContent = '';
+          if (teacher) {
+            var link = document.createElement('a'); link.href = '/staff/' + teacher; link.textContent = teacherName; slot.appendChild(link);
+          } else {
+            var empty = document.createElement('span'); empty.className = 'v2-badge v2-badge--danger'; empty.textContent = 'Unassigned'; slot.appendChild(empty);
+          }
+          slot.dataset.teacherId = teacher;
+        });
+        document.querySelectorAll('[data-v2-assign-teacher][data-subject-id="' + subject + '"]').forEach(function (button) { button.dataset.teacherId = teacher; });
+        dialog.close(); status.hidden = false; status.textContent = 'Done — ' + (teacher ? teacherName + ' assigned.' : 'teacher assignment cleared.');
+      } catch (error) {
+        status.hidden = false; status.className = 'v2-alert v2-alert--danger'; status.textContent = error.message || 'Assignment could not be saved.';
+      } finally { submit.disabled = false; submit.removeAttribute('aria-busy'); }
     });
   })();
 </script>

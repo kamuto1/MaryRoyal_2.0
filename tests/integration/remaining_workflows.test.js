@@ -14,10 +14,36 @@ describe('remaining learner, finance and parent workflows', () => {
     expect(form.status).toBe(200);
     expect(form.text).toContain('Learner admission form');
     expect(form.text).toContain(learner.full_name);
+    const admissionList = await director.get('/learners/admissions');
+    expect(admissionList.status).toBe(200);
+    expect(admissionList.text).toContain('Admission totals');
+    expect(admissionList.text).toContain('Download all admission forms (ZIP)');
+    const downloaded = await director.get(`/learners/${learner.id}/print-form.pdf`);
+    expect(downloaded.status).toBe(200);
+    expect(downloaded.headers['content-type']).toContain('application/pdf');
+    expect(downloaded.headers['content-disposition']).toContain(`${learner.full_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-admission-form.pdf`);
     const archive = await director.get('/learners/admission-forms.zip');
     expect(archive.status).toBe(200);
     expect(archive.headers['content-type']).toContain('application/zip');
     expect(archive.headers['content-disposition']).toContain('mary-royal-admission-forms.zip');
+  });
+
+  it('saves an admission draft before submitting and creates the learner account', async () => {
+    const secretary = await authenticateTestUser('secretary');
+    const classRow = await authQueryOne(`SELECT id FROM classes ORDER BY grade LIMIT 1`);
+    const details = {
+      full_name: 'Admission Submit Verification', class_id: classRow.id, dob: '2018-04-12', gender: 'female',
+      residence: 'Obunga, Kisumu', guardian_name: 'Verification Guardian', guardian_phone: '0712345678',
+      guardian_relationship: 'Parent'
+    };
+    const draft = await secretary.post('/learners/admit').set('Accept', 'application/json').type('form').send({ ...details, action: 'save_draft' });
+    expect(draft.status).toBe(200);
+    expect(draft.body.ok).toBe(true);
+    const submitted = await secretary.post('/learners/admit').type('form').send({ ...details, action: 'submit', draft_id: draft.body.draft_id });
+    expect(submitted.status).toBe(200);
+    expect(submitted.text).toContain('Learner account created');
+    const saved = await authQueryOne(`SELECT status FROM admissions WHERE id=$1`, [draft.body.draft_id]);
+    expect(saved.status).toBe('approved');
   });
 
   it('exports monthly finance report and daily receipts with correct file types', async () => {
@@ -35,6 +61,27 @@ describe('remaining learner, finance and parent workflows', () => {
     expect(archive.headers['content-disposition']).toContain(`fee-receipts-${date}.zip`);
   });
 
+  it('opens a class register preview before export details are selected', async () => {
+    const secretary = await authenticateTestUser('secretary');
+    const classRow = await authQueryOne(`SELECT id, name FROM classes ORDER BY grade LIMIT 1`);
+    const learner = await authQueryOne(`SELECT full_name FROM learners WHERE class_id=$1 AND status='active' ORDER BY admission_no LIMIT 1`, [classRow.id]);
+    const page = await secretary.get('/attendance/class-register').query({ class_id: classRow.id });
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('Live register preview');
+    expect(page.text).toContain(classRow.name);
+    if (learner) expect(page.text).toContain(learner.full_name);
+  });
+
+  it('saves a class teacher assignment in the modal without a page redirect', async () => {
+    const secretary = await authenticateTestUser('secretary');
+    const classRow = await authQueryOne(`SELECT id FROM classes ORDER BY grade LIMIT 1`);
+    const subject = await authQueryOne(`SELECT id FROM subjects ORDER BY name LIMIT 1`);
+    const teacher = await authQueryOne(`SELECT id, full_name FROM profiles WHERE role='teacher' ORDER BY full_name LIMIT 1`);
+    const response = await secretary.post(`/classes/${classRow.id}/assign-teacher`).set('Accept', 'application/json').type('form').send({ subject_id: subject.id, teacher_id: teacher.id });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ ok: true, teacher_id: teacher.id, teacher_name: teacher.full_name });
+  });
+
   it('validates multiple fee sections and records one payment across them', async () => {
     const accountant = await authenticateTestUser('accountant');
     const learner = await authQueryOne(`SELECT id FROM learners WHERE status='active' ORDER BY admission_no LIMIT 1`);
@@ -48,7 +95,7 @@ describe('remaining learner, finance and parent workflows', () => {
     });
     expect(first.status).toBe(200);
     const step = await accountant.post('/finance/payments/record/validate-step').type('form').send({
-      _wizard_flow: 'fee-payment', _wizard_instance: 'fee-flow-1', _wizard_step: '2', amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition', 'food']
+      _wizard_flow: 'fee-payment', _wizard_instance: 'fee-flow-1', _wizard_step: '2', learner_id: learner.id, amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition', 'food']
     });
     expect(step.status).toBe(200);
     expect(step.body.ok).toBe(true);
@@ -58,6 +105,13 @@ describe('remaining learner, finance and parent workflows', () => {
     expect(recorded.status).toBe(302);
     const payment = await authQueryOne(`SELECT fee_section FROM payments WHERE learner_id=$1 AND amount=100 ORDER BY created_at DESC LIMIT 1`, [learner.id]);
     expect(payment.fee_section).toBe('Tuition, Food');
+
+    const recovery = await authenticateTestUser('accountant');
+    const recoveredStep = await recovery.post('/finance/payments/record/validate-step').type('form').send({
+      _wizard_flow: 'fee-payment', _wizard_instance: 'fee-recovery-1', _wizard_step: '2', learner_id: learner.id,
+      amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition']
+    });
+    expect(recoveredStep.status).toBe(200);
   });
 
   it('opens the linked learner dashboard for a parent with report cards and payments', async () => {
@@ -70,6 +124,20 @@ describe('remaining learner, finance and parent workflows', () => {
     expect(view.text).toContain('Attendance');
     expect(view.text).toContain('Fees and payments');
     expect(view.text).toContain('Pay now');
+  });
+
+  it('shows refreshed workflow counts on every role dashboard and recent parent payments', async () => {
+    for (const username of ['director', 'headteacher', 'deputy', 'seniorteacher', 'secretary', 'accountant', 'teacher', 'learner', 'parent', 'staff', 'dev']) {
+      const agent = await authenticateTestUser(username);
+      const page = await agent.get('/dashboard');
+      expect(page.status, username).toBe(200);
+      expect(page.text, username).toContain('Live school activity');
+      expect(page.text, username).toContain('Payments today');
+    }
+    const parent = await authenticateTestUser('parent');
+    const page = await parent.get('/dashboard');
+    expect(page.text).toContain('Recent payments');
+    expect(page.text).not.toContain('Pay with M-Pesa');
   });
 
   it('shows scheme and personal welfare totals to the Welfare Chair', async () => {
@@ -94,5 +162,17 @@ describe('remaining learner, finance and parent workflows', () => {
     expect(response.status).toBe(302);
     const saved = await authQueryOne(`SELECT status FROM leave_requests WHERE id=$1`, [request.id]);
     expect(saved.status).toBe('approved');
+  });
+
+  it('downloads a payslip and returns to the payroll page the user left', async () => {
+    const director = await authenticateTestUser('director');
+    const staff = await authQueryOne(`SELECT id FROM profiles WHERE username='staff'`);
+    const page = await director.get(`/payroll/${staff.id}/slip`).query({ return_to: '/payroll' });
+    expect(page.status).toBe(200);
+    expect(page.text).toContain('href="/payroll"');
+    const file = await director.get(`/payroll/${staff.id}/slip.pdf`);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toContain('application/pdf');
+    expect(file.headers['content-disposition']).toContain('rose-atieno-payslip.pdf');
   });
 });

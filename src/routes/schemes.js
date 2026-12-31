@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const crypto = require('crypto');
+const PDFDocument = require('pdfkit');
 const multer = require('multer');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, requireExactRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
@@ -975,6 +976,62 @@ router.get('/:id/print', requireAuth, requireRole('teacher', 'senior_teacher', '
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/:id/download.pdf', requireAuth, requireRole('teacher', 'senior_teacher', 'head_teacher', 'developer', 'deputy', 'director'), async (req, res, next) => {
+  try {
+    const scheme = await queryOne(
+      `SELECT s.*, sub.name AS subject_name, c.name AS class_name, p.full_name AS teacher_name
+       FROM schemes s JOIN subjects sub ON s.subject_id = sub.id
+       JOIN classes c ON s.class_id = c.id JOIN profiles p ON s.teacher_id = p.id WHERE s.id = $1`,
+      [req.params.id]
+    );
+    if (!scheme) return res.status(404).render('error.njk', { title: 'Not Found', message: 'Scheme not found.', code: 404 });
+    if (!['saved', 'approved'].includes(scheme.status)) return res.status(409).render('error.njk', { title: 'Scheme not ready', message: 'Save or approve the scheme before downloading it.', code: 409 });
+    if (['teacher', 'senior_teacher'].includes(req.session.user.role) && scheme.teacher_id !== req.session.user.id) {
+      return res.status(403).render('error.njk', { title: 'Access Denied', message: 'You can download only your own schemes.', code: 403 });
+    }
+    const weeks = await queryAll(
+      `SELECT sw.*, ci.item_text AS sub_strand_name, parent.item_text AS strand_name
+       FROM scheme_weeks sw LEFT JOIN curriculum_items ci ON sw.sub_strand_id = ci.id
+       LEFT JOIN curriculum_items parent ON ci.parent_id = parent.id
+       WHERE sw.scheme_id = $1 ORDER BY sw.week_number`, [scheme.id]
+    );
+    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: `Scheme of Work - ${scheme.subject_name}`, Author: 'Mary Royal School' } });
+    const chunks = [];
+    doc.on('data', chunk => chunks.push(chunk));
+    const completed = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
+    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+    if (require('fs').existsSync(logo)) doc.image(logo, 44, 38, { fit: [48, 48] });
+    doc.fillColor('#1748C8').font('Helvetica-Bold').fontSize(17).text('MARY ROYAL SCHOOL', 104, 42);
+    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text('Obunga · Kisumu · Kenya', 104, 65);
+    doc.moveTo(44, 102).lineTo(551, 102).strokeColor('#1748C8').lineWidth(2).stroke();
+    doc.fillColor('#18243A').font('Helvetica-Bold').fontSize(16).text('SCHEME OF WORK', 44, 120);
+    doc.font('Helvetica').fontSize(10).fillColor('#596B85')
+      .text(`${scheme.subject_name} · ${scheme.class_name} (${gradeLabel(scheme.grade)}) · Term ${scheme.term}, ${scheme.year}`, 44, 147, { width: 507 })
+      .text(`Teacher: ${scheme.teacher_name}`, 44, 164);
+    const blocks = [
+      ['Strand', 'strand_name'], ['Sub-strand', 'sub_strand_name'],
+      ['Specific learning outcomes', 'learning_outcomes'], ['Key inquiry questions', 'key_inquiry_questions'],
+      ['Learning experiences', 'activities'], ['Assessment', 'assessment'], ['Suggested learning resources', 'suggested_resources']
+    ];
+    for (const week of weeks) {
+      if (doc.y > 650) doc.addPage();
+      doc.moveDown(1).fillColor('#1748C8').font('Helvetica-Bold').fontSize(12).text(`Week ${week.week_number}`);
+      for (const [label, key] of blocks) {
+        const value = week[key] || (key === 'strand_name' || key === 'sub_strand_name' ? 'Not assigned' : 'Not provided');
+        if (doc.y > 700) doc.addPage();
+        doc.moveDown(0.35).fillColor('#18243A').font('Helvetica-Bold').fontSize(9).text(label);
+        doc.font('Helvetica').fontSize(9).fillColor('#34445D').text(String(value), { width: 507 });
+      }
+    }
+    doc.end();
+    const pdf = await completed;
+    const safe = String(scheme.subject_name).replace(/[^A-Za-z0-9_-]+/g, '_');
+    res.type('application/pdf').setHeader('Content-Disposition', `attachment; filename="MRS_${safe}_Grade-${scheme.grade}_Term-${scheme.term}_${scheme.year}_Scheme.pdf"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(pdf);
+  } catch (err) { return next(err); }
 });
 
 // DEC-054: the teacher confirms a scheme week was taught.

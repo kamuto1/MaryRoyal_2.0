@@ -13,7 +13,7 @@
     </div>
     <div class="v2-page-head__actions">
       {% if user.role in ['secretary','head_teacher','director','developer'] %}
-      <a href="/attendance/daily-register/download?format=print" class="v2-btn v2-btn--secondary" target="_blank" rel="noopener">{{ ui.icon('print', 18) }}<span>Daily attendance register</span></a>
+      <a href="/attendance/daily-register/download?format=pdf" class="v2-btn v2-btn--secondary" download>{{ ui.icon('download', 18) }}<span>Download daily register</span></a>
       {% endif %}
       {% if canManage %}
       <button type="button" class="v2-btn v2-btn--primary" data-v2-open-dialog="createClassModal">{{ ui.icon('plus', 18) }}<span>Create class</span></button>

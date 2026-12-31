@@ -476,8 +476,17 @@ router.get('/', requireAuth, async (req, res, next) => {
             balance: Math.max(0, Number(l.total_fee) - Number(l.total_paid)),
             mpesaReady
           }));
+          extraData.recentPayments = await queryAll(
+            `SELECT p.payment_date,p.amount,p.method,p.reference,r.receipt_no,l.full_name AS learner_name,l.admission_no
+             FROM payments p JOIN learners l ON l.id=p.learner_id
+             JOIN learner_guardians lg ON lg.learner_id=l.id
+             LEFT JOIN receipts r ON r.payment_id=p.id
+             WHERE lg.guardian_id=$1
+             ORDER BY p.payment_date DESC,p.created_at DESC LIMIT 8`, [guardian.id]
+          );
         } else {
           extraData.learners = [];
+          extraData.recentPayments = [];
         }
       } catch (e) {
         console.warn('Parent data failed:', e.message);
@@ -503,6 +512,18 @@ router.get('/', requireAuth, async (req, res, next) => {
         { title: 'Welfare contributions', desc: 'View contribution history', url: '/welfare/contributions', icon: 'help' }
       ];
     }
+
+    extraData.workflowMetrics = await queryOne(
+      `SELECT
+         (SELECT COUNT(*)::int FROM admissions WHERE status='draft') AS draft_admissions,
+         (SELECT COUNT(*)::int FROM admissions WHERE status='approved') AS admitted,
+         (SELECT COUNT(*)::int FROM admissions WHERE status='draft'
+           AND (COALESCE(learner_data->>'full_name','')=''
+             OR COALESCE(learner_data->>'dob','')=''
+             OR COALESCE(learner_data #>> '{guardian,full_name}','')=''
+             OR COALESCE(learner_data #>> '{guardian,phone}','')='')) AS incomplete_admissions,
+         (SELECT COUNT(*)::int FROM payments WHERE payment_date=(now() AT TIME ZONE 'Africa/Nairobi')::date) AS payments_today`
+    );
 
     // Each role gets its own deliberate layout. generic.njk remains the safe
     // fallback for any role added without a dedicated dashboard.

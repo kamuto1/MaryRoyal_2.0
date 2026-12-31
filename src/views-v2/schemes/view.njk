@@ -27,7 +27,7 @@
       </form>
       {% endif %}
       {% if scheme.status in ['saved', 'approved'] %}
-      <a href="/schemes/{{ scheme.id }}/print" class="btn btn-outline" target="_blank" rel="noopener">{{ icon('print', 'b-icon', 16) }} Print scheme</a>
+      <a href="/schemes/{{ scheme.id }}/download.pdf" class="btn btn-primary" download>{{ icon('download', 'b-icon', 16) }} Download scheme PDF</a>
       {% endif %}
     </div>
   </header>

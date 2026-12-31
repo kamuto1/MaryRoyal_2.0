@@ -15,7 +15,7 @@
 </head>
 <body>
   <div class="no-print v2-actions" style="margin-bottom: var(--space-4); justify-content: center;">
-    <button class="v2-btn v2-btn--primary" data-print>{{ ui.icon('print', 18) }}<span>Print Register (A4)</span></button>
+    <a class="v2-btn v2-btn--primary" href="/attendance/daily-register/download?format=pdf&date={{ targetDate }}" download>{{ ui.icon('download', 18) }}<span>Download Register PDF</span></a>
     <button class="v2-btn v2-btn--secondary" style="margin-left: var(--space-2);" onclick="window.close()">{{ ui.icon('x', 18) }}<span>Close</span></button>
   </div>
 

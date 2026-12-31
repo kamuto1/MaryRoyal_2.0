@@ -15,7 +15,7 @@ const { generateReceiptPdf } = require('../lib/receipt-pdf');
 const { generateMonthlyFinancePdf } = require('../lib/monthly-finance-report-pdf');
 const { generateReceiptNumber } = require('../lib/receipt-number');
 const { FEE_SECTIONS: RECORD_PAYMENT_FEE_SECTIONS, normalizeFeeSections } = require('../lib/fee-sections');
-const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
+const { guardWizardSubmission, hasWizardStep, recordWizardStep, wizardStepResponse } = require('../lib/wizard-progress');
 const JSZip = require('jszip');
 const PDFDocument = require('pdfkit');
 const { isMpesaConfigured } = require('../lib/mpesa-daraja');
@@ -676,6 +676,11 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
       return learner ? wizardStepResponse(req, res, 'fee-payment', 1, 3) : res.status(400).json({ ok: false, message: 'Choose an active learner.' });
     }
     if (step === '2') {
+      const learnerId = String(req.body.learner_id || '');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(learnerId)) return res.status(400).json({ ok: false, message: 'Choose an active learner before entering payment details.' });
+      const learner = await queryOne(`SELECT id FROM learners WHERE id=$1 AND status='active'`, [learnerId]);
+      if (!learner) return res.status(400).json({ ok: false, message: 'Choose an active learner before entering payment details.' });
+      if (!hasWizardStep(req, 'fee-payment', 1) && !recordWizardStep(req, 'fee-payment', 1, 3)) return res.status(400).json({ ok: false, message: 'Choose an active learner before entering payment details.' });
       const amount = Number(req.body.amount);
       const date = new Date(`${req.body.payment_date || ''}T00:00:00Z`);
       if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok: false, message: 'Enter a payment amount greater than zero.' });

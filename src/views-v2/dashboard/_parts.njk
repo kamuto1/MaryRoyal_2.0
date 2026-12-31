@@ -21,6 +21,17 @@
 </header>
 {% endmacro %}
 
+{% macro workflowSnapshot(metrics) %}
+{% if metrics %}
+<section class="v2-grid v2-grid--stats v2-dashboard-workflow-snapshot" aria-label="Live school activity">
+  <a class="v2-stat v2-stat--brand" href="/learners/admissions"><span class="v2-stat__label">Admission drafts</span><strong class="v2-stat__value">{{ metrics.draft_admissions or 0 }}</strong><span class="v2-stat__sub">Open applications</span></a>
+  <a class="v2-stat v2-stat--success" href="/learners"><span class="v2-stat__label">Learners admitted</span><strong class="v2-stat__value">{{ metrics.admitted or 0 }}</strong><span class="v2-stat__sub">Completed records</span></a>
+  <a class="v2-stat v2-stat--warning" href="/learners/admissions"><span class="v2-stat__label">Incomplete drafts</span><strong class="v2-stat__value">{{ metrics.incomplete_admissions or 0 }}</strong><span class="v2-stat__sub">Need more details</span></a>
+  <a class="v2-stat v2-stat--info" href="/finance/payments"><span class="v2-stat__label">Payments today</span><strong class="v2-stat__value">{{ metrics.payments_today or 0 }}</strong><span class="v2-stat__sub">Recorded transactions</span></a>
+</section>
+{% endif %}
+{% endmacro %}
+
 {% macro stat(label, value, meta, iconName, tone='brand', href='', linkLabel='', liveField='') %}
 <article class="v2-stat v2-stat--{{ tone }}">
   <div class="v2-stat__top">

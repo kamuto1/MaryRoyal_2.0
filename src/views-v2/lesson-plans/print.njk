@@ -17,7 +17,7 @@
   <div class="v2-actions v2-no-print" style="justify-content: space-between;">
     <a href="/lesson-plans/{{ plan.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('arrow-left', 15) }}<span>Back to Lesson Plan</span></a>
     <div class="v2-actions">
-      <button type="button" data-print class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('print', 15) }}<span>Print Lesson Plan</span></button>
+      <a href="/lesson-plans/{{ plan.id }}/download.docx" class="v2-btn v2-btn--primary v2-btn--sm" download>{{ ui.icon('download', 15) }}<span>Download lesson plan</span></a>
       <a href="/lesson-plans/{{ plan.id }}/download.docx" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 15) }}<span>Download .docx</span></a>
     </div>
   </div>

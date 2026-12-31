@@ -27,6 +27,13 @@ function hasWizardProgress(req, flow, totalSteps) {
   return true;
 }
 
+function hasWizardStep(req, flow, step) {
+  const instance = String(req.body?._wizard_instance || '');
+  if (!instance) return false;
+  const key = `${req.session?.user?.id || 'anonymous'}:${flow}:${instance}`;
+  return (req.session?._wizardProgress?.[key] || []).includes(Number(step));
+}
+
 function clearWizardProgress(req, flow) {
   const instance = String(req.body?._wizard_instance || '');
   if (!instance || !req.session?._wizardProgress) return;
@@ -43,7 +50,12 @@ function guardWizardSubmission(req, res, flow, totalSteps, message, view = 'erro
 
 function wizardStepResponse(req, res, flow, step, totalSteps, payload = {}) {
   if (!recordWizardStep(req, flow, step, totalSteps)) return res.status(400).json({ ok: false, message: 'Complete the earlier steps in order before continuing.' });
-  return res.json({ ok: true, ...payload });
+  const send = () => res.json({ ok: true, ...payload });
+  if (typeof req.session?.save !== 'function') return send();
+  return req.session.save((error) => {
+    if (error) return res.status(500).json({ ok: false, message: 'Could not save this step. Please retry.' });
+    return send();
+  });
 }
 
-module.exports = { clearWizardProgress, guardWizardSubmission, hasWizardProgress, recordWizardStep, wizardStepResponse };
+module.exports = { clearWizardProgress, guardWizardSubmission, hasWizardProgress, hasWizardStep, recordWizardStep, wizardStepResponse };

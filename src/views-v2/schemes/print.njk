@@ -9,7 +9,7 @@
 {% block content %}
 <div class="no-print" style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
   <a href="/schemes/{{ scheme.id }}" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Scheme View</a>
-  <button data-print class="btn btn-primary">{{ icon('print', 'b-icon', 16) }} Print Scheme of Work</button>
+  <a href="/schemes/{{ scheme.id }}/download.pdf" class="btn btn-primary" download>{{ icon('download', 'b-icon', 16) }} Download Scheme PDF</a>
 </div>
 
 <div class="printable-card" style="background: white; border: 2px solid var(--color-primary); padding: 2rem; max-width: 900px; margin: 0 auto;">

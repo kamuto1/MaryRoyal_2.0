@@ -14,6 +14,7 @@
     ('/classes' if user.role == 'senior_teacher' else ''),
     'Classes', 'classes'
   ) }}
+  {{ parts.workflowSnapshot(extraData.workflowMetrics) }}
 
   <section aria-labelledby="teacher-tools-title">
     {{ ui.sectionHead('Workspace shortcuts', 'The tools you use most, ready when you are.') }}

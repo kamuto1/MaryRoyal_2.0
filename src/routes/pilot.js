@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const PDFDocument = require('pdfkit');
 const { query, queryOne, queryAll } = require('../db/connection');
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { getCurrentSchoolYear } = require('../lib/school-year');
@@ -344,6 +345,40 @@ router.get('/print', requireAuth, requireRole('director', 'head_teacher', 'devel
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/download.pdf', requireAuth, requireRole('director', 'head_teacher', 'developer'), async (req, res, next) => {
+  try {
+    const report = await queryOne(
+      `SELECT pr.*, p.full_name AS approver_name FROM pilot_reports pr
+       LEFT JOIN profiles p ON pr.approved_by=p.id ORDER BY pr.created_at DESC LIMIT 1`
+    );
+    if (!report) return res.status(404).render('error.njk', { title: 'Report Not Found', message: 'No pilot report has been generated yet.', code: 404 });
+    const content = typeof report.content === 'string' ? JSON.parse(report.content) : (report.content || {});
+    const doc = new PDFDocument({ size: 'A4', margin: 42, info: { Title: 'Pilot Implementation Report', Author: 'Mary Royal School' } });
+    const chunks = [];
+    doc.on('data', chunk => chunks.push(chunk));
+    const finished = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
+    doc.fillColor('#1748C8').font('Helvetica-Bold').fontSize(17).text('MARY ROYAL SCHOOL', 42, 40);
+    doc.fillColor('#18243A').fontSize(14).text(content.title || 'Pilot Implementation & Feedback Report', 42, 75, { width: 510 });
+    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text(`${content.institution || 'Mary Royal School'} · Academic year ${content.academic_year || '—'}`, 42, doc.y + 8);
+    if (report.status === 'approved') doc.text(`Approved ${report.approved_at ? new Date(report.approved_at).toLocaleDateString('en-KE') : ''} by ${report.approver_name || 'School Director'}`, { continued: false });
+    doc.moveDown(1).fillColor('#18243A').fontSize(10).text(content.executive_summary || '', { width: 510, lineGap: 3 });
+    doc.moveDown(1).fillColor('#1748C8').font('Helvetica-Bold').fontSize(12).text('Feedback implementation matrix');
+    for (const entry of content.entries || []) {
+      if (doc.y > 690) doc.addPage();
+      doc.moveDown(.6).fillColor('#18243A').font('Helvetica-Bold').fontSize(10).text(`#${entry.item_number || ''} · ${entry.what_school_asked || 'Requirement'}`, { width: 510 });
+      doc.moveDown(.25).fillColor('#596B85').font('Helvetica').fontSize(8).text(`Source feedback: ${entry.verbatim_text || '—'}`, { width: 510, lineGap: 2 });
+      doc.moveDown(.25).fillColor('#18243A').font('Helvetica').fontSize(8).text(`Implemented capability: ${entry.what_system_does || '—'}`, { width: 510, lineGap: 2 });
+      if (entry.open_items) doc.moveDown(.2).fillColor('#596B85').text(`Open items: ${entry.open_items}`, { width: 510, lineGap: 2 });
+      doc.fillColor('#18794E').font('Helvetica-Bold').fontSize(8).text(`Status: ${entry.status || 'Pending'} · Priority: ${entry.suggested_priority || entry.priority || '—'}`);
+    }
+    doc.end();
+    const pdf = await finished;
+    res.type('application/pdf').setHeader('Content-Disposition', 'attachment; filename="Mary-Royal-Pilot-Implementation-Report.pdf"');
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(pdf);
+  } catch (err) { return next(err); }
 });
 
 module.exports = router;

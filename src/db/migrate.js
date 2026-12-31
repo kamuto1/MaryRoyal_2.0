@@ -15,8 +15,14 @@ const { Pool } = require('pg');
 const MIGRATIONS_DIR = path.join(__dirname, '..', '..', 'supabase', 'migrations');
 
 async function migrate() {
+  const databaseUrl = new URL(process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:54322/postgres');
+  const usesSupabase = /\.supabase\.(?:co|com)$/i.test(databaseUrl.hostname);
+  if (usesSupabase) {
+    for (const parameter of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) databaseUrl.searchParams.delete(parameter);
+  }
   const pool = new Pool({
-    connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:54322/postgres',
+    connectionString: databaseUrl.toString(),
+    ...(usesSupabase ? { ssl: { ca: fs.readFileSync(path.join(__dirname, '..', '..', 'certs', 'supabase-prod-ca-2021.crt'), 'utf8') } } : {})
   });
 
   let client;

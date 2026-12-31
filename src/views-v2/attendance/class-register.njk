@@ -10,11 +10,11 @@
       <a href="/attendance" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Attendance</span></a>
       <p class="v2-eyebrow">Attendance · Class Registers</p>
       <h1 class="v2-page-title">Class Attendance Registers</h1>
-      <p class="v2-page-sub">View, print or download individual and bulk class registers.</p>
+      <p class="v2-page-sub">Download individual and bulk class registers.</p>
     </div>
     <div class="v2-page-head__actions">
       {% if canExport %}
-      <a class="v2-btn v2-btn--primary" href="{{ exportLinks.pdfView }}" target="_blank" rel="noopener">{{ ui.icon('print', 18) }}<span>View / Print PDF</span></a>
+      <a class="v2-btn v2-btn--primary" href="{{ exportLinks.pdf }}" download>{{ ui.icon('download', 18) }}<span>Download PDF</span></a>
       <a class="v2-btn v2-btn--secondary" href="{{ exportLinks.pdf }}">{{ ui.icon('download', 18) }}<span>Download PDF</span></a>
       <a class="v2-btn v2-btn--secondary" href="{{ exportLinks.docx }}">{{ ui.icon('download', 18) }}<span>Download DOCX</span></a>
       <a class="v2-btn v2-btn--secondary" href="{{ exportLinks.xlsx }}">{{ ui.icon('download', 18) }}<span>Download XLSX</span></a>
@@ -124,7 +124,7 @@
         <p class="v2-section-note">{{ selectedRegister.className }}{% if selectedRegister.stream %} · {{ selectedRegister.stream }}{% endif %} · Term {{ selectedRegister.term or 'not selected' }} · {{ selectedRegister.year }} · {{ selectedRegister.weeks }} weeks</p>
       </div>
       {% if canExport %}
-      <a class="v2-btn v2-btn--primary v2-btn--sm" href="{{ exportLinks.pdfView }}" target="_blank" rel="noopener">{{ ui.icon('print', 16) }}<span>Open print-ready PDF</span></a>
+      <a class="v2-btn v2-btn--primary v2-btn--sm" href="{{ exportLinks.pdf }}" download>{{ ui.icon('download', 16) }}<span>Download PDF</span></a>
       {% endif %}
     </div>
 
