@@ -11,11 +11,8 @@
   <link rel="apple-touch-icon" href="/static/img/icon-192.png">
   <script>
     (function () {
-      var saved = null;
-      try { saved = localStorage.getItem('mrs-theme'); } catch (_) {}
-      var preferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = saved || preferred;
-      document.documentElement.dataset.themePreference = saved ? 'user' : 'system';
+      document.documentElement.dataset.theme = 'light';
+      document.documentElement.dataset.themePreference = 'user';
     })();
   </script>
   <title>{% block title %}{{ schoolName }}{% endblock %}</title>
@@ -62,7 +59,6 @@
       <summary aria-label="Open user menu">{{ icon('menu', 'b-icon', 20) }}</summary>
       <div class="shared-desktop-topbar__menu-panel">
         <a href="/accounts/change-password">{{ icon('settings', 'b-icon', 18) }} Settings</a>
-        <button type="button" data-shared-theme-toggle>{{ icon('moon', 'b-icon', 18) }} Toggle theme</button>
         <form method="POST" action="/logout" data-confirm-signout>
           <button type="submit">{{ icon('logout', 'b-icon', 18) }} Sign out</button>
         </form>

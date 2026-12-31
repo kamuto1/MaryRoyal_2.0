@@ -34,7 +34,7 @@
     </div>
     <div class="v2-page-head__actions">
       {% if user.role in ['deputy', 'head_teacher', 'senior_teacher'] %}
-      <a href="/exams/new" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Create exam</span></a>
+      <a href="/exams/new" data-modal-page="Create exam" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Create exam</span></a>
       {% endif %}
     </div>
   </header>
@@ -51,7 +51,7 @@
         <p class="v2-hero__sub">School-wide exam readiness, marks entry and results at a glance.</p>
       </div>
       <div class="v2-hero__actions">
-        <a href="/exams/new" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Create exam</span></a>
+        <a href="/exams/new" data-modal-page="Create exam" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Create exam</span></a>
         <a href="/classes/subjects" class="v2-btn v2-btn--secondary">{{ ui.icon('book', 18) }}<span>Class subjects</span></a>
       </div>
     </div>

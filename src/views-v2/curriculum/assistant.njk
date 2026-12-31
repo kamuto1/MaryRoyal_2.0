@@ -23,7 +23,7 @@
   <details class="v2-details v2-assistant-tools">
     <summary>Upload tools</summary>
     <div class="v2-actions">
-      <a href="/curriculum/upload" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('upload', 16) }} Curriculum design</a>
+      <a href="/curriculum/upload" data-modal-page="Upload curriculum design" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('upload', 16) }} Curriculum design</a>
       <a href="/schemes/documents/upload" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('file', 16) }} Scheme PDF</a>
     </div>
   </details>
@@ -48,7 +48,7 @@
       {% if canUpload %}
       <div class="v2-actions" style="margin-top: var(--space-3); justify-content: center;">
         <a href="/schemes/documents/upload" class="v2-btn v2-btn--outline">{{ ui.icon('file', 18) }}<span>Upload scheme PDF</span></a>
-        <a href="/curriculum/upload" class="v2-btn v2-btn--outline">{{ ui.icon('upload', 18) }}<span>Upload curriculum design</span></a>
+        <a href="/curriculum/upload" data-modal-page="Upload curriculum design" class="v2-btn v2-btn--outline">{{ ui.icon('upload', 18) }}<span>Upload curriculum design</span></a>
       </div>
       {% endif %}
     </div>
@@ -63,36 +63,19 @@
   </div>
   {% endif %}
 
-  {% if canManageApproval and selectedScheme.status != 'active' %}
-  <section class="v2-card v2-stack" aria-labelledby="approval-heading" style="margin-bottom: var(--space-4);">
-    <div class="v2-section-head">
-      <h2 class="v2-section-title" id="approval-heading">{{ selectedGradeLabel }} · {{ selectedScheme.subject }}</h2>
-    </div>
-    {% if subjectApproval %}
-    <p class="v2-card__sub">Teaching staff can use this curriculum.</p>
-    <form method="POST" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/withdraw-approval" class="v2-form" style="display: inline; margin-top: var(--space-3);">
-      <button type="submit" class="v2-btn v2-btn--outline v2-btn--sm">{{ ui.icon('arrow-left', 14) }}<span>Withdraw approval</span></button>
-    </form>
-
-    <details class="v2-details" {% if search %}open{% endif %} style="margin-top:var(--space-3);">
-      <summary>Search and lesson type</summary>
-      <form method="GET" action="/curriculum/assistant" class="v2-form" role="search" style="margin-top:var(--space-3);">
-        <input type="hidden" name="scheme" value="{{ selectedScheme.id }}">
-        <input type="hidden" name="term" value="{{ selectedTerm }}">
-        <input type="hidden" name="week" value="{{ selectedWeek if selectedWeek else 'all' }}">
+  <details class="v2-details v2-assistant-tools" {% if search %}open{% endif %}>
+    <summary>Search lessons</summary>
+    <form method="GET" action="/curriculum/assistant" class="v2-form" role="search" style="margin-top:var(--space-3);">
+      <input type="hidden" name="scheme" value="{{ selectedScheme.id }}">
+      <input type="hidden" name="term" value="{{ selectedTerm }}">
+      <input type="hidden" name="week" value="{{ selectedWeek if selectedWeek else 'all' }}">
+      <div class="v2-form-grid">
         <div class="v2-field"><label class="v2-label" for="curriculum-query">Search this scheme</label><input id="curriculum-query" type="search" name="q" class="v2-input" value="{{ search }}" maxlength="120" placeholder="Strand, outcome, activity or resource"></div>
         <div class="v2-field"><label class="v2-label" for="lesson-type-filter">Lesson type</label><select id="lesson-type-filter" name="type" class="v2-select"><option value="all" {% if selectedType == 'all' %}selected{% endif %}>All entries</option><option value="teaching" {% if selectedType == 'teaching' %}selected{% endif %}>Teaching lessons</option><option value="assessment" {% if selectedType == 'assessment' %}selected{% endif %}>Assessments</option></select></div>
-        <div class="v2-actions"><button type="submit" class="v2-btn v2-btn--secondary">Apply filters</button><a href="/curriculum/assistant?scheme={{ selectedScheme.id }}&term={{ selectedTerm }}&week=all" class="v2-btn v2-btn--ghost">Clear</a></div>
-      </form>
-    </details>
-    {% else %}
-    <p class="v2-card__sub">Approve this curriculum to make it available for teaching.</p>
-    <form method="POST" action="/curriculum/{{ selectedScheme.grade }}/{{ selectedScheme.subject | urlencode }}/approve" class="v2-form" style="display: inline; margin-top: var(--space-3);">
-      <button type="submit" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('check', 14) }}<span>Approve curriculum</span></button>
+      </div>
+      <div class="v2-actions"><button type="submit" class="v2-btn v2-btn--secondary">Apply filters</button><a href="/curriculum/assistant?scheme={{ selectedScheme.id }}&term={{ selectedTerm }}&week=all" class="v2-btn v2-btn--ghost">Clear</a></div>
     </form>
-    {% endif %}
-  </section>
-  {% endif %}
+  </details>
 
   <details class="v2-details v2-assistant-filter"><summary>{{ ui.icon('filter',18) }} Lesson filters</summary>
   <section class="v2-card v2-stack v2-assistant-picker" aria-label="Lesson filters">

@@ -14,7 +14,7 @@
     </div>
     <div class="v2-hero__actions">
       <a href="/lesson-plans/assistant" data-modal-page="Lesson Plan Assistant" class="v2-btn v2-btn--primary">{{ ui.icon('lightbulb', 18) }}<span>Lesson Plan Assistant</span></a>
-      <a href="/lesson-plans/create" class="v2-btn v2-btn--secondary">{{ ui.icon('add', 18) }}<span>Simple Create</span></a>
+      <a href="/lesson-plans/create" data-modal-page="Create lesson plan" class="v2-btn v2-btn--secondary">{{ ui.icon('add', 18) }}<span>Simple Create</span></a>
       <a href="/lesson-plans/records" class="v2-btn v2-btn--secondary">{{ ui.icon('records', 18) }}<span>Records of Work</span></a>
     </div>
   </section>
@@ -31,7 +31,7 @@
         <h2 class="v2-section-title" id="lesson-plans-heading">Your Lesson Plans</h2>
         <p class="v2-section-note">{{ plans.length }} plan{% if plans.length != 1 %}s{% endif %} on record</p>
       </div>
-      <a href="/lesson-plans/create" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('add', 15) }}<span>New plan</span></a>
+      <a href="/lesson-plans/create" data-modal-page="Create lesson plan" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('add', 15) }}<span>New plan</span></a>
     </div>
 
     {% if plans.length == 0 %}

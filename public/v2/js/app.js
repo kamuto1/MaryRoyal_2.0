@@ -525,17 +525,18 @@
       if (window.v2Toast) window.v2Toast(btn.getAttribute('data-v2-demo-message') || 'Saved.', tone);
     });
   });
-  $all('[data-v2-open-dialog]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var dialog = doc.getElementById(btn.getAttribute('data-v2-open-dialog'));
-      if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
-    });
-  });
-  $all('[data-v2-dialog-close]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var dialog = btn.closest('dialog');
+  doc.addEventListener('click', function (event) {
+    var openButton = event.target.closest('[data-v2-open-dialog]');
+    if (openButton) {
+      var targetDialog = doc.getElementById(openButton.getAttribute('data-v2-open-dialog'));
+      if (targetDialog && typeof targetDialog.showModal === 'function') targetDialog.showModal();
+      return;
+    }
+    var closeButton = event.target.closest('[data-v2-dialog-close]');
+    if (closeButton) {
+      var dialog = closeButton.closest('dialog');
       if (dialog && typeof dialog.close === 'function') dialog.close();
-    });
+    }
   });
   $all('dialog.v2-dialog').forEach(function (dialog) {
     dialog.addEventListener('click', function (event) {

@@ -4,22 +4,7 @@
 {% block bodyClass %}v2-auth-body{% endblock %}
 
 {% block content %}
-<div class="v2-auth">
-  <aside class="v2-auth__brand v2-auth__brand--photo" aria-label="{{ schoolName }} community">
-    <div class="v2-auth__mark">
-      <img src="/static/img/logo.webp" alt="" width="44" height="44">
-      <span>{{ schoolName }}</span>
-    </div>
-    <figure class="v2-auth__photo">
-      <img src="/static/img/auth-2fa-community-1.webp" alt="{{ schoolName }} community at an outdoor school event" width="640" height="420" loading="eager">
-    </figure>
-    <div class="v2-auth__pitch">
-      <span class="v2-auth__kicker">{{ schoolName | upper }}</span>
-      <h2 style="font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.15;">Learn. Grow. Shine.</h2>
-      <p>One secure step keeps your school community connected.</p>
-    </div>
-  </aside>
-
+<div class="v2-auth v2-login v2-auth--single">
   <section class="v2-auth__panel" aria-labelledby="verify-title">
     <div class="v2-auth__card">
       <div class="v2-auth__mark" style="color: var(--color-text);">

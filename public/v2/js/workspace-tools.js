@@ -121,12 +121,22 @@
     var frame = document.createElement('iframe');
     frame.title = link.dataset.modalPage;
     frame.src = link.href;
+    var initialUrl = new URL(link.href, location.href);
+    var pageChanged = false;
     frame.addEventListener('load', function () {
-      try { frame.contentDocument.documentElement.classList.add('v2-embedded'); } catch (_) {}
+      try {
+        frame.contentDocument.documentElement.classList.add('v2-embedded');
+        var current = new URL(frame.contentWindow.location.href);
+        pageChanged = current.origin === location.origin && (current.pathname !== initialUrl.pathname || current.search !== initialUrl.search);
+      } catch (_) {}
     });
     dialog.append(bar, frame);
     document.body.append(dialog);
-    dialog.addEventListener('close', function () { dialog.remove(); link.focus(); });
+    dialog.addEventListener('close', function () {
+      dialog.remove();
+      if (pageChanged) location.reload();
+      else link.focus();
+    });
     dialog.showModal();
   });
   setInterval(function () {

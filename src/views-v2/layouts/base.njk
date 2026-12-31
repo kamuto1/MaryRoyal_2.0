@@ -16,7 +16,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#2563EB">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="{{ schoolAbbreviation }}">
@@ -26,17 +26,8 @@
   <link rel="icon" type="image/png" href="/static/img/favicon.png">
   <link rel="apple-touch-icon" href="/static/v2/img/apple-touch-icon.png">
   <script>
-    (function () {
-      var theme = null;
-      var match = document.cookie.match(/(?:^|;\s*)mrs-theme=(light|dark)/);
-      if (match) theme = match[1];
-      var preference = match ? 'user' : 'system';
-      if (!theme) {
-        theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
-      document.documentElement.dataset.theme = theme;
-      document.documentElement.dataset.themePreference = preference;
-    })();
+    document.documentElement.dataset.theme = 'light';
+    document.documentElement.dataset.themePreference = 'user';
   </script>
   <title>{% block title %}{{ schoolName }}{% endblock %}</title>
   <link rel="stylesheet" href="/static/v2/css/tokens.css?v={{ assetVersion }}">
@@ -61,10 +52,6 @@
       {{ ui.icon('search', 21) }}
     </button>
     {% if user %}<span class="v2-appbar__initials" aria-label="Signed in as {{ user.full_name }}">{{ ui.avatar(user.full_name, 'sm') }}</span>{% endif %}
-    <button type="button" class="v2-iconbtn v2-appbar__action" data-v2-theme-toggle aria-label="Switch colour theme" aria-pressed="false">
-      <span class="v2-theme-icon v2-theme-icon--moon">{{ ui.icon('moon', 20) }}</span>
-      <span class="v2-theme-icon v2-theme-icon--sun">{{ ui.icon('sun', 20) }}</span>
-    </button>
   </header>
 
   {# ============================ DESKTOP SIDEBAR ============================ #}
@@ -155,10 +142,6 @@
         <p class="v2-popover__empty" data-v2-bell-empty>You're all caught up — no unread notifications.</p>
       </div>
     </div>
-    <button type="button" class="v2-iconbtn" data-v2-theme-toggle aria-label="Switch colour theme" aria-pressed="false">
-      <span class="v2-theme-icon v2-theme-icon--moon">{{ ui.icon('moon', 20) }}</span>
-      <span class="v2-theme-icon v2-theme-icon--sun">{{ ui.icon('sun', 20) }}</span>
-    </button>
     <div class="v2-popover-wrap">
       <button type="button" class="v2-usermenu__trigger" data-v2-popover-toggle="user" aria-expanded="false" aria-haspopup="true" aria-label="Account menu for {{ user.full_name }}">
         {{ ui.avatar(user.full_name, 'sm') }}
@@ -247,10 +230,6 @@
         {% elif user.role == 'parent' %}
         <a href="/learners/parents/guardian/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
         {% endif %}
-        <button type="button" class="v2-iconbtn" data-v2-theme-toggle aria-label="Switch colour theme" aria-pressed="false">
-          <span class="v2-theme-icon v2-theme-icon--moon">{{ ui.icon('moon', 20) }}</span>
-          <span class="v2-theme-icon v2-theme-icon--sun">{{ ui.icon('sun', 20) }}</span>
-        </button>
         <button type="button" class="v2-iconbtn" data-v2-sheet-close aria-label="Close menu">{{ ui.icon('close', 20) }}</button>
         <h2 class="v2-sr" id="v2-sheet-title">School menu</h2>
       </div>

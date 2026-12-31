@@ -15,7 +15,7 @@
       <a href="/curriculum/assistant" class="v2-btn v2-btn--primary">{{ ui.icon('sparkle', 18) }}<span>Curriculum Assistant</span></a>
       <a href="/curriculum/assistant?term=1" class="v2-btn v2-btn--secondary">{{ ui.icon('calendar', 18) }}<span>Browse lessons by week</span></a>
       {% if canUploadCsv %}<a href="/curriculum/upload-scheme" class="v2-btn v2-btn--primary">{{ ui.icon('upload', 18) }}<span>Upload grade curriculum CSV</span></a>{% endif %}
-      {% if canUpload %}<a href="/curriculum/upload" class="v2-btn v2-btn--outline">{{ ui.icon('upload', 18) }}<span>Upload curriculum design</span></a>{% endif %}
+      {% if canUpload %}<a href="/curriculum/upload" data-modal-page="Upload curriculum design" class="v2-btn v2-btn--outline">{{ ui.icon('upload', 18) }}<span>Upload curriculum design</span></a>{% endif %}
     </div>
   </header>
 

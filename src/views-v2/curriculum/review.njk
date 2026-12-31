@@ -13,9 +13,10 @@
       <p class="v2-page-sub">Uploaded {{ source.created_at | date('short') }} by {{ source.uploader_name or 'System' }} · {% if source.archived %}Superseded by a newer upload{% elif source.status == 'approved' %}Approved — visible to teachers{% else %}Pending approval — hidden from teachers{% endif %}</p>
     </div>
     <div class="v2-page-head__actions">
+      {% if canApproveSource and source.status == 'pending_approval' %}<span class="v2-badge v2-badge--danger" role="status">1 waiting</span>{% endif %}
       {% if sourceLink %}<a href="{{ sourceLink }}" class="v2-btn v2-btn--secondary">{{ ui.icon('file',18) }}<span>{% if source.source_type == 'school_scheme' %}Download original CSV{% else %}View PDF{% endif %}</span></a>{% endif %}
       {% if nextBatchSource %}<a href="/curriculum/{{ nextBatchSource.id }}/review" class="v2-btn v2-btn--primary"><span>Next subject: {{ nextBatchSource.grade | gradeLabel }} {{ nextBatchSource.subject }}</span>{{ ui.icon('arrow-right',18) }}</a>{% endif %}
-      {% if canApproveSource %}<form method="POST" action="/curriculum/{{ source.id }}/approve-source" data-v2-confirm="{% if source.source_type == 'school_scheme' %}Approve this curriculum and release it to teaching staff?{% else %}Approve this design and release it to teachers?{% endif %}"><button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('check',18) }}<span>{% if source.source_type == 'school_scheme' %}Approve curriculum{% else %}Approve design{% endif %}</span></button></form>{% endif %}
+      {% if canApproveSource %}<form method="POST" action="/curriculum/{{ source.id }}/approve-source"><button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('check',18) }}<span>{% if source.source_type == 'school_scheme' %}Approve curriculum{% else %}Approve design{% endif %}</span></button></form>{% endif %}
     </div>
   </header>
 

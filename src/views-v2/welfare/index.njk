@@ -71,7 +71,7 @@
         <div class="v2-member-card__amount"><span>Loan balance</span><strong>{{ m.outstanding_loan | currency }}</strong></div>
         <div class="v2-row v2-row--between">
           <span class="v2-badge v2-badge--{{ 'success' if m.active else 'neutral' }}">{{ 'Active' if m.active else 'Inactive' }}</span>
-          <a href="/welfare/record?member_id={{ m.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Record</a>
+          <a href="/welfare/record?member_id={{ m.id }}" data-modal-page="Record welfare payment" class="v2-btn v2-btn--secondary v2-btn--sm">Record</a>
         </div>
       </article>
       {% else %}

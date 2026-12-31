@@ -102,11 +102,11 @@ a:hover { color: var(--color-brand-hover); }
 .v2-iconbtn:active { background: var(--color-surface-3); }
 .v2-dot {
   position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-surface);
+  background: var(--color-danger); box-shadow: 0 0 0 2px var(--color-surface);
 }
 .v2-bell-count {
   position: absolute; top: 4px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: var(--radius-full); background: var(--color-accent); color: var(--warm-900);
+  border-radius: var(--radius-full); background: var(--color-danger); color: var(--neutral-0);
   font-size: 11px; font-weight: var(--weight-bold); line-height: 18px; text-align: center;
 }
 
@@ -153,13 +153,13 @@ a:hover { color: var(--color-brand-hover); }
 .v2-tabbar__label { line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .v2-tabbar__badge {
   position: absolute; top: -3px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px;
-  border-radius: var(--radius-full); background: var(--color-accent); color: var(--warm-900);
+  border-radius: var(--radius-full); background: var(--color-danger); color: var(--neutral-0);
   font-size: 10px; font-weight: var(--weight-bold); line-height: 17px; text-align: center;
   box-shadow: 0 0 0 2px var(--color-surface);
 }
 .v2-tabbar__dot {
   position: absolute; top: 0; right: 10px; width: 9px; height: 9px; border-radius: 50%;
-  background: var(--color-accent); box-shadow: 0 0 0 2px var(--color-surface);
+  background: var(--color-danger); box-shadow: 0 0 0 2px var(--color-surface);
 }
 .v2-tabbar__more { color: var(--color-text-tertiary); }
 
@@ -291,7 +291,7 @@ a:hover { color: var(--color-brand-hover); }
   .v2-nav__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .v2-nav__badge {
     min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-full);
-    background: var(--color-accent-on-brand); color: var(--warm-900); font-size: 11px; font-weight: var(--weight-bold);
+    background: var(--color-danger); color: var(--neutral-0); font-size: 11px; font-weight: var(--weight-bold);
     line-height: 22px; text-align: center; flex: none;
   }
   .v2-sidebar__foot { padding: var(--space-3) var(--space-3) var(--space-4); border-top: 1px solid var(--color-sidebar-border); }
@@ -1852,6 +1852,7 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
   padding: .75rem 1rem; gap: 1rem; border-bottom: 1px solid var(--color-border);
 }
 .v2-workspace-dialog iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+.curriculum-design-review .scheme-pdf-page-label { display: none; }
 .v2-embedded .v2-appbar, .v2-embedded .v2-sidebar, .v2-embedded .v2-tabbar,
 .v2-embedded .v2-topbar, .v2-embedded .v2-desktop-sidebar, .v2-embedded .v2-shell-sidebar,
 .v2-embedded .v2-breadcrumbs { display: none !important; }

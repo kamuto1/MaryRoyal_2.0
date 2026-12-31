@@ -12,7 +12,7 @@
       <p class="v2-hero__sub">Fees and collections · {{ currentYear }}</p>
     </div>
     <div class="v2-hero__actions">
-      <a href="/finance/payments/record" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
+      <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
       <a href="/finance/balances" class="v2-btn v2-btn--secondary">{{ ui.icon('users', 18) }}<span>Learner Balances</span></a>
     </div>
   </header>
@@ -225,7 +225,7 @@
   <section class="v2-card v2-stack" aria-labelledby="all-payments-heading">
     <div class="v2-section-head">
       <h2 class="v2-section-title" id="all-payments-heading">All Recorded Payments ({{ totalItems }})</h2>
-      <a href="/finance/payments/record" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('plus', 14) }}<span>Record Payment</span></a>
+      <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('plus', 14) }}<span>Record Payment</span></a>
     </div>
 
     <div class="v2-only-mobile v2-card v2-card--flush">

@@ -13,7 +13,7 @@
     </div>
     <div class="v2-page-head__actions">
       <a href="/finance" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Overview</span></a>
-      <a href="/finance/payments/record" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
+      <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
     </div>
   </header>
 
@@ -80,7 +80,7 @@
           <div><dt>Balance</dt><dd style="font-weight: 700; color: {% if l.balance > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %};">{{ l.balance | currency }}</dd></div>
         </dl>
         <div class="v2-actions">
-          <a href="/finance/payments/record?learner_id={{ l.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('fees', 14) }}<span>Pay</span></a>
+          <a href="/finance/payments/record?learner_id={{ l.id }}" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('fees', 14) }}<span>Pay</span></a>
         </div>
       </article>
       {% else %}
@@ -116,7 +116,7 @@
               {% elif l.balance > 0 and l.total_paid == 0 %}Unpaid
               {% else %}No Fees{% endif %}
             </span></td>
-            <td class="is-num"><a href="/finance/payments/record?learner_id={{ l.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('fees', 14) }}<span>Pay</span></a></td>
+            <td class="is-num"><a href="/finance/payments/record?learner_id={{ l.id }}" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('fees', 14) }}<span>Pay</span></a></td>
           </tr>
           {% else %}
           <tr><td colspan="7" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No learners found matching the search criteria.</td></tr>

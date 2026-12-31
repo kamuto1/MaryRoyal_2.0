@@ -6,26 +6,9 @@
           <p class="v2-lesson-code">{{ selectedLesson.lesson_id }}</p>
           
 
-        {% if canEditLesson %}
-      <details class="v2-details v2-lesson-edit">
-        <summary class="v2-lesson-icon-action" aria-label="Edit lesson" title="Edit lesson">{{ ui.icon('edit',18) }} <span>Edit lesson</span> {{ ui.icon('chevron-down',14) }}</summary>
-        <form method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ selectedLesson.lesson_id }}/edit" class="v2-form" style="margin-top:var(--space-3);">
-          <div class="v2-form-grid">
-            <div class="v2-field"><label class="v2-label" for="edit-sub-strand">Lesson title</label><input class="v2-input" id="edit-sub-strand" name="sub_strand" value="{{ selectedLesson.sub_strand }}" maxlength="500" required></div>
-            <div class="v2-field"><label class="v2-label" for="edit-strand">Strand</label><input class="v2-input" id="edit-strand" name="strand" value="{{ selectedLesson.strand }}" maxlength="500" required></div>
-            <div class="v2-field"><label class="v2-label" for="edit-outcomes">Learning outcomes</label><textarea class="v2-input" id="edit-outcomes" name="outcomes" rows="4" maxlength="12000" required>{{ selectedLesson.outcomes }}</textarea></div>
-            <div class="v2-field"><label class="v2-label" for="edit-experiences">Learning activities</label><textarea class="v2-input" id="edit-experiences" name="learning_experiences" rows="4" maxlength="12000" required>{{ selectedLesson.learning_experiences }}</textarea></div>
-            <div class="v2-field"><label class="v2-label" for="edit-assessment">Assessment</label><textarea class="v2-input" id="edit-assessment" name="assessment" rows="3" maxlength="8000" required>{{ selectedLesson.assessment }}</textarea></div>
-            <div class="v2-field"><label class="v2-label" for="edit-questions">Key inquiry questions</label><textarea class="v2-input" id="edit-questions" name="key_questions" rows="3" maxlength="6000">{{ selectedLesson.key_questions }}</textarea></div>
-            <div class="v2-field"><label class="v2-label" for="edit-competencies">Core competencies</label><textarea class="v2-input" id="edit-competencies" name="competencies" rows="3" maxlength="6000">{{ selectedLesson.competencies }}</textarea></div>
-            <div class="v2-field"><label class="v2-label" for="edit-values">Values</label><textarea class="v2-input" id="edit-values" name="values_text" rows="2" maxlength="4000">{{ selectedLesson.values_text }}</textarea></div>
-            <div class="v2-field"><label class="v2-label" for="edit-resources">Learning resources</label><textarea class="v2-input" id="edit-resources" name="resources" rows="2" maxlength="4000">{{ selectedLesson.resources }}</textarea></div>
-          </div>
-          <button type="submit" class="v2-btn v2-btn--primary">Save changes</button>
-        </form>
-      </details>
-      {% endif %}
+        {% if canEditLesson %}<button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-open-dialog="assistantEditLessonDialog">{{ ui.icon('edit',16) }}<span>Edit lesson</span></button>{% endif %}
         <span class="v2-badge v2-badge--success">{{ selectedLesson.lesson_type | capitalize }}</span>
+        {% if nextLessonUrl %}<a href="{{ nextLessonUrl }}#assistant-selected-lesson" class="v2-btn v2-btn--primary v2-btn--sm">Next {{ ui.icon('arrow-right',14) }}</a>{% endif %}
         </div>
         <div class="v2-lesson-intro">
           <h2 class="v2-section-title" id="selected-lesson-heading">{{ selectedLesson.sub_strand }}</h2>
@@ -58,6 +41,25 @@
       </details>
         {% endif %}
       </div>
+      {% if canEditLesson %}
+      <dialog id="assistantEditLessonDialog" class="v2-dialog" aria-labelledby="assistantEditLessonTitle">
+        <form method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ selectedLesson.lesson_id }}/edit" class="v2-form v2-dialog__body">
+          <div class="v2-section-head"><h2 class="v2-dialog__title" id="assistantEditLessonTitle">Edit lesson</h2><button type="button" class="v2-iconbtn" data-v2-dialog-close aria-label="Close">{{ ui.icon('close',18) }}</button></div>
+          <div class="v2-form-grid">
+            <div class="v2-field"><label class="v2-label" for="edit-sub-strand">Lesson title</label><input class="v2-input" id="edit-sub-strand" name="sub_strand" value="{{ selectedLesson.sub_strand }}" maxlength="500" required></div>
+            <div class="v2-field"><label class="v2-label" for="edit-strand">Strand</label><input class="v2-input" id="edit-strand" name="strand" value="{{ selectedLesson.strand }}" maxlength="500" required></div>
+            <div class="v2-field"><label class="v2-label" for="edit-outcomes">Learning outcomes</label><textarea class="v2-input" id="edit-outcomes" name="outcomes" rows="4" maxlength="12000" required>{{ selectedLesson.outcomes }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-experiences">Learning activities</label><textarea class="v2-input" id="edit-experiences" name="learning_experiences" rows="4" maxlength="12000" required>{{ selectedLesson.learning_experiences }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-assessment">Assessment</label><textarea class="v2-input" id="edit-assessment" name="assessment" rows="3" maxlength="8000" required>{{ selectedLesson.assessment }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-questions">Key inquiry questions</label><textarea class="v2-input" id="edit-questions" name="key_questions" rows="3" maxlength="6000">{{ selectedLesson.key_questions }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-competencies">Core competencies</label><textarea class="v2-input" id="edit-competencies" name="competencies" rows="3" maxlength="6000">{{ selectedLesson.competencies }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-values">Values</label><textarea class="v2-input" id="edit-values" name="values_text" rows="2" maxlength="4000">{{ selectedLesson.values_text }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-resources">Learning resources</label><textarea class="v2-input" id="edit-resources" name="resources" rows="2" maxlength="4000">{{ selectedLesson.resources }}</textarea></div>
+          </div>
+          <div class="v2-dialog__actions"><button type="button" class="v2-btn v2-btn--secondary" data-v2-dialog-close>Cancel</button><button type="submit" class="v2-btn v2-btn--primary">Save changes</button></div>
+        </form>
+      </dialog>
+      {% endif %}
       <div class="v2-lesson-actions">
         <div class="v2-lesson-actions__tools">
       {% if isProgressTracked %}
