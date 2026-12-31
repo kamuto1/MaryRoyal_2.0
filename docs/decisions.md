@@ -24,7 +24,7 @@ The shared SSR wizard controls and plain JavaScript controller are in `src/views
 
 - Receipts use the attached MRR sample's school title, contact line, royal-blue hierarchy, fee particulars, totals, notice, endorsement lines and generated timestamp in the shared screen/print/PDF renderer. The motto text is rendered as “Hard Work Pays”; the supplied crest itself appears to say “HARD WORKS PAYS”, so the school should verify the artwork before replacing the logo asset.
 - The source database has no separate fee-invoice entity or invoice-create route. The fee-structure editor remains the existing fee setup workflow; a new invoice wizard cannot be safely added as a receipt-only form.
-- Vercel production has M-Pesa environment variables configured with secret visibility for the credential fields. The values remain encrypted and were not read. Actual Safaricom sandbox success/failure transactions still need a live callback test with an authorized test phone.
+- Vercel production has M-Pesa sandbox environment variables configured with secret visibility for credential fields. The values remain encrypted and were not read. The user has confirmed the live success path: prompt sent, payment completed, and receipt printed. A separate declined/no-response callback remains unverified.
 - Local database integration testing uses a dedicated `mrs_codex_test_*` database and never the configured school database.
 
 ## Wizard interaction rules
