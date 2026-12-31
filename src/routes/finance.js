@@ -15,6 +15,7 @@ const { generateReceiptPdf } = require('../lib/receipt-pdf');
 const { generateMonthlyFinancePdf } = require('../lib/monthly-finance-report-pdf');
 const { generateReceiptNumber } = require('../lib/receipt-number');
 const { FEE_SECTIONS: RECORD_PAYMENT_FEE_SECTIONS, normalizeFeeSections } = require('../lib/fee-sections');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 const JSZip = require('jszip');
 const PDFDocument = require('pdfkit');
 const { isMpesaConfigured } = require('../lib/mpesa-daraja');
@@ -672,7 +673,7 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
       const learnerId = String(req.body.learner_id || '');
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(learnerId)) return res.status(400).json({ ok: false, message: 'Choose a learner from the matching suggestions.' });
       const learner = await queryOne(`SELECT id FROM learners WHERE id=$1 AND status='active'`, [learnerId]);
-      return learner ? res.json({ ok: true }) : res.status(400).json({ ok: false, message: 'Choose an active learner.' });
+      return learner ? wizardStepResponse(req, res, 'fee-payment', 1, 3) : res.status(400).json({ ok: false, message: 'Choose an active learner.' });
     }
     if (step === '2') {
       const amount = Number(req.body.amount);
@@ -681,7 +682,7 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
       if (!['cash', 'mpesa', 'bank', 'cheque', 'other'].includes(req.body.method)) return res.status(400).json({ ok: false, message: 'Choose a valid payment method.' });
       if (!normalizeFeeSections(req.body.fee_sections || req.body.fee_section)) return res.status(400).json({ ok: false, message: 'Choose at least one valid fee section.' });
       if (Number.isNaN(date.getTime())) return res.status(400).json({ ok: false, message: 'Choose a valid payment date.' });
-      return res.json({ ok: true });
+      return wizardStepResponse(req, res, 'fee-payment', 2, 3);
     }
     return res.status(400).json({ ok: false, message: 'This payment step is invalid.' });
   } catch (error) { return next(error); }
@@ -693,6 +694,8 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
 // ---------------------------------------------------------------------------
 router.post('/payments/record', requireAuth, canViewFinance, async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'fee-payment', 3, 'Complete each payment step before confirming the receipt.');
+    if (blocked) return blocked;
     const { learner_id, amount, method, payment_date, reference } = req.body;
     const errors = validateRequired(['learner_id', 'amount', 'method', 'payment_date'], req.body);
     if (errors.length > 0) {

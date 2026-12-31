@@ -19,7 +19,7 @@
   </header>
 
   <section class="v2-card v2-card--pad v2-stack">
-    <form method="POST" action="/finance/payments/record" class="v2-form" id="payment-form" novalidate data-wizard data-wizard-validate="/finance/payments/record/validate-step">
+    <form method="POST" action="/finance/payments/record" class="v2-form" id="payment-form" novalidate data-wizard data-wizard-flow="fee-payment" data-wizard-validate="/finance/payments/record/validate-step">
       {{ wizard.controls(3) }}
       <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Learner">
       <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Choose learner</legend>

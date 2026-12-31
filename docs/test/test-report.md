@@ -29,3 +29,9 @@ Converted: exam setup, lesson-plan creation, welfare loan/advance, leave request
 Not converted: curriculum upload, schemes / records of work, other unreviewed multi-field forms. A distinct fee-invoice wizard is blocked by the current absence of a fee-invoice data model and create route. These are incomplete requirements, not passing tests.
 
 Required wizard behavior still lacking dedicated automated browser assertions: Back value retention; closing before Confirm; dynamic option matching for at least two class/subject choices; direct request step skipping; keyboard/screen-reader operation; modal behavior at phone width. The markup keeps all steps and a normal submit button available without JavaScript, and the controller validates the current step and advances focus when JavaScript is enabled.
+
+## Follow-up verification — 2026-12-31
+
+The focused database integration run against the isolated local test database passed all six tests: learner print-slip/full-form and admission ZIP; monthly finance PDF and daily receipt ZIP; multi-section fee payment plus wizard step-skipping rejection; parent child overview; Welfare Chair totals; and Head Teacher leave approval. The full integration suite was attempted earlier and remains non-clean because several assertions still target superseded UI wording/layout. No production database was reset or written by these tests.
+
+The parent dashboard report-card query was corrected by removing an invalid `DISTINCT`/`GROUP BY` combination. Wizard step completion is now tracked server-side for the converted flows. M-Pesa still needs an authorized live sandbox payment/callback; fixed-shell background navigation and full browser accessibility/mobile wizard checks remain open.

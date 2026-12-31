@@ -30,7 +30,7 @@
 
   {% if not submitted %}
   <section class="v2-card v2-card--pad v2-stack" style="max-width: 700px;">
-    <form method="POST" action="/feedback" class="v2-form" novalidate data-wizard data-wizard-validate="/feedback/validate-step">
+    <form method="POST" action="/feedback" class="v2-form" novalidate data-wizard data-wizard-flow="anonymous-feedback" data-wizard-validate="/feedback/validate-step">
       {{ wizard.controls(1, 'action', 'submit', 'Submit anonymously') }}
       <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Feedback">
       <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Your anonymous feedback</legend>

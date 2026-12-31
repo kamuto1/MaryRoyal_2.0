@@ -3,6 +3,7 @@ const router = express.Router();
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, logAudit, validateRequired } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 
 // Can approve/decline leave
 function canDecideLeave(role) {
@@ -108,9 +109,9 @@ router.post('/apply/validate-step', requireAuth, async (req, res, next) => {
         const requested = Math.floor((end - start) / 86400000) + 1;
         if (Number(taken?.days_taken || 0) + requested > 21) return res.status(400).json({ ok: false, message: 'This request exceeds your remaining 21-day annual leave allowance.' });
       }
-      return res.json({ ok: true });
+      return wizardStepResponse(req, res, 'leave-request', 1, 3);
     }
-    if (step === '2') return reason && reason.trim().length >= 5 ? res.json({ ok: true }) : res.status(400).json({ ok: false, message: 'Add a short reason of at least five characters.' });
+    if (step === '2') return reason && reason.trim().length >= 5 ? wizardStepResponse(req, res, 'leave-request', 2, 3) : res.status(400).json({ ok: false, message: 'Add a short reason of at least five characters.' });
     return res.status(400).json({ ok: false, message: 'This step is not valid.' });
   } catch (error) { return next(error); }
 });
@@ -120,6 +121,8 @@ router.post('/apply/validate-step', requireAuth, async (req, res, next) => {
 // ---------------------------------------------------------------------------
 router.post('/apply', requireAuth, async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'leave-request', 3, 'Complete each leave request step before submitting.');
+    if (blocked) return blocked;
     const { leave_type, start_date, end_date, reason } = req.body;
     const errors = validateRequired(['leave_type', 'start_date', 'end_date'], req.body);
     if (!reason || reason.trim().length < 5) errors.push('A reason of at least five characters is required.');

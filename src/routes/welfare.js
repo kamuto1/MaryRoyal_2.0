@@ -6,6 +6,7 @@ const { query, queryOne, queryAll, transaction, authQuery } = require('../db/con
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { createNotification, notifyRoles, notifyUsers } = require('../lib/notifications');
 const { metric } = require('@vercel/functions');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 
 // ============================================================
 // Helpers
@@ -711,7 +712,7 @@ router.post('/apply/validate-step', requireAuth, requireWelfareMember, async (re
     const type = String(req.body.type || '');
     if (step === '1') {
       return ['advance', 'loan'].includes(type)
-        ? res.json({ ok: true })
+        ? wizardStepResponse(req, res, 'welfare-application', 1, 3)
         : res.status(400).json({ ok: false, message: 'Choose an advance or loan.' });
     }
     if (step !== '2') return res.status(400).json({ ok: false, message: 'This application step is invalid.' });
@@ -743,12 +744,14 @@ router.post('/apply/validate-step', requireAuth, requireWelfareMember, async (re
       const limit = Number(contributions?.total || 0) * Number(settings.loan_max_pct_contributions || 60) / 100 - Number(outstanding?.total || 0);
       if (amount > limit) return res.status(400).json({ ok: false, message: `The amount is above your available loan limit of KES ${Math.max(0, limit).toLocaleString()}.` });
     } else return res.status(400).json({ ok: false, message: 'Choose an advance or loan first.' });
-    return res.json({ ok: true });
+    return wizardStepResponse(req, res, 'welfare-application', 2, 3);
   } catch (error) { return next(error); }
 });
 
 router.post('/apply', requireAuth, requireWelfareMember, async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'welfare-application', 3, '/welfare/member?error=' + encodeURIComponent('Complete each application step before submitting.'), 'redirect');
+    if (blocked) return blocked;
     const { type, amount, purpose } = req.body;
     const memberId = req.welfareMemberId;
     const userId = req.session.user.id;

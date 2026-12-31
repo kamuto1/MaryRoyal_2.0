@@ -6,6 +6,22 @@
     var steps = Array.from(form.querySelectorAll('[data-wizard-step]'));
     if (!steps.length) return;
     form.dataset.wizardReady = '1';
+    if (form.dataset.wizardFlow && !form.querySelector('input[name="_wizard_flow"]')) {
+      var flow = document.createElement('input');
+      flow.type = 'hidden';
+      flow.name = '_wizard_flow';
+      flow.value = form.dataset.wizardFlow;
+      form.appendChild(flow);
+    }
+    if (form.dataset.wizardFlow && !form.querySelector('input[name="_wizard_instance"]')) {
+      var instance = document.createElement('input');
+      instance.type = 'hidden';
+      instance.name = '_wizard_instance';
+      instance.value = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+      form.appendChild(instance);
+    }
     var current = 0;
     var back = form.querySelector('[data-wizard-back]');
     var next = form.querySelector('[data-wizard-next]');

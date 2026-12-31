@@ -25,7 +25,7 @@ The shared SSR wizard controls and plain JavaScript controller are in `src/views
 - Receipts use the attached MRR sample's school title, contact line, royal-blue hierarchy, fee particulars, totals, notice, endorsement lines and generated timestamp in the shared screen/print/PDF renderer. The motto text is rendered as “Hard Work Pays”; the supplied crest itself appears to say “HARD WORKS PAYS”, so the school should verify the artwork before replacing the logo asset.
 - The source database has no separate fee-invoice entity or invoice-create route. The fee-structure editor remains the existing fee setup workflow; a new invoice wizard cannot be safely added as a receipt-only form.
 - Vercel production has M-Pesa environment variables configured with secret visibility for the credential fields. The values remain encrypted and were not read. Actual Safaricom sandbox success/failure transactions still need a live callback test with an authorized test phone.
-- Local database integration testing requires a local PostgreSQL server. The test runner is designed to create/reset only a dedicated `mrs_codex_test_*` database; no such server was reachable in this session, so it was not run against the configured school database.
+- Local database integration testing uses a dedicated `mrs_codex_test_*` database and never the configured school database.
 
 ## Wizard interaction rules
 
@@ -35,9 +35,11 @@ The shared SSR wizard controls and plain JavaScript controller are in `src/views
 - The final POST validates all values again and rejects direct requests that bypass intermediate steps.
 - Native form controls remain the no-JavaScript fallback.
 
-## Verification gaps
+## Verification status (2026-12-31)
 
-The unit suite covers shared application modules but does not yet have dedicated browser tests for wizard Back/value retention, close-before-confirm, bypass rejection, dependent options for two selections, keyboard/screen-reader flow, or phone-width layout. Database integration testing could not start in the available environment because the local PostgreSQL test server was unavailable.
+- The targeted database integration suite passes six checks covering learner print/full-form views, named admission ZIP, monthly finance PDF, daily receipt ZIP, multi-section payment recording, parent learner dashboard, Welfare Chair totals, and Head Teacher leave approval.
+- Wizard progression is recorded in the server session for fee payment, exam setup, lesson plans, welfare applications, leave requests, diary compose, and anonymous feedback. Final requests carrying a wizard marker are rejected until earlier steps pass server validation. Ordinary no-JavaScript form submissions remain available and still receive complete final validation.
+- A full integration-suite run was not clean; multiple older UI assertions expect obsolete text/layout. Wizard Back-value retention and keyboard/screen-reader/phone-width behavior still need browser automation. Actual M-Pesa success/failure still needs a sandbox phone and callback. Fixed-shell navigation has not been converted to partial page updates.
 
 ## Fee section selection and desktop density
 

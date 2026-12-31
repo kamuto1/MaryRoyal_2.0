@@ -14,7 +14,7 @@
     </div>
   </header>
   <section class="v2-card v2-card--pad v2-stack" style="max-width:720px;">
-    <form method="POST" action="/lesson-plans/create" class="v2-form" novalidate data-wizard data-wizard-validate="/lesson-plans/create/validate-step">
+    <form method="POST" action="/lesson-plans/create" class="v2-form" novalidate data-wizard data-wizard-flow="lesson-plan" data-wizard-validate="/lesson-plans/create/validate-step">
       {{ wizard.controls(4, 'action', 'submit', 'Draft plan and continue') }}
       <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Class">
         <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Choose class</legend>

@@ -335,7 +335,7 @@ router.get('/children/:id', requireAuth, requireRole('parent'), async (req, res,
         FROM attendance_records ar JOIN attendance_registers ag ON ag.id=ar.register_id WHERE ar.learner_id=$1 AND EXTRACT(YEAR FROM ag.date)=$2`, [learner.id, getCurrentSchoolYear()]),
       queryAll(`SELECT ag.date,ar.status FROM attendance_records ar JOIN attendance_registers ag ON ag.id=ar.register_id
         WHERE ar.learner_id=$1 ORDER BY ag.date DESC LIMIT 5`, [learner.id]),
-      queryAll(`SELECT DISTINCT e.id,e.name,e.term,e.year,e.assessment_stage,COUNT(m.id) AS marked,
+      queryAll(`SELECT e.id,e.name,e.term,e.year,e.assessment_stage,COUNT(m.id) AS marked,
           ROUND(AVG(m.score / NULLIF(e.max_marks,0) * 100),1) AS average
         FROM exams e JOIN marks m ON m.exam_id=e.id
         WHERE m.learner_id=$1

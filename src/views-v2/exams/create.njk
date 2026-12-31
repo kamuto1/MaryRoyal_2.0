@@ -7,7 +7,7 @@
   <header class="v2-page-head"><div class="v2-page-head__copy"><a href="/exams" class="v2-panel__link" style="margin-bottom:var(--space-2);">{{ ui.icon('arrow-left',15) }}<span>Back to Examinations</span></a><p class="v2-eyebrow">Exams · Create</p><h1 class="v2-page-title">Create New Examination</h1><p class="v2-page-sub">Set the assessment details, check the scoring scale and confirm.</p></div></header>
   {% if errors and errors.length %}<div class="v2-alert v2-alert--danger" role="alert">{{ ui.icon('warning',18) }}<div><strong>Please correct the following errors:</strong><ul>{% for err in errors %}<li>{{ err }}</li>{% endfor %}</ul></div></div>{% endif %}
   <section class="v2-card v2-card--pad v2-stack" style="max-width:720px;">
-    <form method="POST" action="/exams" class="v2-form" novalidate data-wizard data-wizard-validate="/exams/validate-step">
+    <form method="POST" action="/exams" class="v2-form" novalidate data-wizard data-wizard-flow="exam-setup" data-wizard-validate="/exams/validate-step">
       {{ wizard.controls(3) }}
       <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Assessment">
         <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Assessment details</legend>

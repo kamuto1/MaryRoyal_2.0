@@ -25,3 +25,9 @@ Audit scope for this change set: prior user-reported issues, receipt routes, mon
 - Vercel reported no runtime errors in the last 30 minutes at audit time. This does not prove older learner-print requests succeeded.
 - Vercel listed the M-Pesa production environment variable names. Secret values were not decrypted or printed.
 - No live production deployment was made from this worktree.
+
+## Follow-up status — 2026-12-31
+
+A focused integration suite passed the learner document/ZIP, finance report/receipt ZIP, multi-section payment, parent learner overview, Welfare Chair totals, and Head Teacher leave approval checks. The parent learner dashboard query no longer uses the invalid `SELECT DISTINCT` grouping form that caused PostgreSQL to reject the report-card subquery.
+
+Server-side wizard sequence enforcement now applies to fee recording, exams, lesson plans, welfare applications, leave requests, diary compose, and anonymous feedback. Admission and staff creation remain full forms per the user's direction. Full all-role crawling, browser-driven accessibility and responsive wizard checks, fixed-shell partial navigation, and a real M-Pesa sandbox success/failure callback are still not verified. These remain explicit follow-up gaps; this report does not claim full-system certification.

@@ -77,7 +77,7 @@
     <div class="v2-section-head">
       <h2 class="v2-section-title" id="apply-heading">Apply for Advance or Loan</h2>
     </div>
-    <form method="POST" action="/welfare/apply" class="v2-form" novalidate data-wizard data-wizard-validate="/welfare/apply/validate-step" style="padding: var(--space-4); max-width: 520px;">
+    <form method="POST" action="/welfare/apply" class="v2-form" novalidate data-wizard data-wizard-flow="welfare-application" data-wizard-validate="/welfare/apply/validate-step" style="padding: var(--space-4); max-width: 520px;">
       {{ wizard.controls(3) }}
       <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Application type">
       <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Choose application type</legend>

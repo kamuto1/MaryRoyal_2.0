@@ -5,6 +5,7 @@ const router = express.Router();
 const { query, queryOne, queryAll, transaction, authQuery } = require('../db/connection');
 const { requireAuth, logAudit } = require('../middleware/auth');
 const { notifyUsers } = require('../lib/notifications');
+const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
 
 const DIARY_STAFF_ROLES = ['teacher', 'senior_teacher', 'deputy', 'head_teacher', 'director'];
 const ALL_DIARY_ROLES = [...DIARY_STAFF_ROLES, 'parent'];
@@ -305,14 +306,14 @@ router.post('/compose/validate-step', requireAuth, requireDiarySender, async (re
           if (unauthorized) return res.status(403).json({ ok: false, message: 'You cannot message a learner from a class you do not teach.' });
         }
       }
-      return res.json({ ok: true });
+      return wizardStepResponse(req, res, 'diary-compose', 1, 3);
     }
     if (step === '2') {
       const subject = String(req.body.subject || '').trim();
       const body = String(req.body.body || '').trim();
       if (!subject || subject.length > 160) return res.status(400).json({ ok: false, message: 'Enter a subject between 1 and 160 characters.' });
       if (!body || body.length > 10000) return res.status(400).json({ ok: false, message: 'Enter a message between 1 and 10,000 characters.' });
-      return res.json({ ok: true });
+      return wizardStepResponse(req, res, 'diary-compose', 2, 3);
     }
     return res.status(400).json({ ok: false, message: 'This diary message step is invalid.' });
   } catch (error) { return next(error); }
@@ -323,6 +324,8 @@ router.post('/compose/validate-step', requireAuth, requireDiarySender, async (re
 // ============================================================
 router.post('/preview', requireAuth, requireDiarySender, async (req, res, next) => {
   try {
+    const blocked = guardWizardSubmission(req, res, 'diary-compose', 3, '/diary/compose?error=' + encodeURIComponent('Complete the audience and message steps before previewing.'), 'redirect');
+    if (blocked) return blocked;
     const user = req.session.user;
     const { grade_id, learner_ids, subject, body, allow_replies } = req.body;
 

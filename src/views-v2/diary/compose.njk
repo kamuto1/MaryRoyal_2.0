@@ -89,7 +89,7 @@
       <h2 class="v2-section-title" id="message-heading">{{ ui.icon('edit', 18) }} Message</h2>
     </div>
 
-    <form method="POST" action="/diary/preview" class="v2-form" novalidate data-wizard data-wizard-validate="/diary/compose/validate-step" style="padding: var(--space-4);">
+    <form method="POST" action="/diary/preview" class="v2-form" novalidate data-wizard data-wizard-flow="diary-compose" data-wizard-validate="/diary/compose/validate-step" style="padding: var(--space-4);">
       {{ wizard.controls(3, 'action', 'submit', 'Review recipients and continue') }}
       <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Audience">
       <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Choose message audience</legend>
