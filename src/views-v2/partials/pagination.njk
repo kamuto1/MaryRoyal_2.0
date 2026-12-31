@@ -1,0 +1,42 @@
+{#
+  v2 pagination — same context variables as the legacy partial
+  (page, totalPages, baseUrl) and the same query parameter `page`.
+#}
+{% import "partials/ui.njk" as ui %}
+{% if totalPages and totalPages > 1 %}
+{% set sep = '&' if '?' in baseUrl else '?' %}
+<nav class="v2-pagination" aria-label="Pagination">
+  <p class="v2-pagination__info">Page {{ page }} of {{ totalPages }}</p>
+  <div class="v2-pagination__links">
+    {% if page > 1 %}
+      <a href="{{ baseUrl }}{{ sep }}page=1" class="v2-pagebtn" aria-label="First page">{{ ui.icon('arrow-left', 16) }}</a>
+      <a href="{{ baseUrl }}{{ sep }}page={{ page - 1 }}" class="v2-pagebtn" aria-label="Previous page">{{ ui.icon('chevron-left', 16) }}</a>
+    {% else %}
+      <span class="v2-pagebtn is-disabled" aria-hidden="true">{{ ui.icon('arrow-left', 16) }}</span>
+    {% endif %}
+    {% set startPage = [page - 2, 1] | max %}
+    {% set endPage = [page + 2, totalPages] | min %}
+    {% if startPage > 1 %}
+      <a href="{{ baseUrl }}{{ sep }}page=1" class="v2-pagebtn">1</a>
+      {% if startPage > 2 %}<span class="v2-pagination__ellipsis">&hellip;</span>{% endif %}
+    {% endif %}
+    {% for p in range(startPage, endPage + 1) %}
+      {% if p == page %}
+        <span class="v2-pagebtn is-active" aria-current="page">{{ p }}</span>
+      {% else %}
+        <a href="{{ baseUrl }}{{ sep }}page={{ p }}" class="v2-pagebtn">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+    {% if endPage < totalPages %}
+      {% if endPage < totalPages - 1 %}<span class="v2-pagination__ellipsis">&hellip;</span>{% endif %}
+      <a href="{{ baseUrl }}{{ sep }}page={{ totalPages }}" class="v2-pagebtn">{{ totalPages }}</a>
+    {% endif %}
+    {% if page < totalPages %}
+      <a href="{{ baseUrl }}{{ sep }}page={{ page + 1 }}" class="v2-pagebtn" aria-label="Next page">{{ ui.icon('chevron-right', 16) }}</a>
+      <a href="{{ baseUrl }}{{ sep }}page={{ totalPages }}" class="v2-pagebtn" aria-label="Last page">{{ ui.icon('arrow-right', 16) }}</a>
+    {% else %}
+      <span class="v2-pagebtn is-disabled" aria-hidden="true">{{ ui.icon('chevron-right', 16) }}</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

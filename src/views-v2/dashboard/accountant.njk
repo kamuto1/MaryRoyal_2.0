@@ -1,0 +1,28 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Accountant Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Accountant · finance office',
+    'Good day, ' ~ user.full_name,
+    'Collections, payroll and financial reporting in one place.',
+    '/finance/payments/record', 'Record payment', 'plus'
+  ) }}
+
+  <section aria-label="Fee collections">
+    <div class="v2-grid v2-grid--stats">
+      {{ parts.stat('Collected today', stats['Collected Today'], 'Payments recorded today', 'money', 'brand', '/finance/payments', 'Payment history') }}
+      {{ parts.stat('Total collections', stats['Total Collections'], 'All payments on record', 'finance', 'success', '/finance/reports', 'Financial reports') }}
+    </div>
+  </section>
+
+  <section aria-label="Quick actions">
+    {{ ui.sectionHead('Finance workspace', 'Fees, payroll, reports and personal leave') }}
+    {{ parts.tiles(quickLinks) }}
+  </section>
+</div>
+{% endblock %}

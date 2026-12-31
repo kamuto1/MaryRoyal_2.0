@@ -1,0 +1,43 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Staff Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Non-teaching staff · personal workspace',
+    'Good day, ' ~ user.full_name,
+    'Your leave requests and staff welfare in one place.',
+    '/leave', 'Apply for leave', 'plus'
+  ) }}
+
+  <section aria-label="Quick actions">
+    {{ ui.sectionHead('Quick actions', 'The two places you need most') }}
+    <div class="v2-tiles">
+      <a href="/leave" class="v2-tile v2-tile--feature">
+        <span class="v2-tile__icon">{{ ui.icon('leave', 20) }}</span>
+        <span class="v2-tile__title">My Leave</span>
+        <span class="v2-tile__meta">Apply for and review your leave requests</span>
+      </a>
+      <a href="/welfare/member" class="v2-tile">
+        <span class="v2-tile__icon">{{ ui.icon('wallet', 20) }}</span>
+        <span class="v2-tile__title">Staff welfare</span>
+        <span class="v2-tile__meta">View your contributions and benefits</span>
+      </a>
+    </div>
+  </section>
+
+  <section aria-label="My leave applications">
+    {{ ui.sectionHead('My leave applications', 'Your recent requests and outcomes', '/leave', 'All requests', 'arrow-right') }}
+    <div class="v2-card">
+      {% if leaveRequests and leaveRequests.length > 0 %}
+      {{ parts.leaveRows(leaveRequests) }}
+      {% else %}
+      {{ parts.empty('leave', 'No applications yet', 'Your leave history will appear here once you submit a request.', '/leave', 'Apply for leave', true) }}
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

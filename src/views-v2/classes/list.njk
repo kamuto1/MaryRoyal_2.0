@@ -1,0 +1,100 @@
+﻿{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Classes Management - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Academics{% if sectionLabel %} · {{ sectionLabel }}{% endif %}</p>
+      <h1 class="v2-page-title">Classes &amp; streams</h1>
+      <p class="v2-page-sub">Overview of all school classes, assigned class teachers and enrolment.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if user.role in ['secretary','head_teacher','director','developer'] %}
+      <a href="/attendance/daily-register/download?format=print" class="v2-btn v2-btn--secondary" target="_blank" rel="noopener">{{ ui.icon('print', 18) }}<span>Daily attendance register</span></a>
+      {% endif %}
+      {% if canManage %}
+      <button type="button" class="v2-btn v2-btn--primary" data-v2-open-dialog="createClassModal">{{ ui.icon('plus', 18) }}<span>Create class</span></button>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if classes and classes.length > 0 %}
+  <section aria-label="School classes">
+    <div class="v2-grid v2-grid--cards">
+      {% for c in classes %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h2 class="v2-card__title">{{ c.name }}</h2>
+            <p class="v2-panel__sub">Class teacher: <strong>{{ c.class_teacher_name or 'Unassigned' }}</strong></p>
+          </div>
+          <span class="v2-badge v2-badge--info">{{ c.grade | gradeLabel }}</span>
+        </div>
+        <div class="v2-meta-row">
+          <span class="v2-row" style="gap: 6px;">{{ ui.icon('learners', 16) }}<span><strong>{{ c.learner_count }}</strong> learners</span></span>
+          <span class="v2-row" style="gap: 6px;">{{ ui.icon('book', 16) }}<span><strong>{{ c.subject_count }}</strong> subjects <span class="v2-muted">(CBC guide: up to {{ c.curriculum_area_limit }})</span></span></span>
+        </div>
+        <div class="v2-actions" style="margin-top: auto;">
+          <a href="/classes/{{ c.id }}" class="v2-btn v2-btn--primary v2-btn--sm">View class</a>
+          {% if c.can_mark %}<a href="/attendance/{{ c.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('attendance', 16) }}<span>Register</span></a>{% endif %}
+          <a href="/timetable/{{ c.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('timetable', 16) }}<span>Timetable</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  {{ ui.emptyState('No classes configured yet', 'Create a class to start enrolling learners and assigning subjects.', '/classes', '', 'classes') }}
+  {% endif %}
+
+  <section class="v2-card v2-row v2-row--between" style="flex-wrap: wrap; gap: var(--space-4);" aria-label="Subjects catalogue">
+    <div>
+      <h2 class="v2-card__title">Subjects curriculum catalogue</h2>
+      <p class="v2-small v2-muted" style="margin-top: 4px;">Manage standard subjects taught at {{ schoolName }}.</p>
+    </div>
+    <a href="/classes/subjects" class="v2-btn v2-btn--secondary">{{ ui.icon('book', 18) }}<span>View all subjects</span>{{ ui.icon('arrow-right', 16) }}</a>
+  </section>
+</div>
+
+{% if canManage %}
+<dialog id="createClassModal" class="v2-dialog" aria-labelledby="createClassTitle">
+  <form method="POST" action="/classes" class="v2-dialog__body">
+    <h2 class="v2-dialog__title" id="createClassTitle">Create new class</h2>
+    <div class="v2-field">
+      <label class="v2-label" for="name">Class name <span class="v2-req" aria-hidden="true">*</span></label>
+      <input type="text" id="name" name="name" class="v2-input" placeholder="e.g. Grade 4 North" required>
+    </div>
+    <div class="v2-field">
+      <label class="v2-label" for="grade">Grade level <span class="v2-req" aria-hidden="true">*</span></label>
+      <select id="grade" name="grade" class="v2-select" required>
+        <option value="">Choose a grade</option>
+        {% for grade in gradeOptions %}
+        <option value="{{ grade }}">{{ grade | gradeLabel }}</option>
+        {% endfor %}
+      </select>
+      <p class="v2-hint">PG, PP1 and PP2 are recorded under the EYE level. Use the class name to identify the specific group.</p>
+    </div>
+    <div class="v2-field">
+      <label class="v2-label" for="stream">Stream (optional)</label>
+      <input type="text" id="stream" name="stream" class="v2-input" placeholder="e.g. North, Blue, East">
+    </div>
+    <div class="v2-field">
+      <label class="v2-label" for="class_teacher_id">Assign class teacher</label>
+      <select id="class_teacher_id" name="class_teacher_id" class="v2-select">
+        <option value="">— None / select later —</option>
+        {% for t in teachers %}
+        <option value="{{ t.id }}">{{ t.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="v2-dialog__actions">
+      <button type="button" class="v2-btn v2-btn--secondary" data-v2-dialog-close>Cancel</button>
+      <button type="submit" class="v2-btn v2-btn--primary">Create class</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

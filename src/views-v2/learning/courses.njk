@@ -1,0 +1,147 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}My Learning - Free courses{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <section class="v2-hero" aria-labelledby="learning-library-title">
+    <div>
+      <p class="v2-hero__eyebrow">Independent learning &middot; {{ grade | gradeLabel }}</p>
+      <h1 class="v2-hero__title" id="learning-library-title">My Learning</h1>
+      <p class="v2-hero__sub">Pick a course, learn at your own pace, and come back whenever you're ready.</p>
+    </div>
+    <div class="v2-hero__actions">
+      <a class="v2-btn v2-btn--primary" href="#learning-catalogue">{{ ui.icon('book', 18) }}<span>Browse courses</span></a>
+      <a class="v2-btn v2-btn--secondary" href="/learning/progress">{{ ui.icon('chart-line', 18) }}<span>View my progress</span></a>
+    </div>
+  </section>
+
+  <section class="v2-card" aria-label="{{ streak }} day learning streak" style="display: flex; align-items: center; gap: var(--space-3);">
+    <span class="v2-tile__icon v2-tile--gold" style="background: var(--color-accent-soft); color: var(--color-accent-text);" aria-hidden="true">{{ ui.icon('award', 20) }}</span>
+    <div>
+      <strong class="v2-strong" style="display: block;">{{ streak }} day{% if streak != 1 %}s{% endif %}</strong>
+      <span class="v2-xs v2-muted">Learning streak &middot; keep it going</span>
+    </div>
+  </section>
+
+  {% if weakSubjects.length %}
+  <section class="v2-card v2-card--tint" aria-labelledby="remedial-title" style="display: flex; gap: var(--space-3); align-items: flex-start;">
+    <span class="v2-tile__icon" style="background: var(--color-surface);" aria-hidden="true">{{ ui.icon('lightbulb', 20) }}</span>
+    <div style="min-width: 0;">
+      <h2 class="v2-card__title" id="remedial-title">A little extra practice can help</h2>
+      <p class="v2-small v2-muted" style="margin-top: var(--space-1);">These learning areas could use more practice. Choose a related course or ask your teacher for help.</p>
+      <div class="v2-pill-row" style="margin-top: var(--space-2);">
+        {% for weak in weakSubjects %}<span class="v2-badge v2-badge--info">{{ weak.subject_name }} &middot; {{ weak.average_percentage }}%</span>{% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="v2-stack" id="learning-catalogue" aria-labelledby="learning-band-title">
+    <div class="v2-section-head">
+      <div>
+        <p class="v2-eyebrow">Made for your class</p>
+        <h2 class="v2-section-title" id="learning-band-title">{{ band.label }}</h2>
+        <p class="v2-section-note">Explore courses for Grades {{ band.min }}-{{ band.max }}.</p>
+      </div>
+      <div class="v2-row">
+        <span class="v2-badge v2-badge--brand">{{ grade | gradeLabel }}</span>
+        <span class="v2-badge v2-badge--neutral">{{ courses.length }} course{% if courses.length != 1 %}s{% endif %}</span>
+      </div>
+    </div>
+
+    {% if courses.length %}
+    <div class="v2-card" data-course-filters hidden role="search" aria-label="Find a course" style="display: grid; grid-template-columns: 1fr; gap: var(--space-3); align-items: end;">
+      <div class="v2-field">
+        <label class="v2-label" for="course-search">Search courses</label>
+        <input class="v2-input" id="course-search" type="search" placeholder="Try a subject or topic" autocomplete="off" data-course-search>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="course-category">Learning area</label>
+        <select class="v2-select" id="course-category" data-course-category>
+          <option value="">All learning areas</option>
+          {% for category in categories %}<option value="{{ category | lower }}">{{ category }}</option>{% endfor %}
+        </select>
+      </div>
+      <p class="v2-small v2-muted" data-course-filter-count role="status" aria-live="polite" style="margin: 0;">{{ courses.length }} courses</p>
+    </div>
+
+    <div class="v2-grid v2-grid--3" id="course-list">
+      {% for course in courses %}
+      <article class="v2-card v2-stack" data-learning-course data-category="{{ course.category | lower }}" style="gap: var(--space-2);">
+        <div class="v2-row v2-row--between" style="flex-wrap: nowrap; align-items: flex-start;">
+          <span class="v2-badge v2-badge--info">{{ course.category }}</span>
+          <span class="v2-xs v2-muted v2-nowrap">{{ course.grade_min | gradeLabel }}{% if course.grade_max != course.grade_min %}-{{ course.grade_max | gradeLabel }}{% endif %}</span>
+        </div>
+        <h3 class="v2-strong" style="font-size: var(--text-base); line-height: 1.35;"><a href="/learning/courses/{{ course.id }}" style="color: inherit;">{{ course.title }}</a></h3>
+        <p class="v2-small v2-muted" style="margin: 0;">{{ course.description }}</p>
+        <div class="v2-xs v2-muted v2-meta-row" aria-label="Course details">
+          <span>{{ course.difficulty | title }}</span>
+          <span>{{ course.duration_minutes }} min</span>
+          <span>{{ course.lesson_count }} lessons</span>
+        </div>
+        {% if course.subject_name %}<p class="v2-xs v2-muted" style="margin: 0;">Curriculum area: {{ course.subject_name }}</p>{% endif %}
+        {% if course.enrollment_status %}
+        <div class="v2-stack v2-stack--sm" style="gap: 4px;">
+          <div class="v2-row v2-row--between v2-xs">
+            <span class="v2-strong">Course progress</span>
+            <span class="v2-muted">{{ course.completed_lessons }} / {{ course.lesson_count }} lessons</span>
+          </div>
+          <div class="v2-progress{% if course.completed_lessons >= course.lesson_count and course.lesson_count %} v2-progress--success{% endif %}" role="progressbar" aria-label="{{ course.title }} progress" aria-valuenow="{{ course.completed_lessons }}" aria-valuemin="0" aria-valuemax="{{ course.lesson_count }}">
+            <span style="width: {{ (course.completed_lessons * 100 / (course.lesson_count or 1)) | round }}%;"></span>
+          </div>
+        </div>
+        <a class="v2-btn v2-btn--primary v2-btn--block" style="margin-top: auto;" href="/learning/courses/{{ course.id }}">{% if course.enrollment_status == 'completed' %}Review course{% else %}Continue learning{% endif %}</a>
+        {% else %}
+        <a class="v2-btn v2-btn--primary v2-btn--block" style="margin-top: auto;" href="/learning/courses/{{ course.id }}">Explore course</a>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    <p class="v2-small v2-muted" data-course-no-results hidden role="status">No courses match that search. Try another topic or choose "All learning areas".</p>
+    {% else %}
+    <section class="v2-empty">
+      <span class="v2-empty__icon" aria-hidden="true">{{ ui.icon('book', 26) }}</span>
+      <h2 class="v2-empty__title">No courses for {{ band.label }} yet</h2>
+      <p class="v2-empty__copy">New courses for your class will appear here after your school approves them.</p>
+      <a class="v2-btn v2-btn--primary" href="/learning/assignments">See your class assignments</a>
+    </section>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if courses.length %}
+<script>
+  (function () {
+    var filters = document.querySelector('[data-course-filters]');
+    var search = document.querySelector('[data-course-search]');
+    var category = document.querySelector('[data-course-category]');
+    var count = document.querySelector('[data-course-filter-count]');
+    var empty = document.querySelector('[data-course-no-results]');
+    var cards = Array.from(document.querySelectorAll('[data-learning-course]'));
+    if (!filters || !search || !category || !cards.length) return;
+
+    filters.hidden = false;
+    function updateCourses() {
+      var term = search.value.trim().toLocaleLowerCase();
+      var selectedCategory = category.value;
+      var visible = 0;
+      cards.forEach(function (card) {
+        var matches = (!selectedCategory || card.dataset.category === selectedCategory)
+          && (!term || card.textContent.toLocaleLowerCase().includes(term));
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      count.textContent = visible + ' course' + (visible === 1 ? '' : 's');
+      empty.hidden = visible > 0;
+    }
+
+    search.addEventListener('input', updateCourses);
+    category.addEventListener('change', updateCourses);
+  })();
+</script>
+{% endif %}
+{% endblock %}

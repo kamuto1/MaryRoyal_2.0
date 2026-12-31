@@ -1,0 +1,52 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Learner Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Learner portal · ' ~ year,
+    'Good day, ' ~ user.full_name,
+    'Your results, attendance, timetable and school requests.',
+    '/exams/my-results', 'My results', 'results'
+  ) }}
+
+  {% if extraData.learner %}
+  <div class="v2-access-strip">
+    <span class="v2-badge v2-badge--brand">Admission {{ extraData.learner.admission_no }}</span>
+    <span class="v2-badge v2-badge--neutral">Class {{ extraData.learner.class_name or 'Not assigned' }}</span>
+  </div>
+  {% endif %}
+
+  <section aria-label="Quick actions">
+    {{ ui.sectionHead('Quick actions', 'Everything you need for the term') }}
+    {{ parts.tiles(quickLinks, true) }}
+  </section>
+
+  <section aria-label="Recent exam results">
+    {{ ui.sectionHead('Recent exam results', 'Your latest published scores', '/exams/my-results', 'View all', 'arrow-right') }}
+    <div class="v2-card">
+      {% if extraData.recentResults and extraData.recentResults.length > 0 %}
+      <div class="v2-rows">
+        {% for res in extraData.recentResults %}
+        <div class="v2-itemrow">
+          <div class="v2-itemrow__main">
+            <div class="v2-itemrow__title">{{ res.subject_name }}</div>
+            <div class="v2-itemrow__meta">{{ res.exam_name }}</div>
+          </div>
+          <div class="v2-itemrow__side">
+            <span class="v2-score">{{ res.score }}</span>
+            {% if res.grade %}<span class="v2-badge v2-badge--info">{{ res.grade }}</span>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      {{ parts.empty('results', 'No results yet', 'Published exam results will appear here.', '/exams/my-results', 'View my results') }}
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

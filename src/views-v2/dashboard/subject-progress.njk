@@ -1,0 +1,35 @@
+{# Shared leadership snapshot: curriculum coverage per subject, from real DB counts. #}
+<section class="dash-card subject-progress" aria-labelledby="subject-progress-title">
+  <div class="dash-card-head">
+    <div>
+      <h2 id="subject-progress-title" class="dash-card-title">{{ icon('chart-line', 'b-icon', 17) }} Subject progress</h2>
+      <p class="dash-card-sub">Approved sub-strands covered by subject</p>
+    </div>
+    <a href="/curriculum/dashboard" class="dash-card-link">Details {{ icon('arrow-right', 'b-icon', 12) }}</a>
+  </div>
+  {% if subjectProgress and subjectProgress.length > 0 %}
+  <div class="dash-subject-list">
+    {% for subject in subjectProgress %}
+    <div class="dash-subject-row">
+      <div class="dash-progress-head">
+        <span class="dash-progress-name">{{ subject.name }}</span>
+        <span class="dash-progress-value">{{ subject.percentage }}%</span>
+      </div>
+      <div class="dash-progress" role="progressbar" aria-label="{{ subject.name }} curriculum coverage" aria-valuenow="{{ subject.percentage }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="dash-progress-fill" style="width: {{ subject.percentage }}%"></div>
+      </div>
+      <div class="dash-progress-meta">
+        {{ subject.covered }} of {{ subject.total }} approved sub-strands covered{% if subject.classCount %} &middot; {{ subject.classCount }} class{{ 'es' if subject.classCount != 1 }}{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="dash-empty">
+    <span class="dash-empty-icon">{{ icon('curriculum', 'b-icon', 22) }}</span>
+    <p class="dash-empty-title">No subject progress yet</p>
+    <p class="dash-empty-copy">Progress appears once subjects have approved curriculum sub-strands and recorded coverage.</p>
+    <a href="/curriculum/dashboard" class="btn btn-primary">Open coverage dashboard</a>
+  </div>
+  {% endif %}
+</section>

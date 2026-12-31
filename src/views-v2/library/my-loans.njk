@@ -1,0 +1,28 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block title %}Library - {{ schoolName }}{% endblock %}
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero">
+    <div><p class="v2-hero__eyebrow">School library</p><h1 class="v2-hero__title">My books</h1><p class="v2-hero__sub">Your library loans and returns.</p></div>
+  </header>
+  <section class="v2-stack" aria-label="Book loans">
+    {% for loan in loans %}
+    <article class="v2-card v2-panel">
+      <div class="v2-panel__head">
+        <div><h2 class="v2-panel__title">{{ loan.book_title }}</h2>{% if loan.book_author %}<p class="v2-panel__sub">{{ loan.book_author }}</p>{% endif %}</div>
+        <span class="v2-badge v2-badge--info">{{ loan.status_label }}</span>
+      </div>
+      <p class="v2-small v2-muted">Issued {{ loan.issued_at | date('short') }} · {{ loan.issued_by_name }}</p>
+      {% if loan.status == 'awaiting_receipt' %}
+      <form method="POST" action="/library/issues/{{ loan.id }}/receive"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="v2-btn v2-btn--primary v2-btn--sm" type="submit">Confirm receipt</button></form>
+      {% elif loan.status == 'issued' %}
+      <form method="POST" action="/library/issues/{{ loan.id }}/request-return"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="v2-btn v2-btn--secondary v2-btn--sm" type="submit">Request return</button></form>
+      {% elif loan.status == 'return_requested' %}<p class="v2-small v2-muted">Awaiting return confirmation</p>
+      {% elif loan.status == 'lost' %}<p class="v2-small v2-muted">Reported lost{% if loan.lost_at %} · {{ loan.lost_at | date('short') }}{% endif %}</p>
+      {% else %}<p class="v2-small v2-muted">Returned{% if loan.return_confirmed_at %} · {{ loan.return_confirmed_at | date('short') }}{% endif %}</p>{% endif %}
+    </article>
+    {% else %}{{ ui.emptyState('No books issued', 'Your loans will appear here.', '', '', 'book') }}{% endfor %}
+  </section>
+</div>
+{% endblock %}

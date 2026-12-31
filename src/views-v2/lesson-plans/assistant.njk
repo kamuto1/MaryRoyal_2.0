@@ -1,0 +1,274 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg" style="max-width: 820px;">
+  <section class="v2-hero" aria-labelledby="assistant-title">
+    <div class="v2-stack v2-stack--sm">
+      <a href="/lesson-plans" class="v2-btn v2-btn--secondary v2-btn--sm" style="align-self: flex-start;">{{ ui.icon('arrow-left', 15) }}<span>Back to Lesson Plans</span></a>
+      <p class="v2-hero__eyebrow">Lesson Planning &middot; Guided setup</p>
+      <h1 class="v2-hero__title" id="assistant-title">Lesson Plan Assistant</h1>
+      <p class="v2-hero__sub">Answer one question at a time. No JavaScript is needed &mdash; choose an option and continue.</p>
+    </div>
+  </section>
+
+  <section class="v2-card v2-card--pad v2-stack" aria-label="Lesson plan setup">
+    <div class="v2-wizard-head">
+      <div class="v2-wizard-count">
+        <span>Step {{ step }} of 6</span>
+        <span>{{ ((step / 6) * 100) | round }}%</span>
+      </div>
+      <div class="v2-wizard-steps" role="progressbar" aria-label="Lesson plan setup progress" aria-valuenow="{{ step }}" aria-valuemin="1" aria-valuemax="6">
+        {% for n in [1, 2, 3, 4, 5, 6] %}<span{% if n <= step %} class="is-complete"{% endif %}></span>{% endfor %}
+      </div>
+    </div>
+
+    {% if error %}
+    <div class="v2-alert v2-alert--danger" role="alert">
+      {{ ui.icon('warning', 18) }}
+      <div>{{ error }}</div>
+    </div>
+    {% endif %}
+
+    {# ---------------- STEP 1: CLASS ---------------- #}
+    {% if step == 1 %}
+    <div class="v2-stack v2-stack--sm">
+      <h2 class="v2-section-title">Which class is this lesson for?</h2>
+      <p class="v2-section-note">Only classes you are assigned to teach are shown.</p>
+    </div>
+    <form method="POST" action="{{ action }}" class="v2-form v2-stack">
+      <input type="hidden" name="step" value="1">
+      {% if classes.length %}
+      <div class="v2-field">
+        <label class="v2-label" for="class_id">Class and grade</label>
+        <select class="v2-select" id="class_id" name="class_id" required>
+          <option value="">Choose your class</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}"{% if state.class_id == c.id %} selected{% endif %}>{{ c.grade | gradeLabel }} &middot; {{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('arrow-right', 16) }}<span>Continue to subject</span></button>
+      </div>
+      {% else %}
+      <div class="v2-note v2-note--warning">{{ ui.icon('warning', 15) }}<div>No classes are assigned to you yet. Ask the Head Teacher to allocate a class.</div></div>
+      {% endif %}
+    </form>
+    {% endif %}
+
+    {# ---------------- STEP 2: SUBJECT ---------------- #}
+    {% if step == 2 %}
+    <div class="v2-stack v2-stack--sm">
+      <h2 class="v2-section-title">Which learning area are you teaching?</h2>
+      <p class="v2-section-note">Class: <strong>{{ selectedClass.name }}</strong> ({{ selectedClass.grade | gradeLabel }}). Learning areas come from class assignments and active Curriculum Assistant schemes.</p>
+    </div>
+    <form method="POST" action="{{ action }}" class="v2-form v2-stack">
+      <input type="hidden" name="step" value="2">
+      <input type="hidden" name="class_id" value="{{ state.class_id }}">
+      {% if subjects.length %}
+      <div class="v2-field">
+        <label class="v2-label" for="subject_id">Learning area</label>
+        <select class="v2-select" id="subject_id" name="subject_id" required>
+          <option value="">Choose a learning area</option>
+          {% for s in subjects %}
+          <option value="{{ s.id }}"{% if state.subject_id == s.id %} selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('arrow-right', 16) }}<span>Continue to lesson</span></button>
+        <a href="/lesson-plans/assistant?step=1&class_id={{ state.class_id }}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 16) }}<span>Back</span></a>
+      </div>
+      {% else %}
+      <div class="v2-note v2-note--warning">{{ ui.icon('warning', 15) }}<div>No learning areas are assigned to this class yet. Ask the Head Teacher to update class assignments.</div></div>
+      <div><a href="/lesson-plans/assistant?step=1&class_id={{ state.class_id }}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 16) }}<span>Choose another class</span></a></div>
+      {% endif %}
+    </form>
+    {% endif %}
+
+    {# ---------------- STEP 3: LESSON ---------------- #}
+    {% if step == 3 %}
+    <div class="v2-stack v2-stack--sm">
+      <h2 class="v2-section-title">Choose a strand and sub-strand</h2>
+      <p class="v2-section-note">Active Curriculum Assistant strands for {{ selectedClass.grade | gradeLabel }} &middot; {{ selectedSubject.name }}. Choose any strand; it is not restricted by week or term.</p>
+    </div>
+    {% if selectedCurriculumLesson %}
+    <div class="v2-card v2-card--tint v2-card--pad v2-stack v2-stack--sm">
+      <h3 class="v2-card__title">Selected lesson summary</h3>
+      <p class="v2-hint">{{ selectedCurriculumLesson.strand }} &rsaquo; <strong>{{ selectedCurriculumLesson.sub_strand }}</strong></p>
+      <dl class="v2-dl">
+        <div><dt>Learning outcomes</dt><dd>{{ selectedCurriculumLesson.outcomes.join('; ') or 'Not provided in the approved scheme' }}</dd></div>
+        <div><dt>Inquiry questions</dt><dd>{{ selectedCurriculumLesson.inquiry.join('; ') or 'Not provided in the approved scheme' }}</dd></div>
+        <div><dt>Learning experiences</dt><dd>{{ selectedCurriculumLesson.experiences.join('; ') or 'Not provided in the approved scheme' }}</dd></div>
+        <div><dt>Resources</dt><dd>{{ selectedCurriculumLesson.resources.join('; ') or 'Not provided in the approved scheme' }}</dd></div>
+        <div><dt>Assessment</dt><dd>{{ selectedCurriculumLesson.assessment.join('; ') or 'Not provided in the approved scheme' }}</dd></div>
+        <div><dt>Page references</dt><dd>{{ selectedCurriculumLesson.pages or 'Not provided in the approved scheme' }}</dd></div>
+      </dl>
+      <p class="v2-hint">These fields are copied into the lesson plan you create.</p>
+    </div>
+    {% endif %}
+    <form method="POST" action="{{ action }}" class="v2-form v2-stack">
+      <input type="hidden" name="step" value="3">
+      <input type="hidden" name="class_id" value="{{ state.class_id }}">
+      <input type="hidden" name="subject_id" value="{{ state.subject_id }}">
+      <input type="hidden" name="curriculum_lesson_id" value="{{ state.curriculum_lesson_id }}">
+      <input type="hidden" name="curriculum_scheme_id" value="{{ state.curriculum_scheme_id }}">
+      {% if designs.length %}
+      <fieldset style="border: 0; padding: 0; margin: 0;" class="v2-stack v2-stack--sm">
+        <legend class="v2-label" style="margin-bottom: var(--space-2);">Verified design used for this plan</legend>
+        <div class="v2-choice-list">
+          {% for design in designs %}
+          <label class="v2-choice">
+            <input type="radio" name="design_source_id" value="{{ design.id }}"{% if state.design_source_id == design.id %} checked{% endif %}>
+            <span class="v2-choice__body">
+              <span class="v2-choice__title">{{ design.subject }} &middot; {{ design.grade | gradeLabel }}</span>
+              <span class="v2-choice__meta">Term {{ design.term }} {{ design.year }} &middot; verified {{ design.verified_at | date('short') }}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
+      {% if curriculumLessons.length %}
+      <fieldset style="border: 0; padding: 0; margin: 0;" class="v2-stack v2-stack--sm">
+        <legend class="v2-label" style="margin-bottom: var(--space-2);">Curriculum Assistant strand</legend>
+        <div class="v2-choice-list">
+          {% for lesson in curriculumLessons %}
+          <label class="v2-choice">
+            <input type="radio" name="curriculum_lesson_key" value="{{ lesson.lesson_key }}" required{% if state.curriculum_lesson_key == lesson.lesson_key or curriculumLessons.length == 1 %} checked{% endif %}>
+            <span class="v2-choice__body">
+              <span class="v2-choice__title">{{ lesson.sub_strand }}</span>
+              <span class="v2-choice__meta">{{ lesson.strand }}{% if lesson.outcomes %}<br><strong>Learning outcomes:</strong> {{ lesson.outcomes }}{% endif %}</span>
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('check', 16) }}<span>Use this strand</span></button>
+        <a href="/lesson-plans/assistant?step=2&class_id={{ state.class_id }}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 16) }}<span>Back</span></a>
+      </div>
+      {% else %}
+        {% if subStrands.length %}
+        <fieldset style="border: 0; padding: 0; margin: 0;" class="v2-stack v2-stack--sm">
+          <legend class="v2-label" style="margin-bottom: var(--space-2);">Approved curriculum sub-strand</legend>
+          <div class="v2-choice-list">
+            {% for ss in subStrands %}
+            <label class="v2-choice">
+              <input type="radio" name="sub_strand_id" value="{{ ss.id }}" required{% if state.sub_strand_id == ss.id or subStrands.length == 1 %} checked{% endif %}>
+              <span class="v2-choice__body">
+                <span class="v2-choice__title">{{ ss.item_text }}</span>
+                <span class="v2-choice__meta">{{ ss.strand_title }}{% if ss.source_page %} &middot; KICD p.{{ ss.source_page }}{% endif %}</span>
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="v2-actions">
+          <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('check', 16) }}<span>Use this lesson</span></button>
+          <a href="/lesson-plans/assistant?step=2&class_id={{ state.class_id }}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 16) }}<span>Back</span></a>
+        </div>
+        {% else %}
+        <div class="v2-note v2-note--warning">{{ ui.icon('warning', 15) }}<div>No active Curriculum Assistant strands or approved curriculum sub-strands are available for this learning area yet.</div></div>
+        <div><a href="/lesson-plans/assistant?step=2&class_id={{ state.class_id }}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 16) }}<span>Back</span></a></div>
+        {% endif %}
+      {% endif %}
+    </form>
+    {% endif %}
+
+    {# ---------------- STEP 4: DATE + DURATION ---------------- #}
+    {% if step == 4 %}
+    <div class="v2-stack v2-stack--sm">
+      <h2 class="v2-section-title">When, and for how long?</h2>
+      <p class="v2-section-note">Set the lesson date and duration.</p>
+    </div>
+    <form method="POST" action="{{ action }}" class="v2-form v2-stack">
+      <input type="hidden" name="step" value="4">
+      <input type="hidden" name="class_id" value="{{ state.class_id }}">
+      <input type="hidden" name="subject_id" value="{{ state.subject_id }}">
+      <input type="hidden" name="sub_strand_id" value="{{ state.sub_strand_id }}">
+      <input type="hidden" name="curriculum_lesson_key" value="{{ state.curriculum_lesson_key }}">
+      <input type="hidden" name="curriculum_lesson_id" value="{{ state.curriculum_lesson_id }}">
+      <input type="hidden" name="curriculum_scheme_id" value="{{ state.curriculum_scheme_id }}">
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="plan_date">Lesson date</label>
+          <input type="date" id="plan_date" name="plan_date" class="v2-input" value="{{ state.plan_date }}" required>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="duration">Duration (minutes)</label>
+          <input type="number" id="duration" name="duration" class="v2-input" min="15" max="240" value="{{ state.duration }}" required>
+        </div>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('arrow-right', 16) }}<span>Continue</span></button>
+        <a href="/lesson-plans/assistant?step=3&class_id={{ state.class_id }}&subject_id={{ state.subject_id }}&sub_strand_id={{ state.sub_strand_id }}&plan_date={{ state.plan_date }}&duration={{ state.duration }}&focus={{ state.focus | urlencode }}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 16) }}<span>Back</span></a>
+      </div>
+    </form>
+    {% endif %}
+
+    {# ---------------- STEP 5: FOCUS ---------------- #}
+    {% if step == 5 %}
+    <div class="v2-stack v2-stack--sm">
+      <h2 class="v2-section-title">Anything to focus on? <span class="v2-muted" style="font-weight: var(--weight-regular);">(optional)</span></h2>
+      <p class="v2-section-note">Up to 300 characters. This note is used only as a teacher planning prompt in your draft.</p>
+    </div>
+    <form method="POST" action="{{ action }}" class="v2-form v2-stack">
+      <input type="hidden" name="step" value="5">
+      <input type="hidden" name="class_id" value="{{ state.class_id }}">
+      <input type="hidden" name="subject_id" value="{{ state.subject_id }}">
+      <input type="hidden" name="sub_strand_id" value="{{ state.sub_strand_id }}">
+      <input type="hidden" name="curriculum_lesson_key" value="{{ state.curriculum_lesson_key }}">
+      <input type="hidden" name="curriculum_lesson_id" value="{{ state.curriculum_lesson_id }}">
+      <input type="hidden" name="curriculum_scheme_id" value="{{ state.curriculum_scheme_id }}">
+      <input type="hidden" name="plan_date" value="{{ state.plan_date }}">
+      <input type="hidden" name="duration" value="{{ state.duration }}">
+      <div class="v2-field">
+        <label class="v2-label" for="focus">Optional focus</label>
+        <textarea id="focus" name="focus" class="v2-textarea" rows="3" maxlength="300" placeholder="e.g. More practice comparing fractions with unlike denominators">{{ state.focus }}</textarea>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('arrow-right', 16) }}<span>Review choices</span></button>
+        <a href="/lesson-plans/assistant?step=4&class_id={{ state.class_id }}&subject_id={{ state.subject_id }}&sub_strand_id={{ state.sub_strand_id }}&plan_date={{ state.plan_date }}&duration={{ state.duration }}&focus={{ state.focus | urlencode }}" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 16) }}<span>Back</span></a>
+      </div>
+    </form>
+    {% endif %}
+
+    {# ---------------- STEP 6: CONFIRM ---------------- #}
+    {% if step == 6 %}
+    <div class="v2-stack v2-stack--sm">
+      <h2 class="v2-section-title">Create the lesson plan?</h2>
+      <p class="v2-section-note">Please check your choices. Learning outcomes and lesson details come from the selected curriculum source.</p>
+    </div>
+    <dl class="v2-dl">
+      <div><dt>Class</dt><dd>{{ selectedClass.name }} ({{ selectedClass.grade | gradeLabel }})</dd></div>
+      <div><dt>Subject</dt><dd>{{ selectedSubject.name }}</dd></div>
+      <div><dt>Lesson / sub-strand</dt><dd>{{ selectedSubStrand.item_text }}{% if selectedSubStrand.strand_title %} ({{ selectedSubStrand.strand_title }}){% endif %}</dd></div>
+      {% if selectedCurriculumLesson %}<div><dt>Curriculum Assistant</dt><dd>{{ selectedCurriculumLesson.outcomes.join('; ') }}</dd></div>{% endif %}
+      <div><dt>Date</dt><dd>{{ state.plan_date }}</dd></div>
+      <div><dt>Duration</dt><dd>{{ state.duration }} minutes</dd></div>
+      <div><dt>Focus</dt><dd>{{ state.focus or 'None' }}</dd></div>
+    </dl>
+    <form method="POST" action="{{ action }}" class="v2-form v2-stack">
+      <input type="hidden" name="step" value="6">
+      <input type="hidden" name="class_id" value="{{ state.class_id }}">
+      <input type="hidden" name="subject_id" value="{{ state.subject_id }}">
+      <input type="hidden" name="sub_strand_id" value="{{ state.sub_strand_id }}">
+      <input type="hidden" name="curriculum_lesson_key" value="{{ state.curriculum_lesson_key }}">
+      <input type="hidden" name="curriculum_lesson_id" value="{{ state.curriculum_lesson_id }}">
+      <input type="hidden" name="curriculum_scheme_id" value="{{ state.curriculum_scheme_id }}">
+      <input type="hidden" name="plan_date" value="{{ state.plan_date }}">
+      <input type="hidden" name="duration" value="{{ state.duration }}">
+      <input type="hidden" name="focus" value="{{ state.focus }}">
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('check', 18) }}<span>Create the lesson plan</span></button>
+        <a href="/lesson-plans/assistant?step=5&class_id={{ state.class_id }}&subject_id={{ state.subject_id }}&sub_strand_id={{ state.sub_strand_id }}&plan_date={{ state.plan_date }}&duration={{ state.duration }}&focus={{ state.focus | urlencode }}" class="v2-btn v2-btn--secondary v2-btn--lg">{{ ui.icon('arrow-left', 16) }}<span>Change focus</span></a>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

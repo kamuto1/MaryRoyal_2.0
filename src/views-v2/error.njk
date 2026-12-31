@@ -1,0 +1,21 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title or 'Error' }} - {{ schoolName }}{% endblock %}
+
+{% block bodyClass %}v2-bare{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg" style="max-width: 480px; margin: 0 auto; padding: var(--space-10) var(--space-4); text-align: center;">
+  <div style="font-size: 4rem; color: var(--color-brand); margin-bottom: var(--space-4);">{{ code or 500 }}</div>
+  <h1 class="v2-page-title" style="font-size: 1.75rem;">{{ title or 'Something went wrong' }}</h1>
+  <p class="v2-page-sub" style="margin-bottom: var(--space-6);">{{ message or 'An unexpected error occurred. Please try again.' }}</p>
+  {% if reference %}
+  <p class="v2-small v2-muted" style="margin-bottom: var(--space-6);">Reference: <code class="v2-code">{{ reference }}</code></p>
+  {% endif %}
+  <div class="v2-actions" style="justify-content: center; gap: var(--space-3);">
+    <a href="/dashboard" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('home', 18) }}<span>Go to dashboard</span></a>
+    <a href="/login" class="v2-btn v2-btn--secondary v2-btn--lg">{{ ui.icon('logout', 18) }}<span>Sign in again</span></a>
+  </div>
+</div>
+{% endblock %}

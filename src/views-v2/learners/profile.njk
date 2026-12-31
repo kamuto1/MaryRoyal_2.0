@@ -1,0 +1,376 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ learner.full_name }} ({{ learner.admission_no }}) - Profile{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-profile-hero">
+    <a href="{% if user.role in ['learner', 'parent'] %}/dashboard{% else %}/learners{% endif %}" class="v2-profile-hero__back">{{ ui.icon('arrow-left', 15) }}<span>{% if user.role in ['learner', 'parent'] %}Back to dashboard{% else %}Back to learners{% endif %}</span></a>
+    <div class="v2-profile-hero__identity">
+      {% if learner.photo_path %}
+      <img src="{{ learner.photo_path }}" alt="{{ learner.full_name }}" class="v2-avatar">
+      {% else %}
+      {{ ui.avatar(learner.full_name, 'lg') }}
+      {% endif %}
+      <div class="v2-profile-hero__copy">
+        <h1 class="v2-profile-hero__name">{{ learner.full_name }}</h1>
+        <div class="v2-row" style="flex-wrap:wrap;">
+          <span class="v2-badge v2-badge--{{ 'success' if learner.status == 'active' else 'danger' }}">{{ learner.status | capitalize }}</span>
+          <span class="v2-badge v2-badge--info">{{ learner.class_name or 'Unassigned' }}</span>
+          <span class="v2-badge v2-badge--info">{{ learner.admission_no }}</span>
+        </div>
+        <p class="v2-profile-hero__meta">Admission: {{ learner.admission_no }} · Username: <code class="v2-code">{{ learner.username }}</code>{% if learner.dob %} · DOB: {{ learner.dob | date('short') }}{% endif %}{% if learner.gender %} · {{ learner.gender | capitalize }}{% endif %}</p>
+      </div>
+    </div>
+    <div class="v2-profile-hero__actions">
+      {% if user.id == learner.user_id %}<a href="/accounts/change-password" class="v2-btn v2-btn--secondary">{{ ui.icon('lock',18) }}<span>Change password</span></a>{% endif %}
+      <a href="/learners/{{ learner.id }}/print-slip" target="_blank" class="v2-btn v2-btn--secondary">{{ ui.icon('print', 18) }}<span>Print slip</span></a>
+      <a href="/learners/{{ learner.id }}/print-form" target="_blank" class="v2-btn v2-btn--secondary">{{ ui.icon('file', 18) }}<span>Full form</span></a>
+      {% if user.role in ['developer', 'director', 'head_teacher'] and learner.user_id %}
+      <form method="POST" action="/accounts/{{ learner.user_id }}/reset-password" data-v2-confirm="Reset the password for {{ learner.full_name }}? Their current session will end.">
+        <button type="submit" class="v2-btn v2-btn--secondary">{{ ui.icon('key', 18) }}<span>Reset password</span></button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="v2-grid v2-grid--stats" aria-label="Learner summary">
+    <article class="v2-stat v2-stat--{{ 'success' if attSummary.attendanceRate >= 80 else ('warning' if attSummary.attendanceRate >= 60 else 'danger') }}"><div class="v2-stat__top"><span class="v2-stat__label">Attendance</span><span class="v2-stat__icon">{{ ui.icon('calendar', 18) }}</span></div><div class="v2-stat__value">{{ attSummary.attendanceRate }}%</div><div class="v2-stat__meta">{{ attSummary.presentDays }} present · {{ attSummary.absentDays }} absent</div></article>
+    {% if canViewFinance %}<article class="v2-stat v2-stat--{{ 'success' if feeSummary.feeBalance <= 0 else 'warning' }}"><div class="v2-stat__top"><span class="v2-stat__label">Fee balance</span><span class="v2-stat__icon">{{ ui.icon('wallet', 18) }}</span></div><div class="v2-stat__value">{{ feeSummary.feeBalance | currency }}</div><div class="v2-stat__meta">{{ feeSummary.totalPaid | currency }} paid</div></article>{% endif %}
+    <article class="v2-stat v2-stat--brand"><div class="v2-stat__top"><span class="v2-stat__label">Report cards</span><span class="v2-stat__icon">{{ ui.icon('award', 18) }}</span></div><div class="v2-stat__value">{{ reportCards.length }}</div><div class="v2-stat__meta">Available records</div></article>
+    <article class="v2-stat v2-stat--brand"><div class="v2-stat__top"><span class="v2-stat__label">Guardians</span><span class="v2-stat__icon">{{ ui.icon('users', 18) }}</span></div><div class="v2-stat__value">{{ guardians.length }}</div><div class="v2-stat__meta">Linked contacts</div></article>
+  </section>
+
+  <!-- Bio & Overview Grid -->
+  <div class="v2-grid v2-grid--2" style="margin-top: var(--space-4);">
+    <!-- Card 1: Bio Details -->
+    <section class="v2-card v2-stack" aria-labelledby="bio-heading">
+      <h2 class="v2-card__title" id="bio-heading">{{ ui.icon('user', 18) }} Personal details</h2>
+      <dl class="v2-dl">
+        {% if learner.gender %}<div><dt>Gender</dt><dd>{{ learner.gender | capitalize }}</dd></div>{% endif %}
+        {% if learner.dob %}<div><dt>Date of Birth</dt><dd>{{ learner.dob | date('short') }}</dd></div>{% endif %}
+        {% if learner.residence %}<div><dt>Residence</dt><dd>{{ learner.residence }}</dd></div>{% endif %}
+        {% if learner.class_teacher_name %}<div><dt>Class Teacher</dt><dd>{{ learner.class_teacher_name }}</dd></div>{% endif %}
+        <div><dt>Login Username</dt><dd><code class="v2-code">{{ learner.username }}</code></dd></div>
+      </dl>
+      {% if canViewHealth and (learner.medical_notes or learner.blood_group or learner.allergies or learner.chronic_conditions or learner.dietary_needs) %}
+      <div style="margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border);">
+        <h3 class="v2-small v2-strong" style="margin-bottom: var(--space-2);">{{ ui.icon('heart', 14) }} Health Information</h3>
+        <dl class="v2-dl">
+          {% if learner.blood_group %}<div><dt>Blood Group</dt><dd><strong>{{ learner.blood_group }}</strong></dd></div>{% endif %}
+          {% if learner.allergies %}<div><dt>Allergies</dt><dd style="color: var(--color-danger-text);">{{ learner.allergies }}</dd></div>{% endif %}
+          {% if learner.chronic_conditions %}<div><dt>Chronic Conditions</dt><dd style="color: var(--color-danger-text);">{{ learner.chronic_conditions }}</dd></div>{% endif %}
+          {% if learner.dietary_needs %}<div><dt>Dietary Needs</dt><dd>{{ learner.dietary_needs }}</dd></div>{% endif %}
+          {% if learner.medical_notes %}<div><dt>Medical Notes</dt><dd style="color: var(--color-danger-text);">{{ learner.medical_notes }}</dd></div>{% endif %}
+        </dl>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Card 2: Attendance -->
+    <section class="v2-card v2-stack" aria-labelledby="attendance-heading">
+      <h2 class="v2-card__title" id="attendance-heading">{{ ui.icon('calendar', 18) }} Attendance</h2>
+      <div style="text-align: center; margin: var(--space-4) 0;">
+        <div style="font-size: 2.5rem; font-weight: 800; color: {% if attSummary.attendanceRate >= 80 %}var(--color-success){% elif attSummary.attendanceRate >= 60 %}var(--color-warning){% else %}var(--color-danger){% endif %};">
+          {{ attSummary.attendanceRate }}%
+        </div>
+        <div class="v2-small v2-muted">Overall Attendance Rate</div>
+      </div>
+      <dl class="v2-dl" style="grid-template-columns: repeat(3, 1fr); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border);">
+        <div><dt>Recorded</dt><dd><strong>{{ attSummary.totalDays }}</strong> days</dd></div>
+        <div><dt>Present</dt><dd style="color: var(--color-success-text);"><strong>{{ attSummary.presentDays }}</strong></dd></div>
+        <div><dt>Absent</dt><dd style="color: var(--color-danger-text);"><strong>{{ attSummary.absentDays }}</strong></dd></div>
+      </dl>
+      <div style="margin-top: var(--space-3); text-align: center;">
+        <a href="/attendance/learner/{{ learner.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('calendar', 14) }}<span>Full History</span></a>
+      </div>
+    </section>
+  </div>
+
+  <!-- Finance / Fee Summary -->
+  {% if canViewFinance %}
+  <div class="v2-grid v2-grid--2" style="margin-top: var(--space-4);">
+    <section class="v2-card v2-stack" aria-labelledby="fee-heading">
+      <h2 class="v2-card__title" id="fee-heading">{{ ui.icon('wallet', 18) }} Fee Summary</h2>
+      <dl class="v2-dl">
+        <div><dt>Expected Fees</dt><dd>{{ feeSummary.totalFeesExpected | currency }}</dd></div>
+        <div><dt>Total Paid</dt><dd style="color: var(--color-success-text); font-weight: 600;">{{ feeSummary.totalPaid | currency }}</dd></div>
+        <div style="border-top: 2px solid var(--color-border); padding-top: var(--space-2); margin-top: var(--space-2);">
+          <dt>Balance Due</dt>
+          <dd style="font-weight: 800; font-size: 1.125rem; color: {% if feeSummary.feeBalance <= 0 %}var(--color-success-text){% else %}var(--color-danger-text){% endif %};">{{ feeSummary.feeBalance | currency }}</dd>
+        </div>
+      </dl>
+      <div style="margin-top: var(--space-3); text-align: center;">
+        {% if user.role == 'parent' %}
+        <a href="/finance/my-statement" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-right', 14) }}<span>My Statement</span></a>
+        {% else %}
+        <a href="/finance" class="v2-btn v2-btn--secondary">{{ ui.icon('wallet', 14) }}<span>Manage Payments</span></a>
+        {% endif %}
+      </div>
+    </section>
+    {% else %}
+    <section class="v2-card v2-stack" aria-labelledby="timetable-heading">
+      <h2 class="v2-card__title" id="timetable-heading">{{ ui.icon('calendar', 18) }} Quick Timetable</h2>
+      <p class="v2-card__sub">View class schedule, time slots, and assigned teachers.</p>
+      {% if learner.class_id %}
+      <a href="/timetable/{{ learner.class_id }}" class="v2-btn v2-btn--secondary" style="margin-top: var(--space-3);">{{ ui.icon('calendar', 16) }}<span>Timetable</span></a>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  <!-- Guardians -->
+  <section class="v2-card v2-stack" aria-label="Guardians" style="margin-top: var(--space-4);">
+    <details class="v2-profile-disclosure"><summary>{{ ui.icon('users', 18) }} Guardians</summary>
+    {% if guardians.length > 0 %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for g in guardians %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ g.full_name }}{% if g.is_primary %} <span class="v2-badge v2-badge--success">{{ ui.icon('star', 12) }} Primary</span>{% endif %}</h3>
+            <p class="v2-panel__sub">{{ g.relationship or 'Guardian' }}</p>
+          </div>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>{{ ui.icon('phone', 14) }} Phone</dt><dd>{{ g.phone or 'Not provided' }}</dd></div>
+          {% if g.email %}<div><dt>{{ ui.icon('mail', 14) }} Email</dt><dd>{{ g.email }}</dd></div>{% endif %}
+          {% if g.id_number %}<div><dt>{{ ui.icon('shield', 14) }} National ID</dt><dd>{{ g.id_number }}</dd></div>{% endif %}
+          {% if g.occupation %}<div><dt>{{ ui.icon('user', 14) }} Occupation</dt><dd>{{ g.occupation }}</dd></div>{% endif %}
+        </dl>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Guardian</th>
+            <th scope="col">Relationship</th>
+            <th scope="col">Phone</th>
+            <th scope="col">Email</th>
+            <th scope="col">ID Number</th>
+            <th scope="col">Occupation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in guardians %}
+          <tr>
+            <td data-label="Guardian"><strong>{{ g.full_name }}</strong>{% if g.is_primary %} <span class="v2-badge v2-badge--success">{{ ui.icon('star', 12) }} Primary</span>{% endif %}</td>
+            <td data-label="Relationship">{{ g.relationship or 'Guardian' }}</td>
+            <td data-label="Phone">{{ g.phone or 'Not provided' }}</td>
+            <td data-label="Email">{{ g.email or '—' }}</td>
+            <td data-label="ID Number">{{ g.id_number or '—' }}</td>
+            <td data-label="Occupation">{{ g.occupation or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No guardian contacts', 'No guardian contact details recorded for this learner.', '', '', 'users') }}
+    {% endif %}
+  </details></section>
+
+  <!-- Fee Receipts & Payments -->
+  {% if canViewFinance %}
+  <section class="v2-card v2-stack" aria-label="Payment history" style="margin-top: var(--space-4);">
+    <details class="v2-profile-disclosure"><summary>{{ ui.icon('receipt', 18) }} Payment history</summary>
+    {% if payments.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for payment in payments %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><code>{{ payment.receipt_no or 'Receipt not issued' }}</code></h3>
+            <p class="v2-panel__sub">{{ payment.payment_date | date('short') }} · {{ payment.amount | currency }}</p>
+          </div>
+          <span class="v2-badge v2-badge--info">{{ payment.method | capitalize }}</span>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Fee Section</dt><dd>{{ payment.fee_section | replace('_', ' ') | capitalize }}</dd></div>
+          <div><dt>Reference</dt><dd>{{ payment.reference or '—' }}</dd></div>
+          <div><dt>Recorded By</dt><dd>{{ payment.recorded_by_name or 'System' }}</dd></div>
+        </dl>
+        <div class="v2-actions v2-actions--end" style="margin-top: var(--space-2);">
+          {% if payment.receipt_no %}
+          <a href="/finance/receipts/{{ payment.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>View</span></a>
+          <a href="/finance/receipts/{{ payment.receipt_no }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('download', 14) }}<span>PDF</span></a>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Payment date</th>
+            <th scope="col">Receipt number</th>
+            <th scope="col">Fee category</th>
+            <th scope="col">Method / reference</th>
+            <th scope="col" class="is-num">Amount</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for payment in payments %}
+          <tr>
+            <td data-label="Payment date">{{ payment.payment_date | date('short') }}</td>
+            <td data-label="Receipt number"><strong>{{ payment.receipt_no or 'Not issued' }}</strong></td>
+            <td data-label="Fee category">{{ payment.fee_section | replace('_', ' ') | capitalize }}</td>
+            <td data-label="Method / reference">{{ payment.method | capitalize }}{% if payment.reference %}<br><span class="v2-small v2-muted">{{ payment.reference }}</span>{% endif %}</td>
+            <td class="is-num" data-label="Amount"><strong>{{ payment.amount | currency }}</strong></td>
+            <td class="is-num" data-label="Actions">
+              {% if payment.receipt_no %}
+              <div class="v2-actions v2-actions--end">
+                <a href="/finance/receipts/{{ payment.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>View</span></a>
+                <a href="/finance/receipts/{{ payment.receipt_no }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('download', 14) }}<span>PDF</span></a>
+              </div>
+              {% else %}
+              <span class="v2-muted">Receipt unavailable</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-6);">No fee payments have been recorded for this learner.</p>
+    {% endif %}
+  </details></section>
+  {% endif %}
+
+  <!-- Exam Report Cards -->
+  {% if canViewReportCards %}
+  <section class="v2-card v2-stack" aria-label="Report cards" style="margin-top: var(--space-4);">
+    <details class="v2-profile-disclosure"><summary>{{ ui.icon('award', 18) }} Report cards</summary>
+    {% if reportCards.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for report in reportCards %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ report.exam_name }}</h3>
+            <p class="v2-panel__sub">Term {{ report.term }}, {{ report.year }} · {{ report.learning_area_count }} learning areas</p>
+          </div>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Average</dt><dd>{% if report.average_percentage == null %}—{% else %}{{ report.average_percentage }}%{% endif %}</dd></div>
+          <div><dt>Grade</dt><dd>{% if report.average_percentage == null %}—{% else %}{{ report.overall_grade }}{% endif %}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/exams/term-report/{{ report.year }}/{{ report.term }}/{{ learner.id }}.pdf" class="v2-btn v2-btn--primary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Exam / assessment</th>
+            <th scope="col">Term</th>
+            <th scope="col">Learning areas</th>
+            <th scope="col">Overall average</th>
+            <th scope="col" class="is-num">Report card</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for report in reportCards %}
+          <tr>
+            <td data-label="Exam / assessment"><strong>{{ report.exam_name }}</strong></td>
+            <td data-label="Term">Term {{ report.term }}, {{ report.year }}</td>
+            <td data-label="Learning areas">{{ report.learning_area_count }}</td>
+            <td data-label="Overall average">{% if report.average_percentage == null %}—{% else %}{{ report.average_percentage }}%{% endif %}</td>
+            <td class="is-num" data-label="Report card">
+              <a href="/exams/term-report/{{ report.year }}/{{ report.term }}/{{ learner.id }}.pdf" class="v2-btn v2-btn--secondary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('download', 14) }}<span>Download</span></a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No report cards yet', 'A report card appears after marks are recorded for an exam.', '', '', 'award') }}
+    {% endif %}
+  </details></section>
+  {% endif %}
+
+  <!-- Learning Progress (for teachers/parents/learners) -->
+  {% if user.role != 'parent' or learningResults.length or learningCourseHistory.length %}
+  <section class="v2-card v2-stack" aria-label="Learning progress" style="margin-top: var(--space-4);">
+    <details class="v2-profile-disclosure">
+      <summary>{{ ui.icon('book', 18) }} Learning progress</summary>
+      {% if user.role == 'learner' %}<a href="/learning/progress" class="v2-btn v2-btn--secondary v2-btn--sm">My progress</a>{% endif %}
+
+    {% if learningCompetencies.length %}
+    <h3 class="v2-small v2-strong" style="margin: var(--space-3) 0 var(--space-2);">{{ ui.icon('award', 14) }} Learning outcomes · evidence so far</h3>
+    <div class="v2-table-wrap">
+      <table class="v2-table">
+        <thead><tr><th>Subject</th><th>Learning outcome</th><th>Assessments</th><th>Average</th></tr></thead>
+        <tbody>
+          {% for competency in learningCompetencies %}
+          <tr>
+            <td>{{ competency.subject }}</td>
+            <td>{{ competency.item_text }}</td>
+            <td>{{ competency.assessment_count }}</td>
+            <td>{% if competency.average_percentage < 60 %}<span style="color: var(--color-danger-text);">{{ competency.average_percentage }}% <small>More practice may help</small></span>{% else %}{{ competency.average_percentage }}%{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if learningResults.length %}
+    <h3 class="v2-small v2-strong" style="margin: var(--space-3) 0 var(--space-2);">{{ ui.icon('edit', 14) }} Recent marked assignments</h3>
+    <div class="v2-table-wrap">
+      <table class="v2-table">
+        <thead><tr><th>Assignment</th><th>Subject & outcome</th><th>Term</th><th>Result</th><th>Feedback</th></tr></thead>
+        <tbody>
+          {% for result in learningResults %}
+          <tr>
+            <td>{{ result.title }}<br><small>{{ result.assignment_type | title }} · {{ result.released_at | date('short') }}</small></td>
+            <td>{{ result.subject_name }}{% if result.outcome_text %}<br><small>{{ result.outcome_text }}</small>{% endif %}</td>
+            <td>{{ result.academic_year }} · Term {{ result.term }}</td>
+            <td><strong>{{ result.score }}/{{ result.max_marks }} · {{ result.percentage }}%</strong></td>
+            <td>{{ result.feedback or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-4);">No assignment results have been released for this learner.</p>
+    {% endif %}
+
+    {% if learningCourseHistory.length %}
+    <h3 class="v2-small v2-strong" style="margin: var(--space-3) 0 var(--space-2);">{{ ui.icon('award', 14) }} Free courses</h3>
+    <ul class="v2-stack v2-stack--sm">
+      {% for course in learningCourseHistory %}
+      <li class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ course.title }}</h3>
+            <p class="v2-panel__sub">{{ course.category }} · {{ course.status | title }}</p>
+          </div>
+        </div>
+        {% if course.certificate_code %}
+        <a href="/learning/certificates/{{ course.certificate_code }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('award', 14) }}<span>Certificate</span></a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    </details>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}

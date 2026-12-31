@@ -1,0 +1,75 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Two-Factor Authentication - {{ schoolName }}{% endblock %}
+{% block bodyClass %}v2-auth-body{% endblock %}
+
+{% block content %}
+<div class="v2-auth">
+  <aside class="v2-auth__brand v2-auth__brand--photo" aria-label="{{ schoolName }} community">
+    <div class="v2-auth__mark">
+      <img src="/static/img/logo.webp" alt="" width="44" height="44">
+      <span>{{ schoolName }}</span>
+    </div>
+    <figure class="v2-auth__photo">
+      <img src="/static/img/auth-2fa-community-1.webp" alt="{{ schoolName }} community at an outdoor school event" width="640" height="420" loading="eager">
+    </figure>
+    <div class="v2-auth__pitch">
+      <span class="v2-auth__kicker">{{ schoolName | upper }}</span>
+      <h2 style="font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.15;">Learn. Grow. Shine.</h2>
+      <p>One secure step keeps your school community connected.</p>
+    </div>
+  </aside>
+
+  <section class="v2-auth__panel" aria-labelledby="verify-title">
+    <div class="v2-auth__card">
+      <div class="v2-auth__mark" style="color: var(--color-text);">
+        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        <span class="v2-strong">{{ schoolName }}</span>
+      </div>
+      <div>
+        <p class="v2-eyebrow">Secure sign in</p>
+        <h1 class="v2-auth__title" id="verify-title" style="font-size: var(--text-2xl); margin-top: 4px;">Two-factor verification</h1>
+        <p class="v2-auth__lead">Enter the 6-digit code from your authenticator app.</p>
+      </div>
+
+      {% if error %}
+      <div class="v2-alert v2-alert--danger" role="alert">
+        {{ ui.icon('warning', 18) }}
+        <div>{{ error }}</div>
+      </div>
+      {% endif %}
+
+      <form method="POST" action="/verify-2fa" class="v2-form">
+        <div class="v2-field">
+          <label class="v2-label" for="token">6-digit security code</label>
+          <input class="v2-input v2-code" type="text" id="token" name="token"
+            pattern="[0-9]{6}" maxlength="6" required autofocus inputmode="numeric"
+            autocomplete="one-time-code" placeholder="000000" data-v2-otp aria-describedby="token-hint">
+          <p class="v2-hint" id="token-hint">Open your authenticator app and type the current 6-digit code.</p>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg v2-btn--block">Verify code</button>
+      </form>
+
+      {% if user and user.role in ['director', 'developer', 'head_teacher', 'accountant'] and user.totp_enabled %}
+      <details class="v2-details">
+        <summary>Lost access to your authenticator?</summary>
+        <p class="v2-small v2-muted v2-mt-2">Confirm your password to set up a replacement. Your current code remains active until the new one is verified.</p>
+        <form method="POST" action="/reset-2fa" class="v2-form v2-mt-2">
+          <div class="v2-field">
+            <label class="v2-label" for="reset-password">Account password</label>
+            <input class="v2-input" type="password" id="reset-password" name="password" required autocomplete="current-password">
+          </div>
+          <button type="submit" class="v2-btn v2-btn--secondary v2-btn--block">Set up a new authenticator</button>
+        </form>
+      </details>
+      {% endif %}
+
+      <div class="v2-auth__alt" style="border-top: 1px solid var(--color-border); padding-top: var(--space-4);">
+        <form method="POST" action="/logout" data-confirm-signout>
+          <button class="v2-btn v2-btn--ghost v2-btn--sm" type="submit">{{ ui.icon('arrow-left', 16) }}<span>Back to login or switch user</span></button>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

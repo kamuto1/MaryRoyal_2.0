@@ -1,0 +1,68 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">My results</p>
+      <h1 class="v2-page-title">{{ title }}</h1>
+      <p class="v2-page-sub">One term report card combines opening, midterm and end term results.</p>
+    </div>
+  </header>
+
+  <section class="v2-card v2-stack" aria-labelledby="reports-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="reports-heading">Available report cards</h2>
+        <span class="v2-badge v2-badge--info">{{ reports.length }} reports</span>
+      </div>
+    </div>
+    {% if reports.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for report in reports %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">Term {{ report.term }}, {{ report.year }}</h3>
+            <p class="v2-panel__sub">{{ report.full_name }} · {{ report.admission_no }}</p>
+          </div>
+          <span class="v2-badge v2-badge--info">{{ report.class_name }}</span>
+        </div>
+        <div class="v2-actions">
+          <a href="/exams/term-report/{{ report.year }}/{{ report.term }}/{{ report.learner_id }}.pdf" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('download', 14) }}<span>Download report card</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Term</th>
+            <th scope="col">Learner</th>
+            <th scope="col">Class</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for report in reports %}
+          <tr>
+            <td>Term {{ report.term }}, {{ report.year }}</td>
+            <td><strong>{{ report.full_name }}</strong> <span class="v2-muted">{{ report.admission_no }}</span></td>
+            <td>{{ report.class_name }}</td>
+            <td class="is-num"><a href="/exams/term-report/{{ report.year }}/{{ report.term }}/{{ report.learner_id }}.pdf" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('download', 14) }}<span>Download report card</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No term report cards ready', 'A report card becomes available after end term results are entered.', '', '', 'award') }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

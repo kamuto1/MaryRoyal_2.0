@@ -1,0 +1,382 @@
+/* ==========================================================================
+   Mary Royal School — v2 Design Tokens
+   Single source of truth for every colour, size, shadow, radius and motion
+   value in the rebuilt frontend. app.css must not contain raw hex colours.
+
+   Brand blue: #2563EB (hue 221°, sat 83%, light 53%) — found as the current
+   primary in layouts/base.njk theme-color, manifest theme_color, --ds-blue and
+   --m-blue. It is fixed as brand-600; 50–900 is generated around it.
+   ========================================================================== */
+
+:root {
+  /* ---------- Brand blue scale (600 = #2563EB) ---------- */
+  --brand-50: #F1F5FE;
+  --brand-100: #E1E9FC;
+  --brand-200: #C2D4F9;
+  --brand-300: #98B5F6;
+  --brand-400: #6E97F2;
+  --brand-500: #497DEE;
+  --brand-600: #2563EB;
+  --brand-700: #134FD2;
+  --brand-800: #1040AB;
+  --brand-900: #0C3183;
+
+  /* ---------- Warm accent (gold) — used sparingly ---------- */
+  --warm-50: #FFF9ED;
+  --warm-100: #FEF1D6;
+  --warm-200: #FCE0A6;
+  --warm-300: #F8C86C;
+  --warm-400: #F4AE36;
+  --warm-500: #E8900F;
+  --warm-600: #C9740A;
+  --warm-700: #A05608;
+  --warm-800: #7A4106;
+  --warm-900: #5A3005;
+
+  /* ---------- Tinted neutrals (cool, blue-leaning) ---------- */
+  --neutral-0: #FFFFFF;
+  --neutral-25: #F8FAFD;
+  --neutral-50: #F4F6FB;
+  --neutral-100: #EEF2F9;
+  --neutral-150: #E7ECF5;
+  --neutral-200: #E3E9F2;
+  --neutral-300: #DCE3EF;
+  --neutral-400: #C3CEE0;
+  --neutral-500: #8A98AE;
+  --neutral-600: #5D6B82;
+  --neutral-700: #475467;
+  --neutral-800: #344054;
+  --neutral-900: #101828;
+  --neutral-950: #0B1220;
+
+  /* ---------- Dark-mode primitives ---------- */
+  --dark-bg: var(--neutral-950);
+  --dark-bg-subtle: #0E1628;
+  --dark-surface: #121B2E;
+  --dark-surface-2: #1A2540;
+  --dark-surface-3: #223052;
+  --dark-border: #26344F;
+  --dark-border-strong: #3A4B6B;
+  --dark-text: #F2F5FA;
+  --dark-text-secondary: #C2CCDD;
+  --dark-text-tertiary: #9AA8BF;
+  --dark-text-placeholder: #8C9AB3;
+  --dark-brand-soft: #16264A;
+  --dark-brand-soft-2: #1C315E;
+  --dark-brand-border: #2B447C;
+  --dark-success-soft: #0F2E1E;
+  --dark-success-border: #1B5135;
+  --dark-warning-soft: #3A2A0C;
+  --dark-warning-border: #6B4A12;
+  --dark-danger-soft: #3B1717;
+  --dark-danger-border: #6B2525;
+  --dark-sidebar: #0C1A36;
+
+  /* ---------- Status primitives ---------- */
+  --green-50: #E8F7EE;
+  --green-100: #CDEFD9;
+  --green-300: #6EE7A0;
+  --green-600: #15803D;
+  --green-700: #116230;
+
+  --amber-50: #FEF4E4;
+  --amber-100: #FCE6C4;
+  --amber-300: #FBBF24;
+  --amber-600: #B45309;
+  --amber-700: #8F4206;
+
+  --red-50: #FDECEC;
+  --red-100: #FAD5D5;
+  --red-300: #F87171;
+  --red-600: #C62828;
+  --red-700: #A11D1D;
+
+  /* ---------- Semantic colour aliases — light ---------- */
+  --color-bg: var(--neutral-50);
+  --color-bg-subtle: var(--neutral-25);
+  --color-surface: var(--neutral-0);
+  --color-surface-2: var(--neutral-100);
+  --color-surface-3: var(--neutral-150);
+  --color-border: var(--neutral-300);
+  --color-border-strong: var(--neutral-400);
+  --color-text: var(--neutral-900);
+  --color-text-secondary: var(--neutral-700);
+  --color-text-tertiary: var(--neutral-600);
+  --color-text-inverse: var(--neutral-0);
+  --color-text-placeholder: var(--neutral-600);
+
+  --color-brand: var(--brand-600);
+  --color-brand-hover: var(--brand-700);
+  --color-brand-pressed: var(--brand-800);
+  --color-brand-text: var(--brand-600);       /* 5.17:1 on white — passes AA */
+  --color-brand-soft: var(--brand-50);
+  --color-brand-soft-2: var(--brand-100);
+  --color-brand-border: var(--brand-200);
+  --color-on-brand: var(--neutral-0);          /* 5.17:1 on brand-600 */
+  --color-on-brand-muted: var(--brand-100);
+  --color-focus: var(--brand-600);
+
+  --color-accent: var(--warm-500);
+  --color-accent-strong: var(--warm-600);
+  --color-accent-text: var(--warm-700);
+  --color-accent-soft: var(--warm-100);
+  --color-accent-border: var(--warm-200);
+  --color-accent-on-brand: var(--warm-300);
+
+  --color-success: var(--green-600);
+  --color-success-soft: var(--green-50);
+  --color-success-border: var(--green-100);
+  --color-success-text: var(--green-700);
+
+  --color-warning: var(--amber-600);
+  --color-warning-soft: var(--amber-50);
+  --color-warning-border: var(--amber-100);
+  --color-warning-text: var(--amber-700);
+
+  --color-danger: var(--red-600);
+  --color-danger-soft: var(--red-50);
+  --color-danger-border: var(--red-100);
+  --color-danger-text: var(--red-700);
+
+  --color-info: var(--brand-700);
+  --color-info-soft: var(--brand-50);
+  --color-info-border: var(--brand-200);
+  --color-info-text: var(--brand-800);
+
+  --color-overlay: rgb(11 18 32 / 0.52);
+  --color-sidebar: var(--brand-800);
+  --color-sidebar-hover: var(--brand-700);
+  --color-sidebar-active: var(--brand-600);
+  --color-sidebar-text: var(--neutral-0);
+  --color-sidebar-muted: var(--brand-200);
+  --color-sidebar-border: rgb(255 255 255 / 0.14);
+
+  /* ---------- Spacing (4, 8, 12, 16, 20, 24, 32, 40) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* ---------- Radii (8, 12, 16, 24) ---------- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
+
+  /* ---------- Shadows (3 levels) ---------- */
+  --shadow-color: 16 24 40;
+  --shadow-1: 0 1px 2px rgb(var(--shadow-color) / 0.06), 0 1px 3px rgb(var(--shadow-color) / 0.05);
+  --shadow-2: 0 4px 10px -2px rgb(var(--shadow-color) / 0.08), 0 2px 4px -2px rgb(var(--shadow-color) / 0.05);
+  --shadow-3: 0 18px 40px -12px rgb(var(--shadow-color) / 0.22), 0 6px 14px -6px rgb(var(--shadow-color) / 0.10);
+
+  /* ---------- Typography ---------- */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---------- Z-index scale ---------- */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-bar: 20;
+  --z-sheet: 30;
+  --z-toast: 40;
+  --z-modal: 50;
+
+  /* ---------- Motion ---------- */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 300ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+  /* ---------- Layout + safe areas ---------- */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --appbar-h: 56px;
+  --tabbar-h: 64px;
+  --topbar-h: 64px;
+  --sidebar-w: 264px;
+  --sidebar-w-collapsed: 76px;
+  --content-max: 1280px;
+  --gutter-mobile: 16px;
+  --gutter-desktop: 32px;
+
+  color-scheme: light;
+}
+
+/* ---------- Semantic colour aliases — dark (manual toggle) ---------- */
+:root[data-theme="dark"] {
+  --color-bg: var(--dark-bg);
+  --color-bg-subtle: var(--dark-bg-subtle);
+  --color-surface: var(--dark-surface);
+  --color-surface-2: var(--dark-surface-2);
+  --color-surface-3: var(--dark-surface-3);
+  --color-border: var(--dark-border);
+  --color-border-strong: var(--dark-border-strong);
+  --color-text: var(--dark-text);
+  --color-text-secondary: var(--dark-text-secondary);
+  --color-text-tertiary: var(--dark-text-tertiary);
+  --color-text-inverse: var(--neutral-950);
+  --color-text-placeholder: var(--dark-text-placeholder);
+
+  /* Brighter icon colors for dark mode - icons need higher contrast */
+  --color-icon-primary: var(--dark-text);           /* #F2F5FA - bright white */
+  --color-icon-secondary: var(--dark-text-secondary); /* #C2CCDD - bright gray */
+  --color-icon-muted: var(--brand-200);             /* #C2D4F9 - brand muted for secondary icons */
+  --color-icon-brand: var(--brand-300);             /* #98B5F6 - brand blue */
+  --color-icon-success: var(--green-300);           /* #6EE7A0 - bright green */
+  --color-icon-warning: var(--amber-300);           /* #FBBF24 - bright amber */
+  --color-icon-danger: var(--red-300);              /* #F87171 - bright red */
+  --color-icon-info: var(--brand-200);              /* #C2D4F9 - brand light blue */
+
+  --color-brand: var(--brand-600);
+  --color-brand-hover: var(--brand-500);
+  --color-brand-pressed: var(--brand-400);
+  --color-brand-text: var(--brand-300);
+  --color-brand-soft: var(--dark-brand-soft);
+  --color-brand-soft-2: var(--dark-brand-soft-2);
+  --color-brand-border: var(--dark-brand-border);
+  --color-on-brand: var(--neutral-0);
+  --color-on-brand-muted: var(--brand-100);
+  --color-focus: var(--brand-300);
+
+  --color-accent: var(--warm-400);
+  --color-accent-strong: var(--warm-300);
+  --color-accent-text: var(--warm-300);
+  --color-accent-soft: var(--dark-warning-soft);
+  --color-accent-border: var(--dark-warning-border);
+  --color-accent-on-brand: var(--warm-300);
+
+  --color-success: var(--green-300);
+  --color-success-soft: var(--dark-success-soft);
+  --color-success-border: var(--dark-success-border);
+  --color-success-text: var(--green-300);
+
+  --color-warning: var(--amber-300);
+  --color-warning-soft: var(--dark-warning-soft);
+  --color-warning-border: var(--dark-warning-border);
+  --color-warning-text: var(--amber-300);
+
+  --color-danger: var(--red-300);
+  --color-danger-soft: var(--dark-danger-soft);
+  --color-danger-border: var(--dark-danger-border);
+  --color-danger-text: var(--red-300);
+
+  --color-info: var(--brand-300);
+  --color-info-soft: var(--dark-brand-soft);
+  --color-info-border: var(--dark-brand-border);
+  --color-info-text: var(--brand-200);
+
+  --color-overlay: rgb(0 0 0 / 0.62);
+  --color-sidebar: var(--dark-sidebar);
+  --color-sidebar-hover: var(--brand-800);
+  --color-sidebar-active: var(--brand-600);
+  --color-sidebar-border: rgb(255 255 255 / 0.10);
+
+  --shadow-color: 0 0 0;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
+  --shadow-2: 0 6px 14px -2px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 22px 48px -12px rgb(0 0 0 / 0.60);
+
+  color-scheme: dark;
+}
+
+/* ---------- Parallel token set under prefers-color-scheme ----------
+   Applied while the user has not chosen a manual theme (no cookie). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-bg: var(--dark-bg);
+    --color-bg-subtle: var(--dark-bg-subtle);
+    --color-surface: var(--dark-surface);
+    --color-surface-2: var(--dark-surface-2);
+    --color-surface-3: var(--dark-surface-3);
+    --color-border: var(--dark-border);
+    --color-border-strong: var(--dark-border-strong);
+    --color-text: var(--dark-text);
+    --color-text-secondary: var(--dark-text-secondary);
+    --color-text-tertiary: var(--dark-text-tertiary);
+    --color-text-inverse: var(--neutral-950);
+    --color-text-placeholder: var(--dark-text-placeholder);
+
+    /* Brighter icon colors for dark mode */
+    --color-icon-primary: var(--dark-text);
+    --color-icon-secondary: var(--dark-text-secondary);
+    --color-icon-muted: var(--brand-200);
+    --color-icon-brand: var(--brand-300);
+    --color-icon-success: var(--green-300);
+    --color-icon-warning: var(--amber-300);
+    --color-icon-danger: var(--red-300);
+    --color-icon-info: var(--brand-200);
+
+    --color-brand: var(--brand-600);
+    --color-brand-hover: var(--brand-500);
+    --color-brand-pressed: var(--brand-400);
+    --color-brand-text: var(--brand-300);
+    --color-brand-soft: var(--dark-brand-soft);
+    --color-brand-soft-2: var(--dark-brand-soft-2);
+    --color-brand-border: var(--dark-brand-border);
+    --color-on-brand: var(--neutral-0);
+    --color-on-brand-muted: var(--brand-100);
+    --color-focus: var(--brand-300);
+
+    --color-accent: var(--warm-400);
+    --color-accent-strong: var(--warm-300);
+    --color-accent-text: var(--warm-300);
+    --color-accent-soft: var(--dark-warning-soft);
+    --color-accent-border: var(--dark-warning-border);
+    --color-accent-on-brand: var(--warm-300);
+
+    --color-success: var(--green-300);
+    --color-success-soft: var(--dark-success-soft);
+    --color-success-border: var(--dark-success-border);
+    --color-success-text: var(--green-300);
+
+    --color-warning: var(--amber-300);
+    --color-warning-soft: var(--dark-warning-soft);
+    --color-warning-border: var(--dark-warning-border);
+    --color-warning-text: var(--amber-300);
+
+    --color-danger: var(--red-300);
+    --color-danger-soft: var(--dark-danger-soft);
+    --color-danger-border: var(--dark-danger-border);
+    --color-danger-text: var(--red-300);
+
+    --color-info: var(--brand-300);
+    --color-info-soft: var(--dark-brand-soft);
+    --color-info-border: var(--dark-brand-border);
+    --color-info-text: var(--brand-200);
+
+    --color-overlay: rgb(0 0 0 / 0.62);
+    --color-sidebar: var(--dark-sidebar);
+    --color-sidebar-hover: var(--brand-800);
+    --color-sidebar-active: var(--brand-600);
+    --color-sidebar-border: rgb(255 255 255 / 0.10);
+
+    --shadow-color: 0 0 0;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.40);
+    --shadow-2: 0 6px 14px -2px rgb(0 0 0 / 0.45);
+    --shadow-3: 0 22px 48px -12px rgb(0 0 0 / 0.60);
+
+    color-scheme: dark;
+  }
+}

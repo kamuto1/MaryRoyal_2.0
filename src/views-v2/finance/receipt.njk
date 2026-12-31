@@ -1,0 +1,82 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Fee Receipt {{ receipt.receipt_no }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-actions no-print" style="margin-bottom: var(--space-4); justify-content: space-between; flex-wrap: wrap; gap: var(--space-3);">
+  <a href="{% if user.role == 'parent' %}/learners/{{ receipt.learner_id }}{% else %}/finance{% endif %}" class="v2-panel__link">{{ ui.icon('arrow-left', 15) }}<span>Back</span></a>
+  <div class="v2-actions">
+    {% if user.role != 'parent' %}
+    <a href="/finance/payments/record" class="v2-btn v2-btn--secondary">{{ ui.icon('plus', 14) }}<span>Record another</span></a>
+    {% endif %}
+    <a href="/finance/receipts/{{ receipt.receipt_no }}/pdf" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
+    <button data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 14) }}<span>Print receipt</span></button>
+  </div>
+</div>
+
+<article class="v2-card v2-card--pad v2-stack fee-receipt" style="max-width: 600px; margin: 0 auto;">
+  <header class="fee-receipt__brand v2-stack" style="text-align: center; border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-4); margin-bottom: var(--space-4);">
+    <img class="fee-receipt__logo" src="/static/img/logo.webp" alt="" width="56" height="56">
+    <p class="v2-strong" style="font-size: 1.125rem; text-transform: uppercase; letter-spacing: 1px;">{{ schoolName | upper }}</p>
+    <p class="v2-small v2-muted">P.O. Box 7774 · 40100 Kisumu · Kenya</p>
+    <p class="v2-small v2-muted">Tel: 0718 216374 / 0765 216374 · maryroyalschool81@gmail.com</p>
+    <div style="margin-top: var(--space-3); padding: var(--space-3); background: var(--color-brand-soft); border-radius: var(--radius-md);">
+      <span class="v2-small v2-strong" style="text-transform: uppercase; letter-spacing: 1px;">OFFICIAL FEE RECEIPT</span>
+      <div style="font-size: 1.5rem; font-weight: 700; color: var(--color-brand-text);">{{ receipt.receipt_no }}</div>
+      <small class="v2-muted">{{ receipt.receipt_date | date('short') }}</small>
+    </div>
+  </header>
+
+  <div class="v2-card v2-card--pad" style="background: var(--color-brand-soft); border-radius: var(--radius-md); text-align: center; margin-bottom: var(--space-4);">
+    <span class="v2-small v2-muted">Amount received</span>
+    <div style="font-size: 2rem; font-weight: 700; color: var(--color-brand-text);">{{ receipt.amount | currency }}</div>
+  </div>
+
+  <section class="v2-grid v2-grid--2" aria-label="Payment details" style="margin-bottom: var(--space-4);">
+    <div class="v2-card v2-card--pad v2-stack">
+      <h2 class="v2-card__title" style="margin-bottom: var(--space-3);">Learner</h2>
+      <dl class="v2-dl">
+        <div><dt>Name</dt><dd>{{ receipt.learner_name }}</dd></div>
+        <div><dt>Admission No.</dt><dd>{{ receipt.admission_no }}</dd></div>
+        <div><dt>Class</dt><dd>{{ receipt.class_name }}</dd></div>
+      </dl>
+    </div>
+
+    <div class="v2-card v2-card--pad v2-stack">
+      <h2 class="v2-card__title" style="margin-bottom: var(--space-3);">Payment</h2>
+      <dl class="v2-dl">
+        <div><dt>Date paid</dt><dd>{{ receipt.payment_date | date('short') }}</dd></div>
+        <div><dt>For</dt><dd>{{ receipt.fee_section | replace('_', ' ') | capitalize }}</dd></div>
+        <div><dt>Method</dt><dd><span class="v2-badge v2-badge--info">{{ receipt.method | capitalize }}</span></dd></div>
+        <div><dt>Reference</dt><dd>{{ receipt.reference or '—' }}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="v2-card v2-card--pad v2-stack" aria-label="Fee account">
+    <h2 class="v2-card__title" style="margin-bottom: var(--space-3);">Fee account · {{ payYear }}</h2>
+    <dl class="v2-dl">
+      <div><dt>Expected fees</dt><dd><strong>{{ totalFee | currency }}</strong></dd></div>
+      <div><dt>Paid to date</dt><dd><strong>{{ totalPaid | currency }}</strong></dd></div>
+      <div><dt>Balance remaining</dt><dd style="font-size: 1.25rem; font-weight: 700; color: {% if balanceRemaining > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %};">{{ balanceRemaining | currency }}</dd></div>
+    </dl>
+  </section>
+
+  <footer class="v2-stack" style="border-top: 1px solid var(--color-border); padding-top: var(--space-4);" aria-label="Receipt footer">
+    <div class="v2-row v2-row--between">
+      <span class="v2-small v2-muted">Received by</span>
+      <strong>{{ receipt.received_by_name or 'Accounts Office' }}</strong>
+    </div>
+    <p class="v2-small v2-muted" style="margin-top: var(--space-2);">Thank you for your payment. Keep this receipt for your records.</p>
+  </footer>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('click', function (event) {
+    if (event.target.closest('[data-print]')) window.print();
+  });
+</script>
+{% endblock %}

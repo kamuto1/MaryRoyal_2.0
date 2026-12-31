@@ -91,7 +91,7 @@ const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const PDFJS_VERSION = require('pdfjs-dist/package.json').version;
 app.locals.pdfjsStaticPath = `/static/pdfjs/${PDFJS_VERSION}`;
 const assetVersionHash = crypto.createHash('sha256');
-for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/exams.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/global-search.js', 'js/learning-assignment-form.js', 'js/learning-hub-preview.js', 'js/scheme-pdf-preview.js', 'js/live-classroom.js']) {
+for (const file of ['css/style.css', 'css/learning.css', 'css/curriculum-workspace.css', 'css/exams.css', 'css/scheme-review.css', 'css/leave-mobile.css', 'js/app.js', 'js/global-search.js', 'js/learning-assignment-form.js', 'js/learning-hub-preview.js', 'js/scheme-pdf-preview.js', 'js/live-classroom.js', 'v2/css/tokens.css', 'v2/css/app.css', 'v2/css/migrated.css', 'v2/js/app.js', 'v2/js/live-data.js', 'v2/js/workspace-tools.js']) {
   assetVersionHash.update(file).update('\0');
   try { assetVersionHash.update(fs.readFileSync(path.join(PUBLIC_DIR, file))); }
   catch { assetVersionHash.update('missing'); }
@@ -135,6 +135,15 @@ app.use(compression());
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(express.json({ limit: '10mb' }));
+
+// V2 assets use stable filenames, so keep their cache window short.
+const { frontendVersionMiddleware } = require('./lib/frontend-config');
+app.use(frontendVersionMiddleware);
+app.use('/static/v2', express.static(path.join(PUBLIC_DIR, 'v2'), {
+  maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+  etag: true,
+  index: false
+}));
 
 // Static files (mounted at both /static and root for complete compatibility)
 app.use('/static', express.static(PUBLIC_DIR, {
@@ -388,6 +397,14 @@ const env = nunjucks.configure(path.join(__dirname, 'views'), {
   express: app,
   noCache: process.env.NODE_ENV !== 'production'
 });
+
+const { FrontendLoader } = require('./lib/frontend-loader');
+const { buildV2Navigation } = require('./lib/v2-navigation');
+env.loaders = [new FrontendLoader({
+  v2Dir: path.join(__dirname, 'views-v2'),
+  noCache: process.env.NODE_ENV !== 'production'
+})];
+env.addGlobal('v2nav', buildV2Navigation);
 
 // Template filters
 const { renderIcon } = require('./lib/icons');

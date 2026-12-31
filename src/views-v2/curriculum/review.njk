@@ -1,0 +1,47 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Review curriculum - {{ source.subject }} {{ source.grade | gradeLabel }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/curriculum" class="v2-panel__link">{{ ui.icon('arrow-left',15) }}<span>Back to curriculum sources</span></a>
+      <p class="v2-eyebrow">Curriculum review</p>
+      <h1 class="v2-page-title">Review · {{ source.grade | gradeLabel }} {{ source.subject }}</h1>
+      <p class="v2-page-sub">Uploaded {{ source.created_at | date('short') }} by {{ source.uploader_name or 'System' }} · {% if source.archived %}Superseded by a newer upload{% elif source.status == 'approved' %}Approved — visible to teachers{% else %}Pending approval — hidden from teachers{% endif %}</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if sourceLink %}<a href="{{ sourceLink }}" class="v2-btn v2-btn--secondary">{{ ui.icon('file',18) }}<span>{% if source.source_type == 'school_scheme' %}Download original CSV{% else %}View PDF{% endif %}</span></a>{% endif %}
+      {% if nextBatchSource %}<a href="/curriculum/{{ nextBatchSource.id }}/review" class="v2-btn v2-btn--primary"><span>Next subject: {{ nextBatchSource.grade | gradeLabel }} {{ nextBatchSource.subject }}</span>{{ ui.icon('arrow-right',18) }}</a>{% endif %}
+      {% if canApproveSource %}<form method="POST" action="/curriculum/{{ source.id }}/approve-source" data-v2-confirm="{% if source.source_type == 'school_scheme' %}Approve this curriculum and release it to teaching staff?{% else %}Approve this design and release it to teachers?{% endif %}"><button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('check',18) }}<span>{% if source.source_type == 'school_scheme' %}Approve curriculum{% else %}Approve design{% endif %}</span></button></form>{% endif %}
+    </div>
+  </header>
+
+  {% if flash_success %}<div class="v2-alert v2-alert--success" role="status">{{ flash_success }}</div>{% endif %}
+  {% if flash_error %}<div class="v2-alert v2-alert--danger" role="alert">{{ flash_error }}</div>{% endif %}
+
+  {% if source.source_type == 'school_scheme' %}
+  <section class="v2-card v2-stack" aria-labelledby="scheme-review-title">
+    <div class="v2-section-head"><div><h2 class="v2-section-title" id="scheme-review-title">{{ scheme.title | replace('Grade 0','PG / PP1 / PP2 (EYE)') }}</h2><p class="v2-section-note">{{ scheme.year }} · {{ schemeLessons.length }} lesson entries · Version status: {{ scheme.status | replace('_',' ') }}</p></div><span class="v2-badge v2-badge--{{ 'warning' if source.archived or scheme.status == 'pending_approval' else 'success' }}">{{ 'Superseded' if source.archived else ('Awaiting approval' if scheme.status == 'pending_approval' else 'Approved') }}</span></div>
+    {% if source.archived %}<div class="v2-alert v2-alert--warning" role="status">This version was superseded by a newer upload. It is retained for audit and recovery, and cannot be approved.</div>{% endif %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for lesson in schemeLessons %}
+      <article class="v2-card v2-panel"><div class="v2-panel__head"><div style="min-width:0;"><h3 class="v2-card__title">{{ lesson.strand }} · {{ lesson.sub_strand }}</h3><p class="v2-panel__sub">Term {{ lesson.term }} · Week {{ lesson.week }} · Lesson {{ lesson.lesson_no }} · {{ lesson.lesson_type | capitalize }}</p></div><code>{{ lesson.lesson_id }}</code></div><p class="v2-small">{{ lesson.outcomes }}</p><details><summary>View lesson details</summary><dl class="v2-dl"><div><dt>Key questions</dt><dd>{{ lesson.key_questions or '—' }}</dd></div><div><dt>Competencies</dt><dd>{{ lesson.competencies or '—' }}</dd></div><div><dt>Values</dt><dd>{{ lesson.values_text or '—' }}</dd></div><div><dt>Learning experiences</dt><dd>{{ lesson.learning_experiences or '—' }}</dd></div><div><dt>Resources</dt><dd>{{ lesson.resources or '—' }}</dd></div><div><dt>Assessment</dt><dd>{{ lesson.assessment or '—' }}</dd></div></dl></details></article>
+      {% endfor %}
+    </div>
+    <div class="v2-only-desktop v2-table-wrap"><table class="v2-table"><thead><tr><th>Term / Week</th><th>Lesson</th><th>Type</th><th>Strand / Sub-strand</th><th>Learning outcome</th><th>Full details</th></tr></thead><tbody>{% for lesson in schemeLessons %}<tr><td>Term {{ lesson.term }} · Week {{ lesson.week }}</td><td>{{ lesson.lesson_no }}<div class="v2-small v2-muted">{{ lesson.lesson_id }}</div></td><td>{{ lesson.lesson_type | capitalize }}</td><td><strong>{{ lesson.strand }}</strong><div>{{ lesson.sub_strand }}</div></td><td>{{ lesson.outcomes }}</td><td><details><summary>View lesson details</summary><dl class="v2-dl"><div><dt>Key questions</dt><dd>{{ lesson.key_questions or '—' }}</dd></div><div><dt>Competencies</dt><dd>{{ lesson.competencies or '—' }}</dd></div><div><dt>Values</dt><dd>{{ lesson.values_text or '—' }}</dd></div><div><dt>Learning experiences</dt><dd>{{ lesson.learning_experiences or '—' }}</dd></div><div><dt>Resources</dt><dd>{{ lesson.resources or '—' }}</dd></div><div><dt>Assessment</dt><dd>{{ lesson.assessment or '—' }}</dd></div></dl></details></td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% else %}
+  <section class="v2-card v2-stack" aria-labelledby="candidate-heading">
+    <div class="v2-section-head"><h2 class="v2-section-title" id="candidate-heading">Curriculum candidates</h2><span class="v2-badge v2-badge--info">{{ candidates.length }} item{{ '' if candidates.length == 1 else 's' }}</span></div>
+    {% if candidates.length %}
+    <div class="v2-stack v2-stack--sm">{% for candidate in candidates %}<article class="v2-card v2-panel"><div class="v2-panel__head"><div style="min-width:0;"><h3 class="v2-card__title">{{ candidate.proposed_type | replace('_',' ') | capitalize }}</h3><p class="v2-panel__sub">Page {{ candidate.page_no }} · {{ candidate.status | replace('_',' ') | capitalize }}</p></div></div><p>{{ candidate.proposed_text }}</p>{% if candidate.status == 'pending' and canReview %}<form method="POST" action="/curriculum/candidates/{{ candidate.id }}/accept" class="v2-form"><input type="hidden" name="item_text" value="{{ candidate.proposed_text }}"><input type="hidden" name="item_type" value="{{ candidate.proposed_type }}"><button type="submit" class="v2-btn v2-btn--primary v2-btn--sm">Accept</button></form>{% endif %}</article>{% endfor %}</div>
+    {% else %}
+    {{ ui.emptyState('No candidates found', 'No curriculum candidates match the current filters.', '', '', 'curriculum') }}
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

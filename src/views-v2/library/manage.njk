@@ -1,0 +1,39 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block title %}Library - {{ schoolName }}{% endblock %}
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero"><div><p class="v2-hero__eyebrow">School library</p><h1 class="v2-hero__title">Library</h1><p class="v2-hero__sub">Inventory and book loans.</p></div></header>
+  <div class="v2-grid v2-grid--2">
+    <details class="v2-card v2-panel"><summary class="v2-lesson-icon-action">Add book</summary>
+      <form method="POST" action="/library/books" class="v2-form">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <div class="v2-field"><label class="v2-label" for="book-title">Title</label><input class="v2-input" id="book-title" name="title" maxlength="200" required></div>
+        <div class="v2-field"><label class="v2-label" for="book-author">Author</label><input class="v2-input" id="book-author" name="author" maxlength="200"></div>
+        <div class="v2-field"><label class="v2-label" for="book-isbn">ISBN</label><input class="v2-input" id="book-isbn" name="isbn" maxlength="40"></div>
+        <div class="v2-field"><label class="v2-label" for="book-copies">Copies</label><input class="v2-input" id="book-copies" name="total_copies" type="number" min="1" max="5000" value="1" required></div>
+        <button class="v2-btn v2-btn--primary" type="submit">Add book</button>
+      </form>
+    </details>
+    <details class="v2-card v2-panel"><summary class="v2-lesson-icon-action">Issue book</summary>
+      <form method="POST" action="/library/issues" class="v2-form">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <div class="v2-field"><label class="v2-label" for="issue-book">Book</label><select class="v2-select" id="issue-book" name="book_id" required><option value="">Choose book</option>{% for book in books %}{% if book.available_copies > 0 %}<option value="{{ book.id }}">{{ book.title }} · {{ book.available_copies }} available</option>{% endif %}{% endfor %}</select></div>
+        <div class="v2-field"><label class="v2-label" for="issue-teacher">Teacher</label><select class="v2-select" id="issue-teacher" name="teacher_id" required><option value="">Choose teacher</option>{% for teacher in teachers %}<option value="{{ teacher.id }}">{{ teacher.full_name }}</option>{% endfor %}</select></div>
+        <button class="v2-btn v2-btn--primary" type="submit">Record issue</button>
+      </form>
+    </details>
+  </div>
+  <section class="v2-card v2-panel"><h2 class="v2-panel__title">Book inventory</h2>
+    {% for book in books %}<div class="v2-itemrow"><div><strong>{{ book.title }}</strong>{% if book.author %}<p class="v2-small v2-muted">{{ book.author }}</p>{% endif %}</div><span class="v2-badge v2-badge--info">{{ book.available_copies }}/{{ book.total_copies }} available</span></div>
+    {% else %}<p class="v2-muted">No books yet.</p>{% endfor %}
+  </section>
+  <section class="v2-card v2-panel"><h2 class="v2-panel__title">Book loans</h2>
+    {% for loan in loans %}<article class="v2-itemrow"><div class="v2-itemrow__main"><strong>{{ loan.book_title }}</strong><p class="v2-small v2-muted">{{ loan.teacher_name }} · {{ loan.issued_at | date('short') }}</p><span class="v2-badge v2-badge--info">{{ loan.status_label }}</span></div>
+      {% if loan.status == 'return_requested' or (canManage and loan.status in ['issued', 'awaiting_receipt']) %}
+      <form method="POST" action="/library/issues/{{ loan.id }}/{% if loan.status == 'return_requested' %}confirm-return{% else %}mark-lost{% endif %}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button class="v2-btn v2-btn--secondary v2-btn--sm" type="submit">{% if loan.status == 'return_requested' %}Confirm return{% else %}Mark lost{% endif %}</button></form>
+      {% endif %}
+    </article>{% else %}<p class="v2-muted">No loans yet.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

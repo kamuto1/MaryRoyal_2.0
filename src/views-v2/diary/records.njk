@@ -1,0 +1,63 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/diary" class="back-link">{{ icon('arrow-left', 'b-icon', 13) }} Back to Diary</a>
+    <h1>Diary Records</h1>
+    <p class="subtitle">Whole-school record of diary messages for Director and Head Teacher oversight.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form method="GET" action="/diary/records" class="filter-bar">
+    <div class="form-group" style="margin-bottom:0;">
+      <label class="form-label" for="q">Search subject, message, sender or class</label>
+      <input class="form-control" id="q" name="q" value="{{ q }}" placeholder="At least 2 characters">
+    </div>
+    <div class="filter-bar-actions">
+      <button type="submit" class="btn btn-primary">{{ icon('search', 'b-icon', 14) }} Search</button>
+    </div>
+  </form>
+</section>
+
+{% if messages.length == 0 %}
+  <div class="empty-state card">
+    <h3>{{ 'No messages match this search.' if q else 'No diary messages recorded yet.' }}</h3>
+    <p>{{ 'Try a different subject, sender or class, or clear the search to see the full record.' if q else 'Messages sent through the teacher-to-parent diary will appear here for oversight.' }}</p>
+  </div>
+{% else %}
+<div class="table-responsive">
+  <table class="data-table stack-cards">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Sender</th>
+        <th>Subject</th>
+        <th>Class</th>
+        <th>Learners</th>
+        <th>Guardians</th>
+        <th>Replies</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in messages %}
+      <tr>
+        <td data-label="Date">{{ m.sent_at | date }}</td>
+        <td data-label="Sender">{{ m.sender_name }}</td>
+        <td data-label="Subject"><strong>{{ m.subject }}</strong></td>
+        <td data-label="Class">{{ m.class_name or '—' }}</td>
+        <td data-label="Learners">{{ m.learners or '—' }}</td>
+        <td data-label="Guardians">{{ m.recipient_count }}</td>
+        <td data-label="Replies">{{ m.reply_count }}</td>
+        <td data-label="Action"><a href="/diary/{{ m.id }}" class="btn btn-sm btn-outline">Open</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

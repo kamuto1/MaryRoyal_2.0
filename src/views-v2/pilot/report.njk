@@ -1,0 +1,152 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  {% if not isPrintMode %}
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Dashboard</span></a>
+      <p class="v2-eyebrow">Pilot</p>
+      <h1 class="v2-page-title">Pilot Implementation & Feedback Report</h1>
+      <p class="v2-page-sub">Direct mapping of {{ schoolName }} requirements with verbatim feedback preserved beside every built capability.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <form method="POST" action="/pilot/seed" class="v2-form" style="display: inline;">
+        <button type="submit" class="v2-btn v2-btn--secondary">{{ ui.icon('table', 18) }}<span>Seed Feedback Items</span></button>
+      </form>
+      <form method="POST" action="/pilot/generate" class="v2-form" style="display: inline;">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('file', 18) }}<span>Generate Draft Report</span></button>
+      </form>
+      {% if report %}
+      <a href="/pilot/print" class="v2-btn v2-btn--secondary" target="_blank" rel="noopener">{{ ui.icon('print', 18) }}<span>Print Report</span></a>
+      {% endif %}
+    </div>
+  </header>
+  {% endif %}
+
+  {% if report %}
+  <section class="v2-card v2-stack" style="margin-bottom: var(--space-5); border-top: 4px solid var(--color-brand);">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); padding: var(--space-4) var(--space-4) 0;">
+      <div>
+        <h2 class="v2-card__title" style="color: var(--color-brand);">{{ report.content.title }}</h2>
+        <p class="v2-card__sub">{{ report.content.institution }} · Academic Year {{ report.content.academic_year }}</p>
+      </div>
+      <div>
+        {% if report.status == 'approved' %}
+        <span class="v2-badge v2-badge--success" style="font-size: var(--text-base); padding: var(--space-2) var(--space-3);">Approved on {{ report.approved_at | date('short') }} by {{ report.approver_name }}</span>
+        {% else %}
+        <span class="v2-badge v2-badge--warning" style="font-size: var(--text-base); padding: var(--space-2) var(--space-3);">Draft Report</span>
+        {% if user.role == 'director' or user.role == 'developer' %}
+        <form method="POST" action="/pilot/approve" class="v2-form" style="display: inline; margin-left: var(--space-2);">
+          <input type="hidden" name="report_id" value="{{ report.id }}">
+          <button type="submit" class="v2-btn v2-btn--success v2-btn--sm">{{ ui.icon('check', 14) }}<span>Approve as Director</span></button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <p style="line-height: 1.6; color: var(--color-text); margin-bottom: var(--space-5);">{{ report.content.executive_summary }}</p>
+
+    <h3 class="v2-section-title" style="margin-bottom: var(--space-3);">Feedback Implementation Matrix</h3>
+    <div class="v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col" class="is-num">#</th>
+            <th scope="col" style="width: 35%;">Verbatim Feedback (Exact Source)</th>
+            <th scope="col">What System Does (Built Capability)</th>
+            <th scope="col" class="is-num">Status</th>
+            <th scope="col" class="is-num">Priority</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in report.content.entries %}
+          <tr>
+            <td class="is-num"><strong>{{ entry.item_number }}</strong></td>
+            <td style="background: var(--color-brand-soft); font-style: italic; line-height: 1.5; color: var(--color-text);">"{{ entry.verbatim_text }}"</td>
+            <td>
+              <div style="font-weight: 600; color: var(--color-brand-text); margin-bottom: var(--space-1);">{{ entry.what_school_asked }}</div>
+              <div style="font-size: var(--text-sm); line-height: 1.5; margin-bottom: var(--space-2);">{{ entry.what_system_does }}</div>
+              {% if entry.open_items %}
+              <div style="font-size: var(--text-xs); color: var(--color-text-tertiary); background: var(--color-bg-subtle); padding: var(--space-2); border-left: 2px solid var(--color-border);">
+                <strong>Open / Roadmap:</strong> {{ entry.open_items }}
+              </div>
+              {% endif %}
+            </td>
+            <td class="is-num"><span class="v2-badge v2-badge--{{ 'success' if entry.status in ['built', 'tested'] else 'warning' }}">{{ entry.status | capitalize }}</span></td>
+            <td class="is-num"><span class="v2-badge v2-badge--info">{{ entry.suggested_priority }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <section class="v2-card v2-stack" style="text-align: center; padding: var(--space-10);">
+    <h2 class="v2-card__title">No Pilot Report Generated Yet</h2>
+    <p class="v2-card__sub" style="max-width: 500px; margin: var(--space-3) auto var(--space-5);">Click "Seed Feedback Items" to populate the requirements from the {{ schoolName }} pilot review, then click "Generate Draft Report".</p>
+    <form method="POST" action="/pilot/seed" class="v2-form" style="display: inline;">
+      <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('table', 18) }}<span>Seed Feedback Items Now</span></button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if items.length > 0 %}
+  <section class="v2-card v2-stack" style="margin-top: var(--space-5);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title">Loaded Pilot Feedback Items ({{ items.length }})</h2>
+    </div>
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for item in items %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">#{{ item.item_number }}</h3>
+            <p class="v2-panel__sub"><code>{{ item.source_document }}</code></p>
+          </div>
+          <span class="v2-badge v2-badge--info">{{ item.status | capitalize }}</span>
+        </div>
+        <p style="font-style: italic; margin-top: var(--space-2);">"{{ item.verbatim_text }}"</p>
+        {% if item.is_placeholder %}
+        <p class="v2-small v2-muted" style="margin-top: var(--space-2);">Placeholder: not the school's words. Replace with the official feedback file.</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col" class="is-num">#</th>
+            <th scope="col">Verbatim Feedback</th>
+            <th scope="col">Source</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr>
+            <td class="is-num">{{ item.item_number }}</td>
+            <td style="font-style: italic;">"{{ item.verbatim_text }}"</td>
+            <td><code>{{ item.source_document }}</code></td>
+            <td><span class="v2-badge v2-badge--info">{{ item.status | capitalize }}</span>{% if item.is_placeholder %}<div class="v2-small v2-muted" style="margin-top: var(--space-1);">Placeholder: not the school's words. Replace with the official feedback file.</div>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if isPrintMode %}
+  <script>
+    window.onload = function() { window.print(); }
+  </script>
+  {% endif %}
+</div>
+{% endblock %}

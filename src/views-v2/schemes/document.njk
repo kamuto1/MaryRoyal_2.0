@@ -1,0 +1,36 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  {% if flash == 'approved' %}<div class="v2-alert v2-alert--success" role="status">Scheme PDF approved and released to teachers.</div>{% endif %}
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/schemes" class="v2-panel__link">{{ ui.icon('arrow-left',15) }}<span>Back to schemes of work</span></a>
+      <p class="v2-eyebrow">Scheme PDF</p>
+      <h1 class="v2-page-title">{{ document.title }}</h1>
+      <p class="v2-page-sub">{{ document.file_name }} · Uploaded by {{ document.uploader_name }}</p>
+    </div>
+    <div class="v2-page-head__actions"><a href="/schemes/documents/{{ document.id }}/file?download=1" class="v2-btn v2-btn--secondary">{{ ui.icon('download',18) }}<span>Download PDF</span></a></div>
+  </header>
+  <section class="v2-card v2-stack" aria-labelledby="pdf-status-heading">
+    <h2 class="v2-card__title" id="pdf-status-heading">Status</h2>
+    <span class="v2-badge v2-badge--{{ 'success' if document.status == 'approved' else ('danger' if document.status == 'returned' else 'warning') }}">{{ document.status | replace('_',' ') | title }}</span>
+    {% if document.approver_name %}<p class="v2-small v2-muted">Reviewed by {{ document.approver_name }}</p>{% endif %}
+    {% if document.approval_comment %}<p><strong>Feedback:</strong> {{ document.approval_comment }}</p>{% endif %}
+    {% if canReviewDocument %}
+    <div class="v2-actions">
+      <form method="POST" action="/schemes/documents/{{ document.id }}/approve" data-v2-confirm="Approve this scheme PDF and release it to teachers?"><button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('check',18) }}<span>Approve PDF</span></button></form>
+      <form method="POST" action="/schemes/documents/{{ document.id }}/return" class="v2-form"><label class="v2-label" for="return-comment">Reason for returning this PDF</label><input id="return-comment" name="comment" class="v2-input" maxlength="1000" required><button type="submit" class="v2-btn v2-btn--secondary">Return for changes</button></form>
+    </div>
+    {% endif %}
+  </section>
+  <section class="v2-card v2-stack" aria-label="Scheme of work PDF">
+    <p class="v2-small v2-muted" data-pdf-status role="status" aria-live="polite">Preparing PDF preview…</p>
+    <div class="scheme-pdf-pages" data-scheme-pdf-preview data-image-first="true" data-preview-url="/schemes/documents/{{ document.id }}/preview-url" data-pages-url="/schemes/documents/{{ document.id }}" data-download-url="/schemes/documents/{{ document.id }}/file?download=1" data-pdfjs-path="{{ pdfjsStaticPath }}" data-first-page="1" aria-label="PDF pages"></div>
+  </section>
+</div>
+<script type="module" src="/static/js/scheme-pdf-preview.min.js?v={{ assetVersion }}"></script>
+{% endblock %}

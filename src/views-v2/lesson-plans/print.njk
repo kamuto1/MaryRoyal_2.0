@@ -1,0 +1,89 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+{% set cl = content.curriculumLesson %}
+{% set planClass = plan.class_name or (content.header.className if content.header else '-') %}
+{% set planGrade = plan.class_grade if plan.class_grade is defined else (content.header.grade if content.header else '-') %}
+{% set planSubject = plan.subject_name or (content.header.subject if content.header else '-') %}
+{% set planTeacher = plan.teacher_name or (content.header.teacher if content.header else '-') %}
+{% set planDate = plan.plan_date | date %}
+{% set planDuration = (content.header.durationMinutes if content.header else 40) or 40 %}
+{% set planStrand = (cl.strand if cl else (content.header.strand if content.header else '-')) or '-' %}
+{% set planSubStrand = (cl.sub_strand if cl else (plan.sub_strand_title or (content.header.subStrand if content.header else '-'))) or '-' %}
+<div class="v2-stack v2-stack--lg" style="max-width: 960px; margin-inline: auto;">
+  <div class="v2-actions v2-no-print" style="justify-content: space-between;">
+    <a href="/lesson-plans/{{ plan.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('arrow-left', 15) }}<span>Back to Lesson Plan</span></a>
+    <div class="v2-actions">
+      <button type="button" data-print class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('print', 15) }}<span>Print Lesson Plan</span></button>
+      <a href="/lesson-plans/{{ plan.id }}/download.docx" class="v2-btn v2-btn--secondary v2-btn--sm" download>{{ ui.icon('download', 15) }}<span>Download .docx</span></a>
+    </div>
+  </div>
+
+  <article class="v2-doc" aria-labelledby="print-plan-title">
+    <header class="v2-doc__band">
+      <img class="v2-doc__crest" src="{{ schoolCrest or '/static/img/logo.webp' }}" alt="{{ schoolName }} crest" width="56" height="56">
+      <div class="v2-doc__bandcopy">
+        <p class="v2-doc__school">{{ schoolName | upper }}</p>
+        <p class="v2-doc__addr">{{ schoolAddress or 'P.O. Box 7774 - 40100, Kisumu - Kenya' }} &middot; Tel: {{ schoolPhone or '0718 216374 / 0765 216374' }}</p>
+        <p class="v2-doc__addr">Motto: {{ schoolMotto or 'Hard Works Pays' }}</p>
+        <p class="v2-doc__title" id="print-plan-title">Lesson Plan &middot; Daily CBE Lesson Plan</p>
+      </div>
+    </header>
+
+    <div class="v2-doc__body">
+      <p class="v2-hint" style="margin: 0;">Source: {{ content.sourceDisplay or 'Approved curriculum template' }}</p>
+
+      <dl class="v2-doc__meta">
+        <div><dt>Class</dt><dd>{{ planClass }} ({{ planGrade | gradeLabel }})</dd></div>
+        <div><dt>Subject</dt><dd>{{ planSubject }}</dd></div>
+        <div><dt>Teacher</dt><dd>{{ planTeacher }}</dd></div>
+        <div><dt>Date</dt><dd>{{ planDate }}</dd></div>
+        <div><dt>Term / Year</dt><dd>Term {{ term }} &middot; {{ year }}</dd></div>
+        <div><dt>Duration</dt><dd>{{ planDuration }} minutes</dd></div>
+        <div><dt>Strand</dt><dd>{{ planStrand }}</dd></div>
+        <div><dt>Sub-strand</dt><dd>{{ planSubStrand }}</dd></div>
+      </dl>
+
+      <div class="v2-doc__sections">
+        {% for section in sections.slice(2) %}
+        <section class="v2-doc__section">
+          <h3>{{ section.heading }}</h3>
+          <div>
+            {% if section.lines.length %}
+              {% for line in section.lines %}<div class="v2-doc__line">{{ line }}</div>{% endfor %}
+            {% else %}
+              <div class="v2-doc__muted">Not provided in the approved text.</div>
+            {% endif %}
+          </div>
+        </section>
+        {% endfor %}
+      </div>
+
+      <footer class="v2-doc__signatures">
+        <div>
+          <p><strong>Subject Teacher:</strong> _______________________</p>
+          <p>Date: _______________</p>
+        </div>
+        <div>
+          <p><strong>Academic Supervisor:</strong> _______________________</p>
+          <p>Stamp &amp; Date: _______________</p>
+        </div>
+      </footer>
+    </div>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var buttons = document.querySelectorAll('[data-print]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () { window.print(); });
+    }
+  })();
+</script>
+{% endblock %}

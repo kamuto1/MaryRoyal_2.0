@@ -1,0 +1,151 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Complaints & Inquiries - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Dashboard</span></a>
+      <p class="v2-eyebrow">Complaints</p>
+      <h1 class="v2-page-title">Complaints & Inquiries</h1>
+      <p class="v2-page-sub">
+        {% if isManager %}Direct communication channel. Changing a complaint status saves immediately.{% else %}Your submitted complaints and complaints sent directly to you.{% endif %}
+      </p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/complaints/new" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Submit Complaint</span></a>
+      {% if user.role in ['teacher', 'senior_teacher'] %}
+      <a href="/messages" class="v2-btn v2-btn--secondary">{{ ui.icon('mail', 18) }}<span>Private message to leadership</span></a>
+      {% endif %}
+      <a href="/feedback" class="v2-btn v2-btn--secondary">{{ ui.icon('sparkle', 18) }}<span>Anonymous feedback</span></a>
+      {% if user.role in ['director', 'head_teacher'] %}
+      <a href="/feedback/manage" class="v2-btn v2-btn--secondary">{{ ui.icon('eye', 18) }}<span>Review anonymous feedback</span></a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if flash_success %}<div class="v2-alert v2-alert--success" role="status" style="margin-bottom: var(--space-4);">{{ flash_success }}</div>{% endif %}
+  {% if flash_error %}<div class="v2-alert v2-alert--danger" role="alert" style="margin-bottom: var(--space-4);">{{ flash_error }}</div>{% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="complaints-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="complaints-heading">All Complaints</h2>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% if complaints.length == 0 %}
+      {{ ui.emptyState('No complaints found', 'No complaints have been submitted yet.', '/complaints/new', 'Submit Complaint', 'complaints') }}
+      {% endif %}
+      {% for item in complaints %}
+      {% set statusBadge = 'success' %}{% if item.status == 'pending' %}{% set statusBadge = 'warning' %}{% elif item.status == 'reviewed' %}{% set statusBadge = 'brand' %}{% endif %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            {% if isManager %}
+            <h3 class="v2-card__title">{{ item.complainant_name }}</h3>
+            <p class="v2-panel__sub"><span class="v2-badge v2-badge--info">{{ item.complainant_role | capitalize }}</span> · {{ item.phone or item.email or '—' }}</p>
+            {% endif %}
+          </div>
+          <span class="v2-badge v2-badge--{{ statusBadge }}">{{ item.status | capitalize }}</span>
+        </div>
+        <div class="v2-card__body" style="padding: var(--space-4) 0 0;">
+          <p style="white-space: pre-wrap; line-height: 1.5;">{{ item.body }}</p>
+          {% if item.to_user_id %}
+          <small class="v2-muted">
+            {% if isManager or item.from_user_id == user.id %}Sent to {{ item.recipient_name or 'an active user' }}{% else %}Sent by {{ item.complainant_name }}{% endif %}
+          </small>
+          {% endif %}
+        </div>
+        {% if isManager %}
+        <div class="v2-actions v2-actions--end" style="margin-top: var(--space-3);">
+          <form method="POST" action="/complaints/{{ item.id }}/status" class="v2-form" style="display: inline;">
+            <select name="status" class="v2-select" data-v2-complaint-status aria-label="Update status for {{ item.complainant_name }}; changes save automatically">
+              <option value="pending" {% if item.status == 'pending' %}selected{% endif %}>Pending</option>
+              <option value="reviewed" {% if item.status == 'reviewed' %}selected{% endif %}>Reviewed</option>
+              <option value="resolved" {% if item.status == 'resolved' %}selected{% endif %}>Resolved</option>
+            </select>
+          </form>
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            {% if isManager %}
+            <th scope="col">From</th>
+            <th scope="col">Role</th>
+            <th scope="col">Contact</th>
+            {% endif %}
+            <th scope="col">Message Details</th>
+            <th scope="col">Status</th>
+            {% if isManager %}
+            <th scope="col" class="is-num">Action</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% if complaints.length == 0 %}
+          <tr>
+            <td colspan="{% if isManager %}6{% else %}3{% endif %}" style="text-align: center; padding: var(--space-8); color: var(--color-text-tertiary);">No complaints found.</td>
+          </tr>
+          {% endif %}
+
+          {% for item in complaints %}
+          {% set statusBadge2 = 'success' %}{% if item.status == 'pending' %}{% set statusBadge2 = 'warning' %}{% elif item.status == 'reviewed' %}{% set statusBadge2 = 'brand' %}{% endif %}
+          <tr>
+            <td data-label="Date" style="white-space: nowrap;">{{ item.created_at | date('short') }}</td>
+            {% if isManager %}
+            <td data-label="From"><strong>{{ item.complainant_name }}</strong></td>
+            <td data-label="Role"><span class="v2-badge v2-badge--info">{{ item.complainant_role | capitalize }}</span></td>
+            <td data-label="Contact">{{ item.phone or item.email or '—' }}</td>
+            {% endif %}
+            <td data-label="Message details" style="max-width: 350px;">
+              <div style="white-space: pre-wrap; line-height: 1.5;">{{ item.body }}</div>
+              {% if item.to_user_id %}
+              <small class="v2-muted">
+                {% if isManager or item.from_user_id == user.id %}Sent to {{ item.recipient_name or 'an active user' }}{% else %}Sent by {{ item.complainant_name }}{% endif %}
+              </small>
+              {% endif %}
+            </td>
+            <td data-label="Status">
+              <span class="v2-badge v2-badge--{{ statusBadge2 }}">
+                {{ item.status | capitalize }}
+              </span>
+            </td>
+            {% if isManager %}
+            <td class="is-num" data-label="Action">
+              <form method="POST" action="/complaints/{{ item.id }}/status" class="v2-form" style="display: inline;">
+                <select name="status" class="v2-select" data-v2-complaint-status aria-label="Update status for {{ item.complainant_name }}; changes save automatically">
+                  <option value="pending" {% if item.status == 'pending' %}selected{% endif %}>Pending</option>
+                  <option value="reviewed" {% if item.status == 'reviewed' %}selected{% endif %}>Reviewed</option>
+                  <option value="resolved" {% if item.status == 'resolved' %}selected{% endif %}>Resolved</option>
+                </select>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if isManager %}
+<script>
+  document.addEventListener('change', function (event) {
+    var statusSelect = event.target.closest('[data-v2-complaint-status]');
+    if (statusSelect && statusSelect.form) statusSelect.form.requestSubmit();
+  });
+</script>
+{% endif %}
+{% endblock %}

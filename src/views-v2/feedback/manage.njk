@@ -1,0 +1,111 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Manage Anonymous Feedback - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/complaints" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Complaints &amp; Inquiries</span></a>
+      <p class="v2-eyebrow">Feedback · Management</p>
+      <h1 class="v2-page-title">Anonymous Staff Feedback</h1>
+      <p class="v2-page-sub">Review candid feedback submitted anonymously by school staff.</p>
+    </div>
+  </header>
+
+  <div class="v2-stat-grid-2" style="margin-bottom: var(--space-5);">
+    <section class="v2-card v2-card--pad v2-stack" style="text-align: center; border-left: 4px solid var(--color-warning);">
+      <span class="v2-stat__label">Unread</span>
+      <strong class="v2-stat__value" style="color: var(--color-warning-text);">{{ stats.unread }}</strong>
+    </section>
+    <section class="v2-card v2-card--pad v2-stack" style="text-align: center; border-left: 4px solid var(--color-brand);">
+      <span class="v2-stat__label">Read / Reviewed</span>
+      <strong class="v2-stat__value" style="color: var(--color-brand-text);">{{ stats.read }}</strong>
+    </section>
+    <section class="v2-card v2-card--pad v2-stack" style="text-align: center; border-left: 4px solid var(--color-success);">
+      <span class="v2-stat__label">Actioned</span>
+      <strong class="v2-stat__value" style="color: var(--color-success-text);">{{ stats.actioned }}</strong>
+    </section>
+  </div>
+
+  <section class="v2-card v2-card--pad v2-form" aria-label="Filter feedback" style="margin-bottom: var(--space-5);">
+    <form method="GET" action="/feedback/manage" class="v2-filter-bar v2-filter-bar--3">
+      <div class="v2-field">
+        <label class="v2-label" for="category">Category</label>
+        <select id="category" name="category" class="v2-select">
+          <option value="">All categories</option>
+          <option value="suggestion" {% if selectedCategory == 'suggestion' %}selected{% endif %}>Suggestions</option>
+          <option value="concern" {% if selectedCategory == 'concern' %}selected{% endif %}>Concerns</option>
+          <option value="recommendation" {% if selectedCategory == 'recommendation' %}selected{% endif %}>Recommendations</option>
+          <option value="other" {% if selectedCategory == 'other' %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="status">Status</label>
+        <select id="status" name="status" class="v2-select">
+          <option value="">All statuses</option>
+          <option value="unread" {% if selectedStatus == 'unread' %}selected{% endif %}>Unread</option>
+          <option value="read" {% if selectedStatus == 'read' %}selected{% endif %}>Read</option>
+          <option value="actioned" {% if selectedStatus == 'actioned' %}selected{% endif %}>Actioned</option>
+        </select>
+      </div>
+
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('filter', 18) }}<span>Filter</span></button>
+        <a href="/feedback/manage" class="v2-btn v2-btn--secondary">Reset</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="v2-stack" aria-labelledby="feedback-list-heading" style="gap: var(--space-3);">
+    <h2 class="v2-section-title" id="feedback-list-heading">Feedback Submissions</h2>
+
+    {% if feedbackList.length == 0 %}
+    {{ ui.emptyState('No feedback submissions', 'No feedback submissions found matching these filters.', '/feedback/manage', 'Clear filters', 'filter') }}
+    {% endif %}
+
+    {% for item in feedbackList %}
+    <article class="v2-card v2-panel v2-panel--{{ item.status }}">
+      <div class="v2-panel__head">
+        <div style="min-width: 0;">
+          <div class="v2-row" style="gap: var(--space-2); align-items: center;">
+            <span class="v2-muted" style="font-size: 1.25rem;">{{ ui.icon('user', 20) }}</span>
+            <div class="v2-stack">
+              <strong>Anonymous feedback</strong>
+              <time class="v2-small v2-muted" datetime="{{ item.created_at }}">Submitted {{ item.created_at | date('short') }}</time>
+            </div>
+          </div>
+        </div>
+        {% set statusBadge = 'success' %}{% if item.status == 'unread' %}{% set statusBadge = 'warning' %}{% elif item.status == 'read' %}{% set statusBadge = 'brand' %}{% endif %}
+        <div class="v2-row v2-row--between" style="gap: var(--space-2); flex-wrap: wrap;">
+          <span class="v2-badge v2-badge--info">{{ item.category | capitalize }}</span>
+          <span class="v2-badge v2-badge--{{ statusBadge }}">{{ item.status | capitalize }}</span>
+        </div>
+      </div>
+
+      <div class="v2-card__body" style="padding: var(--space-4) 0 0;">
+        <p class="v2-card__sub" style="white-space: pre-wrap;">{{ item.body }}</p>
+      </div>
+
+      {% if item.status == 'unread' %}
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-3);">
+        <form method="POST" action="/feedback/{{ item.id }}/status" class="v2-form" style="display: inline;">
+          <input type="hidden" name="status" value="read">
+          <button type="submit" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>Mark as read</span></button>
+        </form>
+      </div>
+      {% elif item.status == 'read' %}
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-3);">
+        <form method="POST" action="/feedback/{{ item.id }}/status" class="v2-form" style="display: inline;">
+          <input type="hidden" name="status" value="actioned">
+          <button type="submit" class="v2-btn v2-btn--success v2-btn--sm">{{ ui.icon('check', 14) }}<span>Mark as actioned</span></button>
+        </form>
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,526 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<header class="fee-schedule-heading">
+  <div class="fee-schedule-heading-copy">
+    <div class="fee-schedule-eyebrow">Annual fee schedule · {{ schedule.grade | gradeLabel }} · {{ schedule.year }}</div>
+    <h1>{{ title }}</h1>
+    <p>Set the three term charges first, then add uniform prices, admission fees, payment details and learning requirements.</p>
+  </div>
+  <div class="fee-schedule-actions">
+    <a href="/finance/structure" class="btn btn-secondary">Back to fee structures</a>
+    <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="btn btn-primary">Preview / download PDF</a>
+  </div>
+</header>
+
+{% if flash_success %}
+<div class="alert alert-success" role="status">{{ flash_success }}</div>
+{% endif %}
+{% if flash_error %}
+<div class="alert alert-error" role="alert">{{ flash_error }}</div>
+{% endif %}
+
+<section class="fee-summary-grid" aria-label="Calculated fee totals" aria-live="polite">
+  <div class="fee-summary-card">
+    <span class="fee-summary-label">Term 1</span>
+    <strong data-term-total="1">{{ totals.termTotals[0] | currency }}</strong>
+    <span class="fee-summary-note">Total due in Term 1</span>
+  </div>
+  <div class="fee-summary-card">
+    <span class="fee-summary-label">Term 2</span>
+    <strong data-term-total="2">{{ totals.termTotals[1] | currency }}</strong>
+    <span class="fee-summary-note">Total due in Term 2</span>
+  </div>
+  <div class="fee-summary-card">
+    <span class="fee-summary-label">Term 3</span>
+    <strong data-term-total="3">{{ totals.termTotals[2] | currency }}</strong>
+    <span class="fee-summary-note">Total due in Term 3</span>
+  </div>
+  <div class="fee-summary-card fee-summary-card--annual">
+    <span class="fee-summary-label">Annual total</span>
+    <strong data-year-total>{{ totals.yearTotal | currency }}</strong>
+    <span class="fee-summary-note">All three terms combined</span>
+  </div>
+</section>
+<p class="fee-schedule-meta">Version {{ schedule.version }}{% if schedule.updated_by_name %} · Last updated by {{ schedule.updated_by_name }}{% endif %}. Totals recalculate as you edit term fees.</p>
+
+{% if canEditSchedule %}
+<form method="POST" action="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" data-grade-fee-form>
+  <input type="hidden" name="fee_items" data-json-field="fee_items">
+  <input type="hidden" name="uniform_items" data-json-field="uniform_items">
+  <input type="hidden" name="new_learner_fees" data-json-field="new_learner_fees">
+  <input type="hidden" name="optional_items" data-json-field="optional_items">
+  <input type="hidden" name="payment_methods" data-json-field="payment_methods">
+  <input type="hidden" name="requirements" data-json-field="requirements">
+
+  <details class="card fee-editor-section" open>
+    <summary class="fee-section-summary">
+      <span class="fee-section-index" aria-hidden="true">01</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Term fees</span><span class="fee-section-hint">Enter each charge once and set its amount for all three terms.</span></span>
+      <span class="fee-section-count">{{ schedule.fee_items.length }} line items</span>
+    </summary>
+    <div class="fee-section-content">
+      <div class="fee-section-toolbar">
+        <p class="text-caption">Leave a term at 0 when the charge does not apply. The totals above update as you type.</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-add-row="fee_items">Add fee</button>
+      </div>
+      <div class="table-responsive">
+      <table class="fee-term-table">
+        <thead><tr><th>Fee item</th><th>Condition</th><th>Term 1</th><th>Term 2</th><th>Term 3</th><th></th></tr></thead>
+        <tbody data-row-list="fee_items">
+          {% for item in schedule.fee_items %}
+          <tr data-fee-row>
+            <td><input class="form-control" data-field="label" value="{{ item.label }}" required maxlength="100" aria-label="Fee item"></td>
+            <td><input class="form-control" data-field="condition" value="{{ item.condition }}" maxlength="40" aria-label="Fee condition"></td>
+            <td><input class="form-control" type="number" min="0" step="1" data-field="term1" value="{{ item.term1 }}" required aria-label="Term 1 amount"></td>
+            <td><input class="form-control" type="number" min="0" step="1" data-field="term2" value="{{ item.term2 }}" required aria-label="Term 2 amount"></td>
+            <td><input class="form-control" type="number" min="0" step="1" data-field="term3" value="{{ item.term3 }}" required aria-label="Term 3 amount"></td>
+            <td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="fee-table-total">
+            <th colspan="2" scope="row">Term total</th>
+            <td data-table-term-total="1">{{ totals.termTotals[0] | currency }}</td>
+            <td data-table-term-total="2">{{ totals.termTotals[1] | currency }}</td>
+            <td data-table-term-total="3">{{ totals.termTotals[2] | currency }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+      </div>
+    </div>
+  </details>
+
+  <details class="card fee-editor-section">
+    <summary class="fee-section-summary">
+      <span class="fee-section-index" aria-hidden="true">02</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Uniform prices</span><span class="fee-section-hint">One price per item, as shown on the published sheet.</span></span>
+      <span class="fee-section-count">{{ schedule.uniform_items.length }} items · {{ uniformTotal | currency }}</span>
+    </summary>
+    <div class="fee-section-content">
+      <div class="fee-section-toolbar">
+        <p class="text-caption">Set the price for each uniform item.</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-add-row="uniform_items">Add uniform item</button>
+      </div>
+      <div class="table-responsive"><table>
+      <thead><tr><th>Item</th><th>Price (KES)</th><th></th></tr></thead>
+      <tbody data-row-list="uniform_items">
+        {% for item in schedule.uniform_items %}
+        <tr data-fee-row>
+          <td><input class="form-control" data-field="label" value="{{ item.label }}" required maxlength="100" aria-label="Uniform item"></td>
+          <td><input class="form-control" type="number" min="1" step="1" data-field="amount" value="{{ item.amount }}" required aria-label="Uniform price"></td>
+          <td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      </table></div>
+    </div>
+  </details>
+
+  <details class="card fee-editor-section">
+    <summary class="fee-section-summary">
+      <span class="fee-section-index" aria-hidden="true">03</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">New-learner fees</span><span class="fee-section-hint">One-time admission and caution charges.</span></span>
+      <span class="fee-section-count">{{ schedule.new_learner_fees.length }} items</span>
+    </summary>
+    <div class="fee-section-content">
+      <div class="fee-section-toolbar">
+        <p class="text-caption">One-time charges for newly admitted learners.</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-add-row="new_learner_fees">Add fee</button>
+      </div>
+      <div class="table-responsive"><table>
+      <thead><tr><th>Fee</th><th>Amount (KES)</th><th></th></tr></thead>
+      <tbody data-row-list="new_learner_fees">
+        {% for item in schedule.new_learner_fees %}
+        <tr data-fee-row>
+          <td><input class="form-control" data-field="label" value="{{ item.label }}" required maxlength="100" aria-label="New-learner fee"></td>
+          <td><input class="form-control" type="number" min="1" step="1" data-field="amount" value="{{ item.amount }}" required aria-label="Fee amount"></td>
+          <td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      </table></div>
+    </div>
+  </details>
+
+  <details class="card fee-editor-section">
+    <summary class="fee-section-summary">
+      <span class="fee-section-index" aria-hidden="true">04</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Optional and recurring items</span><span class="fee-section-hint">Add items charged by month, term or when selected.</span></span>
+      <span class="fee-section-count">{{ schedule.optional_items.length }} items</span>
+    </summary>
+    <div class="fee-section-content">
+      <div class="fee-section-toolbar">
+        <p class="text-caption">Items charged only when selected or used.</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-add-row="optional_items">Add optional item</button>
+      </div>
+      <div class="table-responsive"><table>
+      <thead><tr><th>Item</th><th>Amount (KES)</th><th>Frequency</th><th></th></tr></thead>
+      <tbody data-row-list="optional_items">
+        {% for item in schedule.optional_items %}
+        <tr data-fee-row>
+          <td><input class="form-control" data-field="label" value="{{ item.label }}" required maxlength="100" aria-label="Optional item"></td>
+          <td><input class="form-control" type="number" min="1" step="1" data-field="amount" value="{{ item.amount }}" required aria-label="Optional item amount"></td>
+          <td><input class="form-control" data-field="frequency" value="{{ item.frequency }}" required maxlength="40" aria-label="Frequency"></td>
+          <td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      </table></div>
+    </div>
+  </details>
+
+  <details class="card fee-editor-section">
+    <summary class="fee-section-summary">
+      <span class="fee-section-index" aria-hidden="true">05</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Payment details</span><span class="fee-section-hint">List current paybills, account numbers and payment instructions.</span></span>
+      <span class="fee-section-count">{{ schedule.payment_methods.length }} methods</span>
+    </summary>
+    <div class="fee-section-content">
+      <div class="fee-section-toolbar">
+        <p class="text-caption">Only active payment methods are shown as current in the PDF.</p>
+        <button type="button" class="btn btn-secondary btn-sm" data-add-row="payment_methods">Add paybill</button>
+      </div>
+      <div class="table-responsive"><table>
+      <thead><tr><th>Paybill</th><th>Account</th><th>Current</th><th></th></tr></thead>
+      <tbody data-row-list="payment_methods">
+        {% for item in schedule.payment_methods %}
+        <tr data-fee-row>
+          <td><input class="form-control" data-field="paybill" value="{{ item.paybill }}" required maxlength="40" aria-label="Paybill"></td>
+          <td><input class="form-control" data-field="account" value="{{ item.account }}" required maxlength="60" aria-label="Account"></td>
+          <td><input type="checkbox" data-field="active" {% if item.active %}checked{% endif %} aria-label="Current payment method"></td>
+          <td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      </table></div>
+      <div class="grid grid-2" style="margin-top:12px;">
+      <div class="form-group">
+        <label class="form-label" for="payment_note">Payment note</label>
+        <textarea class="form-control" id="payment_note" name="payment_note" rows="2" maxlength="500">{{ schedule.payment_note }}</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="payment_phone">Payment contact</label>
+        <input class="form-control" id="payment_phone" name="payment_phone" value="{{ schedule.payment_phone }}" maxlength="40">
+      </div>
+      </div>
+    </div>
+  </details>
+
+  <details class="card fee-editor-section">
+    <summary class="fee-section-summary">
+      <span class="fee-section-index" aria-hidden="true">06</span>
+      <span class="fee-section-copy"><span class="fee-section-title" role="heading" aria-level="2">Books and learning requirements</span><span class="fee-section-hint">Add textbook, publisher, quantity and learner-supply details.</span></span>
+      <span class="fee-section-count">{{ schedule.requirements.length }} items</span>
+    </summary>
+    <div class="fee-section-content">
+      <p class="text-caption">For books, choose Textbooks, enter the subject in “Subject / specification”, then add the title and publisher. Closing this section does not discard changes.</p>
+      <div class="fee-catalog-guidance" id="fee-catalog-guidance">
+        Publisher suggestions are editable starting points, not school-approved requirements. Confirm the title, edition and quantities with the school list and the
+        <a href="https://kicd.ac.ke/cbc-materials/approved-cbc-course-materials/" target="_blank" rel="noopener">KICD approved course materials</a>.
+        Sources:
+        <a href="https://spotlightpublishers.co.ke/" target="_blank" rel="noopener">Spotlight Publishers</a> and
+        <a href="https://mentorpublishing.co.ke/products/grade_3" target="_blank" rel="noopener">Mentor Publishing Grade 3 catalogue</a>.
+      </div>
+      {% if schedule.grade == 3 %}
+      <div class="fee-catalog-picker">
+        <div class="form-group">
+          <label class="form-label" for="fee-catalog-select">Start with a Grade 3 publisher suggestion</label>
+          <select class="form-control" id="fee-catalog-select" data-catalog-select aria-describedby="fee-catalog-guidance">
+            <option value="">Choose a catalogue title</option>
+            <option value="spotlight-english" data-category="Textbooks" data-item="Spotlight English Language Activities Learner’s Book Grade 3" data-specification="Learner’s Book, Grade 3; ISBN 978-9966-57-431-2" data-publisher="Spotlight Publishers" data-source-url="https://spotlightpublishers.co.ke/product/spotlight-english-language-activities-learners-book-grade-3/" data-source-label="Spotlight English Grade 3 listing">English · Spotlight Publishers</option>
+            <option value="spotlight-mathematics" data-category="Textbooks" data-item="Spotlight Mathematics Activities Learner’s Book Grade 3" data-specification="Learner’s Book, Grade 3; ISBN 978-9966-57-455-8" data-publisher="Spotlight Publishers" data-source-url="https://spotlightpublishers.co.ke/product/spotlight-mathematics-activities-learners-book-grade-3/" data-source-label="Spotlight Mathematics Grade 3 listing">Mathematics · Spotlight Publishers</option>
+            <option value="spotlight-cre" data-category="Textbooks" data-item="Spotlight CRE Activities Learner’s Book Grade 3" data-specification="Learner’s Book, Grade 3; ISBN 978-9966-57-447-3" data-publisher="Spotlight Publishers" data-source-url="https://spotlightpublishers.co.ke/product/spotlight-cre-activities-learners-book-grade-3/" data-source-label="Spotlight CRE Grade 3 listing">CRE · Spotlight Publishers</option>
+            <option value="mentor-mathematics" data-category="Textbooks" data-item="Mentor Mathematics Activities Grade 3" data-specification="Grade 3 activities title listed in the publisher catalogue" data-publisher="Mentor Publishing" data-source-url="https://mentorpublishing.co.ke/products/grade_3" data-source-label="Mentor Grade 3 catalogue">Mathematics · Mentor Publishing</option>
+            <option value="mentor-kiswahili" data-category="Textbooks" data-item="Kielekezi cha Kiswahili Mazoezi ya Lugha Gredi ya Tatu" data-specification="Grade 3 Kiswahili activities title listed in the publisher catalogue" data-publisher="Mentor Publishing" data-source-url="https://mentorpublishing.co.ke/products/grade_3" data-source-label="Mentor Grade 3 catalogue">Kiswahili · Mentor Publishing</option>
+            <option value="mentor-english" data-category="Textbooks" data-item="Mentor English Activities Grade 3" data-specification="Grade 3 activities title listed in the publisher catalogue" data-publisher="Mentor Publishing" data-source-url="https://mentorpublishing.co.ke/products/grade_3" data-source-label="Mentor Grade 3 catalogue">English · Mentor Publishing</option>
+            <option value="mentor-cre" data-category="Textbooks" data-item="Mentor C.R.E Activities Grade 3" data-specification="Grade 3 activities title listed in the publisher catalogue" data-publisher="Mentor Publishing" data-source-url="https://mentorpublishing.co.ke/products/grade_3" data-source-label="Mentor Grade 3 catalogue">CRE · Mentor Publishing</option>
+            <option value="mentor-environmental" data-category="Textbooks" data-item="Mentor Environmental Activities Grade 3" data-specification="Grade 3 activities title listed in the publisher catalogue" data-publisher="Mentor Publishing" data-source-url="https://mentorpublishing.co.ke/products/grade_3" data-source-label="Mentor Grade 3 catalogue">Environmental Activities · Mentor Publishing</option>
+            <option value="mentor-creative" data-category="Textbooks" data-item="Mentor Creative Activities Grade 3" data-specification="Grade 3 activities title listed in the publisher catalogue" data-publisher="Mentor Publishing" data-source-url="https://mentorpublishing.co.ke/products/grade_3" data-source-label="Mentor Grade 3 catalogue">Creative Activities · Mentor Publishing</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-secondary" data-add-catalog disabled>Add selected suggestion</button>
+        <button type="button" class="btn btn-secondary" data-add-row="requirements">Add blank requirement</button>
+      </div>
+      <p class="text-caption" data-catalog-error role="status" hidden></p>
+      {% else %}
+      <div class="fee-section-toolbar">
+        <span class="text-caption">Enter requirements from the school-approved list for this grade.</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-add-row="requirements">Add requirement</button>
+      </div>
+      {% endif %}
+      <div class="fee-requirements-list" data-row-list="requirements">
+        {% for item in schedule.requirements %}
+        <article class="fee-requirement-row" data-fee-row>
+          <div class="fee-requirement-fields">
+            <label class="fee-requirement-field">Category
+              <select class="form-control" data-field="category">{% for category in requirementCategories %}<option value="{{ category }}" {% if item.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select>
+            </label>
+            <label class="fee-requirement-field fee-requirement-field-wide">Item
+              <input class="form-control" data-field="item" value="{{ item.item }}" required maxlength="120">
+            </label>
+            <label class="fee-requirement-field fee-requirement-field-wide">Subject / specification
+              <input class="form-control" data-field="specification" value="{{ item.specification }}" maxlength="180">
+            </label>
+            <label class="fee-requirement-field">Publisher
+              <input class="form-control" data-field="publisher" value="{{ item.publisher }}" maxlength="100">
+            </label>
+            <label class="fee-requirement-field">Quantity
+              <input class="form-control" data-field="quantity" value="{{ item.quantity }}" maxlength="40">
+            </label>
+            <label class="fee-requirement-field">Unit
+              <input class="form-control" data-field="unit" value="{{ item.unit }}" maxlength="30">
+            </label>
+            <label class="fee-requirement-field">Term
+              <input class="form-control" data-field="term" value="{{ item.term }}" maxlength="40">
+            </label>
+            <label class="fee-requirement-required"><input type="checkbox" data-field="required" {% if item.required %}checked{% endif %}> Required</label>
+          </div>
+          <div class="fee-requirement-footer">
+            <span class="fee-requirement-source" data-source-note hidden>Catalogue reference: <a data-source-link target="_blank" rel="noopener"></a></span>
+            <button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove requirement</button>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </details>
+
+  <div class="fee-save-panel">
+    <div>
+      <strong>Ready to publish this schedule?</strong>
+      <p>Save your changes before downloading the updated PDF. Each save is recorded in the audit log.</p>
+    </div>
+    <button type="submit" class="btn btn-primary">Save grade fee schedule</button>
+  </div>
+</form>
+
+<template data-row-template="fee_items">
+  <tr data-fee-row>
+    <td><input class="form-control" data-field="label" required maxlength="100" aria-label="Fee item"></td>
+    <td><input class="form-control" data-field="condition" maxlength="40" aria-label="Fee condition"></td>
+    <td><input class="form-control" type="number" min="0" step="1" data-field="term1" value="0" required aria-label="Term 1 amount"></td>
+    <td><input class="form-control" type="number" min="0" step="1" data-field="term2" value="0" required aria-label="Term 2 amount"></td>
+    <td><input class="form-control" type="number" min="0" step="1" data-field="term3" value="0" required aria-label="Term 3 amount"></td>
+    <td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td>
+  </tr>
+</template>
+<template data-row-template="uniform_items">
+  <tr data-fee-row><td><input class="form-control" data-field="label" required maxlength="100" aria-label="Uniform item"></td><td><input class="form-control" type="number" min="1" step="1" data-field="amount" required aria-label="Uniform price"></td><td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td></tr>
+</template>
+<template data-row-template="new_learner_fees">
+  <tr data-fee-row><td><input class="form-control" data-field="label" required maxlength="100" aria-label="New-learner fee"></td><td><input class="form-control" type="number" min="1" step="1" data-field="amount" required aria-label="Fee amount"></td><td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td></tr>
+</template>
+<template data-row-template="optional_items">
+  <tr data-fee-row><td><input class="form-control" data-field="label" required maxlength="100" aria-label="Optional item"></td><td><input class="form-control" type="number" min="1" step="1" data-field="amount" required aria-label="Optional item amount"></td><td><input class="form-control" data-field="frequency" required maxlength="40" aria-label="Frequency"></td><td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td></tr>
+</template>
+<template data-row-template="payment_methods">
+  <tr data-fee-row><td><input class="form-control" data-field="paybill" required maxlength="40" aria-label="Paybill"></td><td><input class="form-control" data-field="account" required maxlength="60" aria-label="Account"></td><td><input type="checkbox" data-field="active" checked aria-label="Current payment method"></td><td><button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove</button></td></tr>
+</template>
+<template data-row-template="requirements">
+  <article class="fee-requirement-row" data-fee-row>
+    <div class="fee-requirement-fields">
+      <label class="fee-requirement-field">Category
+        <select class="form-control" data-field="category">{% for category in requirementCategories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select>
+      </label>
+      <label class="fee-requirement-field fee-requirement-field-wide">Item
+        <input class="form-control" data-field="item" required maxlength="120">
+      </label>
+      <label class="fee-requirement-field fee-requirement-field-wide">Subject / specification
+        <input class="form-control" data-field="specification" maxlength="180">
+      </label>
+      <label class="fee-requirement-field">Publisher
+        <input class="form-control" data-field="publisher" maxlength="100">
+      </label>
+      <label class="fee-requirement-field">Quantity
+        <input class="form-control" data-field="quantity" maxlength="40">
+      </label>
+      <label class="fee-requirement-field">Unit
+        <input class="form-control" data-field="unit" maxlength="30">
+      </label>
+      <label class="fee-requirement-field">Term
+        <input class="form-control" data-field="term" maxlength="40">
+      </label>
+      <label class="fee-requirement-required"><input type="checkbox" data-field="required" checked> Required</label>
+    </div>
+    <div class="fee-requirement-footer">
+      <span class="fee-requirement-source" data-source-note hidden>Catalogue reference: <a data-source-link target="_blank" rel="noopener"></a></span>
+      <button type="button" class="btn btn-secondary btn-sm" data-remove-row>Remove requirement</button>
+    </div>
+  </article>
+</template>
+{% else %}
+<section class="card" style="margin-bottom:20px;">
+  <h2 class="card-title">Term fees</h2>
+  <div class="table-responsive"><table>
+    <thead><tr><th>Item</th><th>Condition</th><th>Term 1</th><th>Term 2</th><th>Term 3</th></tr></thead>
+    <tbody>{% for item in schedule.fee_items %}<tr><td>{{ item.label }}</td><td>{{ item.condition }}</td><td>{{ item.term1 | currency }}</td><td>{{ item.term2 | currency }}</td><td>{{ item.term3 | currency }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th>Total</th><th></th><th>{{ totals.termTotals[0] | currency }}</th><th>{{ totals.termTotals[1] | currency }}</th><th>{{ totals.termTotals[2] | currency }}</th></tr></tfoot>
+  </table></div>
+</section>
+<section class="card" style="margin-bottom:20px;">
+  <h2 class="card-title">Uniform</h2>
+  <div class="table-responsive"><table><thead><tr><th>Item</th><th>Price</th></tr></thead><tbody>{% for item in schedule.uniform_items %}<tr><td>{{ item.label }}</td><td>{{ item.amount | currency }}</td></tr>{% endfor %}</tbody></table></div>
+  <h2 class="card-title" style="margin-top:20px;">New-learner fees and optional items</h2>
+  <div class="table-responsive"><table><thead><tr><th>Item</th><th>Amount</th><th>Frequency</th></tr></thead><tbody>
+    {% for item in schedule.new_learner_fees %}<tr><td>{{ item.label }}</td><td>{{ item.amount | currency }}</td><td>One-off</td></tr>{% endfor %}
+    {% for item in schedule.optional_items %}<tr><td>{{ item.label }}</td><td>{{ item.amount | currency }}</td><td>{{ item.frequency }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="card" style="margin-bottom:20px;">
+  <h2 class="card-title">Payment details</h2>
+  <div class="table-responsive"><table><thead><tr><th>Paybill</th><th>Account</th><th>Status</th></tr></thead><tbody>
+    {% for item in schedule.payment_methods %}<tr><td>{{ item.paybill }}</td><td>{{ item.account }}</td><td>{{ 'Current' if item.active else 'Inactive' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p>{{ schedule.payment_note }} {{ schedule.payment_phone }}</p>
+</section>
+<section class="card">
+  <h2 class="card-title">Requirements</h2>
+  <div class="table-responsive"><table>
+    <thead><tr><th>Category</th><th>Item</th><th>Specification</th><th>Publisher</th><th>Quantity</th><th>Unit</th><th>Term</th><th>Required</th></tr></thead>
+    <tbody>{% for item in schedule.requirements %}<tr><td>{{ item.category }}</td><td>{{ item.item }}</td><td>{{ item.specification }}</td><td>{{ item.publisher }}</td><td>{{ item.quantity }}</td><td>{{ item.unit }}</td><td>{{ item.term }}</td><td>{{ 'Yes' if item.required else 'Optional' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if canEditSchedule %}
+<script>
+  (function () {
+    var form = document.querySelector('[data-grade-fee-form]');
+    if (!form) return;
+
+    var catalogSelect = form.querySelector('[data-catalog-select]');
+    var addCatalogButton = form.querySelector('[data-add-catalog]');
+    var catalogError = form.querySelector('[data-catalog-error]');
+
+    function appendRow(listName) {
+      var template = document.querySelector('[data-row-template="' + listName + '"]');
+      var body = form.querySelector('[data-row-list="' + listName + '"]');
+      if (!template || !body) return null;
+      body.appendChild(template.content.cloneNode(true));
+      return body.lastElementChild;
+    }
+
+    function formatKes(amount) {
+      return 'KES ' + new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+    }
+
+    function refreshTermTotals() {
+      var totals = [1, 2, 3].map(function (term) {
+        return Array.from(form.querySelectorAll('[data-field="term' + term + '"]')).reduce(function (sum, field) {
+          var amount = Number(field.value);
+          return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
+        }, 0);
+      });
+
+      totals.forEach(function (total, index) {
+        var term = index + 1;
+        var summary = document.querySelector('[data-term-total="' + term + '"]');
+        var tableTotal = form.querySelector('[data-table-term-total="' + term + '"]');
+        if (summary) summary.textContent = formatKes(total);
+        if (tableTotal) tableTotal.textContent = formatKes(total);
+      });
+
+      var annualTotal = document.querySelector('[data-year-total]');
+      if (annualTotal) annualTotal.textContent = formatKes(totals.reduce(function (sum, value) { return sum + value; }, 0));
+    }
+
+    form.addEventListener('input', function (event) {
+      if (event.target.matches('[data-field="term1"], [data-field="term2"], [data-field="term3"]')) refreshTermTotals();
+    });
+
+    if (catalogSelect && addCatalogButton) {
+      catalogSelect.addEventListener('change', function () {
+        addCatalogButton.disabled = !catalogSelect.value;
+        if (catalogError) {
+          catalogError.hidden = true;
+          catalogError.textContent = '';
+        }
+      });
+
+      addCatalogButton.addEventListener('click', function () {
+        var option = catalogSelect.options[catalogSelect.selectedIndex];
+        if (!option || !option.dataset.item || !option.dataset.category || !option.dataset.publisher || !option.dataset.sourceUrl) {
+          if (catalogError) {
+            catalogError.textContent = 'Choose a complete publisher suggestion before adding it.';
+            catalogError.hidden = false;
+          }
+          return;
+        }
+
+        var row = appendRow('requirements');
+        if (!row) {
+          if (catalogError) {
+            catalogError.textContent = 'The requirement editor could not add a row. Refresh the page and try again.';
+            catalogError.hidden = false;
+          }
+          return;
+        }
+
+        ['category', 'item', 'specification', 'publisher'].forEach(function (fieldName) {
+          var field = row.querySelector('[data-field="' + fieldName + '"]');
+          if (field) field.value = option.dataset[fieldName] || '';
+        });
+        var sourceLink = row.querySelector('[data-source-link]');
+        var sourceNote = row.querySelector('[data-source-note]');
+        sourceLink.href = option.dataset.sourceUrl;
+        sourceLink.textContent = option.dataset.sourceLabel || 'Publisher catalogue entry';
+        sourceNote.hidden = false;
+        row.querySelector('[data-field="item"]').focus();
+        catalogSelect.value = '';
+        addCatalogButton.disabled = true;
+      });
+    }
+
+    document.addEventListener('click', function (event) {
+      var addButton = event.target.closest('[data-add-row]');
+      if (addButton) {
+        var row = appendRow(addButton.dataset.addRow);
+        if (addButton.dataset.addRow === 'fee_items') refreshTermTotals();
+        if (row && addButton.dataset.addRow === 'requirements') {
+          if (catalogSelect && addCatalogButton) {
+            catalogSelect.value = '';
+            addCatalogButton.disabled = true;
+          }
+          row.querySelector('[data-field="item"]').focus();
+        }
+        return;
+      }
+
+      var removeButton = event.target.closest('[data-remove-row]');
+      if (removeButton) {
+        var row = removeButton.closest('[data-fee-row]');
+        if (row) {
+          var list = row.closest('[data-row-list]');
+          var listName = list && list.dataset.rowList;
+          row.remove();
+          if (listName === 'fee_items') refreshTermTotals();
+        }
+      }
+    });
+
+    form.addEventListener('submit', function () {
+      form.querySelectorAll('[data-json-field]').forEach(function (hiddenField) {
+        var list = form.querySelector('[data-row-list="' + hiddenField.dataset.jsonField + '"]');
+        var rows = Array.from(list.querySelectorAll('[data-fee-row]')).map(function (row) {
+          var result = {};
+          row.querySelectorAll('[data-field]').forEach(function (field) {
+            result[field.dataset.field] = field.type === 'checkbox' ? field.checked : field.value;
+          });
+          return result;
+        });
+        hiddenField.value = JSON.stringify(rows);
+      });
+    });
+
+    refreshTermTotals();
+  })();
+</script>
+{% endif %}
+{% endblock %}

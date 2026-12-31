@@ -1,0 +1,114 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head v2-no-print">
+    <div class="v2-page-head__copy">
+      <a href="/lesson-plans/records/submissions" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Weekly submissions</span></a>
+      <p class="v2-eyebrow">Records of Work</p>
+      <h1 class="v2-page-title">Weekly Record of Work</h1>
+      <p class="v2-page-sub">{{ submission.teacher_name }} &middot; {{ submission.class_name }} &middot; {{ submission.subject_name }}</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <button type="button" data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 16) }}<span>Print report</span></button>
+    </div>
+  </header>
+
+  {% if canApprove %}
+  <section class="v2-card v2-card--pad v2-no-print" aria-labelledby="record-review-title">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="record-review-title">Review weekly submission</h2>
+        <p class="v2-section-note">The designated reviewer is {{ userRole | replace('_', ' ') | title }}.</p>
+      </div>
+    </div>
+    <form method="POST" action="/lesson-plans/records/submissions/{{ submission.id }}/decision" class="v2-form v2-stack">
+      <div class="v2-field">
+        <label class="v2-label" for="reviewer_comment">Comment (optional)</label>
+        <textarea id="reviewer_comment" name="reviewer_comment" class="v2-textarea" rows="3" maxlength="2000" placeholder="Add a note for the teacher"></textarea>
+      </div>
+      <div class="v2-actions">
+        <button class="v2-btn v2-btn--success" type="submit" name="decision" value="approved">{{ ui.icon('success', 16) }}<span>Approve record</span></button>
+        <button class="v2-btn v2-btn--secondary" type="submit" name="decision" value="changes_requested">{{ ui.icon('edit', 16) }}<span>Request changes</span></button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+
+  <article class="v2-doc" aria-labelledby="weekly-record-title">
+    <header class="v2-doc__band">
+      <img class="v2-doc__crest" src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="56" height="56">
+      <div class="v2-doc__bandcopy">
+        <p class="v2-doc__school">{{ schoolName | upper }}</p>
+        <p class="v2-doc__addr">P.O. Box 7774 - 40100, Kisumu - Kenya</p>
+        <p class="v2-doc__title" id="weekly-record-title">Weekly Record of Work &middot; Week ending {{ submission.week_end | date }}</p>
+      </div>
+    </header>
+
+    <div class="v2-doc__body">
+      <dl class="v2-doc__meta">
+        <div><dt>Class</dt><dd>{{ submission.class_name }}</dd></div>
+        <div><dt>Learning Area</dt><dd>{{ submission.subject_name }}</dd></div>
+        <div><dt>Teacher</dt><dd>{{ submission.teacher_name }}</dd></div>
+        <div><dt>Term / Year</dt><dd>Term {{ submission.term }} &middot; {{ submission.school_year }}</dd></div>
+        <div><dt>Submitted</dt><dd>{{ submission.submitted_at | date }}</dd></div>
+        <div><dt>Review status</dt><dd>{{ submission.approval_status | replace('_', ' ') | title }}</dd></div>
+        {% if submission.reviewed_at %}<div><dt>Reviewed</dt><dd>{{ submission.reviewed_at | date }}</dd></div>{% endif %}
+        <div><dt>Lessons</dt><dd>{{ submission.entries.length }}</dd></div>
+      </dl>
+
+      {% if submission.reviewer_comment %}
+      <div class="v2-note">{{ ui.icon('info', 15) }}<div><strong>Reviewer comment:</strong> {{ submission.reviewer_comment }}</div></div>
+      {% endif %}
+
+      {% if submission.entries.length %}
+      <div class="v2-doc__sections">
+        {% for entry in submission.entries %}
+        <section class="v2-doc__section">
+          <h3>Week {{ entry.week }} &middot; Lesson {{ entry.lesson_no }} &mdash; {{ entry.strand }}</h3>
+          <div>
+            <p class="v2-doc__muted" style="margin: 0;">{{ entry.sub_strand }} &middot; <code class="v2-code">{{ entry.lesson_id }}</code></p>
+            <p class="v2-doc__line"><strong>Work covered / outcomes:</strong> {{ entry.actual_work or entry.outcomes or 'Not recorded' }}</p>
+            <p class="v2-doc__line"><strong>Status:</strong> {{ entry.delivery_status | replace('_', ' ') | title }}{% if entry.taught_on %} &middot; Taught {{ entry.taught_on | date }}{% endif %}{% if entry.rescheduled_to %} &middot; New date {{ entry.rescheduled_to | date }}{% endif %}</p>
+            {% if entry.reflection %}<p class="v2-doc__line"><strong>Reflection:</strong> {{ entry.reflection }}</p>{% endif %}
+            {% if entry.remarks %}<p class="v2-doc__line"><strong>Remarks:</strong> {{ entry.remarks }}</p>{% endif %}
+          </div>
+        </section>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="v2-empty v2-empty--inline">
+        <span class="v2-empty__icon">{{ ui.icon('records', 22) }}</span>
+        <h2 class="v2-empty__title">No lessons in this submission</h2>
+        <p class="v2-empty__copy">No lesson entries were recorded for this week.</p>
+      </div>
+      {% endif %}
+
+      <footer class="v2-doc__signatures">
+        <div>
+          <p><strong>Subject Teacher Signature:</strong> _______________________</p>
+          <p>Date: _______________</p>
+        </div>
+        <div>
+          <p><strong>Reviewer Signature:</strong> _______________________</p>
+          <p>Date Checked: _______________</p>
+        </div>
+      </footer>
+    </div>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var buttons = document.querySelectorAll('[data-print]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () { window.print(); });
+    }
+  })();
+</script>
+{% endblock %}

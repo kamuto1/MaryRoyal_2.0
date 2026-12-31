@@ -1,0 +1,99 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Live classes - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <section class="v2-hero" aria-labelledby="live-title">
+    <div>
+      <p class="v2-hero__eyebrow">Learning workspace &middot; Live teaching</p>
+      <h1 class="v2-hero__title" id="live-title">Live classes</h1>
+      <p class="v2-hero__sub">Meet with your class for a live lesson, with secure access through school accounts.</p>
+    </div>
+    <div class="v2-hero__actions">
+      <span class="v2-btn v2-btn--secondary" style="pointer-events: none;">{{ ui.icon('video', 18) }}<span>Live classroom</span></span>
+    </div>
+  </section>
+
+  {% if errorMessage %}
+  <div class="v2-alert v2-alert--danger" role="alert">{{ ui.icon('warning', 18) }}<div>{{ errorMessage }}</div></div>
+  {% endif %}
+
+  {% if canHost %}
+  <section class="v2-card v2-stack" aria-labelledby="live-create-title">
+    <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap;">
+      <span class="v2-tile__icon" style="background: var(--color-brand); color: var(--color-on-brand); font-weight: var(--weight-bold); flex: none;">1</span>
+      <div>
+        <h2 class="v2-card__title" id="live-create-title">Start a live lesson</h2>
+        <p class="v2-small v2-muted">Choose an assigned class and learning area. Learners in that class will see the lesson here.</p>
+      </div>
+    </div>
+    {% if classOptions.length %}
+    <form method="POST" action="/learning/live" class="v2-form-grid" style="align-items: end;">
+      <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+      <div class="v2-field">
+        <label class="v2-label" for="live-title">Lesson title</label>
+        <input class="v2-input" id="live-title" name="title" maxlength="180" required minlength="3" placeholder="For example, Introduction to fractions">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="live-class-subject">Class and learning area</label>
+        <select class="v2-select" id="live-class-subject" name="class_subject" required>
+          <option value="">Choose a class and subject</option>
+          {% for item in classOptions %}<option value="{{ item.class_id }}:{{ item.subject_id }}">{{ item.class_label }} &middot; {{ item.subject_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="v2-field v2-field--full">
+        <button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('video', 18) }}<span>Start live lesson</span></button>
+      </div>
+    </form>
+    {% else %}
+    <div class="v2-callout" style="background: var(--color-bg-subtle); border-color: var(--color-border); color: var(--color-text);">
+      <strong class="v2-strong">No teaching assignments are available.</strong>
+      <p class="v2-small v2-muted">Ask the school administrator to assign your classes and subjects before starting a live lesson.</p>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="v2-stack" aria-labelledby="live-list-title">
+    <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap;">
+      <span class="v2-tile__icon" style="flex: none;">{{ ui.icon('calendar-check', 18) }}</span>
+      <div>
+        <h2 class="v2-section-title" id="live-list-title">{% if user.role == 'learner' %}Your class live lessons{% else %}Recent live lessons{% endif %}</h2>
+        <p class="v2-section-note">{% if user.role == 'learner' %}Join a lesson started by your teacher. Only learners in your class can enter.{% else %}Open a live lesson to join or review its status.{% endif %}</p>
+      </div>
+    </div>
+
+    {% if liveClassrooms.length %}
+    <div class="v2-stack">
+      {% for meeting in liveClassrooms %}
+      <article class="v2-card v2-stack" style="gap: var(--space-2); border-left: 4px solid {% if meeting.status == 'live' %}var(--color-success){% else %}var(--color-border-strong){% endif %};">
+        <div class="v2-row v2-row--between" style="align-items: flex-start;">
+          <div style="min-width: 0;">
+            <div class="v2-row" style="gap: var(--space-2);">
+              <h3 class="v2-card__title">{{ meeting.title }}</h3>
+              <span class="v2-badge {% if meeting.status == 'live' %}v2-badge--success{% else %}v2-badge--neutral{% endif %}">{% if meeting.status == 'live' %}Live now{% else %}Ended{% endif %}</span>
+            </div>
+            <p class="v2-small v2-muted" style="margin-top: 4px;">{{ meeting.class_label }} &middot; {{ meeting.subject_name }}</p>
+            <p class="v2-xs v2-muted" style="margin-top: 2px;">{% if user.role == 'learner' %}Teacher: {{ meeting.teacher_name }} &middot; {% endif %}Started {{ meeting.started_at | dateTime }}</p>
+          </div>
+          {% if meeting.status == 'live' %}
+          <a class="v2-btn v2-btn--primary v2-btn--sm v2-nowrap" href="/learning/live/{{ meeting.id }}">{{ ui.icon('video', 15) }}<span>Join lesson</span></a>
+          {% else %}
+          <span class="v2-xs v2-muted v2-nowrap">This lesson has ended</span>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <section class="v2-empty">
+      <span class="v2-empty__icon" aria-hidden="true">{{ ui.icon('video', 26) }}</span>
+      <h3 class="v2-empty__title">{% if user.role == 'learner' %}No live lessons right now{% else %}No recent live lessons{% endif %}</h3>
+      <p class="v2-empty__copy">{% if user.role == 'learner' %}When your teacher starts a lesson for your class, it will appear here. Keep this page open or check back shortly.{% else %}Start a lesson above and your class can join from their school accounts.{% endif %}</p>
+    </section>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

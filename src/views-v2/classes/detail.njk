@@ -1,0 +1,212 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ cls.name }} - Class Details{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Class details · {{ cls.grade | gradeLabel }}</p>
+      <h1 class="v2-page-title">{{ cls.name }}</h1>
+      <p class="v2-page-sub">Class teacher: <strong>{{ cls.class_teacher_name or 'Not assigned' }}</strong> · Total enrolled: <strong>{{ learners.length }}</strong></p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if canMark %}<a href="/attendance/{{ cls.id }}" class="v2-btn v2-btn--primary">{{ ui.icon('attendance', 18) }}<span>Daily attendance</span></a>{% endif %}
+      <a href="/timetable/{{ cls.id }}" class="v2-btn v2-btn--secondary">{{ ui.icon('timetable', 18) }}<span>View timetable</span></a>
+      <a href="/classes" class="v2-btn v2-btn--ghost">{{ ui.icon('arrow-left', 16) }}<span>Back to classes</span></a>
+    </div>
+  </header>
+
+  <section class="v2-stack" aria-labelledby="class-subjects-title">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="class-subjects-title">Subjects &amp; teacher allocations</h2>
+        <p class="v2-section-note">Who teaches each subject in this class</p>
+      </div>
+      {% if canManage %}
+      <button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-open-dialog="assignTeacherModal">{{ ui.icon('plus', 16) }}<span>Assign / change teacher</span></button>
+      {% endif %}
+    </div>
+
+    {% if classSubjects and classSubjects.length > 0 %}
+    <div class="v2-only-mobile v2-card v2-class-subjects">
+      <div class="v2-rows">
+        {% for s in classSubjects %}
+        <div class="v2-itemrow">
+          <div class="v2-itemrow__main">
+            <div class="v2-itemrow__title">{{ s.subject_name }} <code class="v2-code">{{ s.subject_code or '—' }}</code></div>
+            <div class="v2-itemrow__meta">
+              {% if s.teacher_name %}<a href="/staff/{{ s.teacher_id }}">{{ s.teacher_name }}</a>{% else %}<span class="v2-badge v2-badge--danger">Unassigned</span>{% endif %}
+            </div>
+          </div>
+          {% if canManage %}
+          <div class="v2-itemrow__side">
+            <button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-assign-teacher data-subject-id="{{ s.subject_id }}" data-teacher-id="{{ s.teacher_id or '' }}">Change</button>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Subject</th>
+            <th scope="col">Code</th>
+            <th scope="col">Assigned teacher</th>
+            {% if canManage %}<th scope="col" class="is-num">Action</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in classSubjects %}
+          <tr>
+            <td style="font-weight: 600;">{{ s.subject_name }}</td>
+            <td><code class="v2-code">{{ s.subject_code or '—' }}</code></td>
+            <td>
+              {% if s.teacher_name %}<a href="/staff/{{ s.teacher_id }}">{{ s.teacher_name }}</a>
+              {% else %}<span class="v2-badge v2-badge--danger">Unassigned</span>{% endif %}
+            </td>
+            {% if canManage %}
+            <td class="is-num">
+              <button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-assign-teacher data-subject-id="{{ s.subject_id }}" data-teacher-id="{{ s.teacher_id or '' }}">Change</button>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="v2-empty v2-empty--inline">
+      <span class="v2-empty__icon">{{ ui.icon('book', 22) }}</span>
+      <p class="v2-empty__title">No subjects assigned yet</p>
+      <p class="v2-empty__copy">Assign subjects and teachers to build this class timetable.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="v2-stack" aria-labelledby="class-learners-title">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="class-learners-title">Enrolled learners ({{ learners.length }})</h2>
+        <p class="v2-section-note">Active roll for {{ cls.name }}</p>
+      </div>
+    </div>
+    {% if learners and learners.length > 0 %}
+    <div class="v2-only-mobile v2-card">
+      <div class="v2-rows">
+        {% for l in learners %}
+        <a href="/learners/{{ l.id }}" class="v2-itemrow" style="text-decoration: none; color: inherit;">
+          <span class="v2-row" style="gap: var(--space-3); min-width: 0;">
+            {% if l.photo_path %}
+            <img src="{{ l.photo_path }}" alt="" class="v2-avatar v2-avatar--sm" style="object-fit: cover;">
+            {% else %}
+            {{ ui.avatar(l.full_name, 'sm') }}
+            {% endif %}
+            <span class="v2-itemrow__main">
+              <span class="v2-itemrow__title" style="display: block;">{{ l.full_name }}</span>
+              <span class="v2-itemrow__meta" style="display: flex;">{{ l.admission_no }} · {{ l.gender | capitalize }}</span>
+            </span>
+          </span>
+          <span class="v2-itemrow__side">
+            {% if l.status == 'active' %}<span class="v2-badge v2-badge--success">Active</span>{% else %}<span class="v2-badge v2-badge--danger">{{ l.status | capitalize }}</span>{% endif %}
+            {{ ui.icon('chevron-right', 18, 'v2-muted') }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Learner</th>
+            <th scope="col">Admission no</th>
+            <th scope="col">Gender</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in learners %}
+          <tr>
+            <td>
+              <a href="/learners/{{ l.id }}" class="v2-row" style="gap: var(--space-2); font-weight: 600;">
+                {% if l.photo_path %}
+                <img src="{{ l.photo_path }}" alt="" class="v2-avatar v2-avatar--sm" style="object-fit: cover;">
+                {% else %}
+                {{ ui.avatar(l.full_name, 'sm') }}
+                {% endif %}
+                <span>{{ l.full_name }}</span>
+              </a>
+            </td>
+            <td><a href="/learners/{{ l.id }}">{{ l.admission_no }}</a></td>
+            <td style="text-transform: capitalize;">{{ l.gender }}</td>
+            <td>
+              {% if l.status == 'active' %}<span class="v2-badge v2-badge--success">Active</span>
+              {% else %}<span class="v2-badge v2-badge--danger">{{ l.status | capitalize }}</span>{% endif %}
+            </td>
+            <td class="is-num"><a href="/learners/{{ l.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Profile</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No learners enrolled', 'Learners admitted to this class will appear here.', '/learners/admit', 'Admit a learner', 'learners') }}
+    {% endif %}
+  </section>
+</div>
+
+{% if canManage %}
+<dialog id="assignTeacherModal" class="v2-dialog" aria-labelledby="assignTeacherTitle">
+  <form method="POST" action="/classes/{{ cls.id }}/assign-teacher" class="v2-dialog__body">
+    <h2 class="v2-dialog__title" id="assignTeacherTitle">Assign subject teacher</h2>
+    <div class="v2-field">
+      <label class="v2-label" for="modal_subject_id">Subject <span class="v2-req" aria-hidden="true">*</span></label>
+      <select id="modal_subject_id" name="subject_id" class="v2-select" required>
+        <option value="">— Select subject —</option>
+        {% for s in allSubjects %}
+        <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="v2-field">
+      <label class="v2-label" for="modal_teacher_id">Teacher <span class="v2-req" aria-hidden="true">*</span></label>
+      <select id="modal_teacher_id" name="teacher_id" class="v2-select" required>
+        <option value="">— Select teacher —</option>
+        {% for t in teachers %}
+        <option value="{{ t.id }}">{{ t.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="v2-dialog__actions">
+      <button type="button" class="v2-btn v2-btn--secondary" data-v2-dialog-close>Cancel</button>
+      <button type="submit" class="v2-btn v2-btn--primary">Save assignment</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if canManage %}
+<script>
+  (function () {
+    var dialog = document.getElementById('assignTeacherModal');
+    if (!dialog) return;
+    document.querySelectorAll('[data-v2-assign-teacher]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var subj = document.getElementById('modal_subject_id');
+        var teacher = document.getElementById('modal_teacher_id');
+        if (subj) subj.value = btn.getAttribute('data-subject-id') || '';
+        if (teacher) teacher.value = btn.getAttribute('data-teacher-id') || '';
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+      });
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

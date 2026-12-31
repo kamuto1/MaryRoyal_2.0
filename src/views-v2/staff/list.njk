@@ -1,0 +1,90 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Staff Directory - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  {{ ui.pageHeader('Staff directory', 'People', 'Academic and administrative staff members of ' ~ schoolName ~ '.', '/staff/create' if canCreate else '', 'Add new staff', 'add') }}
+
+  <section class="v2-card v2-card--pad" aria-label="Filter staff">
+    <details class="v2-filter-disclosure"><summary>{{ ui.icon('filter', 18) }} <span>Filters</span></summary>
+<form data-live-filter method="GET" action="/staff" class="v2-filter-bar">
+      <div class="v2-field">
+        <label class="v2-label" for="search">Search staff</label>
+        <input type="text" id="search" name="search" class="v2-input" placeholder="Search by name..." value="{{ search }}">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="role">Filter by role</label>
+        <select id="role" name="role" class="v2-select">
+          <option value="">All roles</option>
+          <option value="teacher" {% if roleFilter == 'teacher' %}selected{% endif %}>Teacher</option>
+          <option value="head_teacher" {% if roleFilter == 'head_teacher' %}selected{% endif %}>Head Teacher</option>
+          <option value="deputy" {% if roleFilter == 'deputy' %}selected{% endif %}>Deputy Head Teacher</option>
+          <option value="secretary" {% if roleFilter == 'secretary' %}selected{% endif %}>Secretary</option>
+          <option value="accountant" {% if roleFilter == 'accountant' %}selected{% endif %}>Accountant</option>
+          <option value="director" {% if roleFilter == 'director' %}selected{% endif %}>Director</option>
+        </select>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('filter', 18) }}<span>Filter</span></button>
+        {% if search or roleFilter %}<a href="/staff" class="v2-btn v2-btn--secondary">Clear</a>{% endif %}
+      </div>
+    </form>
+</details>
+  </section>
+
+  {% if staff and staff.length > 0 %}
+  <div class="v2-only-mobile v2-card">
+    <div class="v2-rows">
+      {% for s in staff %}
+      <a href="/staff/{{ s.id }}" class="v2-itemrow" style="text-decoration: none; color: inherit;">
+        <span class="v2-row" style="gap: var(--space-3); min-width: 0;">
+          {{ ui.avatar(s.full_name, 'md') }}
+          <span class="v2-itemrow__main">
+            <span class="v2-itemrow__title" style="display: block;">{{ s.full_name }}</span>
+            <span class="v2-itemrow__meta" style="display: flex;">{{ s.role | replace('_', ' ') | capitalize }}</span>
+          </span>
+        </span>
+        <span class="v2-itemrow__side">
+          {% if s.status == 'active' %}<span class="v2-badge v2-badge--success">Active</span>{% else %}<span class="v2-badge v2-badge--danger">{{ s.status | capitalize }}</span>{% endif %}
+          {{ ui.icon('chevron-right', 18, 'v2-muted') }}
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="v2-only-desktop v2-table-wrap">
+    <table class="v2-table">
+      <thead>
+        <tr>
+          <th scope="col">Full name</th>
+          <th scope="col">Role</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="is-num">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in staff %}
+        <tr>
+          <td>
+            <a href="/staff/{{ s.id }}" class="v2-row" style="gap: var(--space-3); font-weight: 600;">
+              {{ ui.avatar(s.full_name, 'sm') }}<span>{{ s.full_name }}</span>
+            </a>
+          </td>
+          <td><span class="v2-badge v2-badge--info">{{ s.role | replace('_', ' ') | capitalize }}</span></td>
+          <td>
+            {% if s.status == 'active' %}<span class="v2-badge v2-badge--success">Active</span>{% else %}<span class="v2-badge v2-badge--danger">{{ s.status | capitalize }}</span>{% endif %}
+          </td>
+          <td class="is-num"><a href="/staff/{{ s.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">View profile</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ ui.emptyState('No staff members found', 'No staff members match your search or role filter.', '/staff', 'Clear filters', 'staff') }}
+  {% endif %}
+</div>
+{% endblock %}

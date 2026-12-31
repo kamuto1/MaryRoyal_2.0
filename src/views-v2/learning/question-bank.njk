@@ -1,0 +1,118 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}My question bank - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a class="v2-panel__link" href="/learning/assignments" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to assignments</span></a>
+      <p class="v2-eyebrow">Teacher workspace</p>
+      <h1 class="v2-page-title">My question bank</h1>
+      <p class="v2-page-sub">Save questions you can reuse in future assignments. Correct answers remain private to your account.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a class="v2-btn v2-btn--primary" href="/learning/assignments/new">{{ ui.icon('add', 18) }}<span>Create assignment</span></a>
+    </div>
+  </header>
+
+  {% if flash_success == 'saved' %}
+  <div class="v2-alert v2-alert--success" role="status">{{ ui.icon('success', 18) }}<div>Question saved to your bank.</div></div>
+  {% else %}{% if flash_success == 'deleted' %}
+  <div class="v2-alert v2-alert--success" role="status">{{ ui.icon('success', 18) }}<div>Question removed from your bank.</div></div>
+  {% endif %}{% endif %}
+
+  {% if errors and errors.length %}
+  <div class="v2-alert v2-alert--danger" role="alert">
+    {{ ui.icon('warning', 18) }}
+    <div>
+      <strong>Review these details:</strong>
+      <ul style="margin: var(--space-2) 0 0; padding-left: 1.2em;">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="add-question-title">
+    <h2 class="v2-card__title" id="add-question-title">Add a reusable question</h2>
+    <form method="POST" action="/learning/question-bank" class="v2-stack">
+      <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="subject_grade">Subject and grade</label>
+          <select id="subject_grade" class="v2-select" name="subject_grade" required>
+            <option value="">Choose the learning area</option>
+            {% for target in subjectGrades %}<option value="{{ target.subject_id }}:{{ target.grade }}" {% if filter.subject_grade == target.subject_id + ':' + target.grade %}selected{% endif %}>{{ target.subject_name }} &middot; {{ target.grade | gradeLabel }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="topic">Topic (optional)</label>
+          <input id="topic" class="v2-input" name="topic" maxlength="180" value="{{ filter.topic or '' }}" placeholder="Fractions">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="question_type">Question type</label>
+          <select id="question_type" class="v2-select" name="question_type">
+            <option value="multiple_choice">Multiple choice</option>
+            <option value="true_false">True or false</option>
+            <option value="short_answer">Short answer</option>
+            <option value="fill_blank">Fill in the blank</option>
+            <option value="written">Written response</option>
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="marks">Marks</label>
+          <input id="marks" class="v2-input" type="number" name="marks" min="0.01" step="0.01" value="1" required>
+        </div>
+        <div class="v2-field v2-field--full">
+          <label class="v2-label" for="prompt">Question</label>
+          <textarea id="prompt" class="v2-textarea" name="prompt" rows="3" maxlength="4000" required>{{ filter.prompt or '' }}</textarea>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="options">Choices (one per line)</label>
+          <textarea id="options" class="v2-textarea" name="options" rows="4" placeholder="Choice A&#10;Choice B"></textarea>
+          <p class="v2-hint">Required for multiple choice.</p>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="accepted_answers">Accepted answers (one per line)</label>
+          <textarea id="accepted_answers" class="v2-textarea" name="accepted_answers" rows="4" placeholder="Correct answer&#10;Another accepted spelling"></textarea>
+          <p class="v2-hint">Leave empty for written responses.</p>
+        </div>
+        <div class="v2-field v2-field--full">
+          <label class="v2-label" for="explanation">Explanation (optional)</label>
+          <textarea id="explanation" class="v2-textarea" name="explanation" rows="2" maxlength="4000"></textarea>
+        </div>
+      </div>
+      <div class="v2-actions"><button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('save', 18) }}<span>Save question</span></button></div>
+    </form>
+  </section>
+
+  <section class="v2-stack" aria-labelledby="saved-questions-title">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="saved-questions-title">Saved questions</h2>
+      <span class="v2-badge v2-badge--brand">{{ items.length }}</span>
+    </div>
+    {% if items.length %}
+    <div class="v2-stack">
+      {% for item in items %}
+      <article class="v2-card v2-row v2-row--between" style="align-items: flex-start; gap: var(--space-3);">
+        <div style="flex: 1; min-width: 0;">
+          <div class="v2-strong" style="overflow-wrap: anywhere;">{{ item.prompt }}</div>
+          <div class="v2-xs v2-muted" style="margin-top: 4px;">{{ item.subject_name }} &middot; {{ item.grade | gradeLabel }}{% if item.topic %} &middot; {{ item.topic }}{% endif %} &middot; {{ item.question_type | replace('_',' ') | title }} &middot; {{ item.marks }} marks</div>
+          {% if item.options.length %}<div class="v2-small" style="margin-top: var(--space-2);">{{ item.options | join(', ') }}</div>{% endif %}
+        </div>
+        <form method="POST" action="/learning/question-bank/{{ item.id }}/delete" data-confirm="Remove this question from your reusable bank?" style="margin: 0;">
+          <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+          <button class="v2-btn v2-btn--danger-soft v2-btn--sm" type="submit">{{ ui.icon('delete', 15) }}<span>Remove</span></button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="v2-empty v2-empty--inline">
+      <h2 class="v2-empty__title">No saved questions yet</h2>
+      <p class="v2-empty__copy">Save a question here or select "Save these questions" when creating an assignment.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

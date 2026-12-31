@@ -1,0 +1,113 @@
+﻿{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/attendance" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Attendance</span></a>
+      <p class="v2-eyebrow">Attendance · Daily Register</p>
+      <h1 class="v2-page-title">Daily Attendance Register</h1>
+      <p class="v2-page-sub">Official school-wide compiled daily attendance for {{ targetDate }}.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/attendance/daily-register/download?format=excel&date={{ targetDate }}" class="v2-btn v2-btn--primary">{{ ui.icon('download', 18) }}<span>Download Excel</span></a>
+      <a href="/attendance/daily-register/download?format=print&date={{ targetDate }}" class="v2-btn v2-btn--secondary" target="_blank" rel="noopener">{{ ui.icon('print', 18) }}<span>Print Register (A4)</span></a>
+    </div>
+  </header>
+
+  {% if status %}
+  <section class="v2-card v2-stack" style="margin-bottom: var(--space-4); border-left: 4px solid {% if status.status == 'downloaded' %}var(--color-success){% elif status.status == 'due' %}var(--color-warning){% else %}var(--color-border){% endif %};">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3);">
+      <div>
+        {% if status.status == 'downloaded' %}
+        <span class="v2-badge v2-badge--success">{{ ui.icon('check', 14) }} Downloaded</span>
+        <span style="font-weight: 600; margin-left: var(--space-2);">Downloaded at {{ status.downloadedAt }} by {{ status.downloadedBy }}</span>
+        {% elif status.status == 'due' %}
+        <span class="v2-badge v2-badge--warning">{{ ui.icon('warning', 14) }} Download Due</span>
+        <span style="font-weight: 600; margin-left: var(--space-2); color: var(--color-warning-text);">Compiled and due for download since 10:00 AM (EAT).</span>
+        {% else %}
+        <span class="v2-badge v2-badge--neutral">Before 10:00 AM</span>
+        <span style="margin-left: var(--space-2); color: var(--color-text-tertiary);">The daily register compiles automatically at 10:00 AM EAT.</span>
+        {% endif %}
+      </div>
+      <div style="font-size: 0.85rem; color: var(--color-text-tertiary);">
+        Total Active Learners: <strong>{{ registerData.total_learners }}</strong> | Present: <strong style="color: var(--color-success-text);">{{ registerData.total_present }}</strong> | Absent: <strong style="color: var(--color-danger-text);">{{ registerData.total_absent }}</strong>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-card--pad" style="margin-bottom: var(--space-5);" aria-labelledby="date-picker-heading">
+    <h2 class="v2-card__title" id="date-picker-heading">Select Register Date</h2>
+    <form method="GET" action="/attendance/daily-register" class="v2-filter-bar v2-filter-bar--3">
+      <div class="v2-field">
+        <label class="v2-label" for="date">Select Register Date</label>
+        <input type="date" id="date" name="date" class="v2-input" value="{{ targetDate }}">
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--secondary">{{ ui.icon('calendar', 18) }}<span>Load Date</span></button>
+      </div>
+    </form>
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="class-summary-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="class-summary-heading">Class Attendance Summary</h2>
+        <p class="v2-section-note">{{ registerData.classes.length }} class{{ 'es' if registerData.classes.length != 1 }} listed</p>
+      </div>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for c in registerData.classes %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ c.class_name }}</h3>
+            <p class="v2-panel__sub">{{ c.grade | gradeLabel }} · {{ c.class_teacher or '—' }}</p>
+          </div>
+          {% if c.status == 'Recorded' %}<span class="v2-badge v2-badge--success">Recorded</span>{% else %}<span class="v2-badge v2-badge--warning">Not recorded</span>{% endif %}
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Enrolled</dt><dd>{{ c.enrolled }}</dd></div>
+          <div><dt>Present</dt><dd style="color: var(--color-success-text); font-weight: 600;">{{ c.present }}</dd></div>
+          <div><dt>Absent</dt><dd style="color: var(--color-danger-text); font-weight: 600;">{{ c.absent }}</dd></div>
+        </dl>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class Name</th>
+            <th scope="col">Grade</th>
+            <th scope="col">Class Teacher</th>
+            <th scope="col">Enrolled</th>
+            <th scope="col">Present</th>
+            <th scope="col">Absent</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in registerData.classes %}
+          <tr>
+            <td><strong>{{ c.class_name }}</strong></td>
+            <td><span class="v2-badge v2-badge--info">{{ c.grade | gradeLabel }}</span></td>
+            <td>{{ c.class_teacher or '—' }}</td>
+            <td>{{ c.enrolled }}</td>
+            <td style="color: var(--color-success-text); font-weight: 600;">{{ c.present }}</td>
+            <td style="color: var(--color-danger-text); font-weight: 600;">{{ c.absent }}</td>
+            <td>{% if c.status == 'Recorded' %}<span class="v2-badge v2-badge--success">Recorded</span>{% else %}<span class="v2-badge v2-badge--warning">Not recorded</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

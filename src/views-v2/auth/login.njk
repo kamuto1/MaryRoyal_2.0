@@ -1,0 +1,70 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Sign in - {{ schoolName }}{% endblock %}
+{% block bodyClass %}v2-auth-body{% endblock %}
+
+{% block content %}
+<div class="v2-auth v2-login">
+  <aside class="v2-auth__brand v2-auth__brand--photo" aria-labelledby="welcome-title">
+    <div class="v2-auth__mark">
+      <img src="/static/img/logo.webp" alt="" width="44" height="44">
+      <span>{{ schoolName }}</span>
+    </div>
+    <div class="v2-auth__pitch">
+      <h1 id="welcome-title">Learning with purpose.<br>Growing with confidence.</h1>
+      <p>Nurturing Excellence Through CBE</p>
+    </div>
+    <p class="v2-auth__foot">A connected school community, from Playgroup to Grade 9.</p>
+  </aside>
+
+  <section class="v2-auth__panel" aria-labelledby="sign-in-title">
+    <div class="v2-auth__card">
+      <div class="v2-auth__mark" style="color: var(--color-text);">
+        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        <span class="v2-strong">{{ schoolName }}</span>
+      </div>
+      <div>
+        <p class="v2-eyebrow">School portal</p>
+        <h2 class="v2-auth__title" id="sign-in-title" style="font-size: var(--text-2xl); margin-top: 4px;">Welcome back</h2>
+        <p class="v2-auth__lead">Sign in with your school account.</p>
+      </div>
+
+      {% if error %}
+      <div class="v2-alert v2-alert--danger" role="alert">
+        {{ ui.icon('warning', 18) }}
+        <div>{{ error }}</div>
+      </div>
+      {% endif %}
+      <p class="v2-alert v2-alert--info" data-login-progress role="status" aria-live="polite" tabindex="-1" hidden></p>
+
+      <form method="POST" action="/login" autocomplete="off" class="v2-form" data-v2-login-form>
+        <input type="hidden" name="login_intent" value="manual">
+        {% if redirect %}<input type="hidden" name="redirect" value="{{ redirect }}">{% endif %}
+        <div class="v2-field">
+          <label class="v2-label" for="username">Username, email or phone</label>
+          <input class="v2-input" type="text" id="username" name="username" value="{{ username or '' }}" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username or school email">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="password">Password</label>
+          <div class="v2-password">
+            <input class="v2-input" type="password" id="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
+            <button type="button" class="v2-password__toggle" data-v2-password-toggle="password" data-password-toggle="password" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg v2-btn--block" data-login-submit>
+          <span class="v2-spinner" data-login-spinner aria-hidden="true" hidden></span>
+          <span data-login-submit-label>Sign in securely</span>
+        </button>
+      </form>
+
+      <div class="v2-auth__alt">
+        <span class="v2-muted">Need help signing in? Contact the school office.</span>
+      </div>
+
+    </div>
+      <p class="v2-login__privacy v2-xs v2-muted">
+        School records are managed by {{ schoolName }}. <a href="/privacy">Read the privacy notice</a>
+      </p>
+  </section>
+</div>
+{% endblock %}

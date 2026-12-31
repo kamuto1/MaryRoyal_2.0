@@ -1,0 +1,32 @@
+{# Demo bottom sheet used by /v2/dev/components; the real shell sheet is in layouts/base.njk. #}
+{% import "partials/ui.njk" as ui %}
+<div class="v2-sheet" id="v2-more-sheet" data-v2-sheet hidden>
+  <button type="button" class="v2-sheet__backdrop" data-v2-sheet-close tabindex="-1" aria-label="Close menu"></button>
+  <section class="v2-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="v2-sheet-title">
+    <div class="v2-sheet__handle" aria-hidden="true"></div>
+    <div class="v2-sheet__head">
+      <h2 class="v2-sheet__title" id="v2-sheet-title">Menu</h2>
+      <button type="button" class="v2-iconbtn" data-v2-sheet-close aria-label="Close menu">{{ ui.icon('close', 20) }}</button>
+    </div>
+    <div class="v2-sheet__scroll" data-v2-sheet-scroll>
+      <div class="v2-sheet__group">
+        <p class="v2-sheet__label">Teaching</p>
+        <ul class="v2-sheet__list">
+          <li><a href="/v2/dev/components" class="v2-sheet__row is-active" aria-current="page"><span class="v2-sheet__icon">{{ ui.icon('schemes', 20) }}</span><span class="v2-sheet__text">Schemes of work</span>{{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}</a></li>
+          <li><a href="/v2/dev/components" class="v2-sheet__row"><span class="v2-sheet__icon">{{ ui.icon('records', 20) }}</span><span class="v2-sheet__text">Records of work</span>{{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}</a></li>
+          <li><a href="/v2/dev/components" class="v2-sheet__row"><span class="v2-sheet__icon">{{ ui.icon('book', 20) }}</span><span class="v2-sheet__text">Library</span><span class="v2-badge v2-badge--brand">4</span>{{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}</a></li>
+        </ul>
+      </div>
+      <div class="v2-sheet__group">
+        <p class="v2-sheet__label">Information</p>
+        <ul class="v2-sheet__list">
+          <li><a href="/v2/dev/components" class="v2-sheet__row"><span class="v2-sheet__icon">{{ ui.icon('shield', 20) }}</span><span class="v2-sheet__text">Privacy notice</span>{{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="v2-sheet__foot">
+      <button type="button" class="v2-btn v2-btn--secondary" data-v2-theme-toggle>{{ ui.icon('moon', 18) }}<span class="v2-theme-label">Appearance</span></button>
+      <button type="button" class="v2-btn v2-btn--danger-soft" data-v2-sheet-close>{{ ui.icon('logout', 18) }}<span>Sign out</span></button>
+    </div>
+  </section>
+</div>

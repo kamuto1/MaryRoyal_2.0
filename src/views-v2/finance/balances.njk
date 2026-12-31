@@ -1,0 +1,131 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Learner Fee Balances - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Finance</p>
+      <h1 class="v2-page-title">Learner Fee Balances</h1>
+      <p class="v2-page-sub">Academic Year {{ currentYear }} outstanding fee status per learner</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/finance" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Overview</span></a>
+      <a href="/finance/payments/record" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
+    </div>
+  </header>
+
+  <section class="v2-card v2-card--pad v2-form" aria-label="Filter balances" style="margin-bottom: var(--space-5);">
+    <details class="v2-filter-disclosure"><summary>{{ ui.icon('filter', 18) }} <span>Filters</span></summary>
+<form data-live-filter method="GET" action="/finance/balances" class="v2-filter-bar v2-filter-bar--4">
+      <div class="v2-field">
+        <label class="v2-label" for="search-input">Search Learner</label>
+        <input type="text" name="q" id="search-input" value="{{ search }}" class="v2-input" placeholder="Name or Adm No...">
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="class-filter">Filter by Class</label>
+        <select name="class_id" id="class-filter" class="v2-select">
+          <option value="">All Classes</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}" {% if selectedClass == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="sort-select">Sort By</label>
+        <select name="sort" id="sort-select" class="v2-select">
+          <option value="balance_desc" {% if currentSort == 'balance_desc' %}selected{% endif %}>Highest Balance First</option>
+          <option value="balance_asc" {% if currentSort == 'balance_asc' %}selected{% endif %}>Lowest Balance First</option>
+          <option value="name_asc" {% if currentSort == 'name_asc' %}selected{% endif %}>Learner Name (A-Z)</option>
+          <option value="adm_asc" {% if currentSort == 'adm_asc' %}selected{% endif %}>Admission No (Asc)</option>
+          <option value="class_asc" {% if currentSort == 'class_asc' %}selected{% endif %}>Class &amp; Name</option>
+        </select>
+      </div>
+
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('filter', 18) }}<span>Apply Filters</span></button>
+      </div>
+    </form>
+</details>
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="balances-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="balances-heading">Learner Records ({{ totalItems }})</h2>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for l in learners %}
+      {% set statusBadge = 'info' %}{% if l.balance == 0 and l.total_fee > 0 %}{% set statusBadge = 'success' %}{% elif l.balance > 0 and l.total_paid > 0 %}{% set statusBadge = 'warning' %}{% elif l.balance > 0 and l.total_paid == 0 %}{% set statusBadge = 'danger' %}{% endif %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ l.full_name }}</h3>
+            <p class="v2-panel__sub">{{ l.admission_no }} · {{ l.class_name or 'Unassigned' }}</p>
+          </div>
+          <span class="v2-badge v2-badge--{{ statusBadge }}">
+            {% if l.balance == 0 and l.total_fee > 0 %}Cleared
+            {% elif l.balance > 0 and l.total_paid > 0 %}Partial
+            {% elif l.balance > 0 and l.total_paid == 0 %}Unpaid
+            {% else %}No Fees{% endif %}
+          </span>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Expected</dt><dd>{{ l.total_fee | currency }}</dd></div>
+          <div><dt>Paid</dt><dd style="color: var(--color-success-text); font-weight: 600;">{{ l.total_paid | currency }}</dd></div>
+          <div><dt>Balance</dt><dd style="font-weight: 700; color: {% if l.balance > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %};">{{ l.balance | currency }}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/finance/payments/record?learner_id={{ l.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('fees', 14) }}<span>Pay</span></a>
+        </div>
+      </article>
+      {% else %}
+      {{ ui.emptyState('No learners found', 'No learners found matching the search criteria.', '/finance/balances', 'Clear filters', 'filter') }}
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Admission No</th>
+            <th scope="col">Learner Full Name</th>
+            <th scope="col">Class</th>
+            <th scope="col">Amount Paid</th>
+            <th scope="col">Outstanding Balance</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in learners %}
+          {% set statusBadge = 'info' %}{% if l.balance == 0 and l.total_fee > 0 %}{% set statusBadge = 'success' %}{% elif l.balance > 0 and l.total_paid > 0 %}{% set statusBadge = 'warning' %}{% elif l.balance > 0 and l.total_paid == 0 %}{% set statusBadge = 'danger' %}{% endif %}
+          <tr>
+            <td><strong>{{ l.admission_no }}</strong></td>
+            <td><strong>{{ l.full_name }}</strong></td>
+            <td>{{ l.class_name or 'Unassigned' }}</td>
+            <td style="color: var(--color-success-text); font-weight: 600;">{{ l.total_paid | currency }}</td>
+            <td style="font-weight: 700; color: {% if l.balance > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %};">{{ l.balance | currency }}</td>
+            <td><span class="v2-badge v2-badge--{{ statusBadge }}">
+              {% if l.balance == 0 and l.total_fee > 0 %}Cleared
+              {% elif l.balance > 0 and l.total_paid > 0 %}Partial
+              {% elif l.balance > 0 and l.total_paid == 0 %}Unpaid
+              {% else %}No Fees{% endif %}
+            </span></td>
+            <td class="is-num"><a href="/finance/payments/record?learner_id={{ l.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('fees', 14) }}<span>Pay</span></a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No learners found matching the search criteria.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% include "partials/pagination.njk" %}
+  </section>
+</div>
+{% endblock %}

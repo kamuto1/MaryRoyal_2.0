@@ -1,0 +1,69 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Parent Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Parent / guardian portal · ' ~ year,
+    'Good day, ' ~ user.full_name,
+    "Follow your children's progress, fees and school messages.",
+    '/diary', 'Teacher diary', 'mail'
+  ) }}
+
+  {% if stats['Diary Messages'] and stats['Diary Messages'] != 'All read' %}
+  <div class="v2-callout v2-callout--warning" role="status">
+    <div>
+      <div class="v2-callout__title">{{ ui.icon('mail', 18) }} {{ stats['Diary Messages'] }}</div>
+      <div class="v2-callout__copy">New messages from teachers are waiting in your diary.</div>
+    </div>
+    <a href="/diary" class="v2-btn v2-btn--secondary">Open diary</a>
+  </div>
+  {% endif %}
+
+  <section aria-label="Family summary">
+    <div class="v2-grid v2-grid--stats">
+      {{ parts.stat('Linked children', stats['Linked Children'], 'Learners linked to your account', 'learners', 'brand') }}
+      {{ parts.stat('Diary messages', stats['Diary Messages'], 'Teacher messages and announcements', 'mail', 'warning' if stats['Diary Messages'] and stats['Diary Messages'] != 'All read' else 'success', '/diary', 'Teacher Diary') }}
+    </div>
+  </section>
+
+  <section aria-label="Quick actions">
+    {{ ui.sectionHead('Quick actions', 'Reports, fees, attendance and support') }}
+    {{ parts.tiles(quickLinks) }}
+  </section>
+
+  <section aria-labelledby="my-children-title">
+    {{ ui.sectionHead('My children', 'Reports, statements and attendance for each learner') }}
+    <div class="v2-card">
+      {% if extraData.learners and extraData.learners.length > 0 %}
+      <div class="v2-child-grid">
+        {% for ch in extraData.learners %}
+        <article class="v2-child">
+          <div class="v2-panel__head">
+            <div>
+              <div class="v2-child__name">{{ ch.full_name }}</div>
+              <div class="v2-child__meta">Admission {{ ch.admission_no }} · Class {{ ch.class_name or 'Not assigned' }}</div>
+            </div>
+            {{ ui.avatar(ch.full_name, 'md') }}
+          </div>
+          <div>
+            <span class="v2-badge v2-badge--{{ 'danger' if ch.balance > 0 else 'success' }}">Fee balance: {{ ch.balance | currency }}</span>
+          </div>
+          <div class="v2-child__actions">
+            <a href="/exams/my-results?learner_id={{ ch.id }}" class="v2-btn v2-btn--primary v2-btn--sm">Results &amp; Report Card</a>
+            <a data-modal-page="Fee statement and payment" href="/finance/my-statement?learner_id={{ ch.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Fee Statement</a>
+            <a href="/attendance/learner/me?learner_id={{ ch.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Attendance</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      {{ parts.empty('learners', 'No linked learners', 'No learner records are linked to your guardian account. Please contact the school office.', '/complaints/new', 'Contact the school', true) }}
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

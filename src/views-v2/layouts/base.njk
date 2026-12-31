@@ -1,0 +1,375 @@
+{#
+  Mary Royal School — v2 application shell (mobile-first app shell + desktop workspace).
+  Same contract as the legacy base: blocks title / head / bodyClass / content / scripts and
+  the global locals user, currentPath, schoolName, schoolAbbreviation, year, title,
+  assetVersion, flash_success, flash_error, sessionIdleTimeoutMs.
+#}
+{% import "partials/ui.njk" as ui %}
+{% set isAuthChallenge = currentPath in ['/verify-2fa', '/setup-2fa', '/reset-2fa', '/accounts/change-password', '/privacy/accept'] %}
+{% set showShell = user and not isAuthChallenge %}
+{% set nav = v2nav(user, userPrivileges, currentPath, notificationCounts) if showShell else null %}
+{% set roleLabel = (user.role | replace('_', ' ') | title) if user else '' %}
+{% set pageLabel = (title | replace(' - ' ~ schoolName, '') | title) if title else (nav.crumbs[nav.crumbs.length - 1].label if nav and nav.crumbs.length else schoolAbbreviation) %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2563EB">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="{{ schoolAbbreviation }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="/static/v2/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/static/img/favicon.png">
+  <link rel="apple-touch-icon" href="/static/v2/img/apple-touch-icon.png">
+  <script>
+    (function () {
+      var theme = null;
+      var match = document.cookie.match(/(?:^|;\s*)mrs-theme=(light|dark)/);
+      if (match) theme = match[1];
+      var preference = match ? 'user' : 'system';
+      if (!theme) {
+        theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.themePreference = preference;
+    })();
+  </script>
+  <title>{% block title %}{{ schoolName }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/v2/css/tokens.css?v={{ assetVersion }}">
+  <link rel="stylesheet" href="/static/v2/css/app.css?v={{ assetVersion }}">
+  <link rel="stylesheet" href="/static/v2/css/migrated.css?v={{ assetVersion }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="v2-body {% block bodyClass %}{% endblock %}{% if not showShell %} v2-bare{% endif %}" data-current-path="{{ currentPath or '' }}" data-mobile-title="{{ pageLabel }}"{% if user and user.totp_verified and not user.must_change_password %} data-live-notifications{% endif %}>
+  <a class="v2-skip" href="#main">Skip to main content</a>
+
+  {% if showShell %}
+  {# ============================ MOBILE APP BAR ============================ #}
+  <header class="v2-appbar" aria-label="School app bar">
+    <a href="/dashboard" class="v2-appbar__brand" aria-label="{{ schoolName }} dashboard">
+      <img src="/static/img/logo-sm.png" alt="" width="32" height="32">
+    </a>
+    <div class="v2-appbar__title">
+      <span class="v2-appbar__eyebrow">{{ schoolAbbreviation }}</span>
+      <span class="v2-appbar__page">{{ pageLabel }}</span>
+    </div>
+    <button type="button" class="v2-iconbtn v2-appbar__action" data-v2-search-open aria-label="Search the school system" aria-haspopup="dialog">
+      {{ ui.icon('search', 21) }}
+    </button>
+    {% if user %}<span class="v2-appbar__initials" aria-label="Signed in as {{ user.full_name }}">{{ ui.avatar(user.full_name, 'sm') }}</span>{% endif %}
+    <button type="button" class="v2-iconbtn v2-appbar__action" data-v2-theme-toggle aria-label="Switch colour theme" aria-pressed="false">
+      <span class="v2-theme-icon v2-theme-icon--moon">{{ ui.icon('moon', 20) }}</span>
+      <span class="v2-theme-icon v2-theme-icon--sun">{{ ui.icon('sun', 20) }}</span>
+    </button>
+  </header>
+
+  {# ============================ DESKTOP SIDEBAR ============================ #}
+  <aside class="v2-sidebar" aria-label="Main navigation" data-v2-sidebar>
+    <div class="v2-sidebar__head">
+      <a href="/dashboard" class="v2-sidebar__brand" aria-label="{{ schoolName }} dashboard">
+        <img src="/static/img/logo-sm.png" alt="" width="36" height="36">
+        <span class="v2-sidebar__brandcopy">
+          <strong>{{ schoolAbbreviation }}</strong>
+          <span>{{ roleLabel }} workspace</span>
+        </span>
+      </a>
+      <button type="button" class="v2-sidebar__collapse" data-v2-sidebar-toggle aria-label="Collapse sidebar" aria-expanded="true">
+        {{ ui.icon('chevron-left', 18) }}
+      </button>
+    </div>
+    <div class="v2-sidebar__scroll" data-v2-sidebar-scroll>
+      <nav class="v2-nav" aria-label="Workspace navigation">
+        {% for group in nav.groups %}
+        <div class="v2-nav__group">
+          <p class="v2-nav__label">{{ group.label }}</p>
+          <ul class="v2-nav__list">
+            {% for item in group.items %}
+            <li>
+              <a href="{{ item.href }}" class="v2-nav__item{% if item.active %} is-active{% endif %}"{% if item.active %} aria-current="page"{% endif %} title="{{ item.label }}" data-nav-item="{{ item.href }}">
+                <span class="v2-nav__icon">{{ ui.icon(item.icon, 19) }}</span>
+                <span class="v2-nav__text">{{ item.label }}</span>
+                {% if item.unread > 0 %}<span class="v2-nav__badge" data-notification-badge="{{ item.section }}" aria-label="{{ item.unread }} unread notifications">{{ item.unreadLabel }}</span>{% endif %}
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </nav>
+    </div>
+    <div class="v2-sidebar__foot">
+      <form method="POST" action="/logout" data-confirm-signout>
+        <button type="submit" class="v2-nav__item v2-nav__item--logout">
+          <span class="v2-nav__icon">{{ ui.icon('logout', 19) }}</span>
+          <span class="v2-nav__text">Sign out</span>
+        </button>
+      </form>
+    </div>
+  </aside>
+  <div class="v2-sidebar-scrim" data-v2-sidebar-scrim hidden></div>
+
+  {# ============================ DESKTOP TOP BAR ============================ #}
+  <header class="v2-topbar" aria-label="Workspace bar">
+    <nav class="v2-crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="/dashboard">Home</a></li>
+        {% for crumb in nav.crumbs %}
+        {% if crumb.last %}
+        <li><span aria-current="page">{{ crumb.label }}</span></li>
+        {% elif crumb.known %}
+        <li><a href="{{ crumb.href }}">{{ crumb.label }}</a></li>
+        {% else %}
+        <li><span>{{ crumb.label }}</span></li>
+        {% endif %}
+        {% endfor %}
+      </ol>
+    </nav>
+    <div class="v2-topbar__spacer"></div>
+    <button type="button" class="v2-topbar__search" data-v2-search-open aria-label="Search the school system" aria-haspopup="dialog">
+      {{ ui.icon('search', 18) }}
+      <span>Search learners, staff, classes…</span>
+    </button>
+    <div class="v2-popover-wrap">
+      <button type="button" class="v2-iconbtn" data-v2-popover-toggle="notifications" aria-label="Notifications" aria-expanded="false" aria-haspopup="true" data-v2-bell>
+        {{ ui.icon('bell', 20) }}
+        <span class="v2-dot" data-notification-dot{% if not (unreadSections and unreadSections.length) %} hidden{% endif %}></span>
+        <span class="v2-bell-count" data-v2-bell-total hidden></span>
+      </button>
+      <div class="v2-popover" id="v2-notifications-popover" data-v2-popover="notifications" hidden role="region" aria-label="Notifications">
+        <p class="v2-popover__title">Notifications</p>
+        <ul class="v2-popover__list">
+          {% for group in nav.groups %}{% for item in group.items %}{% if item.unread > 0 %}
+          <li>
+            <a href="{{ item.href }}" class="v2-popover__row">
+              <span class="v2-popover__icon">{{ ui.icon(item.icon, 18) }}</span>
+              <span class="v2-popover__text"><strong>{{ item.label }}</strong><small>New activity in this section</small></span>
+              <span class="v2-badge v2-badge--brand" data-notification-badge="{{ item.section }}">{{ item.unreadLabel }}</span>
+            </a>
+          </li>
+          {% endif %}{% endfor %}{% endfor %}
+        </ul>
+        <p class="v2-popover__empty" data-v2-bell-empty>You're all caught up — no unread notifications.</p>
+      </div>
+    </div>
+    <button type="button" class="v2-iconbtn" data-v2-theme-toggle aria-label="Switch colour theme" aria-pressed="false">
+      <span class="v2-theme-icon v2-theme-icon--moon">{{ ui.icon('moon', 20) }}</span>
+      <span class="v2-theme-icon v2-theme-icon--sun">{{ ui.icon('sun', 20) }}</span>
+    </button>
+    <div class="v2-popover-wrap">
+      <button type="button" class="v2-usermenu__trigger" data-v2-popover-toggle="user" aria-expanded="false" aria-haspopup="true" aria-label="Account menu for {{ user.full_name }}">
+        {{ ui.avatar(user.full_name, 'sm') }}
+        <span class="v2-usermenu__name">{{ user.full_name }}</span>
+        {{ ui.icon('chevron-down', 16) }}
+      </button>
+      <div class="v2-popover v2-popover--user" id="v2-user-popover" data-v2-popover="user" hidden role="region" aria-label="Account menu">
+        <div class="v2-popover__profile">
+          {{ ui.avatar(user.full_name, 'md') }}
+          <div><strong>{{ user.full_name }}</strong><span>{{ roleLabel }}</span></div>
+        </div>
+        <a href="/accounts/change-password" class="v2-popover__row">{{ ui.icon('lock', 17) }}<span>Change password</span></a>
+        <a href="/privacy" class="v2-popover__row">{{ ui.icon('shield', 17) }}<span>Privacy notice</span></a>
+        <form method="POST" action="/logout" data-confirm-signout>
+          <button type="submit" class="v2-popover__row v2-popover__row--danger">{{ ui.icon('logout', 17) }}<span>Sign out</span></button>
+        </form>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  {# ============================ MAIN CONTENT ============================ #}
+  <main class="v2-main" id="main" tabindex="-1">
+    <div class="v2-container {% block containerClass %}{% endblock %}">
+      {% if user and currentPath and currentPath.startsWith('/learning/') %}
+      <a href="/learning" class="v2-learning-back">{{ ui.icon('arrow-left', 16) }} <span>E-learning dashboard</span></a>
+      {% endif %}
+
+      {% if flash_success or flash_error %}
+      <div class="v2-toast-stack" aria-live="polite">
+        {% if flash_success %}
+        <div class="v2-toast v2-toast--success" role="status" id="flash-banner" data-v2-toast>
+          {{ ui.icon('success', 19) }}
+          <div class="v2-toast__body"><strong>Success</strong><span>{{ flash_success }}</span></div>
+          <button type="button" class="v2-toast__close" data-v2-toast-dismiss aria-label="Dismiss success message">{{ ui.icon('close', 17) }}</button>
+        </div>
+        {% elif flash_error %}
+        <div class="v2-toast v2-toast--danger" role="alert" id="flash-banner-err" data-v2-toast>
+          {{ ui.icon('warning', 19) }}
+          <div class="v2-toast__body"><strong>Notice</strong><span>{{ flash_error }}</span></div>
+          <button type="button" class="v2-toast__close" data-v2-toast-dismiss aria-label="Dismiss notice">{{ ui.icon('close', 17) }}</button>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  {% if showShell %}
+  {# ============================ MOBILE BOTTOM TAB BAR ============================ #}
+  <nav class="v2-tabbar" aria-label="Primary navigation">
+    {% for tab in nav.tabs %}
+    <a href="{{ tab.href }}" class="v2-tabbar__item{% if tab.active %} is-active{% endif %}"{% if tab.active %} aria-current="page"{% endif %} data-nav-item="{{ tab.href }}">
+      <span class="v2-tabbar__icon">
+        {{ ui.icon(tab.icon, 22) }}
+        {% if tab.unread > 0 %}<span class="v2-tabbar__badge" data-notification-badge="{{ tab.section }}" aria-label="{{ tab.unread }} unread notifications">{{ tab.unreadLabel }}</span>{% endif %}
+      </span>
+      <span class="v2-tabbar__label">{{ tab.tabLabel }}</span>
+    </a>
+    {% endfor %}
+    <button type="button" class="v2-tabbar__item v2-tabbar__more" data-v2-more-open aria-label="Open More menu" aria-haspopup="dialog" aria-controls="v2-more-sheet" aria-expanded="false">
+      <span class="v2-tabbar__icon">
+        {{ ui.icon('menu', 22) }}
+        <span class="v2-tabbar__dot" data-notification-dot{% if not (unreadSections and unreadSections.length) %} hidden{% endif %}></span>
+      </span>
+      <span class="v2-tabbar__label">More</span>
+    </button>
+  </nav>
+
+  {# ============================ MORE BOTTOM SHEET ============================ #}
+  <div class="v2-sheet" id="v2-more-sheet" data-v2-sheet hidden>
+    <button type="button" class="v2-sheet__backdrop" data-v2-sheet-close tabindex="-1" aria-label="Close menu"></button>
+    <section class="v2-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="v2-sheet-title">
+      <div class="v2-sheet__handle" aria-hidden="true"></div>
+      <div class="v2-sheet__head">
+        <div class="v2-sheet__profile">
+          {{ ui.avatar(user.full_name, 'md') }}
+          <div><strong>{{ user.full_name }}</strong><span>{{ roleLabel }}</span></div>
+        </div>
+        {% if user.role in ['developer','director','head_teacher','deputy','senior_teacher','secretary','accountant','teacher','non_teaching_staff'] %}
+        <a href="/staff/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
+        {% elif user.role == 'learner' %}
+        <a href="/learners/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
+        {% elif user.role == 'parent' %}
+        <a href="/learners/parents/guardian/{{ user.id }}" class="v2-sheet__profile-link">{{ ui.icon('user',18) }}<span class="v2-sr">Profile</span></a>
+        {% endif %}
+        <button type="button" class="v2-iconbtn" data-v2-theme-toggle aria-label="Switch colour theme" aria-pressed="false">
+          <span class="v2-theme-icon v2-theme-icon--moon">{{ ui.icon('moon', 20) }}</span>
+          <span class="v2-theme-icon v2-theme-icon--sun">{{ ui.icon('sun', 20) }}</span>
+        </button>
+        <button type="button" class="v2-iconbtn" data-v2-sheet-close aria-label="Close menu">{{ ui.icon('close', 20) }}</button>
+        <h2 class="v2-sr" id="v2-sheet-title">School menu</h2>
+      </div>
+      <div class="v2-sheet__scroll" data-v2-sheet-scroll>
+        {% for group in nav.moreGroups %}
+        <div class="v2-sheet__group">
+          <p class="v2-sheet__label">{{ group.label }}</p>
+          <ul class="v2-sheet__list">
+            {% for item in group.items %}
+            <li>
+              <a href="{{ item.href }}" class="v2-sheet__row{% if item.active %} is-active{% endif %}"{% if item.active %} aria-current="page"{% endif %}>
+                <span class="v2-sheet__icon">{{ ui.icon(item.icon, 20) }}</span>
+                <span class="v2-sheet__text">{{ item.label }}</span>
+                {% if item.unread > 0 %}<span class="v2-badge v2-badge--brand" data-notification-badge="{{ item.section }}">{{ item.unreadLabel }}</span>{% endif %}
+                {{ ui.icon('chevron-right', 17, 'v2-sheet__chev') }}
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="v2-sheet__foot">
+        <form method="POST" action="/logout" data-confirm-signout>
+          <button type="submit" class="v2-btn v2-btn--danger-soft v2-btn--block">{{ ui.icon('logout', 18) }}<span>Sign out</span></button>
+        </form>
+      </div>
+    </section>
+  </div>
+  {% endif %}
+
+  {# ============================ SEARCH DIALOG (MOBILE + DESKTOP) ============================ #}
+  {% if user %}
+  <div class="v2-search" id="v2-search" data-v2-search hidden>
+    <div class="v2-search__backdrop" data-v2-search-close></div>
+    <section class="v2-search__panel" role="dialog" aria-modal="true" aria-labelledby="v2-search-title">
+      <div class="v2-search__bar">
+        <label class="v2-sr" for="v2-search-input" id="v2-search-title">Search the school system</label>
+        {{ ui.icon('search', 20) }}
+        <input id="v2-search-input" class="v2-search__input" type="search" placeholder="Search learners, staff, classes and more" autocomplete="off" maxlength="80" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="v2-search-results" aria-describedby="v2-search-status" aria-busy="false" data-v2-search-input>
+        <button type="button" class="v2-search__close" data-v2-search-close aria-label="Close search">Close</button>
+      </div>
+      <p class="v2-search__hint" id="v2-search-hint">Type at least 2 characters. Use the up and down arrows to choose a result, Enter to open it.</p>
+      <ul class="v2-search__results" id="v2-search-results" role="listbox" aria-label="Search suggestions" data-v2-search-results></ul>
+      <p class="v2-search__status" id="v2-search-status" role="status" aria-live="polite" data-v2-search-status></p>
+    </section>
+  </div>
+  {% endif %}
+
+  {# ============================ INSTALL PROMPT (PWA) ============================ #}
+  <div class="v2-install" data-v2-install hidden>
+    <div class="v2-install__panel" role="dialog" aria-modal="false" aria-labelledby="v2-install-title">
+      <span class="v2-install__icon">{{ ui.icon('install', 22) }}</span>
+      <div class="v2-install__copy">
+        <strong id="v2-install-title">Install {{ schoolAbbreviation }}</strong>
+        <span>Add the school portal to your home screen for a full-screen, app-like experience.</span>
+      </div>
+      <div class="v2-install__actions">
+        <button type="button" class="v2-btn v2-btn--ghost v2-btn--sm" data-v2-install-dismiss>Not now</button>
+        <button type="button" class="v2-btn v2-btn--primary v2-btn--sm" data-v2-install-accept>Install</button>
+      </div>
+    </div>
+  </div>
+
+  {# ============================ CONFIRM SIGN OUT DIALOG ============================ #}
+  <dialog id="logoutConfirmDialog" class="v2-dialog" aria-labelledby="logoutConfirmTitle" aria-describedby="logoutConfirmMessage">
+    <form method="dialog" class="v2-dialog__body">
+      <h2 class="v2-dialog__title" id="logoutConfirmTitle">Sign out?</h2>
+      <p class="v2-dialog__text" id="logoutConfirmMessage">You will be signed out of your account on this device.</p>
+      <div class="v2-dialog__actions">
+        <button type="submit" value="cancel" class="v2-btn v2-btn--secondary">Cancel</button>
+        <button type="submit" value="confirm" class="v2-btn v2-btn--danger">Sign out</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/v2/js/app.js?v={{ assetVersion }}" defer></script>
+  <script src="/static/v2/js/live-data.js?v={{ assetVersion }}" defer></script>
+  <script src="/static/v2/js/workspace-tools.js?v={{ assetVersion }}" defer></script>
+  {% if user %}
+  <form id="idleLogoutForm" method="POST" action="/logout" hidden>
+    <input type="hidden" name="reason" value="idle">
+  </form>
+  <script>
+    (function () {
+      window.addEventListener('pageshow', function (event) {
+        if (event.persisted) window.location.reload();
+      });
+      var timeoutMs = Number({{ sessionIdleTimeoutMs | default(900000) }}) || 900000;
+      var lastActivity = Date.now();
+      var timer;
+      var signedOut = false;
+      var form = document.getElementById('idleLogoutForm');
+      function signOut() {
+        if (signedOut || !form) return;
+        signedOut = true;
+        form.submit();
+      }
+      function checkIdle() {
+        var remaining = timeoutMs - (Date.now() - lastActivity);
+        if (remaining <= 0) return signOut();
+        clearTimeout(timer);
+        timer = setTimeout(checkIdle, remaining);
+      }
+      function recordActivity() {
+        if (Date.now() - lastActivity >= timeoutMs) return signOut();
+        lastActivity = Date.now();
+        checkIdle();
+      }
+      ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function (eventName) {
+        document.addEventListener(eventName, recordActivity, { passive: true });
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) checkIdle();
+      });
+      checkIdle();
+    })();
+  </script>
+  {% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

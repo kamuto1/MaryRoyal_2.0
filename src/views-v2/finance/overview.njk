@@ -1,0 +1,575 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero v2-module-hero">
+    <div class="v2-stack v2-stack--sm v2-dashboard-heading__copy">
+      <p class="v2-hero__eyebrow">Finance</p>
+      <h1 class="v2-hero__title">Finance overview</h1>
+      <p class="v2-hero__sub">Fees and collections · {{ currentYear }}</p>
+    </div>
+    <div class="v2-hero__actions">
+      <a href="/finance/payments/record" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
+      <a href="/finance/balances" class="v2-btn v2-btn--secondary">{{ ui.icon('users', 18) }}<span>Learner Balances</span></a>
+    </div>
+  </header>
+
+  <nav class="v2-tabs" aria-label="Finance sections">
+    <a href="/finance" class="v2-tab {% if not viewTab or viewTab == 'overview' %}v2-tab--active{% endif %}">{{ ui.icon('dashboard', 16) }}<span>Overview</span></a>
+    <a href="/finance/payments" class="v2-tab {% if viewTab == 'payments' %}v2-tab--active{% endif %}">{{ ui.icon('receipt', 16) }}<span>Payments List</span></a>
+    {% if user.role in ['director', 'head_teacher', 'accountant', 'secretary', 'developer'] %}
+    <a href="/finance/structure" class="v2-tab {% if viewTab == 'structure' %}v2-tab--active{% endif %}">{{ ui.icon('fees', 16) }}<span>Fee Structures</span></a>
+    {% endif %}
+    <a href="/finance/reports" class="v2-tab {% if viewTab == 'reports' %}v2-tab--active{% endif %}">{{ ui.icon('reports', 16) }}<span>Reports</span></a>
+  </nav>
+
+  {% if not viewTab or viewTab == 'overview' %}
+  <div class="v2-fin-summary{% if user.role == 'secretary' %} v2-fin-summary--2{% endif %}">
+    <section class="v2-fin-summary__card v2-fin-summary__card--brand" aria-labelledby="total-expected-heading">
+      <span class="v2-fin-summary__label" id="total-expected-heading">Total expected</span>
+      <span class="v2-fin-summary__meta">Active grades and terms</span>
+      <span class="v2-fin-summary__value">{{ totalExpected | currency }}</span>
+    </section>
+
+    <section class="v2-fin-summary__card v2-fin-summary__card--success" aria-labelledby="total-collected-heading">
+      <span class="v2-fin-summary__label" id="total-collected-heading">Total collected</span>
+      <span class="v2-fin-summary__meta">Verified payments for {{ currentYear }}</span>
+      <span class="v2-fin-summary__value">{{ totalCollected | currency }}</span>
+    </section>
+
+    {% if user.role != 'secretary' %}
+    <section class="v2-fin-summary__card v2-fin-summary__card--danger" aria-labelledby="outstanding-heading">
+      <span class="v2-fin-summary__label" id="outstanding-heading">Outstanding balance</span>
+      <span class="v2-fin-summary__meta">Total pending collection</span>
+      <span class="v2-fin-summary__value">{{ totalOutstanding | currency }}</span>
+    </section>
+    {% endif %}
+  </div>
+
+  <section class="v2-card v2-stack" aria-labelledby="class-breakdown-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="class-breakdown-heading">Fee Summary by Class</h2>
+    </div>
+
+    <div class="v2-only-mobile v2-card v2-card--flush">
+      <div class="v2-fee-rows">
+        {% for c in classBreakdown %}
+        {% set classExpected = c.total_expected %}
+        {% set classPaid = c.total_paid %}
+        {% set classBalance = classExpected - classPaid %}
+        {% set rate = (classPaid / classExpected * 100) if classExpected > 0 else 0 %}
+        {% set rateBadge = 'danger' %}{% if rate >= 80 %}{% set rateBadge = 'success' %}{% else %}{% if rate >= 50 %}{% set rateBadge = 'warning' %}{% endif %}{% endif %}
+        {% set barWidth = rate if rate < 100 else 100 %}
+        {% if barWidth < 0 %}{% set barWidth = 0 %}{% endif %}
+        <a href="/finance/class/{{ c.class_id }}" class="v2-fee-row">
+          <span class="v2-fee-row__head">
+            <span class="v2-fee-row__name">{{ c.class_name }}</span>
+            {% if classExpected > 0 %}<span class="v2-badge v2-badge--{{ rateBadge }}">{{ rate | round(1) }}%</span>{% else %}<span class="v2-badge v2-badge--neutral">No target</span>{% endif %}
+          </span>
+          <span class="v2-fee-row__meta">{{ c.learner_count }} learners · {{ c.fee_per_learner | currency }} each</span>
+          {% if classExpected > 0 %}<span class="v2-progress v2-progress--{{ rateBadge }}" aria-hidden="true"><span style="width: {{ barWidth }}%;"></span></span>{% endif %}
+          <span class="v2-fee-row__amounts">
+            <span class="is-success">Paid {{ classPaid | currency }}</span>
+            <span class="{% if classBalance > 0 %}is-danger{% else %}v2-muted{% endif %}">Due {{ (classBalance if classBalance > 0 else 0) | currency }}</span>
+          </span>
+        </a>
+        {% else %}
+        <div class="v2-card v2-card--pad">{{ ui.emptyState('No class fee records', 'No class fee records are available yet.', '', '', 'learners') }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class</th>
+            <th scope="col">Active Learners</th>
+            <th scope="col">Annual Fee / Learner</th>
+            <th scope="col">Expected Revenue</th>
+            <th scope="col">Total Collected</th>
+            <th scope="col">Outstanding</th>
+            <th scope="col" class="is-num">Collection Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in classBreakdown %}
+          {% set classExpected = c.total_expected %}
+          {% set classPaid = c.total_paid %}
+          {% set classBalance = classExpected - classPaid %}
+          {% set rate = (classPaid / classExpected * 100) if classExpected > 0 else 0 %}
+          {% set rateBadge = 'danger' %}{% if rate >= 80 %}{% set rateBadge = 'success' %}{% elif rate >= 50 %}{% set rateBadge = 'warning' %}{% endif %}
+          <tr>
+            <td style="font-weight: 600;"><a href="/finance/class/{{ c.class_id }}">{{ c.class_name }}</a></td>
+            <td>{{ c.learner_count }}</td>
+            <td>{{ c.fee_per_learner | currency }}</td>
+            <td>{{ classExpected | currency }}</td>
+            <td style="color: var(--color-success-text); font-weight: 600;">{{ classPaid | currency }}</td>
+            <td style="color: {% if classBalance > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %}; font-weight: 600;">{{ (classBalance if classBalance > 0 else 0) | currency }}</td>
+            <td class="is-num"><span class="v2-badge v2-badge--{{ rateBadge }}">{{ rate | round(1) }}%</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No class fee records available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="recent-payments-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="recent-payments-heading">Recent Payments</h2>
+      <a href="/finance/payments" class="v2-btn v2-btn--ghost v2-btn--sm">{{ ui.icon('arrow-right', 14) }}<span>View All Payments</span></a>
+    </div>
+
+    <div class="v2-only-mobile v2-card v2-card--flush">
+      <div class="v2-pay-rows">
+        {% for p in recentPayments %}
+        {% if p.receipt_no %}
+        <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-pay-row">
+        {% else %}
+        <div class="v2-pay-row">
+        {% endif %}
+          <span class="v2-pay-row__icon">{{ ui.icon('receipt', 18) }}</span>
+          <span class="v2-pay-row__main">
+            <span class="v2-pay-row__title">{{ p.learner_name }}</span>
+            <span class="v2-pay-row__meta">{{ p.class_name }} &middot; {{ p.payment_date | date('short') }} &middot; {{ p.method | capitalize }} &middot; Adm {{ p.admission_no }}</span>
+          </span>
+          <span class="v2-pay-row__side">
+            <span class="v2-pay-row__amount">{{ p.amount | currency }}</span>
+            <span class="v2-pay-row__meta">{{ p.receipt_no or 'Pending' }}</span>
+          </span>
+        {% if p.receipt_no %}
+        </a>
+        {% else %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="v2-card v2-card--pad">{{ ui.emptyState('No payments yet', 'No payments have been recorded.', '/finance/payments/record', 'Record Payment', 'fees') }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Receipt No</th>
+            <th scope="col">Date</th>
+            <th scope="col">Learner</th>
+            <th scope="col">Class</th>
+            <th scope="col">Method</th>
+            <th scope="col" class="is-num">Amount</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in recentPayments %}
+          <tr>
+            <td><strong>{{ p.receipt_no or 'Pending' }}</strong></td>
+            <td>{{ p.payment_date | date('short') }}</td>
+            <td>{{ p.learner_name }} <span class="v2-small v2-muted">({{ p.admission_no }})</span></td>
+            <td>{{ p.class_name }}</td>
+            <td><span class="v2-badge v2-badge--info">{{ p.method | capitalize }}</span></td>
+            <td class="is-num" style="font-weight: 700; color: var(--color-brand-text);">{{ p.amount | currency }}</td>
+            <td class="is-num">
+              {% if p.receipt_no %}
+              <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Receipt</span></a>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No payments recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% elif viewTab == 'payments' %}
+  <section class="v2-card v2-card--pad v2-form" aria-label="Filter payments" style="margin-bottom: var(--space-5);">
+    <form method="GET" action="/finance/payments" class="v2-filter-bar v2-filter-bar--4">
+      <div class="v2-field">
+        <label class="v2-label" for="search">Search Learner / Receipt / Ref</label>
+        <input type="text" name="q" id="search" class="v2-input" placeholder="Name, adm no, REC-..." value="{{ search }}">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="method">Payment Method</label>
+        <select name="method" id="method" class="v2-select">
+          <option value="">All Methods</option>
+          <option value="cash" {% if selectedMethod == 'cash' %}selected{% endif %}>Cash</option>
+          <option value="mpesa" {% if selectedMethod == 'mpesa' %}selected{% endif %}>M-Pesa</option>
+          <option value="bank" {% if selectedMethod == 'bank' %}selected{% endif %}>Bank</option>
+          <option value="cheque" {% if selectedMethod == 'cheque' %}selected{% endif %}>Cheque</option>
+          <option value="other" {% if selectedMethod == 'other' %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="class_id">Class</label>
+        <select name="class_id" id="class_id" class="v2-select">
+          <option value="">All Classes</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}" {% if selectedClass == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('filter', 18) }}<span>Filter Payments</span></button>
+      </div>
+    </form>
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="all-payments-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="all-payments-heading">All Recorded Payments ({{ totalItems }})</h2>
+      <a href="/finance/payments/record" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('plus', 14) }}<span>Record Payment</span></a>
+    </div>
+
+    <div class="v2-only-mobile v2-card v2-card--flush">
+      <div class="v2-pay-rows">
+        {% for p in payments %}
+        {% if p.receipt_no %}
+        <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-pay-row">
+        {% else %}
+        <div class="v2-pay-row">
+        {% endif %}
+          <span class="v2-pay-row__icon">{{ ui.icon('receipt', 18) }}</span>
+          <span class="v2-pay-row__main">
+            <span class="v2-pay-row__title">{{ p.learner_name }}</span>
+            <span class="v2-pay-row__meta">{{ p.class_name }} &middot; {{ p.payment_date | date('short') }} &middot; {{ p.method | capitalize }} &middot; Adm {{ p.admission_no }}{% if p.received_by_name %} &middot; {{ p.received_by_name }}{% endif %}</span>
+          </span>
+          <span class="v2-pay-row__side">
+            <span class="v2-pay-row__amount">{{ p.amount | currency }}</span>
+            <span class="v2-pay-row__meta">{{ p.receipt_no or 'N/A' }}</span>
+          </span>
+        {% if p.receipt_no %}
+        </a>
+        {% else %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="v2-card v2-card--pad">{{ ui.emptyState('No payments found', 'No payments match your search criteria.', '/finance/payments', 'Clear filters', 'filter') }}</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Receipt No</th>
+            <th scope="col">Payment Date</th>
+            <th scope="col">Learner</th>
+            <th scope="col">Adm No</th>
+            <th scope="col">Class</th>
+            <th scope="col">Method</th>
+            <th scope="col" class="is-num">Amount</th>
+            <th scope="col">Received By</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in payments %}
+          <tr>
+            <td><strong>{{ p.receipt_no or 'N/A' }}</strong></td>
+            <td>{{ p.payment_date | date('short') }}</td>
+            <td>{{ p.learner_name }}</td>
+            <td>{{ p.admission_no }}</td>
+            <td>{{ p.class_name }}</td>
+            <td><span class="v2-badge v2-badge--info">{{ p.method | capitalize }}</span></td>
+            <td class="is-num" style="font-weight: 700; color: var(--color-brand-text);">{{ p.amount | currency }}</td>
+            <td><small>{{ p.received_by_name or 'System' }}</small></td>
+            <td class="is-num">
+              {% if p.receipt_no %}
+              <a href="/finance/receipts/{{ p.receipt_no }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Receipt</span></a>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="9" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No payments match your search criteria.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% include "partials/pagination.njk" %}
+
+  {% elif viewTab == 'structure' %}
+  <div class="v2-grid v2-grid--2" style="margin-bottom: var(--space-5);">
+    {% if canManageFeeSchedules %}
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="quick-entry-heading">
+      <h2 class="v2-card__title" id="quick-entry-heading">Term fee entry</h2>
+      <p class="v2-card__sub">Set a fee for one class and term.</p>
+      <form method="POST" action="/finance/structure" class="v2-form">
+        <div class="v2-field">
+          <label class="v2-label" for="class_id">Target Class <span class="v2-req" aria-hidden="true">*</span></label>
+          <select name="class_id" id="class_id" class="v2-select" required>
+            <option value="">-- Select Class --</option>
+            {% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="v2-form-grid">
+          <div class="v2-field">
+            <label class="v2-label" for="term">Term <span class="v2-req" aria-hidden="true">*</span></label>
+            <select name="term" id="term" class="v2-select" required>
+              <option value="1">Term 1</option>
+              <option value="2">Term 2</option>
+              <option value="3">Term 3</option>
+            </select>
+          </div>
+          <div class="v2-field">
+            <label class="v2-label" for="year">Year <span class="v2-req" aria-hidden="true">*</span></label>
+            <input type="number" name="year" id="year" class="v2-input" value="{{ currentYear }}" required min="2020" max="2050">
+          </div>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="amount">Fee Amount (KES) <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="number" step="0.01" name="amount" id="amount" class="v2-input" placeholder="15000" required min="0">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="description">Description / Notes</label>
+          <input type="text" name="description" id="description" class="v2-input" placeholder="e.g. Tuition fee Term 1 2027">
+        </div>
+        <div class="v2-actions" style="margin-top: var(--space-3);">
+          <button type="submit" class="v2-btn v2-btn--primary v2-btn--block">{{ ui.icon('save', 18) }}<span>Save Fee Structure</span></button>
+        </div>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="v2-card v2-stack" aria-labelledby="active-structures-heading">
+      <h2 class="v2-card__title" id="active-structures-heading">Active Fee Structures ({{ currentYear }})</h2>
+      <div class="v2-only-mobile v2-fee-card-grid">
+        {% for s in structures %}
+        <article class="v2-fee-card">
+          <div class="v2-panel__head">
+            <div style="min-width: 0;">
+              <h3 class="v2-card__title">{{ s.class_name or 'All Classes' }}</h3>
+              <p class="v2-panel__sub">Term {{ s.term }}</p>
+            </div>
+          </div>
+          <strong class="v2-fee-card__amount">{{ s.amount | currency }}</strong>
+          {% if s.description %}<p class="v2-fee-card__description">{{ s.description }}</p>{% endif %}
+        </article>
+        {% else %}
+        {{ ui.emptyState('No fee structures', 'No fee structures defined yet.', '', '', 'fees') }}
+        {% endfor %}
+      </div>
+      <div class="v2-only-desktop v2-table-wrap">
+        <table class="v2-table">
+          <thead>
+            <tr>
+              <th scope="col">Class</th>
+              <th scope="col">Term</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in structures %}
+            <tr>
+              <td style="font-weight: 600;">{{ s.class_name or 'All Classes' }}</td>
+              <td>Term {{ s.term }}</td>
+              <td style="font-weight: 600; color: var(--color-brand-text);">{{ s.amount | currency }}</td>
+              <td><small>{{ s.description or '—' }}</small></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No fee structures defined yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="v2-card v2-stack" aria-labelledby="grade-schedules-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="grade-schedules-heading">Complete annual grade schedules</h2>
+      <p class="v2-section-note">Manage term-by-term fees, uniforms, new-learner charges, payment details and learning requirements.</p>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for schedule in gradeSchedules %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ schedule.grade | gradeLabel }}</h3>
+            <p class="v2-panel__sub">{{ schedule.year }} · Version {{ schedule.version }} · Updated {{ schedule.updated_at | date('short') }}</p>
+          </div>
+        </div>
+        <div class="v2-actions v2-actions--end">
+          {% if canManageFeeSchedules %}
+          <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit schedule</span></a>
+          {% else %}
+          <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>View schedule</span></a>
+          {% endif %}
+          <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
+        </div>
+      </article>
+      {% else %}
+      {{ ui.emptyState('No grade schedules', 'No grade fee schedules are available.', '', '', 'fees') }}
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Grade</th>
+            <th scope="col">Year</th>
+            <th scope="col">Version</th>
+            <th scope="col">Last updated</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for schedule in gradeSchedules %}
+          <tr>
+            <td style="font-weight: 600;">{{ schedule.grade | gradeLabel }}</td>
+            <td>{{ schedule.year }}</td>
+            <td>{{ schedule.version }}</td>
+            <td>{{ schedule.updated_at | date('short') }}</td>
+            <td class="is-num">
+              <div class="v2-actions v2-actions--end">
+                {% if canManageFeeSchedules %}
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit schedule</span></a>
+                {% else %}
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>View schedule</span></a>
+                {% endif %}
+                <a href="/finance/grade-schedule/{{ schedule.grade }}/{{ schedule.year }}/pdf" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('download', 14) }}<span>Download PDF</span></a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No grade fee schedules are available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% elif viewTab == 'reports' %}
+  <div class="v2-grid v2-grid--2" style="margin-bottom: var(--space-5);">
+    <section class="v2-card v2-stack v2-finance-methods" aria-labelledby="payment-methods-heading">
+      <h2 class="v2-card__title" id="payment-methods-heading">Collections by Payment Method</h2>
+      {% if methodsSummary.length %}
+      <div class="v2-method-grid">
+        {% for m in methodsSummary %}
+        <article class="v2-method-card">
+          <span class="v2-badge v2-badge--info">{{ m.method | capitalize }}</span>
+          <div class="v2-method-card__value">
+            <span class="v2-stat__value">{{ m.total_amount | currency }}</span>
+            <span class="v2-stat__label">{{ m.count }} transactions</span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-4);">No collection records.</p>
+      {% endif %}
+    </section>
+
+    <section class="v2-card v2-stack" aria-labelledby="monthly-trend-heading">
+      <h2 class="v2-card__title" id="monthly-trend-heading">Monthly Collection Trend ({{ currentYear }})</h2>
+      <div class="v2-only-mobile v2-stack v2-stack--sm">
+        {% for month in monthlyTrend %}
+        <article class="v2-card v2-panel">
+          <div class="v2-panel__head">
+            <div style="min-width: 0;">
+              <h3 class="v2-card__title">{{ month.month_label }}</h3>
+              <p class="v2-panel__sub">{{ month.payment_count }} transactions</p>
+            </div>
+            <span style="font-weight: 700; color: var(--color-success-text);">{{ month.monthly_total | currency }}</span>
+          </div>
+          <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/finance/reports/monthly/{{ currentYear }}/{{ month.month_num | int }}/pdf">{{ ui.icon('download',16) }}<span>PDF</span></a>
+        </article>
+        {% else %}
+        <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-4);">No monthly data available.</p>
+        {% endfor %}
+      </div>
+      <div class="v2-only-desktop v2-table-wrap">
+        <table class="v2-table">
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              <th scope="col">Transactions</th>
+              <th scope="col" class="is-num">Collected Amount</th>
+              <th scope="col">Report</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for month in monthlyTrend %}
+            <tr>
+              <td style="font-weight: 600;">{{ month.month_label }}</td>
+              <td>{{ month.payment_count }}</td>
+              <td class="is-num" style="font-weight: 700; color: var(--color-success-text);">{{ month.monthly_total | currency }}</td>
+              <td><a class="v2-btn v2-btn--secondary v2-btn--sm" href="/finance/reports/monthly/{{ currentYear }}/{{ month.month_num | int }}/pdf">{{ ui.icon('download',16) }} PDF</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No monthly data available.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+          <details class="v2-report-more">
+        <summary>Download any month</summary>
+        <div class="v2-report-months">
+          {% for m in [1,2,3,4,5,6,7,8,9,10,11,12] %}
+          <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/finance/reports/monthly/{{ currentYear }}/{{ m }}/pdf">Month {{ m }}</a>
+          {% endfor %}
+        </div>
+      </details>
+    </section>
+  </div>
+
+  <section class="v2-card v2-stack" aria-labelledby="term-revenue-heading">
+    <h2 class="v2-section-title" id="term-revenue-heading">Term Projected Revenue by Class</h2>
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for t in termClassSummary %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ t.class_name }}</h3>
+            <p class="v2-panel__sub">Term {{ t.term }} · {{ t.term_fee | currency }} per learner · {{ t.student_count }} enrolled</p>
+          </div>
+          <span style="font-weight: 700; color: var(--color-brand-text);">{{ t.projected_revenue | currency }}</span>
+        </div>
+      </article>
+      {% else %}
+      {{ ui.emptyState('No projected revenue', 'No projected revenue figures available.', '', '', 'fees') }}
+      {% endfor %}
+    </div>
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Term</th>
+            <th scope="col">Class</th>
+            <th scope="col">Fee / Learner</th>
+            <th scope="col">Enrolled Learners</th>
+            <th scope="col" class="is-num">Projected Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in termClassSummary %}
+          <tr>
+            <td>Term {{ t.term }}</td>
+            <td style="font-weight: 600;">{{ t.class_name }}</td>
+            <td>{{ t.term_fee | currency }}</td>
+            <td>{{ t.student_count }}</td>
+            <td class="is-num" style="font-weight: 700; color: var(--color-brand-text);">{{ t.projected_revenue | currency }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No projected revenue figures available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% endif %}
+</div>
+{% endblock %}

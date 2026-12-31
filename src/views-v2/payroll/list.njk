@@ -1,0 +1,118 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Staff Payroll Directory - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Dashboard</span></a>
+      <p class="v2-eyebrow">Payroll</p>
+      <h1 class="v2-page-title">Staff Payroll &amp; Statutory Directory</h1>
+      <p class="v2-page-sub">Payroll overview and salary details</p>
+    </div>
+  </header>
+
+  <div class="v2-stat-grid-2 v2-payroll-stats" style="margin-bottom: var(--space-5);">
+    <section class="v2-card v2-card--pad" style="text-align: center; border-left: 4px solid var(--color-brand);">
+      <div class="v2-small v2-muted v2-strong" style="text-transform: uppercase; letter-spacing: 0.05em;">Active Staff On Payroll</div>
+      <div class="v2-stat__value" style="color: var(--color-brand-text);">{{ totalCount }}</div>
+    </section>
+
+    <section class="v2-card v2-card--pad" style="text-align: center; border-left: 4px solid var(--color-warning);">
+      <div class="v2-small v2-muted v2-strong" style="text-transform: uppercase; letter-spacing: 0.05em;">Total Basic Salary</div>
+      <div class="v2-stat__value" style="color: var(--color-warning-text);">{{ totalPayrollBasic | currency }}</div>
+    </section>
+
+    <section class="v2-card v2-card--pad" style="text-align: center; border-left: 4px solid var(--color-success);">
+      <div class="v2-small v2-muted v2-strong" style="text-transform: uppercase; letter-spacing: 0.05em;">Total Net Disbursable</div>
+      <div class="v2-stat__value" style="color: var(--color-success-text);">{{ totalPayrollNet | currency }}</div>
+    </section>
+  </div>
+
+  <section class="v2-card v2-stack" aria-labelledby="staff-members-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="staff-members-heading">Staff Members</h2>
+    </div>
+
+    <div class="v2-only-mobile v2-payroll-mobile">
+      {% for s in staff %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ s.full_name }}</h3>
+            <p class="v2-panel__sub">{{ s.email or s.phone or s.username }} · <span class="v2-badge v2-badge--info">{{ s.role | capitalize }}</span></p>
+          </div>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Bank Details</dt><dd>
+            {% if s.bank_name %}
+            <strong>{{ s.bank_name }}</strong>
+            <div class="v2-small v2-muted">Acc: {{ s.bank_account or '—' }}</div>
+            {% else %}
+            <span class="v2-muted">Not set</span>
+            {% endif %}
+          </dd></div>
+          <div><dt>Basic Salary</dt><dd style="font-weight: 600;">{{ s.basic_salary | currency }}</dd></div>
+          <div><dt>Deductions</dt><dd style="color: var(--color-danger-text);">-{{ s.total_deductions | currency }}</dd></div>
+          <div><dt>Net Pay</dt><dd style="font-weight: 800; color: var(--color-brand-text);">{{ s.net_salary | currency }}</dd></div>
+        </dl>
+        <div class="v2-actions v2-actions--end">
+          <a href="/payroll/{{ s.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit</span></a>
+          <a href="/payroll/{{ s.id }}/slip" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Slip</span></a>
+        </div>
+      </article>
+      {% else %}
+      {{ ui.emptyState('No staff records found', 'No staff records found.', '', '', 'users') }}
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Staff Member</th>
+            <th scope="col">Role</th>
+            <th scope="col">Bank Details</th>
+            <th scope="col" class="is-num">Basic Salary</th>
+            <th scope="col" class="is-num">Deductions</th>
+            <th scope="col" class="is-num">Net Pay</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in staff %}
+          <tr>
+            <td>
+              <strong>{{ s.full_name }}</strong>
+              <div class="v2-small v2-muted">{{ s.email or s.phone or s.username }}</div>
+            </td>
+            <td><span class="v2-badge v2-badge--info">{{ s.role | capitalize }}</span></td>
+            <td>
+              {% if s.bank_name %}
+              <strong>{{ s.bank_name }}</strong>
+              <div class="v2-small v2-muted">Acc: {{ s.bank_account or '—' }}</div>
+              {% else %}
+              <span class="v2-muted">Not set</span>
+              {% endif %}
+            </td>
+            <td class="is-num" style="font-weight: 600;">{{ s.basic_salary | currency }}</td>
+            <td class="is-num" style="color: var(--color-danger-text);">-{{ s.total_deductions | currency }}</td>
+            <td class="is-num" style="font-weight: 800; color: var(--color-brand-text);">{{ s.net_salary | currency }}</td>
+            <td class="is-num">
+              <div class="v2-actions v2-actions--end">
+                <a href="/payroll/{{ s.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit</span></a>
+                <a href="/payroll/{{ s.id }}/slip" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('print', 14) }}<span>Slip</span></a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" style="text-align: center; padding: var(--space-8); color: var(--color-text-tertiary);">No staff records found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

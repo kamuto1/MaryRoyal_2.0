@@ -1,0 +1,26 @@
+{#
+  v2 replacement for partials/shared-components.njk — same macro names and
+  positional signatures so every page that imports `ds` gets the new design
+  without changing its call sites.
+#}
+{% import "partials/ui.njk" as ui %}
+
+{% macro pageHeader(title, eyebrow='', subtitle='', actionHref='', actionLabel='', actionIcon='', secondaryHref='', secondaryLabel='', secondaryIcon='') %}
+{{ ui.pageHeader(title, eyebrow, subtitle, actionHref, actionLabel, actionIcon, secondaryHref, secondaryLabel, secondaryIcon) }}
+{% endmacro %}
+
+{% macro statCard(label, value, meta='', href='', hrefLabel='') %}
+{{ ui.statCard(label, value, meta, href, hrefLabel) }}
+{% endmacro %}
+
+{% macro listCard(title, meta='', status='', href='', avatar='') %}
+{{ ui.listCard(title, meta, status, href, avatar) }}
+{% endmacro %}
+
+{% macro emptyState(title, copy, ctaHref='', ctaLabel='', iconName='help') %}
+{{ ui.emptyState(title, copy, ctaHref, ctaLabel, iconName) }}
+{% endmacro %}
+
+{% macro skeleton(height='96px') %}
+{{ ui.skeleton(height) }}
+{% endmacro %}

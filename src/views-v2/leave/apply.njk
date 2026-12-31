@@ -1,0 +1,61 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Apply for Leave - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/leave" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Leave Requests</span></a>
+      <p class="v2-eyebrow">Leave</p>
+      <h1 class="v2-page-title">Apply for Leave</h1>
+      <p class="v2-page-sub">Submit an official leave request for approval by the Head Teacher or Director.</p>
+    </div>
+  </header>
+
+  {% if flash_error %}
+  <div class="v2-alert v2-alert--danger" role="alert" style="margin-bottom: var(--space-4);">{{ flash_error }}</div>
+  {% endif %}
+
+  <section class="v2-card v2-card--pad v2-stack" style="max-width: 600px;">
+    <form method="POST" action="/leave/apply" class="v2-form">
+      <div class="v2-field">
+        <label class="v2-label" for="leave_type">Leave Type <span class="v2-req" aria-hidden="true">*</span></label>
+        <select id="leave_type" name="leave_type" class="v2-select" required>
+          <option value="">-- Select Type --</option>
+          <option value="annual" {% if formData.leave_type == 'annual' %}selected{% endif %}>Annual Leave</option>
+          <option value="sick" {% if formData.leave_type == 'sick' %}selected{% endif %}>Sick Leave</option>
+          <option value="personal" {% if formData.leave_type == 'personal' %}selected{% endif %}>Personal Leave</option>
+          <option value="maternity" {% if formData.leave_type == 'maternity' %}selected{% endif %}>Maternity Leave</option>
+          <option value="paternity" {% if formData.leave_type == 'paternity' %}selected{% endif %}>Paternity Leave</option>
+          <option value="compassionate" {% if formData.leave_type == 'compassionate' %}selected{% endif %}>Compassionate Leave</option>
+          <option value="other" {% if formData.leave_type == 'other' %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="start_date">Start Date <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="date" id="start_date" name="start_date" class="v2-input" value="{{ formData.start_date or today }}" required>
+        </div>
+
+        <div class="v2-field">
+          <label class="v2-label" for="end_date">End Date <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="date" id="end_date" name="end_date" class="v2-input" value="{{ formData.end_date or today }}" required>
+        </div>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="reason">Reason / Remarks</label>
+        <textarea id="reason" name="reason" class="v2-textarea" rows="4" placeholder="Briefly describe the circumstances or handover arrangements...">{{ formData.reason }}</textarea>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Submit Application</span></button>
+        <a href="/leave" class="v2-btn v2-btn--secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

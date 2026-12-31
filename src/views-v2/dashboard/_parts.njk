@@ -1,0 +1,155 @@
+{#
+  Shared v2 dashboard building blocks. Import as:
+    {% import "partials/ui.njk" as ui %}
+    {% import "dashboard/_parts.njk" as parts %}
+#}
+{% import "partials/ui.njk" as ui %}
+
+{% macro hero(eyebrow, title, subtitle, primaryHref='', primaryLabel='', primaryIcon='', secondaryHref='', secondaryLabel='', secondaryIcon='') %}
+<header class="v2-hero v2-dashboard-heading">
+  <div class="v2-stack v2-stack--sm v2-dashboard-heading__copy">
+    <p class="v2-hero__eyebrow">{{ eyebrow }}</p>
+    <h1 class="v2-hero__title">{{ title }}</h1>
+    {% if subtitle %}<p class="v2-hero__sub">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if primaryHref or secondaryHref %}
+  <div class="v2-hero__actions">
+    {% if primaryHref %}<a href="{{ primaryHref }}" class="v2-btn v2-btn--primary">{{ ui.icon(primaryIcon or 'arrow-right', 18) }}<span>{{ primaryLabel }}</span></a>{% endif %}
+    {% if secondaryHref %}<a href="{{ secondaryHref }}" class="v2-btn v2-btn--secondary">{{ ui.icon(secondaryIcon or 'arrow-right', 18) }}<span>{{ secondaryLabel }}</span></a>{% endif %}
+  </div>
+  {% endif %}
+</header>
+{% endmacro %}
+
+{% macro stat(label, value, meta, iconName, tone='brand', href='', linkLabel='', liveField='') %}
+<article class="v2-stat v2-stat--{{ tone }}">
+  <div class="v2-stat__top">
+    <span class="v2-stat__label">{{ label }}</span>
+    <span class="v2-stat__icon">{{ ui.icon(iconName or 'chart-line', 18) }}</span>
+  </div>
+  <div class="v2-stat__value" {% if liveField %}data-live-field="{{ liveField }}"{% endif %}>{{ value }}</div>
+  {% if meta %}<div class="v2-stat__meta">{{ meta }}</div>{% endif %}
+  {% if href %}<a href="{{ href }}" class="v2-stat__hit" aria-label="{{ linkLabel or label }}"><span class="v2-sr">{{ linkLabel or label }}</span></a>{% endif %}
+</article>
+{% endmacro %}
+
+{% macro tiles(links, featureFirst=false) %}
+<div class="v2-tiles">
+  {% for link in links %}
+  <a href="{{ link.url }}" class="v2-tile{% if loop.first and featureFirst %} v2-tile--feature{% endif %}">
+    <span class="v2-tile__icon">{{ ui.icon(link.icon or 'arrow-right', 20) }}</span>
+    <span class="v2-tile__title">{{ link.title }}</span>
+    <span class="v2-tile__meta">{{ link.desc }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro panelHead(title, iconName, sub='', linkHref='', linkLabel='') %}
+<div class="v2-panel__head">
+  <div>
+    <h2 class="v2-panel__title">{{ ui.icon(iconName or 'file', 18) }}<span>{{ title }}</span></h2>
+    {% if sub %}<p class="v2-panel__sub">{{ sub }}</p>{% endif %}
+  </div>
+  {% if linkHref %}<a href="{{ linkHref }}" class="v2-panel__link">{{ linkLabel or 'View all' }}{{ ui.icon('arrow-right', 15) }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro empty(iconName, title, copy, href='', label='', primary=false) %}
+<div class="v2-empty v2-empty--inline">
+  <span class="v2-empty__icon">{{ ui.icon(iconName or 'help', 22) }}</span>
+  <p class="v2-empty__title">{{ title }}</p>
+  <p class="v2-empty__copy">{{ copy }}</p>
+  {% if href %}<a href="{{ href }}" class="v2-btn v2-btn--{{ 'primary' if primary else 'secondary' }} v2-btn--sm">{{ label }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro approvals(approvals) %}
+{% set total = (approvals.curriculumDesigns + approvals.schemePdfs + approvals.schemes + approvals.recordsOfWork) if approvals else 0 %}
+{% if total > 0 %}
+<div class="v2-rows">
+  <div class="v2-itemrow">
+    <div class="v2-itemrow__main">
+      <div class="v2-itemrow__title">Curriculum designs</div>
+      <div class="v2-itemrow__meta">{{ approvals.curriculumDesigns }} awaiting approval</div>
+    </div>
+    <div class="v2-itemrow__side"><a href="/curriculum" class="v2-btn v2-btn--primary v2-btn--sm">Review</a></div>
+  </div>
+  <div class="v2-itemrow">
+    <div class="v2-itemrow__main">
+      <div class="v2-itemrow__title">Schemes of work</div>
+      <div class="v2-itemrow__meta">{{ approvals.schemePdfs + approvals.schemes }} awaiting approval</div>
+    </div>
+    <div class="v2-itemrow__side"><a href="/schemes" class="v2-btn v2-btn--primary v2-btn--sm">Review</a></div>
+  </div>
+  <div class="v2-itemrow">
+    <div class="v2-itemrow__main">
+      <div class="v2-itemrow__title">Records of work</div>
+      <div class="v2-itemrow__meta">{{ approvals.recordsOfWork }} awaiting approval</div>
+    </div>
+    <div class="v2-itemrow__side"><a href="/lesson-plans" class="v2-btn v2-btn--primary v2-btn--sm">Review</a></div>
+  </div>
+</div>
+{% else %}
+{{ empty('success', 'All caught up', 'No academic submissions are awaiting your approval.', '/curriculum', 'Open curriculum') }}
+{% endif %}
+{% endmacro %}
+
+{% macro subjectProgress(list) %}
+{% if list and list.length > 0 %}
+<div class="v2-card v2-stack v2-stack--sm">
+  <div class="v2-row v2-row--between">
+    <h3 class="v2-panel__title">{{ ui.icon('chart-line', 18) }}<span>Subject progress</span></h3>
+    <a href="/curriculum/dashboard" class="v2-panel__link">Details {{ ui.icon('arrow-right', 15) }}</a>
+  </div>
+  <p class="v2-xs v2-muted">Approved sub-strands covered by subject</p>
+  {% for subject in list %}
+  <div class="v2-subject-row">
+    <div class="v2-progress-label">
+      <span class="v2-strong">{{ subject.name }}</span>
+      <span class="v2-muted v2-num">{{ subject.percentage }}%</span>
+    </div>
+    <div class="v2-progress" role="progressbar" aria-label="{{ subject.name }} curriculum coverage" aria-valuenow="{{ subject.percentage }}" aria-valuemin="0" aria-valuemax="100">
+      <span style="width: {{ subject.percentage }}%"></span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+{{ empty('chart-line', 'No coverage data yet', 'Coverage appears once sub-strands are marked as covered.', '/curriculum/dashboard', 'Open coverage dashboard') }}
+{% endif %}
+{% endmacro %}
+
+{% macro leaveBadge(status) %}
+{% set tone = 'success' if status == 'approved' else ('danger' if status == 'declined' else 'warning') %}
+<span class="v2-badge v2-badge--{{ tone }}">{{ status | capitalize }}</span>
+{% endmacro %}
+
+{% macro leaveRows(requests) %}
+<div class="v2-rows">
+  {% for req in requests %}
+  <div class="v2-itemrow">
+    <div class="v2-itemrow__main">
+      <div class="v2-itemrow__title">{{ req.leave_type | capitalize }}</div>
+      <div class="v2-itemrow__meta">{{ req.start_date | date('short') }} – {{ req.end_date | date('short') }}</div>
+    </div>
+    <div class="v2-itemrow__side">{{ leaveBadge(req.status) }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro leadershipLinks(role) %}
+{% set links = [{"label":"Learners","href":"/learners","icon":"learners"},{"label":"Staff","href":"/staff","icon":"staff"},{"label":"Exams","href":"/exams","icon":"exams"},{"label":"Finance","href":"/finance","icon":"finance"},{"label":"Attendance","href":"/attendance/dashboard","icon":"attendance"},{"label":"Curriculum","href":"/curriculum/dashboard","icon":"curriculum"},{"label":"Welfare","href":"/welfare","icon":"wallet"},{"label":"Leave","href":"/leave","icon":"leave"}] if role == 'director' else [{"label":"Curriculum","href":"/curriculum/dashboard","icon":"curriculum"},{"label":"Approvals","href":"/curriculum","icon":"list-check"},{"label":"Exams","href":"/exams","icon":"exams"},{"label":"Attendance","href":"/attendance/dashboard","icon":"attendance"},{"label":"Lesson plans","href":"/lesson-plans","icon":"lesson-plans"},{"label":"Schemes","href":"/schemes","icon":"schemes"},{"label":"Staff","href":"/staff","icon":"staff"},{"label":"Leave","href":"/leave","icon":"leave"}] %}
+<section class="v2-leadership-links" aria-label="Quick access">
+  <h2 class="v2-section-title">Quick access</h2>
+  <div class="v2-leadership-grid">
+    {% for link in links %}
+    <a href="{{ link.href }}" class="v2-leadership-link">
+      <span class="v2-leadership-link__icon">{{ ui.icon(link.icon, 20) }}</span>
+      <span>{{ link.label }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}

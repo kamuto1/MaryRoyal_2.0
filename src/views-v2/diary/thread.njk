@@ -1,0 +1,131 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Diary: {{ message.subject }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/diary" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Diary Inbox</span></a>
+      <p class="v2-eyebrow">Diary thread</p>
+      <h1 class="v2-page-title">{{ message.subject }}</h1>
+      <p class="v2-page-sub">Sent by <strong>{{ message.sender_name }}</strong> ({{ message.sender_role }}) on {{ message.sent_at | date('short') }}{% if message.class_name %} · <span class="v2-badge v2-badge--info">{{ message.class_name }}</span>{% endif %}</p>
+    </div>
+  </header>
+
+  <section class="v2-card v2-stack" aria-labelledby="original-message-heading" style="max-width: 760px; margin-bottom: var(--space-5);">
+    <div class="v2-section-head" style="background: var(--color-brand-soft); border-radius: var(--radius-md) var(--radius-md) 0 0;">
+      <div>
+        <span style="font-size: var(--text-sm); color: var(--color-brand-text); font-weight: 600;">From: {{ message.sender_name }}{% if recipientRecord %} · Regarding: <strong>{{ recipientRecord.learner_names }}</strong>{% endif %}</span>
+      </div>
+      <div>
+        {% if message.allow_replies %}
+        <span class="v2-badge v2-badge--success">{{ ui.icon('arrow-left', 14) }}<span>Replies Allowed</span></span>
+        {% else %}
+        <span class="v2-badge v2-badge--neutral">{{ ui.icon('lock', 14) }}<span>Replies Disabled</span></span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="v2-card__body" style="padding: var(--space-5); font-size: var(--text-base); line-height: 1.6; white-space: pre-wrap; color: var(--color-text);">
+      {{ message.body }}
+    </div>
+  </section>
+
+  {% if recipients and recipients.length > 0 %}
+  <section class="v2-card v2-stack" aria-labelledby="recipients-heading" style="max-width: 760px; margin-bottom: var(--space-5);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="recipients-heading">Recipients ({{ recipients.length }} Guardians)</h2>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for r in recipients %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ r.guardian_name }}</h3>
+            <p class="v2-panel__sub">{{ r.guardian_phone or '—' }} · {{ r.learner_names }}</p>
+          </div>
+          {% if r.read_at %}
+          <span class="v2-badge v2-badge--success">Read ({{ r.read_at | date('short') }})</span>
+          {% else %}
+          <span class="v2-badge v2-badge--warning">Unread</span>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Guardian</th>
+            <th scope="col">Phone</th>
+            <th scope="col">Learner(s)</th>
+            <th scope="col" class="is-num">Read Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recipients %}
+          <tr>
+            <td data-label="Guardian">{{ r.guardian_name }}</td>
+            <td data-label="Phone" style="color: var(--color-text-tertiary);">{{ r.guardian_phone or '—' }}</td>
+            <td data-label="Learner(s)" style="font-weight: 600;">{{ r.learner_names }}</td>
+            <td class="is-num" data-label="Read status">
+              {% if r.read_at %}
+              <span style="color: var(--color-success-text); font-size: var(--text-sm);">Read ({{ r.read_at | date('short') }})</span>
+              {% else %}
+              <span style="color: var(--color-text-tertiary); font-size: var(--text-sm);">Unread</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="replies-heading" style="max-width: 760px; margin-bottom: var(--space-5);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="replies-heading">Thread Replies ({{ replies.length }})</h2>
+    </div>
+
+    <div style="padding: var(--space-4);">
+      {% if replies and replies.length > 0 %}
+      <div class="v2-stack v2-stack--sm" style="margin-bottom: var(--space-5);">
+        {% for rep in replies %}
+        <div class="v2-card v2-card--pad" style="background: var(--color-bg-subtle); border: 1px solid var(--color-border); border-radius: var(--radius-md);">
+          <div class="v2-row v2-row--between" style="margin-bottom: var(--space-2); font-size: var(--text-sm);">
+            <strong style="color: var(--color-brand-text);">{{ rep.replier_name }} ({{ rep.replier_role }})</strong>
+            <span style="color: var(--color-text-tertiary);">{{ rep.sent_at | date('short') }}</span>
+          </div>
+          <div style="white-space: pre-wrap; color: var(--color-text-secondary);">{{ rep.body }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="v2-small v2-muted" style="margin: 0 0 var(--space-4);">No replies on this thread yet.</p>
+      {% endif %}
+
+      {% if canReply %}
+      <div class="v2-card v2-card--pad v2-stack" style="border-top: 1px solid var(--color-border); margin-top: var(--space-4);">
+        <h3 class="v2-card__title" style="margin-bottom: var(--space-3);">Leave a Reply</h3>
+        <form method="POST" action="/diary/{{ message.id }}/reply" class="v2-form">
+          <div class="v2-field">
+            <textarea name="body" class="v2-textarea" rows="3" required placeholder="Type your reply here..."></textarea>
+          </div>
+          <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('send', 18) }}<span>Send Reply</span></button>
+        </form>
+      </div>
+      {% elif not message.allow_replies %}
+      <div class="v2-alert v2-alert--neutral" style="padding: var(--space-3); border-radius: var(--radius-md); font-size: var(--text-sm); color: var(--color-text-tertiary);">
+        {{ ui.icon('lock', 16) }}
+        <div>Replies have been turned off for this message by the sender.</div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

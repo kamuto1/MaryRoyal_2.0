@@ -1,0 +1,49 @@
+{% extends \"layouts/base.njk\" %}
+{% import \"partials/ui.njk\" as ui %}
+
+{% block title %}Print slip - {{ learner.full_name }}{% endblock %}
+
+{% block content %}
+<div class=\"v2-stack v2-stack--lg\">
+  <header class=\"v2-page-head\">
+    <div class=\"v2-page-head__copy\">
+      <a href=\"/learners/{{ learner.id }}\" class=\"v2-panel__link\" style=\"margin-bottom: var(--space-2);\">
+        {{ ui.icon('arrow-left', 15) }}<span>Back to learner profile</span>
+      </a>
+      <h1 class=\"v2-page-title\">{{ learner.full_name }} - Print slip</h1>
+      <p class=\"v2-page-sub\">Print this slip for {{ learner.full_name }}.</p>
+    </div>
+  </header>
+
+  <div class=\"v2-card v2-card--pad\">
+    <div class=\"v2-card__head\">
+      <h2 class=\"v2-card__title\">{{ learner.full_name }}</h2>
+      <p class=\"v2-card__sub\">
+        Admission no: {{ learner.admission_no }}<br>
+        Class: {{ learner.class_name or 'Unassigned' }}<br>
+        Grade: {{ learner.grade | gradeLabel }}<br>
+        Status: <span class=\"v2-badge v2-badge--{{ 'success' if learner.status == 'active' else 'warning' }}\">{{ learner.status | capitalize }}</span>
+      </p>
+    </div>
+
+    <div class=\"v2-card__body\">
+      <h3>Learner details</h3>
+      <dl class=\"v2-dl\">
+        <div><dt>Phone</dt><dd>{{ learner.phone or 'Not provided' }}</dd></div>
+        <div><dt>Email</dt><dd>{{ learner.email or 'Not provided' }}</dd></div>
+        <div><dt>Relationship</dt><dd>{{ learner.relationship or 'Student' }}</dd></div>
+        <div><dt>Admission date</dt><dd>{{ learner.created_at | date('short') }}</dd></div>
+        {% if learner.photo_path %}
+        <div><dt>Photo</dt><dd><img src=\"{{ learner.photo_path }}\" alt=\"{{ learner.full_name }}\" class=\"v2-avatar v2-avatar--md\" style=\"object-fit: cover; width: 100px; height: 100px;\"></dd></div>
+        {% endif %}
+      </dl>
+    </div>
+
+    <div class=\"v2-card__actions\">
+      <a href=\"/learners/{{ learner.id }}/print-slip\" target=\"_blank\" rel=\"noopener\" class=\"v2-btn v2-btn--primary\">
+        {{ ui.icon('print', 18) }}<span>Print slip</span>
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ 'Edit course' if editingCourseId else 'Create a free course' }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/learning/courses/manage" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to free courses</span></a>
+      <p class="v2-eyebrow">Course authoring &middot; Independent learning</p>
+      <h1 class="v2-page-title">{{ 'Edit course' if editingCourseId else 'Create a free course' }}</h1>
+      <p class="v2-page-sub">Build a short course for learners. Choose a curriculum outcome, add a video or notes, then send it for review.</p>
+    </div>
+  </header>
+
+  {% if errors.length %}
+  <div class="v2-alert v2-alert--danger" role="alert">
+    {{ ui.icon('warning', 18) }}
+    <div>
+      <strong>Please check these course details</strong>
+      <p>The course has not been submitted yet. Fix the items below and submit again.</p>
+      <ul style="margin: var(--space-2) 0 0; padding-left: 1.2em;">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if noTeachingAssignments %}
+  <div class="v2-alert v2-alert--info" role="status">
+    {{ ui.icon('info', 18) }}
+    <div>
+      <strong>No teaching assignments are linked to your account yet.</strong>
+      <p>Ask the school administrator to assign your classes and subjects. They will appear here automatically.</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <form method="POST" action="{% if editingCourseId %}/learning/courses/{{ editingCourseId }}/edit{% else %}/learning/courses{% endif %}" class="v2-stack" data-course-form>
+    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+
+    <section class="v2-card v2-stack" aria-labelledby="course-basics-title">
+      <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap;">
+        <span class="v2-tile__icon" style="background: var(--color-brand); color: var(--color-on-brand); font-weight: var(--weight-bold); flex: none;">1</span>
+        <div>
+          <h2 class="v2-card__title" id="course-basics-title">Course basics</h2>
+          <p class="v2-small v2-muted">Give learners a clear idea of what they will study.</p>
+        </div>
+      </div>
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="title">Course title</label>
+          <input class="v2-input" id="title" name="title" maxlength="180" required value="{{ values.title or '' }}" placeholder="Fractions made simple">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="category">Subject or category</label>
+          <select class="v2-select" id="category" name="category" required>{% for category in categories %}<option value="{{ category }}" {% if values.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="grade_min">Learner group &middot; start grade</label>
+          <select class="v2-select" id="grade_min" name="grade_min" required data-grade-min {% if noTeachingAssignments %}disabled{% endif %}>{% for grade in gradeOptions %}<option value="{{ grade }}" {% if values.grade_min == grade %}selected{% endif %}>{{ grade | gradeLabel }}{% if grade == 0 %}{% else %}{% if grade <= 3 %} &middot; Lower Primary{% else %}{% if grade <= 6 %} &middot; Upper Primary{% else %} &middot; JSS{% endif %}{% endif %}{% endif %}</option>{% endfor %}</select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="grade_max">Learner group &middot; end grade</label>
+          <select class="v2-select" id="grade_max" name="grade_max" required data-grade-max {% if noTeachingAssignments %}disabled{% endif %}>{% for grade in gradeOptions %}<option value="{{ grade }}" {% if values.grade_max == grade %}selected{% endif %}>{{ grade | gradeLabel }}{% if grade == 0 %}{% else %}{% if grade <= 3 %} &middot; Lower Primary{% else %}{% if grade <= 6 %} &middot; Upper Primary{% else %} &middot; JSS{% endif %}{% endif %}{% endif %}</option>{% endfor %}</select>
+          <p class="v2-hint">Choose only grades covered by your selected subject assignment.</p>
+        </div>
+        <div class="v2-field v2-field--full">
+          <label class="v2-label" for="description">What will learners learn?</label>
+          <textarea class="v2-textarea" id="description" name="description" rows="3" maxlength="5000" required placeholder="A short, learner-friendly summary of the course.">{{ values.description or '' }}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" aria-labelledby="course-curriculum-title">
+      <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap;">
+        <span class="v2-tile__icon" style="background: var(--color-brand); color: var(--color-on-brand); font-weight: var(--weight-bold); flex: none;">2</span>
+        <div>
+          <h2 class="v2-card__title" id="course-curriculum-title">Connect to the curriculum</h2>
+          <p class="v2-small v2-muted">Choose an approved strand and outcome from the Curriculum Assistant.</p>
+        </div>
+      </div>
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="subject_id">Learning area</label>
+          <select class="v2-select" id="subject_id" name="subject_id" data-curriculum-subject required {% if noTeachingAssignments %}disabled{% endif %}>
+            <option value="">Choose a learning area</option>
+            {% for subject in subjects %}<option value="{{ subject.id }}" data-grades="{{ subject.grades | join(',') }}" {% if values.subject_id == subject.id %}selected{% endif %}>{{ subject.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="curriculum_item_id">Strand &middot; sub-strand &middot; learning outcome</label>
+          <select class="v2-select" id="curriculum_item_id" name="curriculum_item_id" data-curriculum-outcome data-selected="{{ values.curriculum_item_id or '' }}"><option value="">Choose a learning area first</option></select>
+          <p class="v2-hint" data-curriculum-hint>Approved outcomes from your selected grade and learning area will appear here.</p>
+        </div>
+      </div>
+      <div class="v2-callout" style="background: var(--color-brand-soft); border-color: var(--color-brand-border); color: var(--color-text); flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;">
+        <div style="flex: 1 1 220px; min-width: 0;">
+          <strong class="v2-strong">Need a starting point?</strong>
+          <p class="v2-small v2-muted">Use the approved strand and outcome to fill in a course title, summary and first lesson. You can edit the draft before submitting.</p>
+        </div>
+        <div class="v2-row">
+          <button class="v2-btn v2-btn--secondary" type="button" data-curriculum-draft {% if noTeachingAssignments %}disabled{% endif %}>{{ ui.icon('sparkle', 16) }}<span>Help me draft</span></button>
+        </div>
+        <span class="v2-small v2-muted" role="status" aria-live="polite" data-curriculum-draft-status style="flex-basis: 100%;"></span>
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" data-course-builder data-curriculum-endpoint="/learning/courses/curriculum-options" data-draft-endpoint="/learning/courses/curriculum-draft" aria-labelledby="course-lessons-title">
+      <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap;">
+        <span class="v2-tile__icon" style="background: var(--color-brand); color: var(--color-on-brand); font-weight: var(--weight-bold); flex: none;">3</span>
+        <div>
+          <h2 class="v2-card__title" id="course-lessons-title">Add your lessons</h2>
+          <p class="v2-small v2-muted">Paste a YouTube link to preview it. Add written notes or practice questions only if you need them.</p>
+        </div>
+      </div>
+      <div data-course-lessons aria-live="polite"></div>
+      <div class="v2-actions">
+        <button class="v2-btn v2-btn--primary" type="button" data-add-course-lesson>{{ ui.icon('add', 16) }}<span>Add lesson</span></button>
+        <button class="v2-btn v2-btn--secondary v2-btn--sm" type="button" data-toggle-course-json>Advanced lesson data</button>
+      </div>
+      <div data-course-json-panel hidden style="display: grid; gap: 6px;">
+        <label class="v2-label" for="lessons_json">Advanced lesson data (JSON)</label>
+        <textarea class="v2-textarea" id="lessons_json" name="lessons_json" rows="12" spellcheck="false" required data-course-json placeholder='[{"title":"Introduction","content":"Explain the idea in short paragraphs.","youtube_url":"","estimated_minutes":15,"required":true,"exercises":[]}]' style="font-family: var(--font-mono); font-size: var(--text-xs);">{{ values.lessons_json or '' }}</textarea>
+        <p class="v2-hint">Advanced option for structured course data. Most teachers can use the lesson cards above.</p>
+      </div>
+      <noscript><style>[data-course-json-panel][hidden]{display:grid!important}</style><p class="v2-alert v2-alert--warning">JavaScript is off. Enter one or more lesson objects in the advanced data field to continue.</p></noscript>
+      <label class="v2-check">
+        <input type="checkbox" name="youtube_reviewed" data-video-review-check {% if values.youtube_reviewed %}checked{% endif %}>
+        <span>I watched each included video and confirmed it is suitable for learners.</span>
+      </label>
+    </section>
+
+    <details class="v2-card">
+      <summary class="v2-strong" style="cursor: pointer; color: var(--color-brand-text);">Optional course settings</summary>
+      <div class="v2-form-grid" style="margin-top: var(--space-4);">
+        <div class="v2-field">
+          <label class="v2-label" for="course_kind">Course type</label>
+          <select class="v2-select" id="course_kind" name="course_kind">
+            <option value="enrichment" {% if values.course_kind == 'enrichment' or not values.course_kind %}selected{% endif %}>Enrichment course</option>
+            <option value="curriculum_support" {% if values.course_kind == 'curriculum_support' %}selected{% endif %}>Curriculum support</option>
+          </select>
+          <p class="v2-hint">Enrichment complements official teaching and does not replace a KICD lesson.</p>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="difficulty">Difficulty</label>
+          <select class="v2-select" id="difficulty" name="difficulty">
+            <option value="beginner" {% if values.difficulty == 'beginner' or not values.difficulty %}selected{% endif %}>Beginner</option>
+            <option value="intermediate" {% if values.difficulty == 'intermediate' %}selected{% endif %}>Intermediate</option>
+            <option value="advanced" {% if values.difficulty == 'advanced' %}selected{% endif %}>Advanced</option>
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="duration_minutes">Estimated course minutes</label>
+          <input class="v2-input" id="duration_minutes" name="duration_minutes" type="number" min="5" value="{{ values.duration_minutes or 60 }}">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="certificate_min_percent">Practice score needed for a certificate</label>
+          <input class="v2-input" id="certificate_min_percent" name="certificate_min_percent" type="number" min="0" max="100" value="{{ values.certificate_min_percent or 60 }}">
+        </div>
+        <p class="v2-hint v2-field--full">Learners who complete the required lessons and meet the practice score will automatically receive a certificate.</p>
+      </div>
+    </details>
+
+    <div class="v2-actions">
+      <button class="v2-btn v2-btn--primary v2-btn--lg" type="submit" {% if noTeachingAssignments %}disabled{% endif %}>{{ ui.icon('save', 18) }}<span>{{ 'Save changes and resubmit for review' if editingCourseId else 'Submit course for review' }}</span></button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/app.min.js?v={{ assetVersion }}" defer></script>
+{% endblock %}

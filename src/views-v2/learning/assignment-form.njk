@@ -1,0 +1,167 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Create learning task - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a class="v2-panel__link" href="/learning/assignments" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to assignments</span></a>
+      <p class="v2-eyebrow">Teacher workspace &middot; Classroom learning</p>
+      <h1 class="v2-page-title">Create an assignment</h1>
+      <p class="v2-page-sub">Choose a class, add instructions or resources, and send the work to your learners.</p>
+    </div>
+  </header>
+
+  {% if errors.length %}
+  <div class="v2-alert v2-alert--danger" role="alert">
+    {{ ui.icon('warning', 18) }}
+    <div>
+      <strong>Please check the assignment details</strong>
+      <p>Nothing has been sent yet. Fix these items, then try again.</p>
+      <ul style="margin: var(--space-2) 0 0; padding-left: 1.2em;">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+    </div>
+  </div>
+  {% endif %}
+
+  <form method="POST" enctype="multipart/form-data" action="/learning/assignments" class="v2-card v2-stack" style="gap: var(--space-4);" data-upload-progress-form>
+    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+    <input type="hidden" name="resource_upload_paths" data-resource-upload-paths value="{{ values.resource_upload_paths or '[]' }}">
+
+    <section class="v2-stack" aria-labelledby="assignment-details-title">
+      <h2 class="v2-card__title" id="assignment-details-title">Task details</h2>
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="title">Task title</label>
+          <input id="title" class="v2-input" name="title" maxlength="180" required value="{{ values.title or '' }}" placeholder="Fractions practice">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="assignment_type">Task type</label>
+          <select id="assignment_type" class="v2-select" name="assignment_type">
+            <option value="homework" {% if values.assignment_type == 'homework' %}selected{% endif %}>Homework</option>
+            <option value="classwork" {% if values.assignment_type == 'classwork' %}selected{% endif %}>Classwork</option>
+            <option value="project" {% if values.assignment_type == 'project' %}selected{% endif %}>Project</option>
+            <option value="revision" {% if values.assignment_type == 'revision' %}selected{% endif %}>Revision</option>
+            <option value="assessment" {% if values.assignment_type == 'assessment' %}selected{% endif %}>Assessment</option>
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="class_id">Class</label>
+          <select id="class_id" class="v2-select" name="class_id" required>
+            <option value="">Choose a class</option>
+            {% for target in classTargets %}<option value="{{ target.class_id }}" data-grade="{{ target.grade }}" {% if values.class_id == target.class_id %}selected{% endif %}>{{ target.grade | gradeLabel }} &middot; {{ target.class_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="subject_id">Subject</label>
+          <select id="subject_id" class="v2-select" name="subject_id" required>
+            <option value="">Choose a subject</option>
+            {% for target in targets %}<option value="{{ target.subject_id }}" data-class="{{ target.class_id }}" {% if values.subject_id == target.subject_id %}selected{% endif %}>{{ target.subject_name }} - {{ target.grade | gradeLabel }} {{ target.class_name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="due_at">Due date and time</label>
+          <input id="due_at" class="v2-input" type="datetime-local" name="due_at" value="{{ values.due_at or '' }}">
+          <p class="v2-hint">Leave empty if there is no deadline.</p>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="max_marks">Maximum marks</label>
+          <input id="max_marks" class="v2-input" type="number" name="max_marks" min="1" step="0.01" value="{{ values.max_marks or '10' }}" required>
+        </div>
+        <div class="v2-field v2-field--full">
+          <label class="v2-label" for="curriculum_item_id">CBC learning outcome</label>
+          <select id="curriculum_item_id" class="v2-select" name="curriculum_item_id">
+            <option value="">Optional - choose outcome</option>
+            {% for outcome in outcomes %}<option value="{{ outcome.id }}" {% if values.curriculum_item_id == outcome.id %}selected{% endif %}>{{ outcome.item_text }}</option>{% endfor %}
+          </select>
+          <p class="v2-hint" id="curriculum_outcome_status" role="status">Choose a class and subject to load matching outcomes.</p>
+        </div>
+        <div class="v2-field v2-field--full">
+          <label class="v2-label" for="youtube_url">YouTube lesson link</label>
+          <input id="youtube_url" class="v2-input" type="url" name="youtube_url" maxlength="500" value="{{ values.youtube_url or '' }}" placeholder="https://youtu.be/...">
+          <p class="v2-hint">The lesson video will be highlighted on the learner's task page. Preview it before publishing.</p>
+          <label class="v2-check" style="padding: 0;">
+            <input type="checkbox" name="youtube_reviewed" {% if values.youtube_reviewed %}checked{% endif %}>
+            <span>I previewed this video and checked that it is suitable for my learners.</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="v2-stack" aria-labelledby="assignment-resources-title">
+      <h2 class="v2-card__title" id="assignment-resources-title">Instructions and resources</h2>
+      <div class="v2-field">
+        <label class="v2-label" for="resources">Add learning resources</label>
+        <input id="resources" class="v2-input" type="file" name="resources" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp" multiple>
+        <p class="v2-hint">Attach up to 5 private files (PDF, DOCX, XLSX or image), 8 MB each. Images are removed automatically after 7 days.</p>
+        <div class="learning-upload-progress" data-upload-progress hidden role="status" aria-live="polite">
+          <div class="learning-upload-progress-copy"><strong data-upload-progress-label>Uploading resources</strong><span data-upload-progress-value>0%</span></div>
+          <progress max="100" value="0" data-upload-progress-bar>0%</progress>
+        </div>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="instructions">Instructions</label>
+        <textarea id="instructions" class="v2-textarea" name="instructions" rows="5" maxlength="12000" required>{{ values.instructions or '' }}</textarea>
+      </div>
+    </section>
+
+    <details class="learning-assignment-optional">
+      <summary>Questions and auto-marking (optional)</summary>
+      <div class="learning-question-editor" data-question-editor>
+        <p class="learning-question-help v2-small v2-muted">Add questions and answer keys here. Objective answers stay private and are marked automatically when enabled.</p>
+        <div class="learning-question-list" data-question-list></div>
+        <div class="learning-question-toolbar">
+          <button class="v2-btn v2-btn--secondary v2-btn--sm" type="button" id="add_assignment_question">{{ ui.icon('add', 15) }}<span>Add a question</span></button>
+          <span id="question_editor_status" role="status" aria-live="polite">No questions added. Written questions are marked by a teacher.</span>
+        </div>
+        <input type="hidden" id="questions_json" name="questions_json" data-questions-json value="{{ values.questions_json or '[]' }}">
+        <details class="learning-question-bank">
+          <summary>Reuse a question from my bank</summary>
+          <div class="learning-question-bank-row">
+            <div class="learning-question-field">
+              <label for="question_bank_item">Saved question</label>
+              <select class="form-control" id="question_bank_item"><option value="">Choose a question</option></select>
+            </div>
+            <button class="v2-btn v2-btn--secondary v2-btn--sm" type="button" id="add_bank_question">Add to assignment</button>
+          </div>
+          <p id="question_bank_status" class="v2-hint" role="status">Choose the class and subject above to load matching questions.</p>
+        </details>
+        <label class="v2-check" style="margin-top: var(--space-2);">
+          <input type="checkbox" name="save_to_bank" {% if values.save_to_bank %}checked{% endif %}>
+          <span>Save these questions to my reusable question bank</span>
+        </label>
+      </div>
+    </details>
+
+    <details class="learning-assignment-optional">
+      <summary>Automatic marking options</summary>
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-check" style="padding: 0;">
+            <input type="checkbox" name="auto_mark" {% if values.auto_mark %}checked{% endif %}>
+            <span>Automatically mark objective questions<small>Written work always goes to the teacher for review.</small></span>
+          </label>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="results_release">Show automatic results</label>
+          <select class="v2-select" id="results_release" name="results_release">
+            <option value="after_review">After teacher review</option>
+            <option value="immediate" {% if values.results_release == 'immediate' %}selected{% endif %}>Immediately</option>
+          </select>
+        </div>
+      </div>
+    </details>
+
+    <div class="learning-upload-error" data-upload-error hidden role="alert"></div>
+    <div class="v2-actions">
+      <button class="v2-btn v2-btn--secondary" type="submit" name="publish" value="draft">{{ ui.icon('save', 18) }}<span>Save draft</span></button>
+      <button class="v2-btn v2-btn--primary" type="submit" name="publish" value="publish">{{ ui.icon('send', 18) }}<span>Publish to class</span></button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/learning-assignment-form.js?v={{ assetVersion }}" defer></script>
+{% endblock %}

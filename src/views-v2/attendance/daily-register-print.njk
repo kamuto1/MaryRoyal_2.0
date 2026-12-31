@@ -1,0 +1,92 @@
+﻿{% import "partials/ui.njk" as ui %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ title }} - {{ schoolName }}</title>
+  <link rel="stylesheet" href="/static/v2/css/tokens.css">
+  <link rel="stylesheet" href="/static/v2/css/app.css">
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print v2-actions" style="margin-bottom: var(--space-4); justify-content: center;">
+    <button class="v2-btn v2-btn--primary" data-print>{{ ui.icon('print', 18) }}<span>Print Register (A4)</span></button>
+    <button class="v2-btn v2-btn--secondary" style="margin-left: var(--space-2);" onclick="window.close()">{{ ui.icon('x', 18) }}<span>Close</span></button>
+  </div>
+
+  <div class="v2-print-container" style="max-width: 900px; margin: 0 auto; padding: var(--space-6);">
+    <header class="v2-print-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--color-brand); padding-bottom: var(--space-4); margin-bottom: var(--space-5);">
+      <img src="/static/img/logo.webp" alt="School Crest" class="v2-print-crest" style="width: 60px; height: 60px; object-fit: contain;">
+      <div class="v2-print-header-text" style="text-align: center; flex: 1;">
+        <h1 class="v2-print-school-title" style="font-size: 1.5rem; font-weight: 800; color: var(--color-brand); letter-spacing: 0.5px; margin: 0;">{{ schoolName | upper }}</h1>
+        <p class="v2-print-school-sub" style="font-size: 0.875rem; color: var(--color-text-tertiary); margin: var(--space-1) 0 0;">P.O. Box 7774 - 40100, Kisumu - Kenya · Tel: 0718 216374 / 0765 216374</p>
+        <h2 class="v2-print-doc-title" style="margin: var(--space-2) 0 0; font-size: 1.125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">DAILY SCHOOL ATTENDANCE REGISTER</h2>
+      </div>
+      <div style="width: 60px;"></div>
+    </header>
+
+    <div class="v2-print-meta" style="display: flex; justify-content: space-between; background: var(--color-bg-subtle); border: 1px solid var(--color-border); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); margin-bottom: var(--space-5); font-size: 0.875rem; flex-wrap: wrap; gap: var(--space-2);">
+      <div>Register Date: <strong>{{ targetDate }}</strong></div>
+      <div>Total Learners: <strong>{{ registerData.total_learners }}</strong></div>
+      <div>Present: <strong style="color: var(--color-success-text);">{{ registerData.total_present }}</strong></div>
+      <div>Absent: <strong style="color: var(--color-danger-text);">{{ registerData.total_absent }}</strong></div>
+      <div>Generated at: <strong>10:00 AM EAT</strong></div>
+    </div>
+
+    <div class="v2-table-wrap" style="overflow-x: auto;">
+      <table class="v2-table" style="font-size: 0.875rem;">
+        <thead>
+          <tr>
+            <th scope="col" style="width: 5%;" class="is-num">#</th>
+            <th scope="col" style="width: 25%;">Class</th>
+            <th scope="col" style="width: 25%;">Class Teacher</th>
+            <th scope="col" style="width: 12%;" class="is-num">Enrolled</th>
+            <th scope="col" style="width: 12%;" class="is-num">Present</th>
+            <th scope="col" style="width: 12%;" class="is-num">Absent</th>
+            <th scope="col" style="width: 12%;" class="is-num">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in registerData.classes %}
+          <tr>
+            <td class="is-num" style="text-align: center;">{{ loop.index }}</td>
+            <td><strong>{{ c.class_name }}</strong> ({{ c.grade | gradeLabel }})</td>
+            <td>{{ c.class_teacher or 'Not Assigned' }}</td>
+            <td class="is-num" style="text-align: center;">{{ c.enrolled }}</td>
+            <td class="is-num" style="text-align: center; font-weight: 700; color: var(--color-success-text);">{{ c.present }}</td>
+            <td class="is-num" style="text-align: center; font-weight: 700; color: var(--color-danger-text);">{{ c.absent }}</td>
+            <td class="is-num" style="text-align: center;">
+              {% if c.status == 'Recorded' %}
+              <span class="v2-badge v2-badge--success">Recorded</span>
+              {% else %}
+              <span class="v2-badge v2-badge--warning">Not recorded</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="v2-print-signatures" style="display: flex; justify-content: space-between; margin-top: var(--space-10); padding-top: var(--space-5);">
+      <div class="v2-print-sig-block" style="width: 40%; border-top: 1px dashed var(--color-text); text-align: center; padding-top: var(--space-2); font-size: 0.875rem;">
+        <p>School Secretary Signature &amp; Stamp</p>
+      </div>
+      <div class="v2-print-sig-block" style="width: 40%; border-top: 1px dashed var(--color-text); text-align: center; padding-top: var(--space-2); font-size: 0.875rem;">
+        <p>Head Teacher Verification &amp; Date</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('click', function (event) {
+      if (event.target.closest('[data-print]')) window.print();
+    });
+  </script>
+</body>
+</html>

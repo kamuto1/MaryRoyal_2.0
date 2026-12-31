@@ -1,0 +1,96 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block bodyClass %}v2-bare{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg" style="max-width: 680px; margin: 0 auto; padding: var(--space-8) var(--space-4);">
+  <header class="v2-page-head" style="margin-bottom: var(--space-5);">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Dashboard</span></a>
+      <p class="v2-eyebrow">Accounts</p>
+      <h1 class="v2-page-title">Create parent account</h1>
+      <p class="v2-page-sub">The temporary password is shown once and must be changed at first login.</p>
+    </div>
+  </header>
+
+  {% if errors.length %}
+  <div class="v2-alert v2-alert--danger" role="alert" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('warning', 18) }}
+    <div>{{ errors.join(' ') }}</div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-card--pad v2-stack" style="max-width: 680px;">
+    <form method="POST" action="/accounts/new-parent" class="v2-form" id="create-parent-form">
+      <div class="v2-field">
+        <label class="v2-label" for="full_name">Full name <span class="v2-req" aria-hidden="true">*</span></label>
+        <input class="v2-input" id="full_name" name="full_name" value="{{ data.full_name }}" required>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="phone">Phone number</label>
+        <input class="v2-input" id="phone" name="phone" value="{{ data.phone }}" placeholder="0712345678" inputmode="tel">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="email">Email address</label>
+        <input class="v2-input" type="email" id="email" name="email" value="{{ data.email }}" placeholder="parent@example.com">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="username">Username (optional; school email recommended)</label>
+        <input class="v2-input" id="username" name="username" value="{{ data.username }}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint" placeholder="ken@mrs.ac.ke">
+        <div id="username-hint" class="v2-hint">Use a unique school email such as ken@mrs.ac.ke, or leave blank to generate a username.</div>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="relationship">Relationship to learner</label>
+        <input class="v2-input" id="relationship" name="relationship" value="{{ data.relationship }}" placeholder="Mother, Father, Guardian...">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="learner_search">Link to learner (search by name or admission number)</label>
+        <input class="v2-input" type="search" id="learner_search" list="learner-results" autocomplete="off" placeholder="Type a learner name..." aria-describedby="learner-search-hint">
+        <datalist id="learner-results"></datalist>
+        <input type="hidden" id="admission_no" name="admission_no" value="{{ data.admission_no }}">
+        <small id="learner-search-hint" class="v2-hint">Start typing a name; the matching learner is selected automatically.</small>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('user-add', 18) }}<span>Create parent account</span></button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var input = document.getElementById('learner_search');
+    var list = document.getElementById('learner-results');
+    var hidden = document.getElementById('admission_no');
+    if (!input || !list || !hidden) return;
+    var timer;
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      var q = input.value.trim();
+      if (q.length < 2) { list.innerHTML = ''; return; }
+      timer = setTimeout(function () {
+        fetch('/accounts/learners/search?q=' + encodeURIComponent(q))
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (learners) {
+            list.innerHTML = learners.map(function (l) {
+              return '<option value="' + l.full_name.replace(/"/g, '&quot;') + '" data-admission="' + l.admission_no + '">' + l.admission_no + '</option>';
+            }).join('');
+            window.mrsLearnerMatches = learners;
+          })
+          .catch(function () { list.innerHTML = ''; });
+      }, 200);
+    });
+    input.addEventListener('change', function () {
+      var matches = window.mrsLearnerMatches || [];
+      var found = matches.find(function (l) { return l.full_name === input.value || l.admission_no === input.value; });
+      if (found) hidden.value = found.admission_no;
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,282 @@
+﻿{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Daily Attendance - {{ cls.name }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/attendance" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Change Class</span></a>
+      <p class="v2-eyebrow">Attendance · Register</p>
+      <h1 class="v2-page-title">{{ cls.name }} - Attendance Register</h1>
+      <p class="v2-page-sub">Class Teacher: <strong>{{ cls.class_teacher_name or 'Unassigned' }}</strong> · Total Enrolled: <strong>{{ dailySummary.total }}</strong></p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if secretaryViewOnly %}
+      <span class="v2-badge v2-badge--info" style="align-self: center; font-size: 13px;">View only</span>
+      {% elif isConfirmed %}
+      <span class="v2-badge v2-badge--success" style="align-self: center; font-size: 13px;">{{ ui.icon('check', 14) }} Confirmed{% if confirmedByName %} by {{ confirmedByName }}{% endif %} — view only</span>
+      {% elif isSubmitted %}
+      <span class="v2-badge v2-badge--info" style="align-self: center; font-size: 13px;">{{ ui.icon('check', 14) }} Submitted at {{ submittedAt }}</span>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if secretaryViewOnly %}
+  <div class="v2-alert v2-alert--info" role="alert" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('info', 18) }}
+    <div><strong>View only.</strong> The Secretary views and downloads registers; the class teacher marks attendance.</div>
+  </div>
+  {% elif isConfirmed %}
+  <div class="v2-alert v2-alert--success" role="alert" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('check', 18) }}
+    <div><strong>Confirmed{% if confirmedByName %} by {{ confirmedByName }}{% endif %}.</strong> Class teachers cannot edit this register. A Deputy, Head Teacher or Director can amend it, and a reason is required.</div>
+  </div>
+  {% elif isSubmitted %}
+  <div class="v2-alert v2-alert--info" role="alert" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('info', 18) }}
+    <div><strong>Submitted at {{ submittedAt }}.</strong> You can still edit until it is confirmed.</div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-card--pad v2-stack" aria-labelledby="register-date-heading">
+    <h2 class="v2-card__title" id="register-date-heading">Register Date & Quick Actions</h2>
+    <div class="v2-filter-bar v2-filter-bar--3">
+      <form method="GET" action="/attendance/{{ cls.id }}" class="v2-form" style="display: flex; align-items: end; gap: var(--space-3); flex: 1;">
+        <div class="v2-field">
+          <label class="v2-label" for="date">Register Date</label>
+          <input type="date" id="date" name="date" class="v2-input" value="{{ selectedDate }}" data-v2-attendance-date style="width: auto; min-width: 180px;">
+        </div>
+      </form>
+      {% if canEdit or canAmend %}
+      <div class="v2-actions">
+        <button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-attendance-all="present">{{ ui.icon('check', 16) }}<span>Mark All Present</span></button>
+        <button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-attendance-all="absent">{{ ui.icon('x', 16) }}<span>Mark All Absent</span></button>
+      </div>
+      {% endif %}
+      {% if canConfirm %}
+      <form method="POST" action="/attendance/{{ cls.id }}/confirm" class="v2-form" data-v2-confirm="Confirm this register? The class teacher will no longer be able to edit it." style="display: inline;">
+        <input type="hidden" name="date" value="{{ selectedDate }}">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('success', 16) }}<span>Confirm register</span></button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="v2-card v2-card--pad" role="status" aria-live="polite" aria-label="Daily attendance summary">
+    <div class="v2-stat-grid-2" style="display: flex; flex-wrap: wrap; gap: var(--space-4);">
+      <div class="v2-stat-grid-2__item">
+        <span class="v2-muted">Enrolled</span>
+        <strong class="v2-stat__value">{{ dailySummary.total }}</strong>
+      </div>
+      <div class="v2-stat-grid-2__item">
+        <span class="v2-muted">Present</span>
+        <strong class="v2-stat__value" style="color: var(--color-success-text);" id="presentCount">{{ dailySummary.present }}</strong>
+      </div>
+      <div class="v2-stat-grid-2__item">
+        <span class="v2-muted">Absent</span>
+        <strong class="v2-stat__value" style="color: var(--color-danger-text);" id="absentCount">{{ dailySummary.absent }}</strong>
+      </div>
+      <div class="v2-stat-grid-2__item">
+        <span class="v2-muted">Sick</span>
+        <strong class="v2-stat__value" style="color: var(--color-warning-text);" id="sickCount">{{ dailySummary.sick }}</strong>
+      </div>
+      <div class="v2-stat-grid-2__item">
+        <span class="v2-muted">Not marked</span>
+        <strong class="v2-stat__value" id="unmarkedCount">{{ dailySummary.unmarked }}</strong>
+      </div>
+    </div>
+  </div>
+
+  <form method="POST" action="{% if canAmend %}/attendance/{{ cls.id }}/amend{% else %}/attendance/{{ cls.id }}{% endif %}" class="v2-form" id="attendance-form">
+    <input type="hidden" name="date" value="{{ selectedDate }}">
+
+    {% if canAmend %}
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="amend-reason-heading" data-v2-amendment-reason-card hidden>
+      <h2 class="v2-card__title" id="amend-reason-heading">Reason for amendment (required)</h2>
+      <div class="v2-field">
+        <label class="v2-label" for="amend_reason">Reason for amendment <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea class="v2-textarea" id="amend_reason" name="reason" rows="2" required disabled data-v2-amendment-reason placeholder="Explain why this confirmed register is being amended..."></textarea>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if learners and learners.length > 0 %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm" role="list" aria-label="Learner attendance cards">
+      {% for l in learners %}
+      <article class="v2-card v2-panel" role="listitem" data-v2-attendance-row>
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/learners/{{ l.id }}" class="v2-panel__link" style="text-decoration: none; color: inherit;">{{ l.full_name }}</a></h3>
+            <p class="v2-panel__sub">Adm No {{ l.admission_no }}</p>
+          </div>
+          {% if not canEdit and not canAmend %}
+          {% if l.status %}
+          <span class="v2-badge v2-badge--{{ 'success' if l.status == 'present' else ('warning' if l.status == 'sick' else 'danger') }}">{{ l.status | capitalize }}</span>
+          {% else %}
+          <span class="v2-badge v2-badge--neutral">Not marked</span>
+          {% endif %}
+          {% endif %}
+        </div>
+        {% if canEdit or canAmend %}
+        <input type="hidden" name="attendance[{{ l.id }}]" id="att_input_{{ l.id }}" value="{{ l.status or '' }}">
+        <div class="v2-btn-group v2-btn-group--attendance" role="group" aria-label="Attendance for {{ l.full_name }}">
+          <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-present {% if l.status == 'present' %}v2-btn--active{% endif %}" data-v2-attendance-value="present" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'present' %}true{% else %}false{% endif %}">Present</button>
+          <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-absent {% if l.status == 'absent' %}v2-btn--active{% endif %}" data-v2-attendance-value="absent" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'absent' %}true{% else %}false{% endif %}">Absent</button>
+          <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-sick {% if l.status == 'sick' %}v2-btn--active{% endif %}" data-v2-attendance-value="sick" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'sick' %}true{% else %}false{% endif %}">Sick</button>
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Learner</th>
+            <th scope="col">Adm No</th>
+            {% if canEdit or canAmend %}
+            <th scope="col" colspan="3" style="text-align: center;">Attendance</th>
+            {% else %}
+            <th scope="col">Status</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in learners %}
+          <tr data-v2-attendance-row>
+            <td>
+              <a href="/learners/{{ l.id }}" class="v2-row" style="gap: var(--space-3); font-weight: 600;">
+                {{ ui.avatar(l.full_name, 'sm') }}<span>{{ l.full_name }}</span>
+              </a>
+            </td>
+            <td>{{ l.admission_no }}</td>
+            {% if canEdit or canAmend %}
+            <td>
+              <input type="hidden" name="attendance[{{ l.id }}]" id="att_input_{{ l.id }}" value="{{ l.status or '' }}">
+              <div class="v2-btn-group v2-btn-group--attendance" role="group" aria-label="Attendance for {{ l.full_name }}">
+                <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-present {% if l.status == 'present' %}v2-btn--active{% endif %}" data-v2-attendance-value="present" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'present' %}true{% else %}false{% endif %}">Present</button>
+                <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-absent {% if l.status == 'absent' %}v2-btn--active{% endif %}" data-v2-attendance-value="absent" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'absent' %}true{% else %}false{% endif %}">Absent</button>
+                <button type="button" class="v2-btn v2-btn--attendance v2-btn--attendance-sick {% if l.status == 'sick' %}v2-btn--active{% endif %}" data-v2-attendance-value="sick" data-v2-attendance-id="{{ l.id }}" aria-pressed="{% if l.status == 'sick' %}true{% else %}false{% endif %}">Sick</button>
+              </div>
+            </td>
+            {% else %}
+            <td>
+              {% if l.status %}
+              <span class="v2-badge v2-badge--{{ 'success' if l.status == 'present' else ('warning' if l.status == 'sick' else 'danger') }}">{{ l.status | capitalize }}</span>
+              {% else %}
+              <span class="v2-badge v2-badge--neutral">Not marked</span>
+              {% endif %}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if canEdit or canAmend %}
+    <div class="v2-dialog__actions v2-dialog__actions--sticky" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border);">
+      <p class="v2-small v2-muted" style="margin: 0;">Everyone starts as present. Mark absences or illness before saving.</p>
+      <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('save', 18) }}<span>
+        {% if canAmend %}Save amendment{% elif isSubmitted %}Save changes{% else %}Save Register{% endif %}</span></button>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="v2-empty v2-empty--inline" style="margin-top: var(--space-4);">
+      <span class="v2-empty__icon">{{ ui.icon('learners', 28) }}</span>
+      <p class="v2-empty__title">No learners enrolled</p>
+      <p class="v2-empty__copy">There are no active learners in this class for {{ selectedDate }}. Admit learners first, or choose another class.</p>
+    </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    function showAmendmentReason() {
+      const card = document.querySelector('[data-v2-amendment-reason-card]');
+      const reason = document.querySelector('[data-v2-amendment-reason]');
+      if (!card || !reason) return;
+      card.hidden = false;
+      reason.disabled = false;
+    }
+
+    function setAttendance(learnerId, status) {
+      const hidden = document.getElementById('att_input_' + learnerId);
+      if (!hidden) return;
+      showAmendmentReason();
+      hidden.value = status;
+
+      const card = hidden.closest('[data-v2-attendance-row]');
+      if (card) {
+        const pBtn = card.querySelector('[data-v2-attendance-value="present"]');
+        const aBtn = card.querySelector('[data-v2-attendance-value="absent"]');
+        const sBtn = card.querySelector('[data-v2-attendance-value="sick"]');
+        [pBtn, aBtn, sBtn].forEach(btn => {
+          if (btn) {
+            const isActive = btn.getAttribute('data-v2-attendance-value') === status;
+            btn.classList.toggle('v2-btn--active', isActive);
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+          }
+        });
+      }
+      updateCounts();
+    }
+
+    function markAll(status) {
+      document.querySelectorAll('input[id^="att_input_"]').forEach(inp => {
+        setAttendance(inp.id.replace('att_input_', ''), status);
+      });
+    }
+
+    function updateCounts() {
+      const inputs = document.querySelectorAll('input[id^="att_input_"]');
+      if (!inputs.length) return;
+      let present = 0, absent = 0, sick = 0, unmarked = 0;
+      inputs.forEach(inp => {
+        if (inp.value === 'present') present++;
+        else if (inp.value === 'absent') absent++;
+        else if (inp.value === 'sick') sick++;
+        else unmarked++;
+      });
+      const pSpan = document.getElementById('presentCount');
+      const aSpan = document.getElementById('absentCount');
+      const sSpan = document.getElementById('sickCount');
+      const uSpan = document.getElementById('unmarkedCount');
+      if (pSpan) pSpan.innerText = present;
+      if (aSpan) aSpan.innerText = absent;
+      if (sSpan) sSpan.innerText = sick;
+      if (uSpan) uSpan.innerText = unmarked;
+    }
+
+    document.addEventListener('click', function (event) {
+      const valueButton = event.target.closest('[data-v2-attendance-value]');
+      if (valueButton) {
+        setAttendance(valueButton.getAttribute('data-v2-attendance-id'), valueButton.getAttribute('data-v2-attendance-value'));
+        return;
+      }
+      const allButton = event.target.closest('[data-v2-attendance-all]');
+      if (allButton) markAll(allButton.getAttribute('data-v2-attendance-all'));
+    });
+
+    document.addEventListener('change', function (event) {
+      if (event.target.matches('[data-v2-attendance-date]')) event.target.form.submit();
+    });
+
+    document.addEventListener('submit', function (event) {
+      if (event.target.matches('form[action$="/amend"]') && document.querySelector('[data-v2-amendment-reason-card]')?.hidden) {
+        event.preventDefault();
+        showAmendmentReason();
+        document.querySelector('[data-v2-amendment-reason]')?.focus();
+      }
+    });
+
+    updateCounts();
+  })();
+</script>
+{% endblock %}

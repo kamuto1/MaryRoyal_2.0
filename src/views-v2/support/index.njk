@@ -1,0 +1,44 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link">{{ ui.icon('arrow-left',15) }}<span>Back to dashboard</span></a>
+      <p class="v2-eyebrow">Developer support</p>
+      <h1 class="v2-page-title">Private developer support</h1>
+      <p class="v2-page-sub">Share a challenge or feedback with the Developer. Only you and the Developer can read this conversation.</p>
+    </div>
+    <div class="v2-page-head__actions"><a href="/support?new=1" class="v2-btn v2-btn--primary">{{ ui.icon('add',18) }}<span>New request</span></a></div>
+  </header>
+  <div class="v2-grid v2-grid--2">
+    <section class="v2-card v2-stack" aria-labelledby="support-list-heading">
+      <h2 class="v2-card__title" id="support-list-heading">Your requests</h2>
+      {% if conversations.length %}
+      <div class="v2-rows">{% for conversation in conversations %}<a href="/support?id={{ conversation.id }}" class="v2-itemrow" style="text-decoration:none;color:inherit;"><span class="v2-itemrow__main"><span class="v2-itemrow__title" style="display:block;">{{ conversation.subject }}</span><span class="v2-itemrow__meta" style="display:flex;">{{ conversation.status | capitalize }} · {{ conversation.updated_at | date('short') }}</span></span>{{ ui.icon('chevron-right',18,'v2-muted') }}</a>{% endfor %}</div>
+      {% else %}<p class="v2-small v2-muted">Your support conversations will appear here.</p>{% endif %}
+    </section>
+    <section class="v2-card v2-stack" aria-labelledby="support-main-heading">
+      {% if showNewRequest %}
+      <h2 class="v2-card__title" id="support-main-heading">Start a private conversation</h2>
+      <form method="POST" action="/support" class="v2-form">
+        <div class="v2-field"><label class="v2-label" for="support-subject">Subject</label><input id="support-subject" name="subject" class="v2-input" minlength="3" maxlength="160" required value="{{ formData.subject or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="support-body">What do you need help with?</label><textarea id="support-body" name="body" class="v2-input" rows="7" maxlength="4000" required>{{ formData.body or '' }}</textarea><p class="v2-hint">Do not include passwords or verification codes.</p></div>
+        <div class="v2-actions"><button type="submit" class="v2-btn v2-btn--primary">Send privately</button><a href="/support" class="v2-btn v2-btn--secondary">Cancel</a></div>
+      </form>
+      {% elif selectedConversation %}
+      <h2 class="v2-card__title" id="support-main-heading">{{ selectedConversation.subject }}</h2>
+      <p class="v2-small v2-muted">Started {{ selectedConversation.created_at | date('long') }}</p>
+      <div class="v2-stack">{% for message in messages %}<article class="v2-card v2-panel"><p class="v2-small v2-muted">{{ 'Developer' if message.author_role == 'developer' else 'You' }} · {{ message.created_at | date('short') }}</p><p>{{ message.body }}</p></article>{% endfor %}</div>
+      {% else %}
+      <h2 class="v2-card__title" id="support-main-heading">How can we help?</h2>
+      <p class="v2-card__sub">Start a private conversation with the Developer about a challenge, a problem, or feedback.</p>
+      <a href="/support?new=1" class="v2-btn v2-btn--primary">Create a support request</a>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

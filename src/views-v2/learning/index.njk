@@ -1,0 +1,94 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}E-learning - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <section class="v2-hero" aria-labelledby="learning-hub-title">
+    <div>
+      <p class="v2-hero__eyebrow">Your learning workspace</p>
+      <h1 class="v2-hero__title" id="learning-hub-title">E-learning</h1>
+      <p class="v2-hero__sub">Courses, assignments and live lessons.</p>
+    </div>
+  </section>
+
+
+  {% if shortcuts.length %}
+  <section class="v2-stack" aria-label="Learning tools">
+    <h2 class="v2-section-title">Learning tools</h2>
+    <div class="v2-learning-tools">
+      {% for item in shortcuts %}
+      <a href="{{ item.href }}" class="v2-learning-tool">
+        <span class="v2-tile__icon">{{ ui.icon(item.icon, 18) }}</span>
+        <span>{{ item.title }}</span>{{ ui.icon('arrow-right', 16) }}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="v2-stack" aria-label="E-learning areas">
+
+    {% for module in modules %}
+    {% set previewId = 'learning-hub-preview-' + loop.index %}
+    <article class="v2-card v2-panel v2-learning-module" aria-labelledby="learning-module-{{ loop.index }}">
+      <div class="v2-panel__head">
+        <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap;">
+          <span class="v2-tile__icon" aria-hidden="true">{{ ui.icon(module.icon, 20) }}</span>
+          <div style="min-width: 0;">
+            <h2 class="v2-panel__title" id="learning-module-{{ loop.index }}">{{ module.title }}</h2>
+
+          </div>
+        </div>
+        <span class="v2-badge v2-badge--brand v2-nowrap">{{ module.total }}</span>
+      </div>
+
+      {% if module.items.length %}
+      <details class="v2-learning-preview"><summary>Recent activity</summary>
+      <ul class="v2-list" id="{{ previewId }}" style="list-style: none; margin: 0; padding: 0;">
+        {% for item in module.items %}
+        <li class="v2-itemrow">
+          <div class="v2-itemrow__main">
+            <div class="v2-itemrow__title">
+              {% if item.href %}
+              <a href="{{ item.href }}">{{ item.title }}</a>
+              {% else %}
+              <span>{{ item.title }}</span>
+              {% endif %}
+            </div>
+            {% if item.detail or item.dueAt or item.status %}
+            <div class="v2-itemrow__meta">
+              {% if item.status %}
+              <span class="v2-badge {% if item.status == 'Live now' or item.status == 'completed' %}v2-badge--success{% else %}{% if 'awaiting' in item.status or 'pending' in item.status %}v2-badge--warning{% else %}v2-badge--info{% endif %}{% endif %}">{{ item.status | replace('_', ' ') | title }}</span>
+              {% endif %}
+              {% if item.detail %}<span>{{ item.detail }}</span>{% endif %}
+              {% if item.dueAt %}<span>Due {{ item.dueAt | dateTime }}</span>{% endif %}
+            </div>
+            {% endif %}
+            {% if item.progress !== null and item.progress !== undefined %}
+            <div style="margin-top: var(--space-2); display: flex; flex-direction: column; gap: 4px;">
+              <div class="v2-progress{% if item.progress >= 100 %} v2-progress--success{% endif %}" role="progressbar" aria-label="{{ item.title }} progress" aria-valuenow="{{ item.progress }}" aria-valuemin="0" aria-valuemax="100">
+                <span style="width: {{ item.progress }}%;"></span>
+              </div>
+              <span class="v2-xs v2-muted">{{ item.progressLabel }}</span>
+            </div>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      </details>
+      {% else %}
+      <p class="v2-small v2-muted" style="margin: 0;">{{ module.emptyMessage or 'No activity yet.' }}</p>
+      {% endif %}
+
+      <div class="v2-actions">
+        <a href="{{ module.href }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ module.action }}{{ ui.icon('arrow-right', 15) }}</a>
+
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

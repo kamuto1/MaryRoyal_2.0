@@ -1,0 +1,154 @@
+<article id="lesson-{{ lesson.lesson_id }}" class="cw-lesson{% if lesson.lesson_type == 'assessment' %} is-assessment{% endif %}">
+  <div class="cw-lesson-top">
+    <div class="cw-lesson-id">
+      <code>{{ lesson.lesson_id }}</code>
+    </div>
+    {% if canEditLesson %}<button class="btn btn-outline btn-sm cw-lesson-edit-toggle" type="button" data-lesson-edit-toggle aria-expanded="false">Edit lesson</button>{% endif %}
+    <span class="cw-kind">{{ 'Assessment' if lesson.lesson_type == 'assessment' else 'Teaching' }}</span>
+  </div>
+  <div class="cw-lesson-body">
+    <div class="cw-lesson-readonly">
+    <h3 class="cw-lesson-heading">{{ lesson.sub_strand }}</h3>
+    <p class="cw-subject-name">Lesson {{ lesson.lesson_no }} of {{ selectedScheme.subject }}</p>
+    <p class="cw-lesson-topic" aria-label="Strand">
+      <span>Strand:</span>
+      <span>{{ lesson.strand }}</span>
+    </p>
+    <section class="cw-outcome">
+      <h4>{{ 'Assessment focus' if lesson.lesson_type == 'assessment' else 'Learning outcomes' }}</h4>
+      <ul class="cw-content-list">
+        {% for point in lesson.outcome_points %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% if lesson.question_points.length %}
+    <section class="cw-questions">
+      <h4>Key inquiry questions</h4>
+      <ul class="cw-content-list">
+        {% for point in lesson.question_points %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if lesson.experience_points.length %}
+    <section class="cw-experiences">
+      <h4>Learning experiences</h4>
+      <ul class="cw-content-list cw-experience-list">
+        {% for point in lesson.experience_points %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <div class="cw-detail-grid">
+      {% if lesson.competencies %}
+      <section>
+        <h4>Core competencies</h4>
+        <ul class="cw-content-list">
+          {% for point in lesson.competency_points %}<li>{{ point }}</li>{% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+      {% if lesson.values_text %}
+      <section><h4>Values</h4><p>{{ lesson.values_text }}</p></section>
+      {% endif %}
+      {% if lesson.resources %}
+      <section><h4>Learning resources</h4><p>{{ lesson.resources }}</p></section>
+      {% endif %}
+      {% if lesson.assessment %}
+      <section><h4>Assessment</h4><p>{{ lesson.assessment }}</p></section>
+      {% endif %}
+    </div>
+    <details class="cw-source">
+      <summary>Source record</summary>
+      <p>{{ lesson.source_text | replace('(2024 revision)', '') | trim }}</p>
+      {% if sourceUrl %}<a href="{{ sourceUrl }}" target="_blank" rel="noopener">Open uploaded CSV</a>{% endif %}
+    </details>
+    {% if isProgressTracked %}
+    <div class="cw-completion">
+      {% if lesson.completed_at %}
+      <span class="cw-completed" role="status">Lesson completed</span>
+      <a class="btn btn-sm btn-outline" href="/lesson-plans/curriculum/{{ selectedScheme.id }}/{{ lesson.lesson_id }}/download.docx">
+        Download lesson plan
+      </a>
+      {% if nextLessonUrl %}
+      <a class="btn btn-sm btn-primary" href="{{ nextLessonUrl }}{% if nextLessonId %}#lesson-{{ nextLessonId }}{% endif %}">Next lesson</a>
+      {% endif %}
+      <a class="cw-plans-link" href="/lesson-plans">Open Lesson Plans</a>
+      {% elif lesson.delivery_status %}
+      <span class="badge badge-warning" role="status">{{ lesson.delivery_status | replace('_', ' ') | title }}</span>
+      {% endif %}
+      <details class="cw-delivery-details"{% if not lesson.completed_at and not collapseDelivery %} open{% endif %}>
+        <summary>{% if lesson.delivery_status %}Edit lesson delivery{% else %}Record lesson delivery{% endif %}</summary>
+        <p class="cw-delivery-help">Choose a status and record what was taught. The date is set to today automatically.</p>
+        <form class="cw-delivery-form" method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/complete">
+          <div class="cw-delivery-main">
+            <label>Status
+              <select name="delivery_status" data-delivery-status required>
+                {% if not lesson.delivery_status %}<option value="" selected disabled>Choose status</option>{% endif %}
+                <option value="completed"{% if lesson.delivery_status == 'completed' %} selected{% endif %}>Completed</option>
+                <option value="partially_covered"{% if lesson.delivery_status == 'partially_covered' %} selected{% endif %}>Partially covered</option>
+                <option value="not_covered"{% if lesson.delivery_status == 'not_covered' %} selected{% endif %}>Not covered</option>
+                <option value="rescheduled"{% if lesson.delivery_status == 'rescheduled' %} selected{% endif %}>Rescheduled</option>
+              </select>
+            </label>
+            <label data-taught-date>Date taught<input type="date" name="taught_on" value="{{ lesson.taught_on or todayNairobiDate }}"></label>
+            <label data-rescheduled-date hidden>New teaching date<input type="date" name="rescheduled_to" value="{{ lesson.rescheduled_to or '' }}"></label>
+          </div>
+          <label class="cw-delivery-work">Work covered<textarea name="actual_work" rows="3" maxlength="12000" placeholder="Briefly note the work completed">{{ lesson.actual_work or lesson.outcomes }}</textarea></label>
+          <details class="cw-delivery-extra"{% if lesson.reflection or lesson.remarks %} open{% endif %}>
+            <summary>Reflection and remarks <span>(optional)</span></summary>
+            <div class="cw-delivery-notes">
+              <label>Reflection<textarea name="reflection" rows="2" maxlength="6000" placeholder="What went well? What needs follow-up?">{{ lesson.reflection or '' }}</textarea></label>
+              <label>Remarks<textarea name="remarks" rows="2" maxlength="4000" placeholder="Add any other note">{{ lesson.remarks or '' }}</textarea></label>
+            </div>
+          </details>
+          <button class="btn btn-primary" type="submit">Save delivery</button>
+        </form>
+      </details>
+      {% if not lesson.delivery_status %}
+      <p>Record what happened after teaching this lesson. Completed lessons unlock the next week.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+    </div>
+  </div>
+  {% if canEditLesson %}
+  <form class="cw-lesson-editor" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ lesson.lesson_id }}/edit" method="POST" data-lesson-editor hidden>
+    <div class="cw-editor-heading">
+      <div><h4>Edit this lesson</h4><p>Change the main lesson details below. Add one point per line. More fields are optional.</p></div>
+    </div>
+    <section class="cw-editor-section" aria-labelledby="lesson-editor-basics-title">
+      <h5 id="lesson-editor-basics-title">Lesson basics</h5>
+      <div class="cw-editor-basics">
+        <label>Lesson title<input name="sub_strand" maxlength="500" value="{{ lesson.sub_strand }}" required></label>
+        <label>Strand<input name="strand" maxlength="500" value="{{ lesson.strand }}" required></label>
+      </div>
+    </section>
+    <section class="cw-editor-section" aria-labelledby="lesson-editor-content-title">
+      <h5 id="lesson-editor-content-title">Lesson content</h5>
+      <div class="cw-editor-primary">
+        <label>Learning outcomes <span class="cw-editor-hint">What should learners know or be able to do?</span>
+          <textarea name="outcomes" rows="3" maxlength="12000" required>{{ lesson.outcomes }}</textarea>
+        </label>
+        <label>Learning activities <span class="cw-editor-hint">What will learners do? Put each activity on a new line.</span>
+          <textarea name="learning_experiences" rows="4" maxlength="12000" required>{{ lesson.learning_experiences }}</textarea>
+        </label>
+        <label>Assessment <span class="cw-editor-hint">How will you check learning?</span>
+          <textarea name="assessment" rows="3" maxlength="8000" required>{{ lesson.assessment }}</textarea>
+        </label>
+      </div>
+    </section>
+    <details class="cw-editor-more">
+      <summary>More lesson details <span>(optional)</span></summary>
+      <div class="cw-editor-more-grid">
+        <label>Key inquiry questions<textarea name="key_questions" rows="3" maxlength="6000">{{ lesson.key_questions }}</textarea></label>
+        <label>Core competencies<textarea name="competencies" rows="3" maxlength="6000">{{ lesson.competencies }}</textarea></label>
+        <label>Values<textarea name="values_text" rows="2" maxlength="4000">{{ lesson.values_text }}</textarea></label>
+        <label>Learning resources<textarea name="resources" rows="2" maxlength="4000">{{ lesson.resources }}</textarea></label>
+      </div>
+    </details>
+    <p class="cw-editor-save-note">Saved changes also appear in the grade CSV download.</p>
+    <div class="cw-editor-actions">
+      <button class="btn btn-primary" type="submit" data-editor-save><span data-editor-save-label>Save changes</span><span class="upload-progress-spinner" data-editor-spinner aria-hidden="true" hidden></span></button>
+      <button class="btn btn-outline" type="button" data-editor-cancel>Cancel</button>
+    </div>
+  </form>
+  {% endif %}
+</article>

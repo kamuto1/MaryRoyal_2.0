@@ -1,0 +1,92 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">{% if role == 'learner' or role == 'parent' %}Classroom learning{% else %}Teacher workspace &middot; Classroom learning{% endif %}</p>
+      <h1 class="v2-page-title">{{ title }}</h1>
+      <p class="v2-page-sub">{% if role == 'learner' or role == 'parent' %}See classwork, homework and feedback in one place.{% else %}Create classwork and follow every learner submission.{% endif %}</p>
+    </div>
+    {% if role in ['teacher','senior_teacher','head_teacher','deputy','director','developer'] %}
+    <div class="v2-page-head__actions">
+      {% if canCreate %}
+      <a class="v2-btn v2-btn--primary" href="/learning/assignments/new">{{ ui.icon('add', 18) }}<span>Create assignment</span></a>
+      <a class="v2-btn v2-btn--secondary" href="/learning/question-bank">{{ ui.icon('clipboard', 18) }}<span>Question bank</span></a>
+      {% endif %}
+      <a class="v2-btn v2-btn--secondary" href="/learning/analytics">{{ ui.icon('chart-line', 18) }}<span>Learning analytics</span></a>
+    </div>
+    {% endif %}
+  </header>
+
+  {% if assignments.length %}
+  <section class="v2-stack" aria-label="Assignments">
+    {% for assignment in assignments %}
+    <article class="v2-card v2-stack" style="gap: var(--space-3); border-left: 4px solid var(--color-brand);">
+      <div class="v2-row v2-row--between" style="align-items: flex-start; flex-wrap: nowrap;">
+        <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap; min-width: 0;">
+          <span class="v2-listcard__icon" aria-hidden="true">{{ ui.icon('book', 18) }}</span>
+          <div style="min-width: 0;">
+            <div class="v2-row" style="gap: 6px;">
+              <span class="v2-badge v2-badge--info">{{ assignment.assignment_type | replace('_', ' ') | title }}</span>
+              {% if assignment.status %}<span class="v2-badge v2-badge--neutral">{{ assignment.status | replace('_', ' ') | title }}</span>{% endif %}
+            </div>
+            <h2 style="font-size: var(--text-base); font-weight: var(--weight-semibold); line-height: 1.35; margin-top: 6px;"><a href="/learning/assignments/{{ assignment.id }}{% if role == 'parent' %}?learner={{ assignment.learner_id }}{% endif %}" style="color: inherit;">{{ assignment.title }}</a></h2>
+            <p class="v2-xs v2-muted" style="margin-top: 4px;">
+              {% if role == 'learner' %}{{ assignment.subject_name }} &middot; {{ assignment.teacher_name or 'Your teacher' }}
+              {% else %}{% if role == 'parent' %}{{ assignment.learner_name }} &middot; {{ assignment.class_name }} &middot; {{ assignment.grade | gradeLabel }} &middot; {{ assignment.subject_name }}
+              {% else %}{{ assignment.class_name }} &middot; {{ assignment.grade | gradeLabel }} &middot; {{ assignment.subject_name }}{% endif %}{% endif %}
+            </p>
+            {% if assignment.due_at %}<p class="v2-xs v2-muted" style="margin-top: 2px;">{{ ui.icon('calendar-check', 13) }} Due {{ assignment.due_at | dateTime }}</p>{% endif %}
+          </div>
+        </div>
+        <a class="v2-btn v2-btn--secondary v2-btn--sm v2-nowrap" href="/learning/assignments/{{ assignment.id }}{% if role == 'parent' %}?learner={{ assignment.learner_id }}{% endif %}">{% if role == 'learner' or role == 'parent' %}Open task{% else %}Review work{% endif %}</a>
+      </div>
+
+      {% if role in ['teacher','senior_teacher'] %}
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-2);">
+        <div class="v2-card" style="padding: var(--space-3); box-shadow: none; background: var(--color-bg-subtle);">
+          <div class="v2-stat__value v2-num" style="font-size: var(--text-lg);">{{ assignment.submission_count or 0 }} <span class="v2-xs v2-muted" style="font-weight: var(--weight-regular);">/ {{ assignment.recipient_count or 0 }}</span></div>
+          <div class="v2-xs v2-muted">Submitted of learners</div>
+        </div>
+        <div class="v2-card" style="padding: var(--space-3); box-shadow: none; background: var(--color-bg-subtle);">
+          <div class="v2-stat__value v2-num" style="font-size: var(--text-lg);">{{ assignment.marking_count or 0 }}</div>
+          <div class="v2-xs v2-muted">Awaiting marking</div>
+        </div>
+      </div>
+      {% else %}
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2);">
+        <div class="v2-card" style="padding: var(--space-3); box-shadow: none; background: var(--color-bg-subtle);">
+          <div class="v2-strong v2-small">{{ assignment.submission_status | replace('_', ' ') | title if assignment.submission_status else 'Not submitted' }}</div>
+          <div class="v2-xs v2-muted">Work status</div>
+        </div>
+        {% if assignment.percentage !== null and assignment.percentage !== undefined %}
+        <div class="v2-card" style="padding: var(--space-3); box-shadow: none; background: var(--color-bg-subtle);">
+          <div class="v2-strong v2-small v2-num">{{ assignment.score }}/{{ assignment.max_marks }} &middot; {{ assignment.percentage }}%</div>
+          <div class="v2-xs v2-muted">Latest result</div>
+        </div>
+        {% endif %}
+        {% if assignment.outcome_text %}
+        <div class="v2-card" style="padding: var(--space-3); box-shadow: none; background: var(--color-bg-subtle);">
+          <div class="v2-strong v2-small">{{ assignment.outcome_text }}</div>
+          <div class="v2-xs v2-muted">Learning outcome</div>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  {% else %}
+  <section class="v2-empty">
+    <span class="v2-empty__icon" aria-hidden="true">{{ ui.icon('book', 26) }}</span>
+    <h2 class="v2-empty__title">No learning tasks yet</h2>
+    <p class="v2-empty__copy">{% if canCreate %}Create your first assignment and it will appear here with its class submissions.{% else %}Your teacher's assignments and homework will appear here.{% endif %}</p>
+    {% if canCreate %}<a class="v2-btn v2-btn--primary" href="/learning/assignments/new">Create assignment</a>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

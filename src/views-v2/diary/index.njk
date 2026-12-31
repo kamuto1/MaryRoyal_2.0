@@ -1,0 +1,199 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Teacher-to-Parent Diary - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Diary</p>
+      <h1 class="v2-page-title">Teacher-to-Parent Diary</h1>
+      <p class="v2-page-sub">Official School Communication Channel</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if isStaff %}
+      <a href="/diary/compose" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Compose Message</span></a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if limits and isStaff %}
+  <div class="v2-alert v2-alert--brand" role="status" style="margin-bottom: var(--space-5); display: flex; gap: var(--space-4); flex-wrap: wrap;">
+    <div><strong>Total sends remaining today:</strong> <span style="color: var(--color-brand-text); font-weight: 700;">{{ limits.totalRemaining }} / 10</span></div>
+    <div><strong>Grade-wide sends remaining today:</strong> <span style="color: var(--color-brand-text); font-weight: 700;">{{ limits.gradewideRemaining }} / 3</span></div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="messages-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="messages-heading">{% if isParent %}Messages for You{% else %}Sent &amp; Recent Messages{% endif %}</h2>
+    </div>
+
+    {% if messages and messages.length > 0 %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for msg in messages %}
+      <article class="v2-card v2-panel {% if isParent and not msg.read_at %}v2-panel--unread{% endif %}">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/diary/{{ msg.id }}" class="v2-panel__link" style="text-decoration: none; color: inherit;">{{ msg.subject }}</a></h3>
+            <p class="v2-panel__sub">
+              {% if isStaff %}
+              {{ msg.sender_name }} ({{ msg.sender_role }}) · {% if msg.class_name %}<span class="v2-badge v2-badge--info">{{ msg.class_name }} (Grade-wide)</span>{% else %}Direct learners{% endif %} · {{ msg.recipient_count }} guardians
+              {% else %}
+              From {{ msg.sender_name }} · Regarding {{ msg.learner_names }}
+              {% endif %}
+            </p>
+          </div>
+          <div class="v2-row" style="gap: var(--space-2); align-items: center;">
+            <span class="v2-badge v2-badge--{{ 'success' if msg.reply_count > 0 else 'neutral' }}">{{ msg.reply_count }} replies</span>
+            <span class="v2-small v2-muted">{{ msg.sent_at | date('short') }}</span>
+            {% if isParent and not msg.read_at %}<span class="v2-badge v2-badge--info">New</span>{% endif %}
+          </div>
+        </div>
+        <div class="v2-actions v2-actions--end" style="margin-top: var(--space-2);">
+          <a href="/diary/{{ msg.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('mail', 14) }}<span>View Thread</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Subject</th>
+            {% if isStaff %}
+            <th scope="col">Sender</th>
+            <th scope="col">Target</th>
+            <th scope="col">Guardians</th>
+            {% else %}
+            <th scope="col">From</th>
+            <th scope="col">Regarding</th>
+            {% endif %}
+            <th scope="col" class="is-num">Replies</th>
+            <th scope="col">Date</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for msg in messages %}
+          <tr {% if isParent and not msg.read_at %}style="background: var(--color-brand-soft); font-weight: 600;"{% endif %}>
+            <td data-label="Subject">
+              <a href="/diary/{{ msg.id }}" style="color: var(--color-brand-text); text-decoration: none;">{{ msg.subject }}</a>
+              {% if isParent and not msg.read_at %}<span class="v2-badge v2-badge--info" style="margin-left: var(--space-2);">New</span>{% endif %}
+            </td>
+            {% if isStaff %}
+            <td data-label="Sender" style="font-size: var(--text-sm);">{{ msg.sender_name }} ({{ msg.sender_role }})</td>
+            <td data-label="Target">
+              {% if msg.class_name %}
+              <span class="v2-badge v2-badge--info">{{ msg.class_name }} (Grade-wide)</span>
+              {% else %}
+              Direct learners
+              {% endif %}
+            </td>
+            <td data-label="Guardians" style="text-align: center;">{{ msg.recipient_count }}</td>
+            {% else %}
+            <td data-label="From" style="font-size: var(--text-sm);">{{ msg.sender_name }}</td>
+            <td data-label="Regarding" style="font-size: var(--text-sm);">{{ msg.learner_names }}</td>
+            {% endif %}
+            <td data-label="Replies" style="text-align: center;">
+              {% if msg.reply_count > 0 %}
+              <span class="v2-badge v2-badge--success">{{ msg.reply_count }}</span>
+              {% else %}
+              <span class="v2-muted">0</span>
+              {% endif %}
+            </td>
+            <td data-label="Date">{{ msg.sent_at | date('short') }}</td>
+            <td class="is-num" data-label="Action"><a href="/diary/{{ msg.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('mail', 14) }}<span>View Thread</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="v2-empty v2-empty--inline" style="padding: var(--space-8);">
+      <span class="v2-empty__icon">{{ ui.icon('mail', 28) }}</span>
+      <p class="v2-empty__title">No diary messages to display</p>
+      <p class="v2-empty__copy">{% if isStaff %}<a href="/diary/compose" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('add', 14) }}<span>Compose your first diary message</span></a>{% endif %}</p>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if canViewRecords %}
+  <section class="v2-card v2-stack" id="records" aria-labelledby="diary-records-title" style="margin-top: var(--space-5);">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="diary-records-title">Whole-school diary records</h2>
+        <p class="v2-section-note">Messages and replies for leadership oversight.</p>
+      </div>
+    </div>
+
+    <form method="GET" action="/diary#records" class="v2-card v2-card--pad v2-filter-bar" style="margin-bottom: var(--space-4);">
+      <div class="v2-field">
+        <label class="v2-label" for="records_q">Search subject, message, sender or class</label>
+        <input class="v2-input" id="records_q" name="records_q" value="{{ recordsSearch }}" placeholder="At least 2 characters">
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('search', 18) }}<span>Search records</span></button>
+      </div>
+    </form>
+
+    {% if recordMessages.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for record in recordMessages %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/diary/{{ record.id }}" class="v2-panel__link" style="text-decoration: none; color: inherit;">{{ record.subject }}</a></h3>
+            <p class="v2-panel__sub">{{ record.sender_name }} · {{ record.class_name or '—' }} · {{ record.learners or '—' }}</p>
+          </div>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Guardians</dt><dd>{{ record.recipient_count }}</dd></div>
+          <div><dt>Replies</dt><dd>{{ record.reply_count }}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/diary/{{ record.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('mail', 14) }}<span>Open</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Sender</th>
+            <th scope="col">Subject</th>
+            <th scope="col">Class</th>
+            <th scope="col">Learners</th>
+            <th scope="col">Guardians</th>
+            <th scope="col">Replies</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in recordMessages %}
+          <tr>
+            <td data-label="Date">{{ record.sent_at | date('short') }}</td>
+            <td data-label="Sender">{{ record.sender_name }}</td>
+            <td data-label="Subject"><strong>{{ record.subject }}</strong></td>
+            <td data-label="Class">{{ record.class_name or '—' }}</td>
+            <td data-label="Learners">{{ record.learners or '—' }}</td>
+            <td data-label="Guardians">{{ record.recipient_count }}</td>
+            <td data-label="Replies">{{ record.reply_count }}</td>
+            <td class="is-num" data-label="Action"><a href="/diary/{{ record.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('mail', 14) }}<span>Open</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-6);">{% if recordsSearch %}No diary records match this search.{% else %}No diary messages have been recorded yet.{% endif %}</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Welfare Settings - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/welfare" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Welfare Dashboard</span></a>
+      <p class="v2-eyebrow">Welfare</p>
+      <h1 class="v2-page-title">Welfare Scheme Settings</h1>
+      <p class="v2-page-sub">Configure scheme parameters. Changes take effect immediately.</p>
+    </div>
+  </header>
+
+  <section class="v2-card v2-stack" style="max-width: 600px;">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title">Parameters</h2>
+    </div>
+    <div class="v2-card__body" style="padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4);">
+
+      <!-- max_advance_kes -->
+      <form method="POST" action="/welfare/settings" class="v2-form" style="display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap;">
+        <input type="hidden" name="key" value="max_advance_kes">
+        <div class="v2-field" style="flex: 1; min-width: 200px;">
+          <label class="v2-label" for="max_advance_kes">Max Advance (KES) <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="number" name="value" id="max_advance_kes" class="v2-input" min="0" step="0.01" value="{{ settings.max_advance_kes or '' }}">
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('save', 16) }}<span>Save</span></button>
+      </form>
+
+      <!-- max_advance_outstanding -->
+      <form method="POST" action="/welfare/settings" class="v2-form" style="display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap;">
+        <input type="hidden" name="key" value="max_advance_outstanding">
+        <div class="v2-field" style="flex: 1; min-width: 200px;">
+          <label class="v2-label" for="max_advance_outstanding">Max Outstanding Advances <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="number" name="value" id="max_advance_outstanding" class="v2-input" min="0" step="1" value="{{ settings.max_advance_outstanding or '' }}">
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('save', 16) }}<span>Save</span></button>
+      </form>
+
+      <!-- loan_interest_rate -->
+      <form method="POST" action="/welfare/settings" class="v2-form" style="display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap;">
+        <input type="hidden" name="key" value="loan_interest_rate">
+        <div class="v2-field" style="flex: 1; min-width: 200px;">
+          <label class="v2-label" for="loan_interest_rate">
+            Loan Interest Rate (annual, decimal — e.g. 0.12 for 12%) <span class="v2-req" aria-hidden="true">*</span>
+            {% if not settings.loan_interest_rate %}
+            <span class="v2-note v2-note--warning" style="margin-top: var(--space-1);">{{ ui.icon('warning', 14) }}Not set — loans are blocked until this is configured.</span>
+            {% endif %}
+          </label>
+          <input type="number" name="value" id="loan_interest_rate" class="v2-input {% if not settings.loan_interest_rate %}v2-input--error{% endif %}" min="0" max="1" step="0.0001" value="{{ settings.loan_interest_rate or '' }}" placeholder="e.g. 0.1200">
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('save', 16) }}<span>Save</span></button>
+      </form>
+
+      <!-- loan_term_months -->
+      <form method="POST" action="/welfare/settings" class="v2-form" style="display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap;">
+        <input type="hidden" name="key" value="loan_term_months">
+        <div class="v2-field" style="flex: 1; min-width: 200px;">
+          <label class="v2-label" for="loan_term_months">Loan Term (months) <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="number" name="value" id="loan_term_months" class="v2-input" min="1" step="1" value="{{ settings.loan_term_months or '' }}">
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('save', 16) }}<span>Save</span></button>
+      </form>
+
+      <!-- loan_max_pct_contributions -->
+      <form method="POST" action="/welfare/settings" class="v2-form" style="display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap;">
+        <input type="hidden" name="key" value="loan_max_pct_contributions">
+        <div class="v2-field" style="flex: 1; min-width: 200px;">
+          <label class="v2-label" for="loan_max_pct_contributions">Max Loan as % of Contributions <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="number" name="value" id="loan_max_pct_contributions" class="v2-input" min="0" max="100" step="0.1" value="{{ settings.loan_max_pct_contributions or '' }}">
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('save', 16) }}<span>Save</span></button>
+      </form>
+
+    </div>
+    <div class="v2-card__foot">
+      <a href="/welfare" class="v2-btn v2-btn--ghost">{{ ui.icon('arrow-left', 16) }}<span>Back to Welfare Dashboard</span></a>
+    </div>
+  </section>
+</div>
+{% endblock %}

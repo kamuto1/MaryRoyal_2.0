@@ -1,0 +1,147 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Record Fee Payment - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Finance</p>
+      <h1 class="v2-page-title">Record Fee Payment</h1>
+      <p class="v2-page-sub">Issue official school fee payment and receipt</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/finance" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Back to Finance</span></a>
+    </div>
+  </header>
+
+  <section class="v2-card v2-card--pad v2-stack">
+    <form method="POST" action="/finance/payments/record" class="v2-form" id="payment-form">
+      <div class="v2-field">
+        <label class="v2-label" for="learner_search">Select learner <span class="v2-req" aria-hidden="true">*</span></label>
+        <input
+          type="search"
+          id="learner_search"
+          name="learner_search"
+          class="v2-input"
+          list="learner-options"
+          inputmode="search"
+          autocomplete="off"
+          aria-describedby="learner-search-hint"
+          value="{% if selectedLearner %}{{ selectedLearner.admission_no }} — {{ selectedLearner.full_name }} ({{ selectedLearner.class_name or 'Unassigned' }}){% elif formData and formData.learner_search %}{{ formData.learner_search }}{% else %}{% for l in learners %}{% if formData and formData.learner_id == l.id %}{{ l.admission_no }} — {{ l.full_name }} ({{ l.class_name or 'Unassigned' }}){% endif %}{% endfor %}{% endif %}"
+          placeholder="Type a learner name or admission number"
+          required>
+        <datalist id="learner-options">
+          {% for l in learners %}
+          <option value="{{ l.admission_no }} — {{ l.full_name }} ({{ l.class_name or 'Unassigned' }})" data-learner-id="{{ l.id }}"></option>
+          {% endfor %}
+        </datalist>
+        <input type="hidden" name="learner_id" id="learner_id" value="{{ selectedLearner.id if selectedLearner else '' }}">
+        <small class="v2-hint" id="learner-search-hint">Type a name or admission number, then choose the matching active learner.</small>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="fee_section">Fee section <span class="v2-req" aria-hidden="true">*</span></label>
+        <select class="v2-select" id="fee_section" name="fee_section" required>
+          {% for section in (feeSections or ['tuition','uniform','food','transport','activity','other']) %}
+          <option value="{{ section }}" {% if formData.fee_section == section %}selected{% endif %}>{{ section | capitalize }}</option>
+          {% endfor %}
+        </select>
+        <p class="v2-hint">Tuition, uniform, food and other fee sections are recorded separately.</p>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="amount">Amount Paid (KES) <span class="v2-req" aria-hidden="true">*</span></label>
+        <input
+          type="number"
+          step="0.01"
+          name="amount"
+          id="amount"
+          class="v2-input"
+          placeholder="e.g. 15000"
+          value="{{ formData.amount if formData else '' }}"
+          required
+          min="1">
+      </div>
+
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="method">Payment Method <span class="v2-req" aria-hidden="true">*</span></label>
+          <select name="method" id="method" class="v2-select" required>
+            <option value="mpesa" {% if (formData and formData.method == 'mpesa') or not formData %}selected{% endif %}>M-Pesa</option>
+            <option value="cash" {% if formData and formData.method == 'cash' %}selected{% endif %}>Cash</option>
+            <option value="bank" {% if formData and formData.method == 'bank' %}selected{% endif %}>Bank Deposit / Transfer</option>
+            <option value="cheque" {% if formData and formData.method == 'cheque' %}selected{% endif %}>Cheque</option>
+            <option value="other" {% if formData and formData.method == 'other' %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+
+        <div class="v2-field">
+          <label class="v2-label" for="payment_date">Payment Date <span class="v2-req" aria-hidden="true">*</span></label>
+          <input
+            type="date"
+            name="payment_date"
+            id="payment_date"
+            class="v2-input"
+            value="{{ formData.payment_date if formData and formData.payment_date else today }}"
+            required>
+        </div>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="reference">Reference / Transaction Code</label>
+        <input
+          type="text"
+          name="reference"
+          id="reference"
+          class="v2-input"
+          placeholder="e.g. QBC8291KL0 (M-Pesa code), Slip No, or Cheque No"
+          value="{{ formData.reference if formData else '' }}">
+        <small class="v2-hint">Recommended for M-Pesa, Bank, and Cheque payments.</small>
+      </div>
+
+      <div class="v2-dialog__actions v2-dialog__actions--sticky" style="margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--color-border);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg v2-btn--block">{{ ui.icon('check', 18) }}<span>Record Payment & Generate Receipt</span></button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var input = document.getElementById('learner_search');
+    var learnerId = document.getElementById('learner_id');
+    var options = document.querySelectorAll('#learner-options option');
+    if (!input || !learnerId) return;
+
+    function syncSelection() {
+      var selected = null;
+      for (var i = 0; i < options.length; i += 1) {
+        if (options[i].value === input.value) {
+          selected = options[i];
+          break;
+        }
+      }
+      learnerId.value = selected ? selected.getAttribute('data-learner-id') : '';
+      input.setCustomValidity(input.value.trim() && !selected
+        ? 'Choose a learner from the matching suggestions.'
+        : '');
+    }
+
+    input.addEventListener('input', syncSelection);
+    input.addEventListener('change', syncSelection);
+    input.form.addEventListener('submit', function (event) {
+      syncSelection();
+      if (!learnerId.value) {
+        input.setCustomValidity('Choose a learner from the matching suggestions.');
+        input.reportValidity();
+        event.preventDefault();
+      }
+    });
+    syncSelection();
+  })();
+</script>
+{% endblock %}

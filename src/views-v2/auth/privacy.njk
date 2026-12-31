@@ -1,0 +1,93 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Data Protection &amp; Privacy Notice - {{ schoolName }}{% endblock %}
+{% block bodyClass %}{% if acknowledgementRequired %}v2-privacy-challenge{% else %}v2-privacy-page{% endif %}{% endblock %}
+
+{% block content %}
+{% if acknowledgementRequired %}
+<div class="v2-auth v2-auth--single">
+  <section class="v2-auth__panel" aria-labelledby="privacy-title" style="padding-top: calc(var(--space-6) + var(--safe-top));">
+    <article class="v2-auth__card v2-auth__card--wide">
+      <header class="v2-stack v2-stack--sm">
+        <div class="v2-row v2-row--between">
+          <div class="v2-auth__mark" style="color: var(--color-text);">
+            <img src="/static/img/logo.webp" alt="" width="40" height="40">
+            <span class="v2-strong">{{ schoolName }}</span>
+          </div>
+          <form method="POST" action="/logout" class="privacy-signout-form">
+            <button class="v2-btn v2-btn--ghost v2-btn--sm" type="submit">{{ ui.icon('logout', 16) }}<span>Sign out and return later</span></button>
+          </form>
+        </div>
+        <p class="v2-eyebrow">Privacy Notice · Version {{ privacyNoticeVersion or '1.0' }} · Required before continuing</p>
+        <h1 class="v2-auth__title" id="privacy-title" style="font-size: var(--text-2xl);">Data Protection &amp; Privacy Notice</h1>
+        <p class="v2-auth__lead">{{ schoolName }}</p>
+        <p class="v2-small v2-muted">
+          {{ schoolName }} is responsible for the learner, family, staff and school records kept in this portal.
+          This notice explains what information may be stored, why the school uses it, who can access it, and how to ask a question or request a correction.
+        </p>
+      </header>
+
+      <aside class="v2-alert v2-alert--info" role="note">
+        {{ ui.icon('info', 18) }}
+        <div><strong>Who is responsible?</strong><br>{{ schoolName }} manages the information in this portal. Hosting, database and file-storage providers may process information on the School’s behalf to operate the service. This notice describes the portal’s current use; it is not a substitute for any consent or other legal requirement that may apply to a particular record.</div>
+      </aside>
+
+      {% include "auth/_privacy-details.njk" %}
+
+      <section class="v2-card v2-card--tint v2-stack" aria-labelledby="privacy-acknowledgement-title">
+        <div>
+          <p class="v2-eyebrow">Your confirmation</p>
+          <h2 class="v2-section-title" id="privacy-acknowledgement-title">Review and acknowledge before continuing</h2>
+          <p class="v2-small v2-muted v2-mt-2">This records that you have seen notice version {{ privacyNoticeVersion or '1.0' }}. It does not replace any separate consent that may be required for a learner’s information.</p>
+        </div>
+        {% if error %}<div class="v2-alert v2-alert--danger" role="alert">{{ ui.icon('warning', 18) }}<div>{{ error }}</div></div>{% endif %}
+        <form method="POST" action="/privacy/accept" class="v2-form">
+          <div class="v2-check" style="background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3);">
+            <input id="privacy-acknowledged" type="checkbox" name="acknowledged" value="yes" required>
+            <label for="privacy-acknowledged">I have read and acknowledge this privacy notice.</label>
+          </div>
+          <button class="v2-btn v2-btn--primary v2-btn--lg v2-btn--block" type="submit">Acknowledge and continue</button>
+        </form>
+      </section>
+
+      <footer class="v2-xs v2-muted" style="text-align: center;">{{ schoolName }}</footer>
+    </article>
+  </section>
+</div>
+{% else %}
+<article class="v2-privacy v2-stack v2-stack--lg">
+  <header class="v2-privacy__header">
+    <a class="v2-btn v2-btn--ghost v2-btn--sm" href="/login">{{ ui.icon('arrow-left', 16) }}<span>Back to Sign In</span></a>
+    <div class="v2-row" style="align-items: flex-start; gap: var(--space-4);">
+      <img src="/static/img/logo.webp" alt="{{ schoolName }} logo" width="56" height="56" style="border-radius: var(--radius-md); background: var(--color-surface); padding: 6px; border: 1px solid var(--color-border);">
+      <div>
+        <p class="v2-eyebrow">Privacy Notice · Version {{ privacyNoticeVersion or '1.0' }}</p>
+        <h1 class="v2-page-title" style="margin-top: 4px;">Data Protection &amp; Privacy Notice</h1>
+        <p class="v2-small v2-muted v2-mt-2">{{ schoolName }}</p>
+      </div>
+    </div>
+    <p class="v2-page-sub" style="max-width: 70ch; margin-top: var(--space-4); font-size: var(--text-base); color: var(--color-text-secondary);">
+      {{ schoolName }} is responsible for the learner, family, staff and school records kept in this portal. This notice explains what information may be stored, why the school uses it, who can access it, and how to ask a question or request a correction.
+    </p>
+  </header>
+
+  <aside class="v2-alert v2-alert--info" role="note">
+    {{ ui.icon('info', 18) }}
+    <div><strong>Who is responsible?</strong><br>{{ schoolName }} manages the information in this portal. Hosting, database and file-storage providers may process information on the School’s behalf to operate the service. This notice describes the portal’s current use; it is not a substitute for any consent or other legal requirement that may apply to a particular record.</div>
+  </aside>
+
+  {% include "auth/_privacy-details.njk" %}
+
+  <section class="v2-card v2-row v2-row--between" style="gap: var(--space-4);" aria-labelledby="privacy-contact-title">
+    <div style="flex: 1; min-width: 220px;">
+      <h2 class="v2-section-title" id="privacy-contact-title">Questions or account assistance?</h2>
+      <p class="v2-small v2-muted v2-mt-2">Contact the School Office or the Director &amp; Head Teacher using the School’s verified contact details.</p>
+      <p class="v2-xs v2-muted v2-mt-2">{{ schoolName }}</p>
+    </div>
+    <a class="v2-btn v2-btn--primary" href="/login">Back to Sign In</a>
+  </section>
+
+  <footer class="v2-xs v2-muted" style="text-align: center; padding-bottom: var(--space-6);">{{ schoolName }}</footer>
+</article>
+{% endif %}
+{% endblock %}

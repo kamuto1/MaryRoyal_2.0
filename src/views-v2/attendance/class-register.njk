@@ -1,0 +1,265 @@
+﻿{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/attendance" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Attendance</span></a>
+      <p class="v2-eyebrow">Attendance · Class Registers</p>
+      <h1 class="v2-page-title">Class Attendance Registers</h1>
+      <p class="v2-page-sub">View, print or download individual and bulk class registers.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if canExport %}
+      <a class="v2-btn v2-btn--primary" href="{{ exportLinks.pdfView }}" target="_blank" rel="noopener">{{ ui.icon('print', 18) }}<span>View / Print PDF</span></a>
+      <a class="v2-btn v2-btn--secondary" href="{{ exportLinks.pdf }}">{{ ui.icon('download', 18) }}<span>Download PDF</span></a>
+      <a class="v2-btn v2-btn--secondary" href="{{ exportLinks.docx }}">{{ ui.icon('download', 18) }}<span>Download DOCX</span></a>
+      <a class="v2-btn v2-btn--secondary" href="{{ exportLinks.xlsx }}">{{ ui.icon('download', 18) }}<span>Download XLSX</span></a>
+      {% else %}
+      <span class="v2-badge v2-badge--info" style="align-self: center;">{{ exportNotice }}</span>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="v2-card v2-card--pad v2-stack" aria-labelledby="register-filters-title">
+    <h2 class="v2-card__title" id="register-filters-title">Register selection</h2>
+    <form method="get" action="/attendance/class-register" class="v2-form" style="margin-top: var(--space-4);">
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="class_id">Class</label>
+          <select class="v2-select" id="class_id" name="class_id">
+            <option value="all" {% if filters.classId == 'all' %}selected{% endif %}>All classes (bulk)</option>
+            {% for cls in classOptions %}
+            <option value="{{ cls.id }}" {% if filters.classId == cls.id %}selected{% endif %}>{{ cls.name }}{% if cls.stream %} — {{ cls.stream }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="stream">Stream</label>
+          <select class="v2-select" id="stream" name="stream">
+            <option value="all" {% if filters.stream == 'all' %}selected{% endif %}>All streams</option>
+            {% for item in streams %}
+            <option value="{{ item }}" {% if filters.stream == item %}selected{% endif %}>{{ item }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="term">Term <span class="v2-req" aria-hidden="true">*</span></label>
+          <select class="v2-select" id="term" name="term" required>
+            <option value="">Select term</option>
+            <option value="1" {% if filters.term == '1' %}selected{% endif %}>Term 1</option>
+            <option value="2" {% if filters.term == '2' %}selected{% endif %}>Term 2</option>
+            <option value="3" {% if filters.term == '3' %}selected{% endif %}>Term 3</option>
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="year">Year <span class="v2-req" aria-hidden="true">*</span></label>
+          <input class="v2-input" id="year" name="year" type="number" min="1900" max="2100" value="{{ filters.year }}" required>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="weeks">Weeks <span class="v2-req" aria-hidden="true">*</span></label>
+          <input class="v2-input" id="weeks" name="weeks" type="number" min="1" max="20" value="{{ filters.weeks or '' }}" required>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="type">Register type</label>
+          <select class="v2-select" id="type" name="type">
+            <option value="class_attendance">Class attendance register</option>
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="term_start">Term start date (for saved marks) <span class="v2-req" aria-hidden="true">*</span></label>
+          <input class="v2-input" id="term_start" name="term_start" type="date" value="{{ filters.termStart }}" required>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="term_end">Term end date (for saved marks) <span class="v2-req" aria-hidden="true">*</span></label>
+          <input class="v2-input" id="term_end" name="term_end" type="date" value="{{ filters.termEnd }}" required>
+        </div>
+      </div>
+      <p class="v2-hint" style="margin-top: var(--space-3);">Enter the actual term length and dates. The register includes saved present, absent and sick marks from this date range; unmarked days stay blank.</p>
+      <div class="v2-actions" style="margin-top: var(--space-4);">
+        <button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('filter', 18) }}<span>Load register</span></button>
+      </div>
+    </form>
+  </section>
+
+  {% if missingLearnerCount %}
+  <div class="v2-alert v2-alert--warning" role="status" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('warning', 18) }}
+    <div><strong>Roster check:</strong> {{ missingLearnerCount }} learner record{{ 's' if missingLearnerCount != 1 else '' }} is missing a name or admission number. Check the selected register before printing or downloading.</div>
+  </div>
+  {% endif %}
+
+  {% if selectedRegister %}
+  <section class="v2-card v2-stack" aria-labelledby="register-check-title" style="margin-bottom: var(--space-5);">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="register-check-title">Quick check — {{ selectedRegister.className }}</h2>
+        <p class="v2-section-note">{{ selectedRegister.stream or '' }} · Term {{ selectedRegister.term or 'not selected' }} · {{ selectedRegister.year }} · {{ selectedRegister.weeks }} weeks</p>
+      </div>
+    </div>
+    <div class="v2-grid v2-grid--4 v2-check-grid" style="margin-top: var(--space-3);">
+      <div class="v2-check"><strong>{{ selectedRegister.totalLearners }}</strong><span>Learners listed</span></div>
+      <div class="v2-check {% if selectedRegister.missingLearners.length %}v2-check--warning{% endif %}"><strong>{{ selectedRegister.missingLearners.length }}</strong><span>Missing name or number</span></div>
+      <div class="v2-check"><strong>{{ selectedRegister.daysWithoutMarks.length }}</strong><span>Days with no marks</span></div>
+      <div class="v2-check"><strong>{{ selectedRegister.joiners.length + selectedRegister.leavers.length }}</strong><span>Joiners or leavers noted</span></div>
+    </div>
+    <p class="v2-hint" style="margin-top: var(--space-3);">Only saved present, absent and sick marks are shown as P, A and S. Blank days are never inferred. Learners added during the selected term and non-active learners are noted in the roster.</p>
+  </section>
+
+  {% if selectedRegister.totalLearners == 0 %}
+  <div class="v2-empty v2-empty--inline" style="margin: var(--space-5) 0;">
+    <span class="v2-empty__icon">{{ ui.icon('learners', 28) }}</span>
+    <p class="v2-empty__title">No learners are in this class yet.</p>
+    <p class="v2-empty__copy">Add learners to the class roster first. The printable register will retain its blank rows.</p>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="register-preview-title">
+    <div class="v2-section-head v2-section-head--between">
+      <div>
+        <h2 class="v2-section-title" id="register-preview-title">Live register preview</h2>
+        <p class="v2-section-note">{{ selectedRegister.className }}{% if selectedRegister.stream %} · {{ selectedRegister.stream }}{% endif %} · Term {{ selectedRegister.term or 'not selected' }} · {{ selectedRegister.year }} · {{ selectedRegister.weeks }} weeks</p>
+      </div>
+      {% if canExport %}
+      <a class="v2-btn v2-btn--primary v2-btn--sm" href="{{ exportLinks.pdfView }}" target="_blank" rel="noopener">{{ ui.icon('print', 16) }}<span>Open print-ready PDF</span></a>
+      {% endif %}
+    </div>
+
+    <div class="v2-print-preview" style="background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden;">
+      <header class="v2-print-header" style="display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border-bottom: 1px solid var(--color-border); background: var(--color-bg-subtle);">
+        <img src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="56" height="56">
+        <div class="v2-print-school">
+          <h3 style="margin: 0; font-size: 1.125rem;">{{ schoolName | upper }}</h3>
+          <p style="margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--color-text-tertiary);">P.O. Box {{ poBox or '7774 - 40100' }}, Kisumu - Kenya</p>
+        </div>
+        <strong style="margin-left: auto; font-size: 1rem;">CLASS ATTENDANCE REGISTER</strong>
+      </header>
+      <div style="border-bottom: 1px solid var(--color-border);"></div>
+      <div class="v2-print-fields" style="display: flex; flex-wrap: wrap; gap: var(--space-4); padding: var(--space-4); font-size: 0.875rem;">
+        <span>CLASS <strong>{{ selectedRegister.className }}</strong></span>
+        <span>STREAM <strong>{{ selectedRegister.stream or '________' }}</strong></span>
+        <span>TERM <strong>{{ selectedRegister.term or '____' }}</strong></span>
+        <span>YEAR <strong>{{ selectedRegister.year }}</strong></span>
+        <span>CLASS TEACHER <strong>{{ selectedRegister.classTeacherName or '________________' }}</strong></span>
+        <span>TOTAL LEARNERS <strong>{{ selectedRegister.totalLearners }}</strong></span>
+      </div>
+
+    <div class="v2-table-wrap" role="region" aria-label="Scrollable class register preview" tabindex="0" style="max-height: 500px; overflow: auto;">
+      <table class="v2-table" style="min-width: 800px;">
+        <caption class="sr-only">{{ selectedRegister.className }} attendance register, {{ selectedRegister.weeks }} weeks</caption>
+        <thead>
+          <tr>
+            <th class="is-num" scope="col" style="position: sticky; left: 0; z-index: 2; background: var(--color-bg);">No.</th>
+            <th scope="col" style="position: sticky; left: 48px; z-index: 2; background: var(--color-bg); min-width: 180px;">Learner Name</th>
+            {% for day in selectedRegister.days %}
+              {% if day.label == 'M' %}
+            <th colspan="5" scope="colgroup">Week {{ day.week }}</th>
+              {% endif %}
+            {% endfor %}
+          </tr>
+          <tr>
+            {% for day in selectedRegister.days %}
+            <th scope="col" style="min-width: 36px; text-align: center;">{{ day.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for learner in selectedRegister.learners %}
+          <tr>
+            <td class="is-num" style="text-align: center;">{{ loop.index }}</td>
+            <td style="position: sticky; left: 48px; z-index: 1; background: var(--color-bg); {% if learner.missingDetails %}background: var(--color-warning-soft);{% endif %}">{{ learner.name }}{% if learner.note %}<small style="color: var(--color-text-tertiary);">{{ learner.note }}</small>{% endif %}</td>
+            {% for mark in learner.marks %}<td style="text-align: center; font-weight: 600; {% if mark == 'P' %}color: var(--color-success-text);{% elif mark == 'A' %}color: var(--color-danger-text);{% elif mark == 'S' %}color: var(--color-warning-text);{% endif %}">{{ mark }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+          {% for blank in selectedRegister.blankRows %}
+          <tr class="v2-print-blank-row" style="opacity: 0.5;">
+            <td class="is-num" style="text-align: center;"></td><td></td>
+            {% for mark in blank.marks %}<td style="text-align: center;">{{ mark }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+      <div class="v2-print-term-summary" style="display: flex; gap: var(--space-6); padding: var(--space-4); border-top: 1px solid var(--color-border); background: var(--color-bg-subtle); font-size: 0.875rem;">
+        <div><strong>TERM SUMMARY</strong></div>
+        <div>Total learners: {{ selectedRegister.totalLearners }}</div>
+        <div>Total school days: {{ selectedRegister.schoolDays }}</div>
+        <div>Attendance: {% if selectedRegister.attendancePercentage == null %}________{% else %}{{ selectedRegister.attendancePercentage }}%{% endif %}</div>
+      </div>
+      <div class="v2-print-signatures" style="display: flex; gap: var(--space-4); padding: var(--space-4); border-top: 1px solid var(--color-border); font-size: 0.875rem;">
+        <div style="flex: 1;"><strong>Class Teacher</strong><br><span>Name __________________</span><br><span>Signature __________________ Date ______</span></div>
+        <div style="flex: 1;"><strong>Deputy Head Teacher</strong><br><span>Name __________________</span><br><span>Signature __________________ Date ______</span></div>
+        <div style="flex: 1;"><strong>Head Teacher</strong><br><span>Name __________________</span><br><span>Signature __________________ Date ______</span></div>
+      </div>
+    </div>
+  </section>
+
+  {% elif registers and registers.length %}
+  <section class="v2-card v2-stack" aria-labelledby="register-class-list-title">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="register-class-list-title">Available class registers</h2>
+        <p class="v2-section-note">{{ classCount }} class register{{ 's' if classCount != 1 else '' }} match the selected class and stream filters. Choose a class to preview it, or use the export buttons above for a bulk register.</p>
+      </div>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for register in registers %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ register.className }}</h3>
+            <p class="v2-panel__sub">{{ register.stream or '—' }} · {{ register.classTeacherName or '—' }}</p>
+          </div>
+          <span class="v2-badge v2-badge--info">{{ register.totalLearners }} learners</span>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Missing details</dt><dd>{% if register.missingLearners.length %}<span class="v2-badge v2-badge--warning">{{ register.missingLearners.length }} needs correction</span>{% else %}None{% endif %}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/attendance/class-register?{{ queryForClass(register.id) }}">{{ ui.icon('clipboard', 14) }}<span>View register</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class</th>
+            <th scope="col">Stream</th>
+            <th scope="col">Class teacher</th>
+            <th scope="col">Learners</th>
+            <th scope="col">Missing details</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for register in registers %}
+          <tr>
+            <td><strong>{{ register.className }}</strong></td>
+            <td>{{ register.stream or '—' }}</td>
+            <td>{{ register.classTeacherName or '—' }}</td>
+            <td>{{ register.totalLearners }}</td>
+            <td>{% if register.missingLearners.length %}<span class="v2-badge v2-badge--warning">{{ register.missingLearners.length }} needs correction</span>{% else %}None{% endif %}</td>
+            <td class="is-num"><a class="v2-btn v2-btn--secondary v2-btn--sm" href="/attendance/class-register?{{ queryForClass(register.id) }}">{{ ui.icon('clipboard', 14) }}<span>View register</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% else %}
+  <div class="v2-empty v2-empty--inline" style="margin: var(--space-10) 0;">
+    <span class="v2-empty__icon">{{ ui.icon('attendance', 28) }}</span>
+    <p class="v2-empty__title">No classes match these filters.</p>
+    <p class="v2-empty__copy">Select another stream or add classes to the school roster before creating registers.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

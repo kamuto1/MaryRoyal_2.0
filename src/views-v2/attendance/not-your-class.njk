@@ -1,0 +1,25 @@
+﻿{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Not Your Class - Attendance{% endblock %}
+
+{% block bodyClass %}v2-bare{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg" style="max-width: 480px; margin: 0 auto; padding: var(--space-8) var(--space-4); text-align: center;">
+  <div style="margin-bottom: var(--space-4);">
+    <a href="/attendance" class="v2-panel__link">{{ ui.icon('arrow-left', 18) }}<span>Back to Attendance</span></a>
+  </div>
+
+  <div style="font-size: 3rem; color: var(--color-brand); margin-bottom: var(--space-4);">{{ ui.icon('school', 48) }}</div>
+  <h1 style="font-size: 1.5rem; font-weight: 700; margin-bottom: var(--space-3);">Not your class</h1>
+  <p style="color: var(--color-text-tertiary); margin-bottom: var(--space-3);">
+    {% if cls %}The register for <strong>{{ cls.name }}</strong>{% else %}This register{% endif %} is maintained by its assigned class teacher.
+    Only that teacher can open or mark it.
+  </p>
+  <p style="color: var(--color-text-tertiary); font-size: 0.875rem; margin-bottom: var(--space-5);">
+    If you teach a subject in this class, your classes are available on the attendance selection page.
+  </p>
+  <a href="/attendance" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('arrow-left', 18) }}<span>View my classes</span></a>
+</div>
+{% endblock %}

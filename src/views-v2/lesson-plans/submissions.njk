@@ -1,0 +1,75 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/lesson-plans/records" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Records of Work</span></a>
+      <p class="v2-eyebrow">Records of Work</p>
+      <h1 class="v2-page-title">Weekly Records of Work</h1>
+      <p class="v2-page-sub">Teacher records are submitted automatically every Friday at 5:00 pm East Africa Time.</p>
+    </div>
+  </header>
+
+  {% if submissions.length %}
+  <div class="v2-only-mobile v2-stack">
+    {% for report in submissions %}
+    {% set statusTone = 'info' %}{% if report.approval_status == 'approved' %}{% set statusTone = 'success' %}{% elif report.approval_status == 'changes_requested' %}{% set statusTone = 'warning' %}{% endif %}
+    <article class="v2-card v2-panel">
+      <div class="v2-panel__head">
+        <div style="min-width: 0;">
+          <h2 class="v2-card__title">{{ report.teacher_name }}</h2>
+          <p class="v2-panel__sub">{{ report.class_name }} &middot; {{ report.subject_name }} &middot; Week ending {{ report.week_end | date }}</p>
+        </div>
+        <span class="v2-badge v2-badge--{{ statusTone }}">{{ report.approval_status | replace('_', ' ') | title }}</span>
+      </div>
+      <p class="v2-meta-row"><span>Term {{ report.term }} / {{ report.school_year }}</span><span>{{ report.lesson_count }} lesson{% if report.lesson_count != 1 %}s{% endif %}</span></p>
+      <div class="v2-actions">
+        <a class="v2-btn v2-btn--primary v2-btn--sm" href="/lesson-plans/records/submissions/{{ report.id }}">{% if report.can_approve %}{{ ui.icon('check', 14) }}<span>Review &amp; approve</span>{% else %}{{ ui.icon('eye', 14) }}<span>Open report</span>{% endif %}</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="v2-only-desktop v2-table-wrap">
+    <table class="v2-table">
+      <caption>Weekly submissions from teaching staff</caption>
+      <thead>
+        <tr>
+          <th scope="col">Week ending</th>
+          <th scope="col">Teacher</th>
+          <th scope="col">Class</th>
+          <th scope="col">Learning area</th>
+          <th scope="col">Term / year</th>
+          <th scope="col" class="is-num">Lessons</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="is-num">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for report in submissions %}
+        {% set statusTone = 'info' %}{% if report.approval_status == 'approved' %}{% set statusTone = 'success' %}{% elif report.approval_status == 'changes_requested' %}{% set statusTone = 'warning' %}{% endif %}
+        <tr>
+          <td data-label="Week ending"><strong>{{ report.week_end | date }}</strong></td>
+          <td data-label="Teacher">{{ report.teacher_name }}</td>
+          <td data-label="Class">{{ report.class_name }}</td>
+          <td data-label="Learning area">{{ report.subject_name }}</td>
+          <td data-label="Term / year">Term {{ report.term }} / {{ report.school_year }}</td>
+          <td data-label="Lessons" class="is-num">{{ report.lesson_count }}</td>
+          <td data-label="Status"><span class="v2-badge v2-badge--{{ statusTone }}">{{ report.approval_status | replace('_', ' ') | title }}</span></td>
+          <td data-label="Action" class="is-num">
+            <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/lesson-plans/records/submissions/{{ report.id }}">{% if report.can_approve %}{{ ui.icon('check', 14) }}<span>Review &amp; approve</span>{% else %}{{ ui.icon('eye', 14) }}<span>Open report</span>{% endif %}</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ ui.emptyState('No weekly submissions yet', 'Submitted records will appear here after the Friday evening run.', '/lesson-plans/records', 'Back to Records of Work', 'records') }}
+  {% endif %}
+</div>
+{% endblock %}

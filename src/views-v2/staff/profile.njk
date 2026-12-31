@@ -1,0 +1,183 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ staff.full_name }} - Staff Profile{% endblock %}
+
+{% block content %}
+{% set canResetStaff =
+  (user.role == 'developer' and staff.role != 'director') or
+  (user.role == 'director' and staff.role != 'developer') or
+  (user.role == 'head_teacher' and staff.role in ['teacher','senior_teacher','deputy','non_teaching_staff','secretary','accountant']) %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-profile-hero">
+    <a href="/staff" class="v2-profile-hero__back">{{ ui.icon('arrow-left', 15) }}<span>Back to staff directory</span></a>
+    <div class="v2-profile-hero__identity">
+      {{ ui.avatar(staff.full_name, 'lg') }}
+      <div class="v2-profile-hero__copy">
+        <h1 class="v2-profile-hero__name">{{ staff.full_name }}</h1>
+        <div class="v2-row" style="flex-wrap: wrap; gap: var(--space-2);">
+          <span class="v2-badge v2-badge--info">{{ staff.role | replace('_', ' ') | capitalize }}</span>
+          {% if staff.profile_completed === false %}<span class="v2-badge v2-badge--warning" data-profile-incomplete>Profile incomplete</span>{% endif %}
+          {% if staff.status == 'active' %}<span class="v2-badge v2-badge--success">Active</span>{% else %}<span class="v2-badge v2-badge--danger">{{ staff.status | capitalize }}</span>{% endif %}
+        </div>
+        <p class="v2-profile-hero__meta">Username: <code class="v2-code">{{ staff.username }}</code> · Member since: {{ staff.created_at | date('short') }}</p>
+      </div>
+    </div>
+    <div class="v2-profile-hero__actions">
+      {% if canEditProfile %}<a href="/staff/{{ staff.id }}/edit" class="v2-btn v2-btn--primary">{{ ui.icon('edit', 18) }}<span>Edit profile</span></a>{% endif %}
+      {% if user.id == staff.id %}<a href="/accounts/change-password" class="v2-btn v2-btn--secondary">{{ ui.icon('lock',18) }}<span>Change password</span></a>{% endif %}
+      {% if canResetStaff %}
+      <form method="POST" action="/accounts/{{ staff.id }}/reset-password" data-v2-confirm="Reset the password for {{ staff.full_name }}? Their current session will end.">
+        <button type="submit" class="v2-btn v2-btn--secondary">{{ ui.icon('key', 18) }}<span>Reset password</span></button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="v2-grid v2-grid--2">
+    <section class="v2-card v2-stack v2-card--accent" aria-labelledby="staff-contact-heading">
+      <h2 class="v2-card__title" id="staff-contact-heading">Contact &amp; account information</h2>
+      <dl class="v2-dl">
+        {% if canViewStatutory %}
+          {% if staff.tsc_number %}<div><dt>TSC number</dt><dd>{{ staff.tsc_number }}</dd></div>{% endif %}
+          {% if staff.qualifications %}<div><dt>Qualifications</dt><dd>{{ staff.qualifications }}</dd></div>{% endif %}
+        {% endif %}
+        <div><dt>Phone</dt><dd>{{ staff.phone or 'Not provided' }}</dd></div>
+        <div><dt>Email</dt><dd>{{ staff.email or 'Not provided' }}</dd></div>
+        <div><dt>Role assignment</dt><dd>{{ staff.role | replace('_', ' ') | capitalize }}</dd></div>
+        <div><dt>Account status</dt><dd style="text-transform: capitalize;">{{ staff.status }}</dd></div>
+      </dl>
+    </section>
+
+    {% if canViewStatutory %}
+    <section class="v2-card v2-stack v2-card--accent" aria-labelledby="staff-statutory-heading">
+      <h2 class="v2-card__title" id="staff-statutory-heading">Statutory &amp; payroll details</h2>
+      <dl class="v2-dl">
+        <div><dt>Basic salary</dt><dd style="font-weight: 700; color: var(--color-brand-text);">{{ staff.basic_salary | currency }}</dd></div>
+        <div><dt>KRA PIN</dt><dd>{{ staff.kra_pin or 'Not set' }}</dd></div>
+        <div><dt>NSSF number</dt><dd>{{ staff.nssf_no or 'Not set' }}</dd></div>
+        <div><dt>SHA / NHIF no</dt><dd>{{ staff.sha_no or 'Not set' }}</dd></div>
+        <div><dt>Bank account</dt><dd>{% if staff.bank_name %}{{ staff.bank_name }} — {{ staff.bank_account }}{% else %}Not set{% endif %}</dd></div>
+      </dl>
+    </section>
+    {% else %}
+    <section class="v2-card v2-stack v2-card--accent" aria-labelledby="staff-teaching-heading">
+      <h2 class="v2-card__title" id="staff-teaching-heading">Teaching responsibilities</h2>
+      <p class="v2-small v2-muted">Class teacher and subject allocations assigned to this teacher.</p>
+      {% if classTeacherClasses.length > 0 %}
+      <div class="v2-pill-row">
+        {% for c in classTeacherClasses %}
+        <a href="/classes/{{ c.id }}" class="v2-chip">{{ c.name }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  {% if staff.profile_completed === false %}
+  <section class="v2-card v2-stack v2-card--accent" aria-labelledby="staff-complete-heading">
+    <h2 class="v2-card__title" id="staff-complete-heading">Complete staff profile</h2>
+    <p class="v2-hint">The account was created with essential fields only. Add the remaining details below.</p>
+    <form method="POST" action="/staff/{{ staff.id }}/complete" class="v2-form">
+      <div class="v2-form-grid">
+        <div class="v2-field"><label class="v2-label" for="qualifications">Qualifications</label><input class="v2-input" id="qualifications" name="qualifications" value="{{ staff.qualifications or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="tsc_number">TSC number</label><input class="v2-input" id="tsc_number" name="tsc_number" value="{{ staff.tsc_number or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="address">Address</label><input class="v2-input" id="address" name="address" value="{{ staff.address or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="kra_pin">KRA PIN</label><input class="v2-input" id="kra_pin" name="kra_pin" value="{{ staff.kra_pin or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="nssf_no">NSSF number</label><input class="v2-input" id="nssf_no" name="nssf_no" value="{{ staff.nssf_no or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="sha_no">SHA / NHIF number</label><input class="v2-input" id="sha_no" name="sha_no" value="{{ staff.sha_no or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="bank_name">Bank name</label><input class="v2-input" id="bank_name" name="bank_name" value="{{ staff.bank_name or '' }}"></div>
+        <div class="v2-field"><label class="v2-label" for="bank_account">Bank account</label><input class="v2-input" id="bank_account" name="bank_account" value="{{ staff.bank_account or '' }}"></div>
+      </div>
+      <div><button type="submit" class="v2-btn v2-btn--primary">Save profile details</button></div>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if staff.role == 'teacher' %}
+  <section class="v2-card v2-stack v2-card--accent" aria-labelledby="staff-assignments-heading">
+    <h2 class="v2-card__title" id="staff-assignments-heading">Teaching assignments</h2>
+    <div class="v2-grid v2-grid--2">
+      <div class="v2-stack v2-stack--sm">
+        <h3 class="v2-small v2-strong">Class teacher assignment</h3>
+        {% if classTeacherClasses.length > 0 %}
+        <div class="v2-rows">
+          {% for c in classTeacherClasses %}
+          <a href="/classes/{{ c.id }}" class="v2-itemrow" style="text-decoration: none; color: inherit;">
+            <span class="v2-row" style="gap: var(--space-2);">
+              {{ ui.icon('classes', 18) }}<span class="v2-itemrow__title">{{ c.name }} ({{ c.grade | gradeLabel }})</span>
+            </span>
+            {{ ui.icon('chevron-right', 18, 'v2-muted') }}
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="v2-small v2-muted">Not assigned as a class teacher.</p>
+        {% endif %}
+      </div>
+      <div class="v2-stack v2-stack--sm">
+        <h3 class="v2-small v2-strong">Subject teaching assignments</h3>
+        {% if teachingSubjects.length > 0 %}
+        <div class="v2-rows">
+          {% for s in teachingSubjects %}
+          <a href="/classes/{{ s.class_id }}" class="v2-itemrow" style="text-decoration: none; color: inherit;">
+            <span class="v2-row" style="gap: var(--space-2);">
+              {{ ui.icon('book', 18) }}
+              <span class="v2-itemrow__main">
+                <span class="v2-itemrow__title" style="display: block;">{{ s.subject_name }} <span class="v2-muted">({{ s.subject_code }})</span></span>
+                <span class="v2-itemrow__meta" style="display: flex;">{{ s.class_name }}</span>
+              </span>
+            </span>
+            {{ ui.icon('chevron-right', 18, 'v2-muted') }}
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="v2-small v2-muted">No subject classes assigned yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if leaveRequests.length > 0 %}
+  <section class="v2-stack" aria-labelledby="staff-leave-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="staff-leave-heading">Recent leave requests</h2>
+        <p class="v2-section-note">Latest applications submitted by {{ staff.full_name }}</p>
+      </div>
+    </div>
+    <div class="v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Leave type</th>
+            <th scope="col">Start date</th>
+            <th scope="col">End date</th>
+            <th scope="col">Reason</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in leaveRequests %}
+          <tr>
+            <td style="text-transform: capitalize; font-weight: 600;">{{ l.leave_type }}</td>
+            <td>{{ l.start_date | date('short') }}</td>
+            <td>{{ l.end_date | date('short') }}</td>
+            <td class="v2-muted">{{ l.reason or '—' }}</td>
+            <td>
+              {% if l.status == 'approved' %}<span class="v2-badge v2-badge--success">Approved</span>
+              {% elif l.status == 'declined' %}<span class="v2-badge v2-badge--danger">Declined</span>
+              {% else %}<span class="v2-badge v2-badge--warning">Pending</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

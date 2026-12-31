@@ -1,0 +1,126 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Head Teacher Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+{% set designApprovals = academicApprovals.curriculumDesigns if academicApprovals else 0 %}
+{% set schemeApprovals = (academicApprovals.schemePdfs + academicApprovals.schemes) if academicApprovals else 0 %}
+{% set recordApprovals = academicApprovals.recordsOfWork if academicApprovals else 0 %}
+{% set approvalTotal = designApprovals + schemeApprovals + recordApprovals %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Head teacher · academic supervision',
+    'Academic overview',
+    'Welcome, ' ~ user.full_name ~ '. Coverage, approvals and assessment at a glance.',
+    '/curriculum/dashboard', 'Coverage dashboard', 'chart-line',
+    '/exams', 'Examinations', 'exams'
+  ) }}
+
+  <section aria-label="Key indicators">
+    <div class="v2-grid v2-grid--stats">
+      {{ parts.stat('Curriculum coverage', (coverageSummary.percentage | string) ~ '%', coverageSummary.covered ~ ' of ' ~ coverageSummary.total ~ ' sub-strands covered', 'curriculum', 'brand', '/curriculum/dashboard', 'Coverage details') }}
+      {{ parts.stat('Approvals due', approvalTotal, 'Designs, schemes and records of work', 'list-check', 'warning' if approvalTotal > 0 else 'success', '/curriculum', 'Review approvals') }}
+      {{ parts.stat('Pending leave', pendingLeave.length, 'Staff applications awaiting review', 'leave', 'warning' if pendingLeave.length > 0 else 'success', '/leave', 'Leave register') }}
+      {{ parts.stat('Active exams', activeExams.length, 'Current assessment sessions', 'exams', 'brand', '/exams', 'Manage exams') }}
+    </div>
+  </section>
+
+  {{ parts.leadershipLinks('head_teacher') }}
+
+  <section aria-label="Supervision">
+    {{ ui.sectionHead('Supervision', 'Decisions and records that need your attention') }}
+    <div class="v2-grid v2-grid--cards">
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Approval queue', 'list-check', 'Academic work submitted for review', '/curriculum', 'All approvals') }}
+        {% if approvalTotal > 0 %}
+        <div class="v2-rows">
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">Curriculum designs</div>
+              <div class="v2-itemrow__meta">{{ designApprovals }} awaiting approval</div>
+            </div>
+            <div class="v2-itemrow__side"><a href="/curriculum" class="v2-btn v2-btn--primary v2-btn--sm">Review</a></div>
+          </div>
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">Schemes of work</div>
+              <div class="v2-itemrow__meta">{{ schemeApprovals }} awaiting approval</div>
+            </div>
+            <div class="v2-itemrow__side"><a href="/schemes" class="v2-btn v2-btn--primary v2-btn--sm">Review</a></div>
+          </div>
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">Records of work</div>
+              <div class="v2-itemrow__meta">{{ recordApprovals }} awaiting approval</div>
+            </div>
+            <div class="v2-itemrow__side"><a href="/lesson-plans" class="v2-btn v2-btn--primary v2-btn--sm">Review</a></div>
+          </div>
+        </div>
+        {% else %}
+        {{ parts.empty('success', 'All approvals complete', 'No designs, schemes or records need your review.', '/curriculum', 'Open curriculum') }}
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Staff leave applications', 'leave', 'Requests awaiting your decision', '/leave', 'All applications') }}
+        {% if pendingLeave and pendingLeave.length > 0 %}
+        <div class="v2-rows">
+          {% for req in pendingLeave %}
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">{{ req.staff_name }} <span class="v2-muted">({{ req.staff_role | replace('_', ' ') }})</span></div>
+              <div class="v2-itemrow__meta">{{ req.leave_type | capitalize }} · {{ req.start_date | date('short') }} – {{ req.end_date | date('short') }}</div>
+            </div>
+            <div class="v2-itemrow__side"><a href="/leave" class="v2-btn v2-btn--primary v2-btn--sm">Decide</a></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        {{ parts.empty('success', 'Nothing pending', 'No staff leave applications await your decision.', '/leave', 'Open leave register') }}
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Active exam sessions', 'exams', 'Current assessment windows', '/exams', 'Manage exams') }}
+        {% if activeExams and activeExams.length > 0 %}
+        <div class="v2-rows">
+          {% for exam in activeExams %}
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">{{ exam.name }}</div>
+              <div class="v2-itemrow__meta">Term {{ exam.term }}, {{ exam.year }} · max {{ exam.max_marks }} marks</div>
+            </div>
+            {% if reportClassId %}
+            <div class="v2-itemrow__side"><a href="/exams/{{ exam.id }}/results/{{ reportClassId }}" class="v2-btn v2-btn--secondary v2-btn--sm">Broadsheet</a></div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        {{ parts.empty('exams', 'No active exams', 'Create an exam session to begin recording marks.', '/exams', 'Create an exam', true) }}
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Supervision tools', 'apps', 'Short cuts to daily monitoring') }}
+        <div class="v2-tiles">
+          <a href="/attendance/dashboard" class="v2-tile">
+            <span class="v2-tile__icon">{{ ui.icon('attendance', 20) }}</span>
+            <span class="v2-tile__title">Daily attendance</span>
+            <span class="v2-tile__meta">Whole-school register overview</span>
+          </a>
+          <a href="/curriculum/assistant?term=1&week=1" class="v2-tile">
+            <span class="v2-tile__icon">{{ ui.icon('search', 20) }}</span>
+            <span class="v2-tile__title">Curriculum assistant</span>
+            <span class="v2-tile__meta">Approved guidance and outcomes</span>
+          </a>
+        </div>
+      </section>
+
+    </div>
+  </section>
+</div>
+{% endblock %}

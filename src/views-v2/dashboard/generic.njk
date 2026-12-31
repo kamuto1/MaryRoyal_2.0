@@ -1,0 +1,124 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    (role | replace('_', ' ') | title) ~ ' portal',
+    'Welcome, ' ~ user.full_name,
+    schoolName ~ ' · your personal workspace'
+  ) }}
+
+  {% if role == 'secretary' and extraData.dailyRegister and extraData.dailyRegister.isSchoolDay %}
+    {% set dr = extraData.dailyRegister %}
+    {% if dr.status == 'due' %}
+    <div class="v2-callout v2-callout--warning" role="status">
+      <div>
+        <div class="v2-callout__title">{{ ui.icon('warning', 18) }} Download due — Daily Attendance Register (10:00 AM)</div>
+        <div class="v2-callout__copy">Register compiled for {{ dr.date }}. Download attendance records for administrative filing.</div>
+      </div>
+      <a href="/attendance/daily-register" class="v2-btn v2-btn--primary">Download Register</a>
+    </div>
+    {% elif dr.status == 'downloaded' %}
+    <div class="v2-callout v2-callout--success" role="status">
+      <div>
+        <div class="v2-callout__title">{{ ui.icon('success', 18) }} Downloaded at {{ dr.downloadedAt }} by {{ dr.downloadedBy }}</div>
+        <div class="v2-callout__copy">Today's register has been filed. You can review it again at any time.</div>
+      </div>
+      <a href="/attendance/daily-register" class="v2-btn v2-btn--secondary">View Register</a>
+    </div>
+    {% endif %}
+  {% endif %}
+
+  {% if stats and (stats | length > 0) %}
+  <section aria-label="Summary">
+    <div class="v2-grid v2-grid--stats">
+      {% for label, val in stats %}
+      {{ parts.stat(label, val, '', 'chart-line') }}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if role == 'deputy' and extraData.academicApprovals %}
+  <section aria-labelledby="academic-approvals-title">
+    {{ ui.sectionHead('Academic approvals', 'Submissions waiting on your review') }}
+    <div class="v2-card">{{ parts.approvals(extraData.academicApprovals) }}</div>
+  </section>
+  {% endif %}
+
+  {% if role == 'deputy' %}
+  <section aria-label="Curriculum coverage">
+    {{ ui.sectionHead('Curriculum coverage', 'Progress by subject across the school') }}
+    {{ parts.subjectProgress(subjectProgress) }}
+  </section>
+  {% endif %}
+
+  {% if quickLinks and (quickLinks | length > 0) %}
+  <section aria-label="Quick actions">
+    {{ ui.sectionHead('Quick actions', 'Where you need to go next') }}
+    {{ parts.tiles(quickLinks) }}
+  </section>
+  {% endif %}
+
+  {% if role == 'learner' %}
+  <section aria-label="Recent exam results">
+    {{ ui.sectionHead('Recent exam results', 'Your latest published scores', '/exams/my-results', 'View all', 'arrow-right') }}
+    <div class="v2-card">
+      {% if extraData.recentResults and extraData.recentResults.length > 0 %}
+      <div class="v2-rows">
+        {% for res in extraData.recentResults %}
+        <div class="v2-itemrow">
+          <div class="v2-itemrow__main">
+            <div class="v2-itemrow__title">{{ res.subject_name }}</div>
+            <div class="v2-itemrow__meta">{{ res.exam_name }}</div>
+          </div>
+          <div class="v2-itemrow__side">
+            <span class="v2-score">{{ res.score }}</span>
+            {% if res.grade %}<span class="v2-badge v2-badge--info">{{ res.grade }}</span>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      {{ parts.empty('results', 'No results yet', 'Published exam results will appear here.', '/exams/my-results', 'View my results') }}
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if role == 'parent' %}
+  <section aria-labelledby="my-children-title">
+    {{ ui.sectionHead('My children', 'Reports, statements and attendance for each learner') }}
+    <div class="v2-card">
+      {% if extraData.learners and extraData.learners.length > 0 %}
+      <div class="v2-child-grid">
+        {% for ch in extraData.learners %}
+        <article class="v2-child">
+          <div class="v2-panel__head">
+            <div>
+              <div class="v2-child__name">{{ ch.full_name }}</div>
+              <div class="v2-child__meta">Admission {{ ch.admission_no }} · Class {{ ch.class_name or 'Not assigned' }}</div>
+            </div>
+            {{ ui.avatar(ch.full_name, 'md') }}
+          </div>
+          <div><span class="v2-badge v2-badge--{{ 'danger' if ch.balance > 0 else 'success' }}">Fee balance: {{ ch.balance | currency }}</span></div>
+          <div class="v2-child__actions">
+            <a href="/exams/my-results?learner_id={{ ch.id }}" class="v2-btn v2-btn--primary v2-btn--sm">Results &amp; Report Card</a>
+            <a href="/finance/my-statement?learner_id={{ ch.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Fee Statement</a>
+            <a href="/attendance/learner/me?learner_id={{ ch.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Attendance</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      {{ parts.empty('learners', 'No linked learners', 'No learner records are linked to your guardian account. Please contact the school office.', '/complaints/new', 'Contact the school', true) }}
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

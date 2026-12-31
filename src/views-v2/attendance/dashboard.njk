@@ -1,0 +1,199 @@
+﻿{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Attendance Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero v2-module-hero">
+    <div class="v2-stack v2-stack--sm v2-dashboard-heading__copy">
+      <p class="v2-hero__eyebrow">Attendance · Oversight</p>
+      <h1 class="v2-hero__title">Attendance overview</h1>
+      <p class="v2-hero__sub">Saved class registers for {{ targetDate }}.</p>
+    </div>
+    <div class="v2-hero__actions">
+      <a href="/attendance" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Take Class Register</span></a>
+      {% if canViewClassRegisters %}
+      <a href="/attendance/class-register" class="v2-btn v2-btn--primary">{{ ui.icon('download', 18) }}<span>Class Register PDFs</span></a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% set rateClass = 'danger' %}{% if todaySummary.rate >= 80 %}{% set rateClass = 'success' %}{% elif todaySummary.rate >= 60 %}{% set rateClass = 'warning' %}{% endif %}
+  {% set missingClass = 'danger' %}{% if missingRegisterToday.length == 0 %}{% set missingClass = 'success' %}{% endif %}
+
+  <div class="v2-grid v2-grid--3 v2-stat-grid-2">
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="attendance-rate-heading">
+      <h2 class="v2-card__title" id="attendance-rate-heading">Attendance Rate · {{ targetDate }}</h2>
+      <div class="v2-stat v2-stat--{{ rateClass }}">
+        <span class="v2-stat__value">{{ todaySummary.rate }}%</span>
+      </div>
+      <p class="v2-card__sub">{{ todaySummary.presentCount }} present · {{ todaySummary.absentCount }} absent · {{ todaySummary.sickCount }} sick</p>
+    </section>
+
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="unmarked-registers-heading">
+      <h2 class="v2-card__title" id="unmarked-registers-heading">Registers Unmarked on {{ targetDate }}</h2>
+      <div class="v2-stat v2-stat--{{ missingClass }}">
+        <span class="v2-stat__value">{{ missingRegisterToday.length }}</span>
+      </div>
+      <p class="v2-card__sub">
+        {% if missingRegisterToday.length == 0 %}All class registers completed.{% else %}Classes pending a register on this date.{% endif %}
+      </p>
+    </section>
+
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="date-filter-heading">
+      <h2 class="v2-card__title" id="date-filter-heading">Choose a date</h2>
+      <form method="GET" action="/attendance/dashboard" class="v2-form" style="margin-top: var(--space-3);">
+        <div class="v2-form-grid">
+          <div class="v2-field">
+            <label class="v2-label" for="date">Select date</label>
+            <input type="date" id="date" name="date" class="v2-input" value="{{ targetDate }}">
+          </div>
+          <div class="v2-field" style="align-self: end;">
+            <button type="submit" class="v2-btn v2-btn--primary v2-btn--block">{{ ui.icon('filter', 18) }}<span>Filter</span></button>
+          </div>
+        </div>
+        <p class="v2-hint">Daily totals use this date; class rates use the seven days ending here.</p>
+      </form>
+    </section>
+  </div>
+
+  {% if missingRegisterToday.length > 0 %}
+  <section class="v2-card v2-stack" aria-labelledby="missing-register-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="missing-register-heading">{{ ui.icon('alert', 18) }} Classes With No Register Marked Today</h2>
+        <p class="v2-section-note">{{ missingRegisterToday.length }} class{{ 'es' if missingRegisterToday.length != 1 }} pending</p>
+      </div>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for m in missingRegisterToday %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ m.name }}</h3>
+            <p class="v2-panel__sub">{{ m.grade | gradeLabel }} · {{ m.class_teacher_name or 'Unassigned' }}</p>
+          </div>
+          <span class="v2-badge v2-badge--warning">{{ ui.icon('alert', 14) }} Not marked</span>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Teacher phone</dt><dd>{{ m.teacher_phone or '—' }}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/attendance/{{ m.id }}" class="v2-btn v2-btn--danger v2-btn--sm">{{ ui.icon('clipboard', 14) }}<span>Mark Register</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class</th>
+            <th scope="col">Grade</th>
+            <th scope="col">Class Teacher</th>
+            <th scope="col">Teacher Phone</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in missingRegisterToday %}
+          <tr>
+            <td style="font-weight: 600;">{{ m.name }}</td>
+            <td><span class="v2-badge v2-badge--info">{{ m.grade | gradeLabel }}</span></td>
+            <td>{{ m.class_teacher_name or 'Unassigned' }}</td>
+            <td>{{ m.teacher_phone or '—' }}</td>
+            <td class="is-num"><a href="/attendance/{{ m.id }}" class="v2-btn v2-btn--danger v2-btn--sm">{{ ui.icon('clipboard', 14) }}<span>Mark Register</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="class-rates-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="class-rates-heading">Class Attendance Rates (Selected 7-Day Window)</h2>
+        <p class="v2-section-note">Based on records from the seven days ending {{ targetDate }}</p>
+      </div>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for cs in classStats %}
+      {% set rateBadge = 'neutral' %}{% if cs.total_marks > 0 %}{% if cs.attendance_rate >= 80 %}{% set rateBadge = 'success' %}{% elif cs.attendance_rate >= 60 %}{% set rateBadge = 'warning' %}{% else %}{% set rateBadge = 'danger' %}{% endif %}{% endif %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ cs.class_name }}</h3>
+            <p class="v2-panel__sub">{{ cs.grade | gradeLabel }} · {{ cs.days_recorded }} day{{ 's' if cs.days_recorded != 1 }} recorded</p>
+          </div>
+          {% if cs.total_marks > 0 %}
+          <span class="v2-badge v2-badge--{{ rateBadge }}">{{ cs.attendance_rate }}%</span>
+          {% else %}
+          <span class="v2-badge v2-badge--neutral">No records</span>
+          {% endif %}
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Present</dt><dd style="color: var(--color-success-text); font-weight: 600;">{{ cs.present_count }}</dd></div>
+          <div><dt>Absent</dt><dd style="color: var(--color-danger-text); font-weight: 600;">{{ cs.absent_count }}</dd></div>
+          <div><dt>Sick</dt><dd>{{ cs.sick_count }}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/attendance/{{ cs.class_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('clipboard', 14) }}<span>View Register</span></a>
+        </div>
+      </article>
+      {% else %}
+      {{ ui.emptyState('No attendance records', 'No attendance records found for this period.', '/attendance/dashboard', 'Choose another date', 'calendar') }}
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class Name</th>
+            <th scope="col">Grade</th>
+            <th scope="col">Days Recorded</th>
+            <th scope="col">Total Marks</th>
+            <th scope="col">Present</th>
+            <th scope="col">Absent</th>
+            <th scope="col">Sick</th>
+            <th scope="col">Attendance Rate</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cs in classStats %}
+          {% set rateBadge2 = 'danger' %}{% if cs.attendance_rate >= 80 %}{% set rateBadge2 = 'success' %}{% elif cs.attendance_rate >= 60 %}{% set rateBadge2 = 'warning' %}{% endif %}
+          <tr>
+            <td style="font-weight: 600;">{{ cs.class_name }}</td>
+            <td><span class="v2-badge v2-badge--info">{{ cs.grade | gradeLabel }}</span></td>
+            <td>{{ cs.days_recorded }} days</td>
+            <td>{{ cs.total_marks }}</td>
+            <td style="color: var(--color-success-text); font-weight: 600;">{{ cs.present_count }}</td>
+            <td style="color: var(--color-danger-text); font-weight: 600;">{{ cs.absent_count }}</td>
+            <td>{{ cs.sick_count }}</td>
+            <td>
+              {% if cs.total_marks > 0 %}
+              <span class="v2-badge v2-badge--{{ rateBadge2 }}">{{ cs.attendance_rate }}%</span>
+              {% else %}
+              <span class="v2-muted">No records</span>
+              {% endif %}
+            </td>
+            <td class="is-num"><a href="/attendance/{{ cs.class_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('clipboard', 14) }}<span>View Register</span></a></td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No attendance records found for this period.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ exam.name }} - Whole-school overview{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/exams" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Examinations</span></a>
+      <p class="v2-eyebrow">Exam overview · Term {{ exam.term }}, {{ exam.year }}</p>
+      <h1 class="v2-page-title">{{ exam.name }}</h1>
+      <p class="v2-page-sub">Whole-school results overview · Maximum {{ exam.max_marks }} marks</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/exams/{{ exam.id }}/edit" class="v2-btn v2-btn--secondary">{{ ui.icon('edit', 18) }}<span>Edit examination</span></a>
+    </div>
+  </header>
+
+  <div class="v2-grid v2-grid--3 v2-stat-grid-2" aria-label="School-wide exam totals">
+    <section class="v2-card v2-card--pad v2-stack">
+      <span class="v2-stat__label">Classes</span>
+      <strong class="v2-stat__value">{{ classes.length }}</strong>
+    </section>
+    <section class="v2-card v2-card--pad v2-stack">
+      <span class="v2-stat__label">Active learners</span>
+      <strong class="v2-stat__value">{{ summary.learners }}</strong>
+    </section>
+    <section class="v2-card v2-card--pad v2-stack">
+      <span class="v2-stat__label">Marks recorded</span>
+      <strong class="v2-stat__value">{{ summary.markEntries }}</strong>
+    </section>
+  </div>
+
+  <section class="v2-card v2-stack" aria-labelledby="class-results-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="class-results-heading">Class results</h2>
+        <p class="v2-section-note">Select a class to open its full results sheet.</p>
+      </div>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for item in classes %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ item.name }}</h3>
+            <p class="v2-panel__sub">{{ item.grade | gradeLabel }} · {{ item.learner_count }} learners</p>
+          </div>
+          <span class="v2-badge v2-badge--info">{{ item.mark_count }} marks</span>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Average score</dt><dd>{{ item.average_score or '—' }}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/exams/{{ exam.id }}/results/{{ item.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View results</span></a>
+        </div>
+      </article>
+      {% else %}
+      <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-4);">No classes are available.</p>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class</th>
+            <th scope="col">Grade</th>
+            <th scope="col">Learners</th>
+            <th scope="col">Marks recorded</th>
+            <th scope="col">Average score</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in classes %}
+          <tr>
+            <td style="font-weight: 600;">{{ item.name }}</td>
+            <td><span class="v2-badge v2-badge--info">{{ item.grade | gradeLabel }}</span></td>
+            <td>{{ item.learner_count }}</td>
+            <td>{{ item.mark_count }}</td>
+            <td>{{ item.average_score or '—' }}</td>
+            <td class="is-num"><a href="/exams/{{ exam.id }}/results/{{ item.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View results</span></a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No classes are available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="subject-marks-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="subject-marks-heading">Subject marks editor</h2>
+        <p class="v2-section-note">Open a class and subject to edit scores in the live marks grid.</p>
+      </div>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for item in subjects %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ item.subject_name }}</h3>
+            <p class="v2-panel__sub">{{ item.class_name }} · {{ item.learner_count }} learners</p>
+          </div>
+          <span class="v2-badge v2-badge--info">{{ item.marked_count }} / {{ item.learner_count }} marked</span>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Average</dt><dd>{{ item.average_score or '—' }}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/exams/{{ exam.id }}/marks/{{ item.class_id }}/{{ item.subject_id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit marks</span></a>
+        </div>
+      </article>
+      {% else %}
+      <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-4);">No class subject assignments are available.</p>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class</th>
+            <th scope="col">Subject</th>
+            <th scope="col">Learners</th>
+            <th scope="col">Marked</th>
+            <th scope="col">Average</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in subjects %}
+          <tr>
+            <td>{{ item.class_name }}</td>
+            <td style="font-weight: 600;">{{ item.subject_name }}</td>
+            <td>{{ item.learner_count }}</td>
+            <td>{{ item.marked_count }} / {{ item.learner_count }}</td>
+            <td>{{ item.average_score or '—' }}</td>
+            <td class="is-num"><a href="/exams/{{ exam.id }}/marks/{{ item.class_id }}/{{ item.subject_id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Edit marks</span></a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No class subject assignments are available.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

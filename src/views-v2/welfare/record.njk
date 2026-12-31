@@ -1,0 +1,75 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="{{ '/welfare#contributions' if user.role == 'director' else '/welfare/record#contribution-entry' }}" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Contributions</span></a>
+      <p class="v2-eyebrow">Welfare</p>
+      <h1 class="v2-page-title">Record Welfare Contributions</h1>
+      <p class="v2-page-sub">Choose a member and enter the amount. The current month and recording date are filled in automatically.</p>
+    </div>
+  </header>
+
+  <div class="v2-grid v2-grid--2" style="gap: var(--space-4);">
+    <!-- New Contribution -->
+    <section class="v2-card v2-stack" id="contribution-entry">
+      <div class="v2-section-head">
+        <h2 class="v2-section-title">{{ ui.icon('plus', 18) }} New Contribution</h2>
+      </div>
+      <form method="POST" action="/welfare/contribute" class="v2-form" style="padding: var(--space-4);">
+        <div class="v2-field">
+          <label class="v2-label" for="member_id">Member <span class="v2-req" aria-hidden="true">*</span></label>
+          <select name="member_id" id="member_id" class="v2-select" required>
+            <option value="">— Select member —</option>
+            {% for m in members %}
+            <option value="{{ m.id }}" {% if m.id == selectedMemberId %}selected{% endif %}>{{ m.full_name }} ({{ m.role | replace('_',' ') | capitalize }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="amount">Amount (KES) <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="number" name="amount" id="amount" class="v2-input" min="1" step="0.01" required placeholder="Enter amount">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="month">Month <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="month" name="month" id="month" class="v2-input" value="{{ currentMonth }}" required>
+          <p class="v2-hint">Defaults to {{ currentMonth }}. Change it if this contribution is for another month.</p>
+        </div>
+        <p class="v2-small v2-muted" style="margin-top: var(--space-2);">Recorded date: <strong>{{ currentDate }}</strong> (set automatically)</p>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg" style="margin-top: var(--space-3);">{{ ui.icon('save', 16) }}<span>Record Contribution</span></button>
+      </form>
+    </section>
+
+    <!-- Loan Repayment -->
+    <section class="v2-card v2-stack">
+      <div class="v2-section-head">
+        <h2 class="v2-section-title">{{ ui.icon('money', 18) }} Loan Repayment</h2>
+      </div>
+      <form method="POST" action="/welfare/repay" class="v2-form" style="padding: var(--space-4);">
+        <div class="v2-field">
+          <label class="v2-label" for="loan_id">Active Loan <span class="v2-req" aria-hidden="true">*</span></label>
+          <select name="loan_id" id="loan_id" class="v2-select" required>
+            <option value="">— Select loan —</option>
+            {% for l in loans %}
+            <option value="{{ l.id }}">{{ l.member_name }} — Principal {{ l.principal | currency }} (Paid {{ l.paid | currency }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="repay_amount">Amount (KES) <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="number" name="amount" id="repay_amount" class="v2-input" min="1" step="0.01" required placeholder="Enter amount">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="paid_at">Paid On <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="date" name="paid_at" id="paid_at" class="v2-input" required>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg" style="margin-top: var(--space-3);">{{ ui.icon('save', 16) }}<span>Record Repayment</span></button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

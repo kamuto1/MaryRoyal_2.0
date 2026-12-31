@@ -1,0 +1,244 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head v2-print-header" style="margin-bottom: var(--space-4);">
+    <div class="v2-page-head__copy">
+      <a href="/classes" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Classes</span></a>
+      <p class="v2-eyebrow">Timetable</p>
+      <h1 class="v2-page-title">{{ cls.name }} - Weekly Timetable</h1>
+      {% if sectionLabel %}<p class="v2-page-sub">{{ sectionLabel }} timetable</p>{% endif %}
+      <p class="v2-page-sub">Class Teacher: <strong>{{ cls.class_teacher_name or 'Unassigned' }}</strong> · Mon – Fri Lesson Schedule</p>
+      {% if canManage %}<p class="v2-hint">Select a lesson to edit its start and end times, subject or teacher.</p>{% endif %}
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/timetable/{{ cls.id }}/pdf" class="v2-btn v2-btn--primary">{{ ui.icon('download', 18) }}<span>Download PDF</span></a>
+      <button type="button" data-print class="v2-btn v2-btn--secondary">{{ ui.icon('print', 18) }}<span>Print Timetable</span></button>
+      {% if canManage %}
+      <form method="POST" action="/timetable/{{ cls.id }}/auto-generate" class="v2-form" style="display: inline;">
+        <button type="submit" class="v2-btn v2-btn--secondary" title="Built locally by the school timetable rules — no external AI service">{{ ui.icon('sparkle', 18) }}<span>Generate timetable</span></button>
+      </form>
+      <button type="button" class="v2-btn v2-btn--primary" data-v2-open-dialog="slotModal" data-slot="||{{ periods[0].start }}|{{ periods[0].end }}||">{{ ui.icon('plus', 18) }}<span>Add Slot</span></button>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if sectionOptions and sectionOptions.length %}
+  <nav class="v2-tabs" aria-label="School timetable sections" style="margin-bottom: var(--space-4);">
+    {% for item in sectionOptions %}
+    <a href="/timetable/{{ item.classId }}" class="v2-tab {% if item.active %}v2-tab--active{% endif %}" {% if item.active %}aria-current="page"{% endif %}>
+      {{ item.label }} <span class="v2-badge v2-badge--neutral">({{ item.classCount }})</span>
+    </a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  <div class="v2-card v2-card--pad" style="margin-bottom: var(--space-4);" aria-label="Class switcher">
+    <div class="v2-row" style="flex-wrap: wrap; gap: var(--space-2); align-items: center;">
+      <span style="font-weight: 600; font-size: var(--text-sm);">Select Class:</span>
+      {% for c in classes %}
+      <a href="/timetable/{{ c.id }}" class="v2-btn v2-btn--sm {% if c.id == cls.id %}v2-btn--primary{% else %}v2-btn--secondary{% endif %}">{{ c.name }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="v2-table-wrap v2-timetable-desktop" style="background: var(--color-bg);">
+    <table class="v2-table v2-timetable-table">
+      <thead>
+        <tr>
+          <th scope="col" style="width: 92px;">Day / Time</th>
+          {% for p in periods %}
+          {% if p.isBreak %}
+          <th scope="col" style="width: 30px; font-size: var(--text-xs);">{{ p.label }}</th>
+          {% else %}
+          <th scope="col">
+            <div style="font-weight: 600;">{{ p.label }}</div>
+            <div style="font-size: var(--text-xs); font-weight: 400; color: var(--color-text-tertiary);">{{ p.start }} - {{ p.end }}</div>
+          </th>
+          {% endif %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in days %}
+        <tr>
+          <th scope="row" style="background: var(--color-bg-subtle); font-weight: 600;">{{ d.name }}</th>
+          {% for p in periods %}
+          {% if p.isBreak %}
+          <td class="v2-timetable-break">{{ p.label }}</td>
+          {% else %}
+          <td>
+            {% set slot = grid[d.id][p.start] %}
+            {% if slot %}
+            <div class="v2-timetable-slot" {% if canManage %}data-v2-slot="{{ slot.id }}|{{ d.id }}|{{ slot.start_label }}|{{ slot.end_label }}|{{ slot.subject_id }}|{{ slot.teacher_id }}" role="button" tabindex="0" aria-label="Edit {{ slot.subject_name }} on {{ d.name }}, {{ slot.start_label }} to {{ slot.end_label }}"{% endif %}>
+              <div class="v2-timetable-subject">{{ slot.subject_name }}</div>
+              <div class="v2-timetable-time">{{ slot.start_label }} - {{ slot.end_label }}</div>
+              <div class="v2-timetable-teacher">{{ slot.teacher_name or 'No Teacher' }}</div>
+            </div>
+            {% else %}
+            {% if canManage %}
+            <button type="button" class="v2-timetable-add" data-v2-slot="|{{ d.id }}|{{ p.start }}|{{ p.end }}||">{{ ui.icon('plus', 14) }}<span>Add</span></button>
+            {% else %}
+            <span class="v2-muted">—</span>
+            {% endif %}
+            {% endif %}
+          </td>
+          {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="v2-timetable-mobile" aria-label="Weekly timetable by day">
+    {% for d in days %}
+    <details class="v2-card v2-timetable-day-card" {% if loop.first %}open{% endif %}>
+      <summary class="v2-timetable-day-heading" id="mobile-day-{{ d.id }}">
+        <h3>{{ d.name }}</h3>
+        <span class="v2-small v2-muted">Schedule</span>
+      </summary>
+      <div class="v2-stack v2-timetable-day-list" style="gap: var(--space-2);">
+        {% for p in periods %}
+        {% if p.isBreak %}
+        <div class="v2-timetable-break-row">
+          <strong>{{ p.label }}</strong>
+          <time>{{ p.start }}–{{ p.end }}</time>
+        </div>
+        {% else %}
+        {% set slot = grid[d.id][p.start] %}
+        <div class="v2-timetable-mobile-row {% if slot %}v2-timetable-slot--filled{% endif %}{% if slot and canManage %}v2-timetable-slot--editable{% endif %}" {% if slot and canManage %}data-v2-slot="{{ slot.id }}|{{ d.id }}|{{ slot.start_label }}|{{ slot.end_label }}|{{ slot.subject_id }}|{{ slot.teacher_id }}"{% endif %}>
+          <div class="v2-timetable-mobile-time">
+            <strong>{{ p.label }}</strong>
+            <time>{{ p.start }}–{{ p.end }}</time>
+          </div>
+          {% if slot %}
+          <span class="v2-timetable-mobile-subject">{{ slot.subject_name }}</span>
+          <span class="v2-timetable-mobile-teacher">{{ slot.teacher_name or 'No teacher assigned' }}</span>
+          {% else %}
+          <span class="v2-timetable-mobile-empty">No lesson scheduled</span>
+          {% endif %}
+        </div>
+        {% if not slot and canManage %}
+        <button type="button" class="v2-timetable-mobile-add" data-v2-slot="|{{ d.id }}|{{ p.start }}|{{ p.end }}||">{{ ui.icon('plus', 14) }}<span>Add lesson</span></button>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+  </div>
+
+  {% if canManage %}
+  <dialog id="slotModal" class="v2-dialog" aria-labelledby="slotModalTitle">
+    <form method="POST" action="/timetable/{{ cls.id }}" class="v2-form v2-dialog__body">
+      <h2 class="v2-dialog__title" id="slotModalTitle">Configure Timetable Slot</h2>
+      <input type="hidden" name="slot_id" id="modal_slot_id" value="">
+
+      <div class="v2-field">
+        <label class="v2-label" for="modal_day">Day of Week <span class="v2-req" aria-hidden="true">*</span></label>
+        <select id="modal_day" name="day_of_week" class="v2-select" required>
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+        </select>
+      </div>
+
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="modal_start">Start Time <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="time" id="modal_start" name="start_time" class="v2-input" required>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="modal_end">End Time <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="time" id="modal_end" name="end_time" class="v2-input" required>
+        </div>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="modal_subject">Subject <span class="v2-req" aria-hidden="true">*</span></label>
+        <select id="modal_subject" name="subject_id" class="v2-select" required>
+          <option value="">-- Select Subject --</option>
+          {% for s in subjects %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="modal_teacher">Teacher</label>
+        <select id="modal_teacher" name="teacher_id" class="v2-select">
+          <option value="">-- None / Default --</option>
+          {% for t in teachers %}
+          <option value="{{ t.id }}">{{ t.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="v2-dialog__actions">
+        <button type="submit" name="action" value="delete" id="deleteSlotBtn" class="v2-btn v2-btn--danger" style="display: none;" data-v2-confirm="Remove this timetable slot?">{{ ui.icon('delete', 16) }}<span>Delete Slot</span></button>
+        <div class="v2-actions v2-actions--end">
+          <button type="button" class="v2-btn v2-btn--secondary" data-v2-dialog-close>{{ ui.icon('x', 16) }}<span>Cancel</span></button>
+          <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('save', 16) }}<span>Save Slot</span></button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openSlotModal(slotId, day, start, end, subjectId, teacherId) {
+    document.getElementById('modal_slot_id').value = slotId || '';
+    if (day) document.getElementById('modal_day').value = day;
+    if (start) document.getElementById('modal_start').value = start.substring(0, 5);
+    if (end) document.getElementById('modal_end').value = end.substring(0, 5);
+    document.getElementById('modal_subject').value = subjectId || '';
+    document.getElementById('modal_teacher').value = teacherId || '';
+
+    const delBtn = document.getElementById('deleteSlotBtn');
+    const title = document.getElementById('slotModalTitle');
+    if (slotId) {
+      if (delBtn) delBtn.style.display = 'inline-flex';
+      if (title) title.innerText = 'Edit Timetable Slot';
+    } else {
+      if (delBtn) delBtn.style.display = 'none';
+      if (title) title.innerText = 'Add Timetable Slot';
+    }
+    document.getElementById('slotModal').showModal();
+  }
+
+  document.querySelectorAll('[data-v2-slot]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var parts = el.getAttribute('data-v2-slot').split('|');
+      openSlotModal(parts[0] || '', parts[1] || '', parts[2] || '', parts[3] || '', parts[4] || '', parts[5] || '');
+    });
+    el.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      el.click();
+    });
+  });
+
+  document.querySelectorAll('[data-v2-dialog-close]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var modal = document.getElementById(btn.getAttribute('data-v2-dialog-close'));
+      if (modal) modal.close();
+    });
+  });
+
+  var deleteBtn = document.getElementById('deleteSlotBtn');
+  if (deleteBtn) {
+    deleteBtn.addEventListener('click', function (event) {
+      if (!window.confirm('Remove this timetable slot?')) event.preventDefault();
+    });
+  }
+</script>
+{% endblock %}

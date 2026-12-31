@@ -1,0 +1,52 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Upload Scheme PDF - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/schemes" class="v2-panel__link">{{ ui.icon('arrow-left',15) }}<span>Back to schemes of work</span></a>
+      <p class="v2-eyebrow">Scheme PDF upload</p>
+      <h1 class="v2-page-title">Upload a scheme PDF</h1>
+      <p class="v2-page-sub">Send a term scheme PDF to the Deputy, Senior Teacher and Head Teacher for approval.</p>
+    </div>
+  </header>
+  {% if flash_error %}<div class="v2-alert v2-alert--danger" role="alert">{{ flash_error }}</div>{% endif %}
+  <section class="v2-card v2-stack" aria-labelledby="scheme-upload-heading">
+    <h2 class="v2-card__title" id="scheme-upload-heading">Scheme details</h2>
+    <p class="v2-card__sub">Teachers can view the PDF after an academic leader approves it. Your own upload cannot be approved by your account.</p>
+    <form action="/schemes/documents/upload" method="POST" enctype="multipart/form-data" class="v2-form" data-scheme-pdf-upload-form>
+      <div class="v2-form-grid">
+        <div class="v2-field"><label class="v2-label" for="grade">Grade <span aria-hidden="true">*</span></label><select class="v2-select" id="grade" name="grade" required><option value="">Select grade</option>{% for grade in [0,1,2,3,4,5,6,7,8,9] %}<option value="{{ grade }}" {% if values.grade == grade %}selected{% endif %}>{{ 'PP1 / PP2' if grade == 0 else 'Grade ' + grade }}</option>{% endfor %}</select></div>
+        <div class="v2-field"><label class="v2-label" for="subject">Subject / learning area <span aria-hidden="true">*</span></label><input class="v2-input" id="subject" name="subject" value="{{ values.subject or '' }}" maxlength="120" required></div>
+        <div class="v2-field"><label class="v2-label" for="term">Term <span aria-hidden="true">*</span></label><select class="v2-select" id="term" name="term" required><option value="">Select term</option>{% for term in [1,2,3] %}<option value="{{ term }}" {% if values.term == term %}selected{% endif %}>Term {{ term }}</option>{% endfor %}</select></div>
+        <div class="v2-field"><label class="v2-label" for="year">Year <span aria-hidden="true">*</span></label><input class="v2-input" id="year" name="year" type="number" min="2000" max="2100" value="{{ values.year or currentYear }}" required></div>
+      </div>
+      <div class="v2-field"><label class="v2-label" for="scheme_pdf">Scheme of work PDF <span aria-hidden="true">*</span></label><input class="v2-input" id="scheme_pdf" name="scheme_pdf" type="file" accept=".pdf,application/pdf" required><p class="v2-hint">PDF only, up to 30 MB. Choose the correct grade, subject, term and year.</p></div>
+      <div class="v2-actions"><button type="submit" class="v2-btn v2-btn--primary" data-upload-progress-button>{{ ui.icon('upload',18) }}<span data-upload-progress-label>Submit scheme PDF for approval</span></button><a href="/schemes" class="v2-btn v2-btn--secondary">Cancel</a></div>
+      <div class="v2-alert v2-alert--info" data-upload-progress-message role="status" aria-live="polite" hidden>Saving your PDF and sending it for academic approval.</div>
+      <div class="v2-alert v2-alert--danger" data-scheme-upload-error role="alert" hidden></div>
+    </form>
+  </section>
+</div>
+<script>
+(() => {
+  const form=document.querySelector('[data-scheme-pdf-upload-form]');if(!form)return;
+  const button=form.querySelector('[data-upload-progress-button]'),label=form.querySelector('[data-upload-progress-label]'),progress=form.querySelector('[data-upload-progress-message]'),errorBox=form.querySelector('[data-scheme-upload-error]');
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(!form.reportValidity())return;
+    const file=form.elements.scheme_pdf.files[0];if(!file)return;
+    if(file.size>30*1024*1024){errorBox.textContent='The PDF is larger than the 30 MB limit.';errorBox.hidden=false;return;}
+    button.disabled=true;label.textContent='Preparing upload…';progress.hidden=false;progress.textContent='Preparing secure upload…';
+    const header=new Uint8Array(await file.slice(0,5).arrayBuffer());if(new TextDecoder().decode(header)!=='%PDF-'){errorBox.textContent='The selected file is not a valid PDF document.';errorBox.hidden=false;button.disabled=false;return;}
+    const values=new FormData(form);const metadata={grade:values.get('grade'),subject:values.get('subject'),term:values.get('term'),year:values.get('year'),fileName:file.name,fileSize:file.size,fileHash:''};
+    const signedResponse=await fetch('/schemes/documents/upload/sign',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(metadata)});
+    const signed=await signedResponse.json().catch(()=>({}));
+    if(!signedResponse.ok){if(signedResponse.status===503){progress.textContent='Secure storage unavailable. Uploading through the server…';form.submit();return;}errorBox.textContent=signed.error||'Could not prepare the PDF upload.';errorBox.hidden=false;button.disabled=false;return;}
+    const request=new XMLHttpRequest();request.open('PUT',signed.signedUrl);request.setRequestHeader('Content-Type','application/pdf');request.upload.onprogress=e=>{if(e.lengthComputable)progress.textContent=`Uploading PDF… ${Math.round(e.loaded/e.total*100)}%`;};request.onload=async()=>{if(request.status<200||request.status>=300){errorBox.textContent='Storage rejected the PDF.';errorBox.hidden=false;button.disabled=false;return;}const complete=await fetch('/schemes/documents/upload/complete',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...metadata,filePath:signed.filePath,proof:signed.proof})});const result=await complete.json().catch(()=>({}));if(!complete.ok){errorBox.textContent=result.error||'The PDF could not be added to the scheme library.';errorBox.hidden=false;button.disabled=false;return;}window.location.assign(result.redirect);};request.onerror=()=>{errorBox.textContent='Could not connect to secure storage.';errorBox.hidden=false;button.disabled=false;};request.send(file);
+  });
+})();
+</script>
+{% endblock %}

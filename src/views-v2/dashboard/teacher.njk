@@ -1,0 +1,159 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Teacher Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    ('Senior teacher workspace' if user.role == 'senior_teacher' else 'Teacher workspace') ~ ' · ' ~ year,
+    'Good day, ' + user.full_name,
+    ('Your teaching day, review queue and whole-school curriculum picture.' if user.role == 'senior_teacher' else 'Your classes, registers and learning resources in one place.'),
+    '/attendance', 'Take attendance', 'attendance',
+    ('/classes' if user.role == 'senior_teacher' else ''),
+    'Classes', 'classes'
+  ) }}
+
+  <section aria-labelledby="teacher-tools-title">
+    {{ ui.sectionHead('Workspace shortcuts', 'The tools you use most, ready when you are.') }}
+    <div class="v2-tiles">
+      <a href="/curriculum/assistant" class="v2-tile v2-tile--feature">
+        <span class="v2-tile__icon">{{ ui.icon('sparkle', 20) }}</span>
+        <span class="v2-tile__title">Curriculum assistant</span>
+        <span class="v2-tile__meta">Find approved guidance, outcomes and schemes</span>
+      </a>
+      <a href="/attendance" class="v2-tile">
+        <span class="v2-tile__icon">{{ ui.icon('attendance', 20) }}</span>
+        <span class="v2-tile__title">Attendance</span>
+        <span class="v2-tile__meta">Take a class register</span>
+      </a>
+      <a href="/exams" class="v2-tile">
+        <span class="v2-tile__icon">{{ ui.icon('marks', 20) }}</span>
+        <span class="v2-tile__title">Marks</span>
+        <span class="v2-tile__meta">Record exam scores</span>
+      </a>
+      <a href="/lesson-plans/create" class="v2-tile">
+        <span class="v2-tile__icon">{{ ui.icon('lesson-plans', 20) }}</span>
+        <span class="v2-tile__title">Lesson plan</span>
+        <span class="v2-tile__meta">Prepare today's lesson</span>
+      </a>
+      <a href="/schemes" class="v2-tile">
+        <span class="v2-tile__icon">{{ ui.icon('schemes', 20) }}</span>
+        <span class="v2-tile__title">Schemes</span>
+        <span class="v2-tile__meta">Schemes of work</span>
+      </a>
+    </div>
+  </section>
+
+  {% if user.role == 'senior_teacher' and academicApprovals %}
+  {% set approvalTotal = academicApprovals.curriculumDesigns + academicApprovals.schemePdfs + academicApprovals.schemes + academicApprovals.recordsOfWork %}
+  <section aria-labelledby="academic-approvals-title">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="academic-approvals-title">Academic approvals</h2>
+        <p class="v2-section-note">Submissions waiting on your review</p>
+      </div>
+      <span class="v2-badge v2-badge--{{ 'warning' if approvalTotal > 0 else 'success' }}">{{ approvalTotal }} waiting</span>
+    </div>
+    <div class="v2-card">{{ parts.approvals(academicApprovals) }}</div>
+  </section>
+  {% endif %}
+
+  {% if user.role == 'senior_teacher' %}
+  <section aria-label="Curriculum coverage">
+    {{ ui.sectionHead('Curriculum coverage', 'How each subject is tracking against approved sub-strands') }}
+    {{ parts.subjectProgress(subjectProgress) }}
+  </section>
+  {% endif %}
+
+  <section aria-label="Teaching day">
+    {{ ui.sectionHead('Today and this week', 'Prepare, register and record in one pass') }}
+    <div class="v2-grid v2-grid--cards">
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead("Today's classes", 'timetable', 'Your teaching slots for today', '/timetable', 'Timetable') }}
+        {% if timetable and timetable.length > 0 %}
+        <div class="v2-rows">
+          {% for slot in timetable %}
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">{{ slot.subject_name }}</div>
+              <div class="v2-itemrow__meta">{{ slot.class_name }} · {{ slot.start_time }}–{{ slot.end_time }}</div>
+            </div>
+            <div class="v2-itemrow__side">
+              <a href="/lesson-plans/new?class_id={{ slot.class_id }}&subject_id={{ slot.subject_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Plan</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        {{ parts.empty('calendar', 'No classes scheduled', 'Your timetable has no slots for today.', '/timetable', 'View timetable') }}
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Daily attendance', 'attendance', 'Registers for the classes you lead', '/attendance', 'Registers') }}
+        {% if attendanceToTake and attendanceToTake.length > 0 %}
+        <div class="v2-rows">
+          {% for cls in attendanceToTake %}
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">{{ cls.name }}</div>
+              <div class="v2-itemrow__meta">
+                {% if cls.taken_today %}
+                <span class="v2-badge v2-badge--success">{{ ui.icon('success', 13) }} Register taken today</span>
+                {% else %}
+                <span class="v2-badge v2-badge--danger">{{ ui.icon('clock', 13) }} Awaiting register</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="v2-itemrow__side">
+              <a href="/attendance/register?class_id={{ cls.id }}" class="v2-btn v2-btn--sm {{ 'v2-btn--secondary' if cls.taken_today else 'v2-btn--primary' }}">{{ 'Review' if cls.taken_today else 'Take register' }}</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        {{ parts.empty('classes', 'No assigned classes', 'Ask an administrator to assign you to a class.', '/classes', 'View classes') }}
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Marks to enter', 'marks', 'Active exams waiting for scores', '/exams', 'All exams') }}
+        {% if marksToEnter and marksToEnter.length > 0 %}
+        <div class="v2-rows">
+          {% for m in marksToEnter %}
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">{{ m.subject_name }} · {{ m.class_name }}</div>
+              <div class="v2-itemrow__meta">{{ m.exam_name }} · {{ m.marks_entered }}/{{ m.total_learners }} recorded</div>
+              {% set pct = (m.marks_entered / m.total_learners * 100) if m.total_learners else 0 %}
+              <div class="v2-progress" style="margin-top: 6px;" role="progressbar" aria-label="{{ m.subject_name }} marks entered" aria-valuenow="{{ pct | round }}" aria-valuemin="0" aria-valuemax="100">
+                <span style="width: {{ pct }}%"></span>
+              </div>
+            </div>
+            <div class="v2-itemrow__side">
+              <a href="/exams/{{ m.exam_id }}/marks/{{ m.class_id }}/{{ m.subject_id }}" class="v2-btn v2-btn--primary v2-btn--sm">Enter</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        {{ parts.empty('success', 'Nothing to enter', 'No active exams are waiting for marks.', '/exams', 'Open examinations') }}
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('My leave applications', 'leave', 'Your recent requests and outcomes', '/leave', 'Apply') }}
+        {% if leaveRequests and leaveRequests.length > 0 %}
+        {{ parts.leaveRows(leaveRequests) }}
+        {% else %}
+        {{ parts.empty('leave', 'No applications', 'Your leave history will appear here.', '/leave', 'Apply for leave', true) }}
+        {% endif %}
+      </section>
+
+    </div>
+  </section>
+</div>
+{% endblock %}

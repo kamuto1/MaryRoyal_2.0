@@ -1,0 +1,246 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Welfare Scheme — Director Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero v2-module-hero">
+    <div class="v2-stack v2-stack--sm v2-dashboard-heading__copy">
+      <p class="v2-hero__eyebrow">Welfare</p>
+      <h1 class="v2-hero__title">Staff welfare</h1>
+      <p class="v2-hero__sub">Savings, loans and applications</p>
+    </div>
+    <div class="v2-hero__actions">
+      <button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-open-dialog="welfareEnrolDialog">{{ ui.icon('user-add', 16) }}<span>Enrol staff</span></button>
+      <a href="/welfare/settings" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('settings', 16) }}<span>Settings</span></a>
+    </div>
+  </header>
+
+  <div class="v2-grid v2-grid--3 v2-stat-grid-2 v2-welfare-summary" aria-label="Welfare summary" data-live-url="/welfare/summary-data">
+    <article class="v2-stat v2-stat--brand"><div class="v2-stat__top"><span class="v2-stat__label">Members</span><span class="v2-stat__icon">{{ ui.icon('users', 18) }}</span></div><div class="v2-stat__value" data-live-field="members" data-live-format="number">{{ members.length }}</div></article>
+    <article class="v2-stat v2-stat--success"><div class="v2-stat__top"><span class="v2-stat__label">Contributions</span><span class="v2-stat__icon">{{ ui.icon('wallet', 18) }}</span></div><div class="v2-stat__value" data-live-field="contributions" data-live-format="currency">{{ totalContributions | currency }}</div></article>
+    <article class="v2-stat v2-stat--danger"><div class="v2-stat__top"><span class="v2-stat__label">Loan balance</span><span class="v2-stat__icon">{{ ui.icon('money', 18) }}</span></div><div class="v2-stat__value" data-live-field="balance" data-live-format="currency">{{ totalOutstanding | currency }}</div></article>
+  </div>
+
+  <dialog id="welfareEnrolDialog" class="v2-dialog" aria-labelledby="enrol-heading">
+    <div class="v2-dialog__body v2-stack">
+      <div class="v2-section-head">
+        <h2 class="v2-dialog__title" id="enrol-heading">Enrol staff</h2>
+        <button type="button" class="v2-iconbtn" data-v2-dialog-close aria-label="Close">{{ ui.icon('close', 18) }}</button>
+      </div>
+      {% if eligible and eligible.length %}
+      <form id="enrolForm" method="POST" action="/welfare/enrol" class="v2-form v2-welfare-enrol-form">
+        <div class="v2-field">
+          <label class="v2-label" for="enrolUserId">Select staff member</label>
+          <select name="userId" id="enrolUserId" class="v2-select" required>
+            <option value="">— choose —</option>
+            {% for s in eligible %}
+            <option value="{{ s.id }}">{{ s.full_name }} ({{ s.role | replace('_', ' ') | capitalize }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('user-add', 18) }}<span>Enrol</span></button>
+      </form>
+      {% else %}
+      <p class="v2-small v2-muted">All eligible staff are already enrolled.</p>
+      {% endif %}
+    </div>
+  </dialog>
+
+  {% if applications and applications.length %}
+  <section class="v2-card v2-row v2-row--between v2-welfare-queue">
+    <div><h2 class="v2-card__title">Applications to review</h2><p class="v2-small v2-muted">{{ applications.length }} pending</p></div>
+    <a href="/welfare/approvals" class="v2-btn v2-btn--primary v2-btn--sm">Review {{ ui.icon('arrow-right', 16) }}</a>
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="members-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="members-heading">Members</h2>
+      <button type="button" class="v2-btn v2-btn--secondary v2-btn--sm" data-v2-open-dialog="welfareEnrolDialog">{{ ui.icon('user-add', 16) }}<span>Enrol</span></button>
+    </div>
+    <div class="v2-member-strip" tabindex="0" aria-label="Member cards">
+      {% for m in members %}
+      <article class="v2-member-card">
+        <div class="v2-member-card__identity">
+          {{ ui.avatar(m.full_name, 'md') }}
+          <div><h3 class="v2-card__title">{{ m.full_name }}</h3><p class="v2-small v2-muted">{{ m.staff_role | replace('_', ' ') | capitalize }}</p></div>
+        </div>
+        <div class="v2-member-card__amount"><span>Contributions</span><strong>{{ m.total_contributions | currency }}</strong></div>
+        <div class="v2-member-card__amount"><span>Loan balance</span><strong>{{ m.outstanding_loan | currency }}</strong></div>
+        <div class="v2-row v2-row--between">
+          <span class="v2-badge v2-badge--{{ 'success' if m.active else 'neutral' }}">{{ 'Active' if m.active else 'Inactive' }}</span>
+          <a href="/welfare/record?member_id={{ m.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Record</a>
+        </div>
+      </article>
+      {% else %}
+      <p class="v2-small v2-muted">No members enrolled.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Recent Contributions -->
+  <section class="v2-card v2-stack" id="contributions" aria-labelledby="contributions-heading" style="margin-bottom: var(--space-4);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="contributions-heading">Recent Contributions</h2>
+
+    </div>
+
+    <div class="v2-only-mobile v2-member-strip v2-contribution-strip">
+      {% for contribution in recentContributions %}
+      <article class="v2-member-card">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ contribution.member_name }}</h3>
+            <p class="v2-panel__sub">{{ contribution.month | date('short') }} · {{ contribution.amount | currency }}</p>
+          </div>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Receipt</dt><dd><code>{{ contribution.receipt_no }}</code></dd></div>
+          <div><dt>Recorded</dt><dd>{{ contribution.recorded_at | date('short') }}</dd></div>
+        </dl>
+        <form method="POST" action="/welfare/contributions/{{ contribution.id }}/delete" class="v2-form" data-v2-confirm="Delete this contribution? This cannot be undone." style="margin-top: var(--space-3);">
+          <button type="submit" class="v2-btn v2-btn--danger v2-btn--sm">{{ ui.icon('delete', 14) }}<span>Delete</span></button>
+        </form>
+      </article>
+      {% else %}
+      {{ ui.emptyState('No contributions recorded', 'No contributions have been recorded yet.', '', '', 'wallet') }}
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Member</th>
+            <th scope="col">Month</th>
+            <th scope="col" class="is-num">Amount</th>
+            <th scope="col">Receipt</th>
+            <th scope="col">Recorded on</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for contribution in recentContributions %}
+          <tr>
+            <td>{{ contribution.member_name }}</td>
+            <td>{{ contribution.month | date('short') }}</td>
+            <td class="is-num">{{ contribution.amount | currency }}</td>
+            <td><code>{{ contribution.receipt_no }}</code></td>
+            <td>{{ contribution.recorded_at | date('short') }}</td>
+            <td class="is-num">
+              <form method="POST" action="/welfare/contributions/{{ contribution.id }}/delete" class="v2-form" data-v2-confirm="Delete this contribution? This cannot be undone." style="display: inline;">
+                <button type="submit" class="v2-btn v2-btn--danger v2-btn--sm">{{ ui.icon('delete', 14) }}<span>Delete</span></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" style="text-align: center; padding: var(--space-8); color: var(--color-text-tertiary);">No contributions have been recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Privilege Management -->
+  <section class="v2-card v2-stack" id="privileges" aria-labelledby="privileges-heading" style="margin-bottom: var(--space-4);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="privileges-heading">Privilege Management</h2>
+
+    </div>
+
+    <div class="v2-only-mobile v2-privilege-list">
+      {% for s in staffWithPrivileges %}
+      <article class="v2-privilege-row" id="privilege-member-{{ s.id }}">
+        <div class="v2-privilege-row__person">
+          {{ ui.avatar(s.full_name, 'sm') }}
+          <div>
+            <h3 class="v2-card__title">{{ s.full_name }}</h3>
+            <p class="v2-small v2-muted">{{ s.role | replace('_', ' ') | capitalize }}</p>
+            {% if s.privileges %}
+            <div class="v2-privilege-row__badges">
+              {% for p in s.privileges %}<span class="v2-badge v2-badge--info">{% if p.privilege == 'welfare_chair' %}Chair{% elif p.privilege == 'record_welfare' %}Recorder{% else %}{{ p.privilege }}{% endif %}</span>{% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        <div class="v2-privilege-row__actions">
+
+          {% set hasChair = false %}{% set hasRecord = false %}{% if s.privileges %}{% for p in s.privileges %}{% if p.privilege == 'welfare_chair' %}{% set hasChair = true %}{% endif %}{% if p.privilege == 'record_welfare' %}{% set hasRecord = true %}{% endif %}{% endfor %}{% endif %}
+          <form method="POST" action="/welfare/members/{{ s.id }}/privilege" class="v2-form" style="display: inline;">
+            <input type="hidden" name="privilege" value="welfare_chair">
+            <input type="hidden" name="action" value="{{ 'revoke' if hasChair else 'grant' }}">
+            <input type="hidden" name="return_to" value="/welfare#privilege-member-{{ s.id }}">
+            <button type="submit" class="v2-btn v2-btn--sm {{ 'v2-btn--secondary' if hasChair else 'v2-btn--ghost' }}">{{ 'Revoke chair' if hasChair else 'Grant chair' }}</button>
+          </form>
+          <form method="POST" action="/welfare/members/{{ s.id }}/privilege" class="v2-form" style="display: inline;">
+            <input type="hidden" name="privilege" value="record_welfare">
+            <input type="hidden" name="action" value="{{ 'revoke' if hasRecord else 'grant' }}">
+            <input type="hidden" name="return_to" value="/welfare#privilege-member-{{ s.id }}">
+            <button type="submit" class="v2-btn v2-btn--sm {{ 'v2-btn--secondary' if hasRecord else 'v2-btn--ghost' }}">{{ 'Revoke recorder' if hasRecord else 'Grant recorder' }}</button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Role</th>
+            <th scope="col">Current Privileges</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in staffWithPrivileges %}
+          <tr id="privilege-member-{{ s.id }}">
+            <td>{{ s.full_name }}</td>
+            <td>{{ s.role | replace('_', ' ') | capitalize }}</td>
+            <td>
+              {% if s.privileges %}
+              {% for p in s.privileges %}<span class="v2-badge v2-badge--info" style="margin-right: var(--space-1);">{{ p.privilege }}</span>{% endfor %}
+              {% else %}<span class="v2-muted">None</span>{% endif %}
+            </td>
+            <td class="is-num">
+              {% set hasChair = false %}{% set hasRecord = false %}{% if s.privileges %}{% for p in s.privileges %}{% if p.privilege == 'welfare_chair' %}{% set hasChair = true %}{% endif %}{% if p.privilege == 'record_welfare' %}{% set hasRecord = true %}{% endif %}{% endfor %}{% endif %}
+              <form method="POST" action="/welfare/members/{{ s.id }}/privilege" class="v2-form" style="display: inline;">
+                <input type="hidden" name="privilege" value="welfare_chair">
+                <input type="hidden" name="action" value="{{ 'revoke' if hasChair else 'grant' }}">
+                <input type="hidden" name="return_to" value="/welfare#privilege-member-{{ s.id }}">
+                <button type="submit" class="v2-btn v2-btn--sm {{ 'v2-btn--secondary' if hasChair else 'v2-btn--ghost' }}">{{ 'Revoke Chair' if hasChair else 'Grant Chair' }}</button>
+              </form>
+              <form method="POST" action="/welfare/members/{{ s.id }}/privilege" class="v2-form" style="display: inline;">
+                <input type="hidden" name="privilege" value="record_welfare">
+                <input type="hidden" name="action" value="{{ 'revoke' if hasRecord else 'grant' }}">
+                <input type="hidden" name="return_to" value="/welfare#privilege-member-{{ s.id }}">
+                <button type="submit" class="v2-btn v2-btn--sm {{ 'v2-btn--secondary' if hasRecord else 'v2-btn--ghost' }}">{{ 'Revoke Recorder' if hasRecord else 'Grant Recorder' }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Scheme Settings Summary -->
+  <section class="v2-card v2-stack" aria-labelledby="settings-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="settings-heading">Scheme Settings</h2>
+      <a href="/welfare/settings" class="v2-btn v2-btn--outline v2-btn--sm">{{ ui.icon('settings', 14) }}<span>Edit Settings</span></a>
+    </div>
+    <dl class="v2-welfare-settings">
+      <div><dt>Max advance</dt><dd>KES {{ settings.max_advance_kes or '3,000' }}</dd></div>
+      <div><dt>Open advances</dt><dd>{{ settings.max_advance_outstanding or '1' }}</dd></div>
+      <div class="{% if not settings.loan_interest_rate %}is-warning{% endif %}"><dt>Interest rate</dt><dd>{% if settings.loan_interest_rate %}{{ (settings.loan_interest_rate | float * 100) }}%{% else %}Not set{% endif %}</dd></div>
+      <div><dt>Loan term</dt><dd>{{ settings.loan_term_months or '12' }} months</dd></div>
+      <div><dt>Contribution limit</dt><dd>{{ settings.loan_max_pct_contributions or '60' }}%</dd></div>
+    </dl>
+    {% if not settings.loan_interest_rate %}<p class="v2-welfare-settings__notice">Set an interest rate to enable loans.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Anonymous Feedback Box - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Dashboard</span></a>
+      <p class="v2-eyebrow">Feedback</p>
+      <h1 class="v2-page-title">Anonymous Feedback Box</h1>
+      <p class="v2-page-sub">Submit suggestions, concerns, or recommendations directly to school leadership.</p>
+    </div>
+  </header>
+
+  <div class="v2-alert v2-alert--brand" role="alert" style="margin-bottom: var(--space-5);">
+    {{ ui.icon('info', 18) }}
+    <div>
+      <h3 class="v2-alert__title">Our Strict Privacy Guarantee</h3>
+      <p>To protect your freedom of speech, this submission is <strong>completely anonymous</strong>:</p>
+      <ul style="margin: var(--space-2) 0 0 var(--space-4); line-height: 1.6;">
+        <li><strong>WHAT IS RECORDED:</strong> Only the category you select, the message text you write, and the submission timestamp.</li>
+        <li><strong>WHAT IS NEVER RECORDED:</strong> Your name, user ID, account details, IP address, device serial number, browser history, or network location.</li>
+        <li><strong>RATE LIMITING:</strong> Enforced through a one-way mathematical daily hash that cannot be reversed or linked to your identity.</li>
+      </ul>
+    </div>
+  </div>
+
+  {% if not submitted %}
+  <section class="v2-card v2-card--pad v2-stack" style="max-width: 700px;">
+    <form method="POST" action="/feedback" class="v2-form">
+      <div class="v2-field">
+        <label class="v2-label" for="category">Category <span class="v2-req" aria-hidden="true">*</span></label>
+        <select id="category" name="category" class="v2-select" required>
+          <option value="">-- Select a Category --</option>
+          <option value="suggestion" {% if formData.category == 'suggestion' %}selected{% endif %}>Suggestion (Ideas for improvement)</option>
+          <option value="concern" {% if formData.category == 'concern' %}selected{% endif %}>Concern (Issues or risks affecting school/staff)</option>
+          <option value="recommendation" {% if formData.category == 'recommendation' %}selected{% endif %}>Recommendation (Specific policy or operational change)</option>
+          <option value="other" {% if formData.category == 'other' %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="body">Your Feedback / Message <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea id="body" name="body" class="v2-textarea" rows="6" placeholder="Write your honest comments here. Do not include names or details you do not wish to disclose..." required>{{ formData.body }}</textarea>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Submit Anonymously</span></button>
+        <a href="/dashboard" class="v2-btn v2-btn--secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+  {% else %}
+  <div class="v2-card v2-card--pad v2-stack" style="max-width: 600px; text-align: center; margin-top: var(--space-4);">
+    <div class="v2-strong" style="font-size: 1.5rem;">Thank you!</div>
+    <p class="v2-card__sub" style="margin-top: var(--space-2);">Your feedback has been received anonymously and will be reviewed by the school leadership.</p>
+    <div class="v2-actions" style="margin-top: var(--space-4); justify-content: center;">
+      <a href="/feedback" class="v2-btn v2-btn--primary">{{ ui.icon('sparkle', 18) }}<span>Submit Another Feedback</span></a>
+      <a href="/dashboard" class="v2-btn v2-btn--secondary">{{ ui.icon('home', 18) }}<span>Return to Dashboard</span></a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+﻿{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Attendance Selection - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Attendance · Daily</p>
+      <h1 class="v2-page-title">Daily attendance registers</h1>
+      <p class="v2-page-sub">Today is <strong>{{ today | date('long') }}</strong>. Select a class to take or review register.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if canViewDashboard %}
+      <a href="/attendance/dashboard" class="v2-btn v2-btn--secondary">{{ ui.icon('chart-line', 18) }}<span>Attendance Dashboard</span></a>
+      {% endif %}
+      {% if canViewClassRegisters %}
+      <a href="/attendance/class-register" class="v2-btn v2-btn--primary">{{ ui.icon('download', 18) }}<span>Class Registers</span></a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if classes and classes.length > 0 %}
+  <div class="v2-only-mobile v2-stack v2-stack--sm" role="list" aria-label="Class cards">
+    {% for c in classes %}
+    <article class="v2-card v2-panel" role="listitem">
+      <div class="v2-panel__head">
+        <div style="min-width: 0;">
+          <h2 class="v2-card__title">{{ c.name }}</h2>
+          <p class="v2-panel__sub">
+            {{ c.grade | gradeLabel }} · Class Teacher: <strong>{{ c.class_teacher_name or ( 'You' if c.is_class_teacher else 'Assigned' ) }}</strong>
+          </p>
+        </div>
+        {% if c.confirmed_at %}<span class="v2-badge v2-badge--success">{{ ui.icon('check', 14) }} Confirmed</span>
+        {% elif c.submitted_at %}<span class="v2-badge v2-badge--info">{{ ui.icon('check', 14) }} Submitted at {{ c.submitted_time }}</span>
+        {% elif c.register_id %}<span class="v2-badge v2-badge--success">{{ ui.icon('check', 14) }} Marked ({{ c.marked_count }} recorded)</span>
+        {% else %}<span class="v2-badge v2-badge--warning">{{ ui.icon('alert', 14) }} Not marked today</span>{% endif %}
+      </div>
+      <dl class="v2-dl">
+        <div><dt>Total learners</dt><dd>{{ c.total_learners }}</dd></div>
+      </dl>
+      <div class="v2-actions">
+        <a href="/attendance/{{ c.id }}" class="v2-btn v2-btn--primary">{{ ui.icon('clipboard', 16) }}<span>
+          {% if user.role == 'secretary' or user.role == 'director' %}View Register
+          {% elif c.confirmed_at %}View Register
+          {% elif c.submitted_at %}Edit Submitted Register
+          {% elif c.register_id %}Review / Update Register
+          {% else %}Mark Register Now{% endif %}</span></a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="v2-only-desktop v2-table-wrap">
+    <table class="v2-table">
+      <thead>
+        <tr>
+          <th scope="col">Class</th>
+          <th scope="col">Grade</th>
+          <th scope="col">Class Teacher</th>
+          <th scope="col">Total Learners</th>
+          <th scope="col">Today's Status</th>
+          <th scope="col" class="is-num">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in classes %}
+        <tr>
+          <td style="font-weight: 600;">{{ c.name }}</td>
+          <td><span class="v2-badge v2-badge--info">{{ c.grade | gradeLabel }}</span></td>
+          <td>{{ c.class_teacher_name or ( 'You' if c.is_class_teacher else 'Assigned' ) }}</td>
+          <td>{{ c.total_learners }}</td>
+          <td>
+            {% if c.confirmed_at %}<span class="v2-badge v2-badge--success">{{ ui.icon('check', 13) }} Confirmed — view only</span>
+            {% elif c.submitted_at %}<span class="v2-badge v2-badge--info">{{ ui.icon('check', 13) }} Submitted at {{ c.submitted_time }} — still editable</span>
+            {% elif c.register_id %}<span class="v2-badge v2-badge--success">{{ ui.icon('check', 13) }} Marked ({{ c.marked_count }} recorded)</span>
+            {% else %}<span class="v2-badge v2-badge--warning">{{ ui.icon('alert', 13) }} Not Marked Today</span>{% endif %}
+          </td>
+          <td class="is-num"><a href="/attendance/{{ c.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('clipboard', 14) }}<span>
+            {% if user.role == 'secretary' or user.role == 'director' %}View Register
+            {% elif c.confirmed_at %}View Register
+            {% elif c.submitted_at %}Edit Submitted Register
+            {% elif c.register_id %}Review / Update Register
+            {% else %}Mark Register Now{% endif %}</span></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ ui.emptyState('No classes assigned', 'You have no classes assigned for attendance. Contact the director or head teacher.', '/attendance', 'Back to Attendance', 'attendance') }}
+  {% endif %}
+</div>
+{% endblock %}

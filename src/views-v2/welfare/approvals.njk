@@ -1,0 +1,145 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Welfare Approvals Queue - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="{{ '/welfare' if isDirector else '/welfare/member' }}" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Welfare</span></a>
+      <p class="v2-eyebrow">Welfare</p>
+      <h1 class="v2-page-title">Welfare Approvals Queue</h1>
+      <p class="v2-page-sub">Pending applications requiring Chair and Director sign-off.
+        {% if isHeadTeacher %}
+        <span class="v2-badge v2-badge--info" style="margin-left: var(--space-2); font-size: var(--text-xs);">Acting as Director approver</span>
+        {% endif %}
+      </p>
+    </div>
+  </header>
+
+  {% if not applications or not applications.length %}
+  <div class="v2-card v2-card--tint" style="text-align: center; padding: var(--space-8); margin-bottom: var(--space-4);">
+    {{ ui.icon('check-circle', 48, 'v2-muted') }}
+    <h3 style="margin: var(--space-3) 0 var(--space-1); color: var(--color-brand-text);">No pending applications</h3>
+    <p class="v2-muted">All caught up!</p>
+    <a href="{{ '/welfare' if isDirector else '/welfare/member' }}" class="v2-btn v2-btn--primary" style="margin-top: var(--space-4);">{{ ui.icon('arrow-left', 16) }}<span>Back to Dashboard</span></a>
+  </div>
+  {% else %}
+
+  {% for a in applications %}
+  <article class="v2-card v2-stack" style="margin-bottom: var(--space-4); border-left: 4px solid var(--brand-600);">
+    <!-- Header -->
+    <div style="padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2);">
+      <div>
+        <span style="font-weight: 600; font-size: var(--text-lg);">{{ a.member_name }}</span>
+        <span style="margin-left: var(--space-2); color: var(--color-text-secondary); font-size: var(--text-sm);">({{ a.member_role | replace('_',' ') | capitalize }})</span>
+      </div>
+      <span class="v2-badge v2-badge--warning" style="font-size: var(--text-sm);">{{ a.status | capitalize }}</span>
+    </div>
+
+    <!-- Details Grid -->
+    <div style="padding: var(--space-4) var(--space-5); display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-4);">
+      <div>
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Type</div>
+        <div style="font-weight: 600;">{{ a.type | capitalize }}</div>
+      </div>
+      <div>
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Requested</div>
+        <div style="font-weight: 600;">{{ a.amount | currency }}</div>
+      </div>
+      <div>
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Total Contributions</div>
+        <div style="font-weight: 600;">{{ a.total_contributions | currency }}</div>
+      </div>
+      <div>
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Outstanding Loan Balance</div>
+        <div style="font-weight: 600; color: {% if a.outstanding_loan_balance > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %};">{{ a.outstanding_loan_balance | currency }}</div>
+      </div>
+      {% if a.type == 'loan' %}
+      <div>
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Max Loan ({{ settings.loan_max_pct_contributions or 60 }}% of contributions)</div>
+        <div style="font-weight: 600;">
+          {% set maxLoan = (a.total_contributions | float) * ((settings.loan_max_pct_contributions or 60) | float / 100) - (a.outstanding_loan_balance | float) %}
+          {{ maxLoan | currency }}
+        </div>
+      </div>
+      {% endif %}
+      {% if a.type == 'advance' %}
+      <div>
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Max Advance</div>
+        <div style="font-weight: 600;">{{ settings.max_advance_kes or '3,000' }}</div>
+      </div>
+      {% endif %}
+      <div>
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Applied</div>
+        <div>{{ a.applied_at | date('short') }}</div>
+      </div>
+      {% if a.purpose %}
+      <div style="grid-column: 1 / -1;">
+        <div style="font-size: var(--text-xs); text-transform: uppercase; color: var(--color-text-tertiary); margin-bottom: var(--space-1);">Purpose</div>
+        <div>{{ a.purpose }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Existing Loans -->
+    <div style="padding: var(--space-3) var(--space-5); background: var(--color-brand-soft); border-top: 1px solid var(--color-border);">
+      <div style="font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; color: var(--color-brand-text); margin-bottom: var(--space-2);">Existing Loans</div>
+      {% if a.existing_loans %}
+      {% for l in a.existing_loans %}
+      <div style="font-size: var(--text-sm); margin-bottom: var(--space-1);">
+        Principal {{ l.principal | currency }} · Balance {{ (l.principal - (l.balance or 0)) | currency }} · {{ l.status | capitalize }}
+      </div>
+      {% endfor %}
+      {% else %}
+      <div style="font-size: var(--text-sm); color: var(--color-text-tertiary);">No loans recorded for this member.</div>
+      {% endif %}
+    </div>
+
+    <!-- Existing Approvals -->
+    {% if a.approvals %}
+    <div style="padding: var(--space-3) var(--space-5); background: var(--color-brand-soft); border-top: 1px solid var(--color-border);">
+      <div style="font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; color: var(--color-brand-text); margin-bottom: var(--space-2);">Approvals Recorded</div>
+      {% for apr in a.approvals %}
+      <div style="font-size: var(--text-sm); margin-bottom: var(--space-1);">
+        <span style="font-weight: 600;">{{ apr.capacity | capitalize }}:</span>
+        <span style="color: {% if apr.decision == 'approve' %}var(--color-success-text){% else %}var(--color-danger-text){% endif %}">{{ apr.decision }}</span>
+        by {{ apr.approved_by }}
+        {% if apr.reason %} — <em>{{ apr.reason }}</em>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Action Buttons -->
+    {% if a.member_user_id != currentUserId and a.status == 'pending' %}
+    <div style="padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: flex-start;">
+      <form method="POST" action="/welfare/approvals/{{ a.id }}/approve">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('check', 16) }}<span>Approve</span></button>
+      </form>
+
+      <details style="display: inline-block;">
+        <summary style="cursor: pointer;">
+          <button type="button" class="v2-btn v2-btn--danger v2-btn--lg">{{ ui.icon('x', 16) }}<span>Decline</span></button>
+        </summary>
+        <div style="margin-top: var(--space-3); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); min-width: 280px; box-shadow: var(--shadow-2);">
+          <form method="POST" action="/welfare/approvals/{{ a.id }}/decline">
+            <label style="display: block; font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-2);">Reason (required)</label>
+            <textarea name="reason" rows="3" required class="v2-textarea" placeholder="State your reason for declining..."></textarea>
+            <button type="submit" class="v2-btn v2-btn--danger v2-btn--lg" style="width: 100%; margin-top: var(--space-3);">{{ ui.icon('x', 16) }}<span>Confirm Decline</span></button>
+          </form>
+        </div>
+      </details>
+    </div>
+    {% else %}
+    <div style="padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border);">
+      <span style="color: var(--color-text-tertiary); font-size: var(--text-sm); font-style: italic;">This is your own application — you cannot approve or decline it.</span>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+
+  {% endif %}
+</div>
+{% endblock %}

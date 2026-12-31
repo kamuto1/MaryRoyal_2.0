@@ -1,0 +1,119 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Draft Lesson Plan - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <section class="v2-hero" aria-labelledby="create-plan-title">
+    <div class="v2-stack v2-stack--sm">
+      <a href="/lesson-plans" class="v2-btn v2-btn--secondary v2-btn--sm" style="align-self: flex-start;">{{ ui.icon('arrow-left', 15) }}<span>Back to Lesson Plans</span></a>
+      <p class="v2-hero__eyebrow">Lesson Planning &middot; Simple Create</p>
+      <h1 class="v2-hero__title" id="create-plan-title">Draft Lesson Plan</h1>
+      <p class="v2-hero__sub">Choose your class and learning area, pick an approved strand, then draft the lesson plan.</p>
+    </div>
+    <div class="v2-hero__actions">
+      <a href="/lesson-plans/assistant" data-modal-page="Lesson Plan Assistant" class="v2-btn v2-btn--primary">{{ ui.icon('lightbulb', 16) }}<span>Lesson Plan Assistant</span></a>
+    </div>
+  </section>
+
+  <div style="max-width: 720px;">
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="create-plan-form-title" style="gap: var(--space-5);">
+      <div class="v2-wizard-head">
+        <h2 class="v2-card__title" id="create-plan-form-title">Plan setup</h2>
+        <p class="v2-card__sub">Everything needed for the draft is in this box. Pick a class and subject first; the strand list updates to match.</p>
+      </div>
+
+      <!-- Step 1: choose class and subject (GET, reloads available strands) -->
+      <form method="GET" action="/lesson-plans/create" class="v2-form v2-stack" data-v2-auto-submit>
+        <div class="v2-form-grid">
+          <div class="v2-field">
+            <label class="v2-label" for="class_id">Class <span class="v2-req" aria-hidden="true">*</span></label>
+            <select id="class_id" name="class_id" class="v2-select" required>
+              <option value="">-- Choose Class --</option>
+              {% for c in classes %}
+              <option value="{{ c.id }}" {% if selectedClassId == c.id %}selected{% endif %}>{{ c.name }} ({{ c.grade | gradeLabel }})</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="v2-field">
+            <label class="v2-label" for="subject_id">Subject <span class="v2-req" aria-hidden="true">*</span></label>
+            <select id="subject_id" name="subject_id" class="v2-select" required {% if not subjects.length %}disabled{% endif %}>
+              <option value="">-- Choose Subject --</option>
+              {% for s in subjects %}
+              <option value="{{ s.id }}" {% if selectedSubjectId == s.id %}selected{% endif %}>{{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% if subjects.length %}
+        <p class="v2-hint">Only learning areas assigned to the selected class are shown.</p>
+        {% else %}
+          {% if selectedClassId %}
+          <div class="v2-note">{{ ui.icon('info', 15) }}<div>No learning areas are assigned to this class yet. Ask the Head Teacher to update class assignments.</div></div>
+          {% endif %}
+        {% endif %}
+
+        <div>
+          <button type="submit" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('filter', 14) }}<span>Update available strands</span></button>
+        </div>
+      </form>
+
+      <hr class="v2-divider" aria-hidden="true">
+
+      <!-- Step 2: choose date + strand and draft -->
+      <form method="POST" action="/lesson-plans/create" class="v2-form v2-stack">
+        <input type="hidden" name="class_id" value="{{ selectedClassId }}">
+        <input type="hidden" name="subject_id" value="{{ selectedSubjectId }}">
+
+        <div class="v2-field">
+          <label class="v2-label" for="plan_date">Lesson Date <span class="v2-req" aria-hidden="true">*</span></label>
+          <input type="date" id="plan_date" name="plan_date" class="v2-input" value="{{ today }}" required>
+        </div>
+
+        <div class="v2-field">
+          {% if curriculumLessons.length %}
+          <label class="v2-label" for="curriculum_lesson_key">Curriculum Assistant strand <span class="v2-req" aria-hidden="true">*</span></label>
+          <select id="curriculum_lesson_key" name="curriculum_lesson_key" class="v2-select" required>
+            <option value="">-- Select a strand --</option>
+            {% for lesson in curriculumLessons %}
+            <option value="{{ lesson.lesson_key }}"{% if curriculumLessons.length == 1 %} selected{% endif %}>{{ lesson.strand }} &middot; {{ lesson.sub_strand }}</option>
+            {% endfor %}
+          </select>
+          <div class="v2-note">{{ ui.icon('info', 15) }}<div>Showing active strands for this grade and learning area. Selection is not restricted by week or term.</div></div>
+          {% else %}
+            {% if subStrands.length %}
+            <label class="v2-label" for="sub_strand_id">Approved curriculum sub-strand <span class="v2-req" aria-hidden="true">*</span></label>
+            <select id="sub_strand_id" name="sub_strand_id" class="v2-select" required>
+              <option value="">-- Select a sub-strand --</option>
+              {% for ss in subStrands %}
+              <option value="{{ ss.id }}"{% if subStrands.length == 1 %} selected{% endif %}>{{ ss.strand_title }} &middot; {{ ss.item_text }}{% if ss.source_page %} &middot; KICD p{{ ss.source_page }}{% endif %}</option>
+              {% endfor %}
+            </select>
+            <div class="v2-note">{{ ui.icon('info', 15) }}<div>No active imported scheme is available, so approved curriculum sub-strands are shown.</div></div>
+            {% else %}
+            <label class="v2-label" for="curriculum_lesson_key">Curriculum Assistant strand</label>
+            <select id="curriculum_lesson_key" name="curriculum_lesson_key" class="v2-select" disabled>
+              <option value="">No active strands are available</option>
+            </select>
+            <div class="v2-note v2-note--warning">
+              {{ ui.icon('warning', 15) }}
+              <div><strong>No approved strands yet.</strong> No approved strands are available for this grade and learning area. Curriculum Assistant strands appear here after academic approval &mdash; ask the Deputy, Senior Teacher or Head Teacher to review the curriculum in Curriculum Sources.</div>
+            </div>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <div class="v2-note">{{ ui.icon('info', 15) }}<div>The draft uses approved outcomes and a school planning template. Review it before submitting.</div></div>
+
+        <div class="v2-actions" style="margin-top: var(--space-2);">
+          <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg" {% if not selectedClassId or not selectedSubjectId %}disabled{% endif %}>{{ ui.icon('edit', 18) }}<span>Draft Plan &amp; Continue</span></button>
+          <a href="/lesson-plans" class="v2-btn v2-btn--secondary v2-btn--lg">Cancel</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

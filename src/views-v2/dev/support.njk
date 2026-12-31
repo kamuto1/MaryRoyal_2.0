@@ -1,0 +1,222 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dev" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Developer center</span></a>
+      <p class="v2-eyebrow">Developer · Support</p>
+      <h1 class="v2-page-title">Private support</h1>
+      <p class="v2-page-sub">Respond to users' support requests and retain resolved tickets as service evidence.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if counts %}
+      <div class="v2-row" style="gap: var(--space-4); flex-wrap: wrap;">
+        <span><strong>{{ counts.active }}</strong> active</span>
+        <span><strong>{{ counts.urgent }}</strong> urgent</span>
+        <span><strong>{{ counts.resolved }}</strong> tickets</span>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+
+  <nav class="v2-tabs" aria-label="Support views">
+    <a href="/dev/support" {% if view == 'conversations' %}aria-current="page"{% endif %}>Conversations</a>
+    <a href="/dev/support?view=tickets" {% if view == 'tickets' %}aria-current="page"{% endif %}>Resolved tickets</a>
+  </nav>
+
+  {% if selectedConversation %}
+  <section class="v2-card v2-stack" aria-labelledby="support-thread-heading">
+    <div class="v2-section-head">
+      <div>
+        {% set priorityBadge = 'neutral' %}{% if selectedConversation.priority == 'urgent' %}{% set priorityBadge = 'warning' %}{% endif %}
+        {% set statusBadge = 'info' %}{% if selectedConversation.status == 'resolved' %}{% set statusBadge = 'brand' %}{% endif %}{% if selectedConversation.status in ['awaiting_confirmation', 'awaiting_developer'] %}{% set statusBadge = 'warning' %}{% endif %}
+        <div class="v2-row" style="gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-2);">
+          <span class="v2-badge v2-badge--{{ priorityBadge }}">{% if selectedConversation.priority == 'urgent' %}Urgent{% else %}Not urgent{% endif %}</span>
+          <span class="v2-badge v2-badge--{{ statusBadge }}">{{ selectedConversation.status | capitalize }}</span>
+        </div>
+        <h2 class="v2-card__title" id="support-thread-heading">{{ selectedConversation.subject }}</h2>
+        <p class="v2-card__sub">From {{ selectedConversation.requester_name }} ({{ selectedConversation.requester_role | replace('_', ' ') | title }}) · {{ selectedConversation.requester_username }}</p>
+      </div>
+      {% if ticket %}
+      <span class="v2-badge v2-badge--brand">{{ ticket.ticket_number }}</span>
+      {% endif %}
+    </div>
+
+    <ol class="v2-stack v2-stack--sm" aria-label="Conversation messages" style="margin-top: var(--space-4);">
+      {% for message in messages %}
+      {% set messageBadge = 'neutral' %}{% if message.author_role == 'developer' %}{% set messageBadge = 'brand' %}{% endif %}
+      <article class="v2-card v2-panel v2-panel--{{ messageBadge }}">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <div class="v2-row" style="gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-1);">
+              <strong>{{ message.author_name }} · {{ message.author_role | replace('_', ' ') | title }}</strong>
+              <time class="v2-small v2-muted" datetime="{{ message.created_at }}">{{ message.created_at | date('short') }}</time>
+            </div>
+          </div>
+        </div>
+        <p class="v2-card__sub" style="white-space: pre-wrap;">{{ message.body }}</p>
+      </article>
+      {% endfor %}
+    </ol>
+
+    {% if ticket %}
+    <div class="v2-card v2-card--pad v2-stack" style="margin-top: var(--space-4); border-left: 4px solid var(--color-brand);">
+      <h3 class="v2-card__title" style="margin-bottom: var(--space-2);">Resolution recorded</h3>
+      <p><strong>{{ ticket.ticket_number }}</strong> · {{ ticket.resolved_at | date('long') }}</p>
+      <p class="v2-card__sub">{{ ticket.resolution_summary }}</p>
+    </div>
+    {% else %}
+    <div class="v2-grid v2-grid--3" style="margin-top: var(--space-4);">
+      <form method="POST" action="/dev/support/{{ selectedConversation.id }}/reply" class="v2-form v2-form--full-width">
+        <div class="v2-field">
+          <label class="v2-label" for="developer-reply">Reply to the user</label>
+          <textarea id="developer-reply" name="body" class="v2-textarea" rows="4" maxlength="4000" required></textarea>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--block">{{ ui.icon('send', 18) }}<span>Send reply</span></button>
+      </form>
+
+      <form method="POST" action="/dev/support/{{ selectedConversation.id }}/ask-resolution" class="v2-form v2-form--full-width">
+        <p class="v2-small v2-muted">Ask the user whether the fix resolved their issue. They can confirm or continue the conversation.</p>
+        <button type="submit" class="v2-btn v2-btn--secondary v2-btn--block">{{ ui.icon('help', 18) }}<span>Ask if resolved</span></button>
+      </form>
+
+      <form method="POST" action="/dev/support/{{ selectedConversation.id }}/resolve" class="v2-form v2-form--full-width">
+        <div class="v2-field">
+          <label class="v2-label" for="support-resolution">Resolution summary for the evidence ticket</label>
+          <textarea id="support-resolution" name="resolution_summary" class="v2-textarea" rows="4" maxlength="4000" required aria-describedby="support-resolution-help"></textarea>
+          <small id="support-resolution-help" class="v2-hint">This creates a read-only ticket with the conversation and resolution summary.</small>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--block">{{ ui.icon('check', 18) }}<span>Mark solved &amp; create ticket</span></button>
+      </form>
+    </div>
+    <div class="v2-actions" style="margin-top: var(--space-4);">
+      <a href="/dev/support" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-left', 15) }}<span>Back to conversations</span></a>
+    </div>
+  </section>
+  {% endif %}
+  {% elif view == 'tickets' %}
+  <section class="v2-card v2-stack" aria-labelledby="tickets-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="tickets-heading">Resolved support tickets</h2>
+    </div>
+
+    {% if tickets.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for item in tickets %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/dev/support/{{ item.conversation_id }}" class="v2-panel__link" style="text-decoration: none; color: inherit;">{{ item.ticket_number }}</a></h3>
+            <p class="v2-panel__sub">{{ item.subject }}</p>
+          </div>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Requester</dt><dd>{{ item.requester_name }} · {{ item.requester_role | replace('_', ' ') | title }}</dd></div>
+          <div><dt>Priority</dt><dd><span class="v2-badge v2-badge--info">{{ item.priority | capitalize }}</span></dd></div>
+          <div><dt>Resolved</dt><dd>{{ item.resolved_at | date('short') }}</dd></div>
+        </dl>
+        <p class="v2-small v2-muted">{{ item.resolution_summary | truncate(180) }}</p>
+        <div class="v2-actions">
+          <a href="/dev/support/{{ item.conversation_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>View</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Ticket</th>
+            <th scope="col">Issue</th>
+            <th scope="col">Requester</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Resolved</th>
+            <th scope="col">Resolution summary</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in tickets %}
+          <tr>
+            <td><a href="/dev/support/{{ item.conversation_id }}">{{ item.ticket_number }}</a></td>
+            <td>{{ item.subject }}</td>
+            <td>{{ item.requester_name }} · {{ item.requester_role | replace('_', ' ') | title }}</td>
+            <td><span class="v2-badge v2-badge--info">{{ item.priority | capitalize }}</span></td>
+            <td>{{ item.resolved_at | date('short') }}</td>
+            <td>{{ item.resolution_summary | truncate(180) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No resolved tickets', 'No resolved support tickets have been created yet.', '', '', 'award') }}
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="v2-card v2-stack" aria-labelledby="conversations-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="conversations-heading">Support conversations</h2>
+    </div>
+
+    {% if conversations.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for item in conversations %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/dev/support/{{ item.id }}" class="v2-panel__link" style="text-decoration: none; color: inherit;">{{ item.subject }}</a></h3>
+            <p class="v2-panel__sub">{{ item.requester_name }} · {{ item.requester_role | replace('_', ' ') | title }}</p>
+          </div>
+          <div class="v2-row" style="gap: var(--space-2); flex-wrap: wrap;">
+            {% set itemStatusBadge = 'info' %}{% if item.status == 'resolved' %}{% set itemStatusBadge = 'brand' %}{% elif item.status in ['awaiting_confirmation', 'awaiting_developer'] %}{% set itemStatusBadge = 'warning' %}{% endif %}
+            {% if item.priority == 'urgent' %}<span class="v2-badge v2-badge--warning">Urgent</span>{% endif %}
+            <span class="v2-badge v2-badge--{{ itemStatusBadge }}">{{ item.status | capitalize }}</span>
+          </div>
+        </div>
+        <p class="v2-small v2-muted" style="margin-top: var(--space-2);">{{ item.last_message | truncate(100) }}</p>
+        <div class="v2-actions">
+          <a href="/dev/support/{{ item.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('mail', 14) }}<span>Open</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Priority</th>
+            <th scope="col">Issue</th>
+            <th scope="col">From</th>
+            <th scope="col">Status</th>
+            <th scope="col">Last updated</th>
+            <th scope="col">Latest message</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in conversations %}
+          <tr>
+            {% set convStatusBadge = 'info' %}{% if item.status == 'resolved' %}{% set convStatusBadge = 'brand' %}{% elif item.status in ['awaiting_confirmation', 'awaiting_developer'] %}{% set convStatusBadge = 'warning' %}{% endif %}
+            <td>{% if item.priority == 'urgent' %}<span class="v2-badge v2-badge--warning">Urgent</span>{% else %}Not urgent{% endif %}</td>
+            <td><a href="/dev/support/{{ item.id }}">{{ item.subject }}</a></td>
+            <td>{{ item.requester_name }} · {{ item.requester_role | replace('_', ' ') | title }}</td>
+            <td><span class="v2-badge v2-badge--{{ convStatusBadge }}">{{ item.status | capitalize }}</span></td>
+            <td>{{ item.updated_at | date('short') }}</td>
+            <td>{{ item.last_message | truncate(100) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No support conversations', 'No support conversations have been submitted yet.', '', '', 'mail') }}
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

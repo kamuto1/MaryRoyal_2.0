@@ -1,0 +1,93 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Curriculum Sources - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Curriculum</p>
+      <h1 class="v2-page-title">{{ ui.icon('curriculum', 22) }} Curriculum designs</h1>
+      <p class="v2-page-sub">Uploaded curriculum documents, approved scheme data and review status.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/curriculum/assistant" class="v2-btn v2-btn--primary">{{ ui.icon('sparkle', 18) }}<span>Curriculum Assistant</span></a>
+      <a href="/curriculum/assistant?term=1" class="v2-btn v2-btn--secondary">{{ ui.icon('calendar', 18) }}<span>Browse lessons by week</span></a>
+      {% if canUploadCsv %}<a href="/curriculum/upload-scheme" class="v2-btn v2-btn--primary">{{ ui.icon('upload', 18) }}<span>Upload grade curriculum CSV</span></a>{% endif %}
+      {% if canUpload %}<a href="/curriculum/upload" class="v2-btn v2-btn--outline">{{ ui.icon('upload', 18) }}<span>Upload curriculum design</span></a>{% endif %}
+    </div>
+  </header>
+
+  {% if flash == 'approved' %}<div class="v2-toast v2-toast--success" role="status">{{ ui.icon('check', 18) }}<span>Design approved</span></div>{% endif %}
+  {% if flash == 'rejected' %}<div class="v2-toast v2-toast--danger" role="status">{{ ui.icon('x', 18) }}<span>Design rejected</span></div>{% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="curriculum-files-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="curriculum-files-heading">{{ ui.icon('file-text', 18) }} Curriculum files</h2>
+      <span class="v2-badge v2-badge--info">{{ total }} document{{ '' if total == 1 else 's' }}</span>
+    </div>
+
+    <details class="v2-filter-disclosure"><summary>{{ ui.icon('filter', 18) }} <span>Filters</span></summary>
+<form data-live-filter method="GET" action="/curriculum" class="v2-card v2-card--pad v2-form v2-filter-bar v2-filter-bar--4" style="margin-top: var(--space-3);">
+      <div class="v2-field">
+        <label class="v2-label" for="q">Search</label>
+        <input type="search" id="q" name="q" class="v2-input" value="{{ search }}" placeholder="Grade or subject">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="grade">Grade</label>
+        <select id="grade" name="grade" class="v2-select">
+          <option value="">All grades</option>
+          {% for g in grades %}<option value="{{ g }}" {% if gradeFilter == g %}selected{% endif %}>{{ g | gradeLabel }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="status">Status</label>
+        <select id="status" name="status" class="v2-select">
+          <option value="">All statuses</option>
+          <option value="pending" {% if statusFilter == 'pending' %}selected{% endif %}>Pending</option>
+          <option value="approved" {% if statusFilter == 'approved' %}selected{% endif %}>Approved</option>
+          <option value="rejected" {% if statusFilter == 'rejected' %}selected{% endif %}>Rejected</option>
+        </select>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('search', 18) }}<span>Search</span></button>
+        <a href="/curriculum" class="v2-btn v2-btn--secondary">Clear</a>
+      </div>
+    </form>
+</details>
+
+    {% if sources.length > 0 %}
+    <!-- Mobile card view -->
+    <div class="v2-only-mobile v2-stack v2-stack--sm" style="margin-top: var(--space-3);">
+      {% for s in sources %}
+      {% include "curriculum/partials/card.njk" %}
+      {% endfor %}
+    </div>
+
+    <!-- Desktop table view -->
+    <div class="v2-only-desktop v2-table-wrap" style="margin-top: var(--space-3);">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Class / grade</th>
+            <th scope="col">Subject</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in sources %}
+          {% include "curriculum/partials/table-row.njk" %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="v2-small v2-muted" style="text-align: center; margin-top: var(--space-3);">Showing up to 15 curriculum files per page.</p>
+    {% include "partials/pagination.njk" %}
+    {% else %}
+    {{ ui.emptyState('No curriculum files found', 'Try clearing the filters, or open the Curriculum Assistant to check available schemes.', '/curriculum/upload-scheme' if canUploadCsv else '', 'Upload grade curriculum CSV' if canUploadCsv else '', 'upload') }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "v2-dev/layout.njk" %}
+{% block title %}Palette{% endblock %}
+{% block heading %}Colour palette{% endblock %}
+{% block content %}
+{% import "partials/ui.njk" as ui %}
+<header class="v2-page-head">
+  <div class="v2-page-head__copy">
+    <p class="v2-eyebrow">Design tokens</p>
+    <h1 class="v2-page-title">Colour palette</h1>
+    <p class="v2-page-sub">Parsed live from <code>/static/v2/css/tokens.css</code>. Contrast ratios are computed against the surface each token is used on. Text pairs must reach WCAG AA (4.5:1 for body text).</p>
+  </div>
+</header>
+
+<section class="v2-section" aria-labelledby="brand-title">
+  {{ ui.sectionHead('Brand blue — 50 to 900', '600 is the current primary #2563EB (theme-color, manifest, --ds-blue)', '', '', '') }}
+  <div class="v2-grid" style="grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));">
+    {% for sw in groups.brand %}
+    <div class="v2-swatch">
+      <div class="v2-swatch__chip" style="background: {{ sw.value }};"></div>
+      <div class="v2-swatch__meta"><strong>--{{ sw.name }}</strong>{{ sw.value }}<br>vs #FFF: {{ sw.onWhite }}:1</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="v2-section" aria-labelledby="warm-title">
+  {{ ui.sectionHead('Warm accent — gold (used sparingly)', 'Hero highlights, notification dots, active indicators only') }}
+  <div class="v2-grid" style="grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));">
+    {% for sw in groups.warm %}
+    <div class="v2-swatch">
+      <div class="v2-swatch__chip" style="background: {{ sw.value }};"></div>
+      <div class="v2-swatch__meta"><strong>--{{ sw.name }}</strong>{{ sw.value }}<br>vs #FFF: {{ sw.onWhite }}:1</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="v2-section" aria-labelledby="neutral-title">
+  {{ ui.sectionHead('Tinted neutrals', 'Cool, blue-leaning greys for surfaces, borders and text') }}
+  <div class="v2-grid" style="grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));">
+    {% for sw in groups.neutral %}
+    <div class="v2-swatch">
+      <div class="v2-swatch__chip" style="background: {{ sw.value }};"></div>
+      <div class="v2-swatch__meta"><strong>--{{ sw.name }}</strong>{{ sw.value }}<br>vs #FFF: {{ sw.onWhite }}:1</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="v2-section" aria-labelledby="status-title">
+  {{ ui.sectionHead('Status colours', 'Base, soft background and text pairings') }}
+  <div class="v2-grid v2-grid--cards">
+    {% for st in statusPairs %}
+    <div class="v2-card">
+      <p class="v2-strong">{{ st.label }}</p>
+      <div class="demo-row" style="margin-top: 12px;">
+        <span class="v2-swatch" style="width: 64px;"><span class="v2-swatch__chip" style="background: {{ st.base }}; height: 44px;"></span></span>
+        <span class="v2-swatch" style="width: 64px;"><span class="v2-swatch__chip" style="background: {{ st.soft }}; height: 44px;"></span></span>
+        <span class="v2-swatch" style="width: 64px;"><span class="v2-swatch__chip" style="background: {{ st.text }}; height: 44px;"></span></span>
+      </div>
+      <p class="v2-swatch__meta v2-mt-2">base {{ st.base }} · soft {{ st.soft }} · text {{ st.text }} ({{ st.textOnSoft }}:1 on soft)</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="v2-section" aria-labelledby="contrast-title">
+  {{ ui.sectionHead('Contrast pairs (WCAG AA)', 'Computed from the semantic aliases; every pair below is a real text/surface combination in the UI') }}
+  <div class="v2-table-wrap">
+    <table class="v2-table">
+      <caption>Text/background pairs — pass mark is 4.5:1 (normal text) or 3:1 (large text/UI)</caption>
+      <thead><tr><th scope="col">Pair</th><th scope="col">Foreground</th><th scope="col">Background</th><th scope="col" class="is-num">Ratio</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        {% for pair in contrastPairs %}
+        <tr>
+          <th scope="row" style="background: transparent; border-bottom: 1px solid var(--color-border); text-transform: none; letter-spacing: 0; font-size: var(--text-sm); color: var(--color-text);">{{ pair.name }}</th>
+          <td><code>{{ pair.fg }}</code></td>
+          <td><code>{{ pair.bg }}</code></td>
+          <td class="is-num">{{ pair.ratio }}:1</td>
+          <td><span class="v2-badge v2-badge--{{ 'success' if pair.pass else 'danger' }}">{{ 'AA pass' if pair.pass else 'Fail' }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="v2-small v2-muted v2-mt-4">Dark-theme semantic pairs are checked on the dark surface: {% for pair in darkPairs %}{{ pair.name }} {{ pair.ratio }}:1 ({{ 'pass' if pair.pass else 'FAIL' }}){% if not loop.last %} · {% endif %}{% endfor %}</p>
+</section>
+
+<section class="v2-section" aria-labelledby="type-title">
+  {{ ui.sectionHead('Type scale', 'System font stack · 12 / 14 / 16 / 18 / 22 / 28 / 36') }}
+  <div class="v2-card v2-stack">
+    <p style="font-size: var(--text-3xl); font-weight: 700; line-height: 1.2;">Display 36 — Mary Royal</p>
+    <p style="font-size: var(--text-2xl); font-weight: 700;">Heading 28 — Term overview</p>
+    <p style="font-size: var(--text-xl); font-weight: 600;">Title 22 — Grade 6 Mathematics</p>
+    <p style="font-size: var(--text-lg); font-weight: 600;">Subtitle 18 — Learners</p>
+    <p style="font-size: var(--text-base);">Body 16 — Nurturing Excellence Through CBE.</p>
+    <p style="font-size: var(--text-sm); color: var(--color-text-secondary);">Secondary 14 — Updated today at 09:41</p>
+    <p style="font-size: var(--text-xs); color: var(--color-text-tertiary);">Caption 12 — Ref MR-2041</p>
+  </div>
+</section>
+{% endblock %}

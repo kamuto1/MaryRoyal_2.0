@@ -1,0 +1,190 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/exams" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Exams</span></a>
+      <p class="v2-eyebrow">Exam import</p>
+      <h1 class="v2-page-title">Excel Marks Import: {{ exam.name }}</h1>
+      <p class="v2-page-sub">Bulk upload marks from spreadsheet with strict row-by-row validation.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/exams/template/{{ selectedClassId }}/{{ selectedSubjectId }}" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 18) }}<span>Download Blank Template</span></a>
+    </div>
+  </header>
+
+  {% if not preview %}
+  <!-- Upload Form -->
+  <section class="v2-card v2-card--pad v2-form" style="max-width: 700px;">
+    <form method="POST" action="/exams/{{ exam.id }}/import" enctype="multipart/form-data">
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="class_id">Class <span class="v2-req" aria-hidden="true">*</span></label>
+          <select id="class_id" name="class_id" class="v2-select" required>
+            {% for c in classes %}
+            <option value="{{ c.id }}" {% if selectedClassId == c.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="v2-field">
+          <label class="v2-label" for="subject_id">Subject <span class="v2-req" aria-hidden="true">*</span></label>
+          <select id="subject_target" name="subject_target" class="v2-select" required>
+            {% for target in markTargets %}
+            <option value="{{ target.class_id }}|{{ target.subject_id }}"
+                    data-class-id="{{ target.class_id }}" data-subject-id="{{ target.subject_id }}"
+                    {% if selectedTargetValue == target.class_id ~ '|' ~ target.subject_id %}selected{% endif %}>
+              {{ target.subject_name }}
+            </option>
+            {% endfor %}
+          </select>
+          <input type="hidden" id="subject_id" name="subject_id" value="{{ selectedSubjectId or '' }}">
+        </div>
+      </div>
+
+      <div class="v2-field" style="margin-top: var(--space-3);">
+        <label class="v2-label" for="excel_file">Excel or CSV File (.xlsx or .csv) <span class="v2-req" aria-hidden="true">*</span></label>
+        <input type="file" id="excel_file" name="excel_file" accept=".xlsx, .csv" class="v2-input" required style="height: 48px; padding: 0.5rem;">
+        <small class="v2-hint">Template contains columns: <code>Admission No</code>, <code>Learner Name</code>, <code>Score</code> (0 to {{ exam.max_marks }}).</small>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('upload', 18) }}<span>Upload & Preview Rows</span></button>
+        <a href="/exams" class="v2-btn v2-btn--secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  {% else %}
+  <form method="POST" action="/exams/{{ exam.id }}/import/{{ preview.jobId }}/confirm" id="excel-live-editor" class="v2-form">
+    <section class="v2-card v2-card--pad v2-stack" aria-live="polite">
+      <div class="v2-row v2-row--between" style="flex-wrap: wrap; gap: var(--space-3);">
+        <div>
+          <h2 class="v2-card__title">Spreadsheet preview &amp; live editor</h2>
+          <p class="v2-card__sub">{{ targetClass.name }} · {{ targetSubject.name }} · {{ preview.rows.length }} rows</p>
+          <p id="excel-editor-status" class="v2-small" style="margin-top: var(--space-2);">
+            <strong data-valid-count>{{ preview.validCount }}</strong> ready to save ·
+            <strong data-error-count>{{ preview.errorCount }}</strong> need attention
+          </p>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg" style="min-height: 44px;">{{ ui.icon('success', 18) }}<span>Save valid marks</span></button>
+      </div>
+    </section>
+    {% if flash_error %}<div class="v2-alert v2-alert--danger" role="alert" style="margin-top: var(--space-3);">{{ flash_error }}</div>{% endif %}
+
+    <p class="v2-hint" style="margin-top: var(--space-3);">Edit admission numbers and scores directly in this grid. Changes are checked again before any marks are saved.</p>
+    <div class="v2-table-wrap" style="margin-top: var(--space-3);">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Row</th>
+            <th scope="col">Admission No</th>
+            <th scope="col">Learner Name</th>
+            <th scope="col">Score (max {{ exam.max_marks }})</th>
+            <th scope="col">Validation</th>
+            <th scope="col">Errors / Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in preview.rows %}
+          <tr data-import-row>
+            <td>{{ row.row_number }}</td>
+            <td>
+              <label class="sr-only" for="admission-{{ row.row_number }}">Admission number for row {{ row.row_number }}</label>
+              <input id="admission-{{ row.row_number }}" name="admission_no_{{ row.row_number }}" class="v2-input" value="{{ row.admission_no }}" required>
+            </td>
+            <td>{{ row.learner_name }}</td>
+            <td>
+              <label class="sr-only" for="score-{{ row.row_number }}">Score for row {{ row.row_number }}</label>
+              <input id="score-{{ row.row_number }}" name="score_{{ row.row_number }}" type="number" step="0.5" min="0" max="{{ exam.max_marks }}" class="v2-input" value="{{ row.score if row.score is not none else '' }}" required>
+            </td>
+            <td>
+              <span data-row-status class="v2-badge {% if row.valid %}v2-badge--success{% else %}v2-badge--danger{% endif %}">
+                {% if row.valid %}Ready{% else %}Needs attention{% endif %}
+              </span>
+            </td>
+            <td data-row-errors>
+              {% if row.errors and row.errors.length %}
+              <ul class="v2-stack v2-stack--sm" style="margin: 0; padding-left: 1.25rem;">
+                {% for error in row.errors %}<li class="v2-small v2-text-danger">{{ error }}</li>{% endfor %}
+              </ul>
+              {% else %}<span class="v2-small v2-muted">Ready to save</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+      <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('success', 18) }}<span>Save valid marks</span></button>
+      <a href="/exams/{{ exam.id }}/import?class_id={{ selectedClassId }}&subject_id={{ selectedSubjectId }}" class="v2-btn v2-btn--secondary">Discard preview</a>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var classSelect = document.getElementById('class_id');
+    var targetSelect = document.getElementById('subject_target');
+    var subjectInput = document.getElementById('subject_id');
+    if (classSelect && targetSelect && subjectInput) {
+      function syncSubjects() {
+        var selected = null;
+        Array.prototype.forEach.call(targetSelect.options, function (option) {
+          var visible = option.getAttribute('data-class-id') === classSelect.value;
+          option.hidden = !visible;
+          if (visible && (!selected || option.value === targetSelect.value)) selected = option;
+        });
+        if (selected && selected.value !== targetSelect.value) targetSelect.value = selected.value;
+        subjectInput.value = selected ? selected.getAttribute('data-subject-id') : '';
+        targetSelect.disabled = !selected;
+      }
+      classSelect.addEventListener('change', syncSubjects);
+      targetSelect.addEventListener('change', syncSubjects);
+      syncSubjects();
+    }
+
+    var editor = document.getElementById('excel-live-editor');
+    if (!editor) return;
+    var rows = Array.prototype.slice.call(editor.querySelectorAll('[data-import-row]'));
+    var validCount = editor.querySelector('[data-valid-count]');
+    var errorCount = editor.querySelector('[data-error-count]');
+    var knownAdmissions = new Set({{ preview.validAdmissionNosJson | safe }});
+    var max = {{ exam.max_marks }};
+
+    function refresh() {
+      var seen = new Set();
+      var valid = 0;
+      rows.forEach(function (row) {
+        var admission = row.querySelector('[name^="admission_no_"]').value.trim();
+        var scoreInput = row.querySelector('[name^="score_"]');
+        var score = scoreInput.value;
+        var key = admission.toLowerCase();
+        var good = !!admission && knownAdmissions.has(key) && score !== '' && Number.isFinite(Number(score))
+          && Number(score) >= 0 && Number(score) <= max && !seen.has(key);
+        if (key && !seen.has(key)) seen.add(key);
+        if (good) valid++;
+        var badge = row.querySelector('[data-row-status]');
+        var notes = row.querySelector('[data-row-errors]');
+        badge.textContent = good ? 'Ready' : 'Needs attention';
+        badge.className = 'v2-badge ' + (good ? 'v2-badge--success' : 'v2-badge--danger');
+        notes.textContent = good ? 'Ready to save' : 'Check admission number, duplicate, and score.';
+        scoreInput.setCustomValidity(score !== '' && (Number(score) < 0 || Number(score) > max)
+          ? 'Enter a score between 0 and ' + max + '.' : '');
+      });
+      validCount.textContent = valid;
+      errorCount.textContent = rows.length - valid;
+    }
+
+    editor.addEventListener('input', refresh);
+    refresh();
+  })();
+</script>
+{% endblock %}

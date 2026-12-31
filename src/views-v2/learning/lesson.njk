@@ -1,0 +1,91 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ lesson.title }} - {{ lesson.course_title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a class="v2-panel__link" href="/learning/courses/{{ lesson.course_id }}" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to course</span></a>
+      <p class="v2-eyebrow">Learning lesson</p>
+      <h1 class="v2-page-title">{{ lesson.title }}</h1>
+      <p class="v2-page-sub">{{ lesson.course_title }}</p>
+      {% if progress.completed_at %}<p style="margin-top: var(--space-2);"><span class="v2-badge v2-badge--success">{{ ui.icon('check', 14) }} Lesson completed</span></p>{% endif %}
+    </div>
+  </header>
+
+  {% if canReview %}
+  <div class="v2-alert v2-alert--info" role="status">{{ ui.icon('info', 18) }}<div>You're previewing this lesson as an approver. Learner enrollment is not required for review.</div></div>
+  {% endif %}
+
+  {% if practiceResult %}
+  <section class="v2-card v2-stack" role="status" style="border-left: 4px solid var(--color-success);">
+    <h2 class="v2-card__title">Practice result: {{ practiceResult.score }} / {{ practiceResult.maxMarks }}</h2>
+    <p class="v2-small v2-muted">Keep practising and ask your teacher about any answer you want to review.</p>
+    {% for exercise in exercises %}
+    {% if exercise.feedback %}
+    <p class="v2-small" style="margin: 0;"><strong class="v2-strong">{{ 'Correct' if exercise.feedback.correct else 'Review this answer' }}</strong>{% if exercise.feedback.explanation %} &middot; {{ exercise.feedback.explanation }}{% endif %}</p>
+    {% endif %}
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-stack">
+    {% if lesson.content %}<div class="learning-preserve v2-small" style="line-height: 1.65;">{{ lesson.content }}</div>{% endif %}
+    {% if lesson.youtube_video_id %}
+    <div class="learning-video-frame" style="margin-top: 0;">
+      <iframe data-learning-video src="https://www.youtube-nocookie.com/embed/{{ lesson.youtube_video_id }}?autoplay=1&amp;mute=0&amp;playsinline=1&amp;controls=1&amp;enablejsapi=1&amp;origin={{ siteOrigin }}&amp;rel=0" title="{{ lesson.title }} educational video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if exercises.length and learner %}
+  <form method="POST" action="/learning/courses/{{ lesson.course_id }}/lessons/{{ lesson.id }}/practice" class="v2-card v2-stack" id="course-practice-form">
+    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+    <div>
+      <p class="v2-eyebrow">Check what you learned</p>
+      <h2 class="v2-card__title">Practice questions</h2>
+      <p class="v2-small v2-muted">Try each question, then check your answers to see what to review.</p>
+    </div>
+    {% for exercise in exercises %}
+    <div class="v2-field">
+      <label class="v2-label" for="exercise-{{ exercise.id }}">{{ loop.index }}. {{ exercise.prompt }} <span class="v2-muted" style="font-weight: var(--weight-regular);">({{ exercise.marks }} mark{% if exercise.marks != 1 %}s{% endif %})</span></label>
+      {% if exercise.question_type == 'multiple_choice' %}
+      <select id="exercise-{{ exercise.id }}" class="v2-select exercise-answer" data-exercise-id="{{ exercise.id }}">
+        <option value="">Choose an answer</option>
+        {% for option in exercise.options %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
+      </select>
+      {% else %}{% if exercise.question_type == 'true_false' %}
+      <select id="exercise-{{ exercise.id }}" class="v2-select exercise-answer" data-exercise-id="{{ exercise.id }}">
+        <option value="">Choose True or False</option>
+        <option value="true">True</option>
+        <option value="false">False</option>
+      </select>
+      {% else %}
+      <input id="exercise-{{ exercise.id }}" class="v2-input exercise-answer" data-exercise-id="{{ exercise.id }}" maxlength="400">
+      {% endif %}{% endif %}
+    </div>
+    {% endfor %}
+    <input type="hidden" name="answers_json" id="course_answers">
+    <div class="v2-actions"><button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('check-circle', 18) }}<span>Check my answers</span></button></div>
+  </form>
+  <script>
+    document.getElementById('course-practice-form').addEventListener('submit', function () {
+      var a = {};
+      document.querySelectorAll('.exercise-answer').forEach(function (e) { a[e.dataset.exerciseId] = e.value; });
+      document.getElementById('course_answers').value = JSON.stringify(a);
+    });
+  </script>
+  {% endif %}
+
+  {% if enrollment and not progress.completed_at %}
+  <form method="POST" action="/learning/courses/{{ lesson.course_id }}/lessons/{{ lesson.id }}/complete" class="v2-actions" style="margin: 0;">
+    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+    <button class="v2-btn v2-btn--primary v2-btn--lg" type="submit">{{ ui.icon('check', 18) }}<span>Mark lesson complete</span></button>
+  </form>
+  {% else %}{% if progress.completed_at %}
+  <p class="v2-small v2-strong" style="color: var(--color-success-text); display: inline-flex; align-items: center; gap: 6px;">{{ ui.icon('check-circle', 18) }} You've completed this lesson</p>
+  {% endif %}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ gradeName }} examination performance - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/exams" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Examinations</span></a>
+      <p class="v2-eyebrow">Grade overview</p>
+      <h1 class="v2-page-title">{{ gradeName }} examination performance</h1>
+      <p class="v2-page-sub">View class results and subject averages for exams in this grade.</p>
+    </div>
+  </header>
+
+  <div class="v2-grid v2-grid--2 v2-stat-grid-2" aria-label="{{ gradeName }} exam totals">
+    <section class="v2-card v2-card--pad">
+      <span class="v2-stat__label">Classes</span>
+      <strong class="v2-stat__value">{{ classes.length }}</strong>
+    </section>
+    <section class="v2-card v2-card--pad">
+      <span class="v2-stat__label">Examinations</span>
+      <strong class="v2-stat__value">{{ exams.length }}</strong>
+    </section>
+  </div>
+
+  <section class="v2-card v2-stack" aria-labelledby="grade-exam-results-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="grade-exam-results-heading">Grade exam results</h2>
+        <p class="v2-section-note">Subject averages include the class assignments visible to you.</p>
+      </div>
+    </div>
+
+    {% if exams.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for exam in exams %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ exam.name }}</h3>
+            <p class="v2-panel__sub">Term {{ exam.term }}, {{ exam.year }} · {{ exam.mark_count }} marks recorded</p>
+          </div>
+          <span class="v2-badge v2-badge--{{ 'success' if exam.status == 'active' else ('danger' if exam.status == 'closed' else 'warning') }}">{{ exam.status | capitalize }}</span>
+        </div>
+        <dl class="v2-dl">
+          <div><dt>Grade average</dt><dd>{% if exam.average_score == null %}—{% else %}{{ exam.average_score }}{% endif %}</dd></div>
+        </dl>
+        {% if exam.subjects.length %}
+        <details class="v2-details">
+          <summary>View {{ exam.subjects.length }} subjects</summary>
+          <div class="v2-stack v2-stack--sm" style="margin-top: var(--space-3);">
+            {% for subject in exam.subjects %}
+            <div class="v2-row" style="gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--color-border);">
+              <span style="font-weight: 600;">{{ subject.subject_name }}</span>
+              <span>{{ subject.marked_count }} / {{ subject.learner_count }} marked</span>
+              <span>{% if subject.average_score == null %}—{% else %}{{ subject.average_score }}{% endif %}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </details>
+        {% else %}
+        <p class="v2-small v2-muted">No assigned subjects</p>
+        {% endif %}
+        <div class="v2-actions v2-actions--end" style="margin-top: var(--space-3);">
+          {% for classItem in classes %}
+          <a href="/exams/{{ exam.id }}/results/{{ classItem.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View {{ classItem.name }}</span></a>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Examination</th>
+            <th scope="col">Term / Year</th>
+            <th scope="col">Status</th>
+            <th scope="col">Marks recorded</th>
+            <th scope="col">Grade average</th>
+            <th scope="col">Subject performance</th>
+            <th scope="col" class="is-num">Class results</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for exam in exams %}
+          <tr>
+            <td style="font-weight: 600;">{{ exam.name }}</td>
+            <td>Term {{ exam.term }}, {{ exam.year }}</td>
+            <td><span class="v2-badge v2-badge--{{ 'success' if exam.status == 'active' else ('danger' if exam.status == 'closed' else 'warning') }}">{{ exam.status | capitalize }}</span></td>
+            <td>{{ exam.mark_count }}</td>
+            <td>{% if exam.average_score == null %}&mdash;{% else %}{{ exam.average_score }}{% endif %}</td>
+            <td>
+              {% if exam.subjects.length %}
+              <details class="v2-details">
+                <summary>View {{ exam.subjects.length }} subjects</summary>
+                <div class="v2-table-wrap" style="margin-top: var(--space-2); max-height: 200px;">
+                  <table class="v2-table" style="font-size: var(--text-sm);">
+                    <thead><tr><th>Subject</th><th>Marks recorded</th><th>Average</th></tr></thead>
+                    <tbody>
+                      {% for subject in exam.subjects %}
+                      <tr>
+                        <td style="font-weight: 600;">{{ subject.subject_name }}</td>
+                        <td>{{ subject.marked_count }} / {{ subject.learner_count }}</td>
+                        <td>{% if subject.average_score == null %}&mdash;{% else %}{{ subject.average_score }}{% endif %}</td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+              {% else %}
+              <span class="v2-muted">No assigned subjects</span>
+              {% endif %}
+            </td>
+            <td class="is-num">
+              <div class="v2-actions v2-actions--end">
+                {% for classItem in classes %}
+                <a href="/exams/{{ exam.id }}/results/{{ classItem.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View {{ classItem.name }}</span></a>
+                {% endfor %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No examinations found', 'Examinations for {{ currentYear }} or exams with marks in this grade will appear here.', '', '', 'exams') }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

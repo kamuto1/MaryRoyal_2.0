@@ -1,0 +1,96 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block bodyClass %}live-classroom-page{% endblock %}
+{% block title %}{{ meeting.title }} - Live class{% endblock %}
+
+{% block content %}
+<div class="learning-live-room" data-live-room
+      data-meeting-id="{{ meeting.id }}"
+      data-token-url="/learning/live/{{ meeting.id }}/token"
+      data-end-url="/learning/live/{{ meeting.id }}/end"
+      data-is-host="{{ 'true' if isHost else 'false' }}"
+      data-user-name="{{ user.full_name }}"
+      data-teacher-name="{{ meeting.teacher_name }}"
+      data-return-url="/learning/live">
+  <header class="learning-live-room-header">
+    <div>
+      <a class="v2-panel__link" href="/learning/live">{{ ui.icon('arrow-left', 15) }}<span>Back to live classes</span></a>
+      <p class="v2-eyebrow" style="margin-top: var(--space-2);">{{ meeting.class_name }} &middot; {{ meeting.grade | gradeLabel }} &middot; {{ meeting.subject_name }}</p>
+      <h1 class="v2-page-title">{{ meeting.title }}</h1>
+      <p class="learning-live-teacher">{% if isHost %}You are teaching{% else %}Your teacher: {{ meeting.teacher_name }}{% endif %}</p>
+    </div>
+    <span class="learning-live-room-indicator{% if not isLive %} is-ended{% endif %}" data-room-indicator>
+      <span aria-hidden="true"></span>
+      <span data-room-status-label>{% if isLive %}Waiting to join{% else %}Lesson ended{% endif %}</span>
+    </span>
+  </header>
+
+  {% if isLive %}
+  <section class="learning-live-stage" aria-label="Live lesson video">
+    <div class="learning-live-participant-count" aria-live="polite">
+      {{ ui.icon('users', 15) }}
+      <span data-participant-count>0 in lesson</span>
+    </div>
+    <div class="learning-live-video-grid" data-video-grid>
+      <article class="learning-live-tile is-local" data-local-tile>
+        <div class="learning-live-media" data-local-media></div>
+        <div class="learning-live-placeholder">
+          <span class="learning-live-avatar" aria-hidden="true">{{ (user.full_name or 'U').split(' ')[0][0] }}{{ (user.full_name or '').split(' ')[1][0] if (user.full_name or '').split(' ')[1] else '' }}</span>
+          <span>{% if isHost %}Your camera will appear here{% else %}Your camera is off. Turn it on whenever you are ready.{% endif %}</span>
+        </div>
+        <span class="learning-live-media-status" data-local-audio-status>{{ ui.icon('close', 12) }} Mic off</span>
+        <span class="learning-live-hand-badge" data-local-hand-badge hidden aria-hidden="true">{{ ui.icon('bell', 13) }}</span>
+        <span class="learning-live-name">{{ user.full_name }} <small>(You)</small></span>
+      </article>
+    </div>
+    <button class="v2-btn v2-btn--secondary learning-live-audio-unlock" type="button" data-live-audio-unlock hidden>{{ ui.icon('bell', 16) }}<span>Enable lesson sound</span></button>
+  </section>
+
+  <p class="learning-live-feedback" role="status" aria-live="polite" data-live-feedback>
+    {% if isHost %}Join with your microphone and camera. Your class can join as soon as you are connected.{% else %}Join to see and hear your teacher. Your microphone and camera stay off until you turn them on.{% endif %}
+  </p>
+  <p class="learning-live-hand-status" role="status" aria-live="polite" data-live-hand-status hidden></p>
+  <p class="learning-live-error" role="alert" data-live-error hidden></p>
+
+  <div class="learning-live-controls" role="group" aria-label="Live lesson controls" data-live-controls>
+    <button class="v2-btn v2-btn--primary" type="button" data-live-join>{{ ui.icon('video', 17) }}<span>Join lesson</span></button>
+    <button class="v2-btn v2-btn--secondary" type="button" data-live-microphone disabled aria-pressed="false">{{ ui.icon('phone', 17) }}<span>Turn mic on</span></button>
+    <button class="v2-btn v2-btn--secondary" type="button" data-live-camera disabled aria-pressed="false">{{ ui.icon('camera', 17) }}<span>Turn camera on</span></button>
+    <button class="v2-btn v2-btn--secondary" type="button" data-live-screen disabled aria-pressed="false">{{ ui.icon('image', 17) }}<span>Share screen</span></button>
+    {% if user.role == 'learner' %}
+    <button class="v2-btn v2-btn--secondary" type="button" data-live-hand disabled aria-pressed="false">{{ ui.icon('bell', 17) }}<span>Raise hand</span></button>
+    {% endif %}
+    <button class="v2-btn v2-btn--ghost" type="button" data-live-leave disabled>{{ ui.icon('logout', 17) }}<span>Leave lesson</span></button>
+    {% if isHost %}
+    <form method="POST" action="/learning/live/{{ meeting.id }}/end" data-live-end-form style="margin: 0;">
+      <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+      <button class="v2-btn v2-btn--danger" type="submit" data-live-end>{{ ui.icon('close', 17) }}<span>End lesson for everyone</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if isHost %}
+  <dialog class="learning-live-end-dialog" data-live-end-dialog aria-labelledby="live-end-dialog-title" aria-describedby="live-end-dialog-copy">
+    <h2 id="live-end-dialog-title">End this live lesson?</h2>
+    <p id="live-end-dialog-copy">Everyone will be disconnected, and learners will no longer be able to join.</p>
+    <div class="learning-live-end-actions">
+      <button class="v2-btn v2-btn--secondary" type="button" data-live-end-cancel autofocus>Keep lesson open</button>
+      <button class="v2-btn v2-btn--danger" type="button" data-live-end-confirm>End lesson</button>
+    </div>
+  </dialog>
+  {% endif %}
+  {% else %}
+  <section class="v2-card learning-live-ended">
+    <h2 class="v2-card__title">This lesson has ended</h2>
+    <p class="v2-small v2-muted">You can return to live classes to see other lessons.</p>
+    <a class="v2-btn v2-btn--primary" href="/learning/live">Back to live classes</a>
+  </section>
+  {% endif %}
+
+  <noscript><p class="v2-alert v2-alert--warning">JavaScript is required for live audio and video. Enable JavaScript, then reload this page.</p></noscript>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if isLive %}<script src="/static/js/live-classroom.min.js?v={{ assetVersion }}" defer></script>{% endif %}
+{% endblock %}

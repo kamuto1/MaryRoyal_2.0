@@ -1,0 +1,96 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Parents &amp; Guardians - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  {{ ui.pageHeader('Parents & guardians', 'Community directory', 'A school-wide directory of parent accounts and learner guardians.', '/accounts/new-parent', 'Create parent account', 'add') }}
+
+  <section class="v2-card v2-card--pad v2-stack" aria-labelledby="parents-directory-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="parents-directory-heading">Directory</h2>
+        <p class="v2-section-note">{{ total }} parent or guardian record{{ 's' if total != 1 }}</p>
+      </div>
+    </div>
+
+    <details class="v2-filter-disclosure"><summary>{{ ui.icon('filter', 18) }} <span>Filters</span></summary>
+<form data-live-filter method="GET" action="/learners/parents" class="v2-filter-bar" role="search">
+      <div class="v2-field">
+        <label class="v2-label" for="parent-search">Search parents and guardians</label>
+        <input class="v2-input" type="search" id="parent-search" name="search" value="{{ search }}" placeholder="Search name, phone, email or username">
+      </div>
+      <div class="v2-actions">
+        <button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('search', 18) }}<span>Search</span></button>
+        {% if search %}<a class="v2-btn v2-btn--secondary" href="/learners/parents">Clear</a>{% endif %}
+      </div>
+    </form>
+</details>
+
+    {% if parents and parents.length > 0 %}
+    <div class="v2-only-mobile v2-stack">
+      {% for parent in parents %}
+      <a href="/learners/parents/{{ 'guardian' if parent.guardian_id else 'account' }}/{{ parent.guardian_id or parent.profile_id }}" class="v2-card v2-panel" style="text-decoration: none; color: inherit;">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ parent.full_name }}</h3>
+            <p class="v2-panel__sub">{{ parent.relationship or 'Parent / guardian' }}{% if parent.username %} · @{{ parent.username }}{% endif %}</p>
+          </div>
+          <span class="v2-badge v2-badge--{{ 'success' if parent.account_status == 'active' else 'warning' }}">{{ parent.account_status | capitalize }}</span>
+        </div>
+        <div class="v2-stack v2-stack--sm">
+          <div class="v2-small"><span class="v2-muted">Contact:</span> {% if parent.phone %}{{ parent.phone }}{% endif %}{% if parent.email %} {{ parent.email }}{% endif %}{% if not parent.phone and not parent.email %}No contact details{% endif %}</div>
+          <div class="v2-small"><span class="v2-muted">Linked learners:</span> <strong>{{ parent.learner_count }}</strong>{% if parent.learner_names %} · {{ parent.learner_names }}{% endif %}</div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Parent / guardian</th>
+            <th scope="col">Contact</th>
+            <th scope="col">Relationship</th>
+            <th scope="col">Linked learners</th>
+            <th scope="col">Parent account</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for parent in parents %}
+          <tr>
+            <td>
+              <a href="/learners/parents/{{ 'guardian' if parent.guardian_id else 'account' }}/{{ parent.guardian_id or parent.profile_id }}" style="font-weight: 600;">{{ parent.full_name }}</a>
+              {% if parent.username %}<div class="v2-small v2-muted">Username: {{ parent.username }}</div>{% endif %}
+            </td>
+            <td>
+              {% if parent.phone %}<span>{{ parent.phone }}</span>{% endif %}
+              {% if parent.email %}<div class="v2-small v2-muted">{{ parent.email }}</div>{% endif %}
+              {% if not parent.phone and not parent.email %}<span class="v2-muted">No contact details</span>{% endif %}
+            </td>
+            <td>{{ parent.relationship or 'Parent / guardian' }}</td>
+            <td>
+              <strong>{{ parent.learner_count }}</strong>
+              {% if parent.learner_names %}<div class="v2-small v2-muted">{{ parent.learner_names }}</div>{% endif %}
+            </td>
+            <td><span class="v2-badge v2-badge--{{ 'success' if parent.account_status == 'active' else 'warning' }}">{{ parent.account_status | capitalize }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <p class="v2-small v2-muted">Showing up to 10 records per page.</p>
+    {% include "partials/pagination.njk" %}
+    {% else %}
+    <div class="v2-empty v2-empty--inline">
+      <span class="v2-empty__icon">{{ ui.icon('parent', 22) }}</span>
+      <p class="v2-empty__title">{% if search %}No matching records{% else %}No parent or guardian records yet{% endif %}</p>
+      <p class="v2-empty__copy">{% if search %}No parent or guardian records match this search. Try a different name, phone, email or username.{% else %}Parent and guardian records will appear here once learners are admitted or accounts are created.{% endif %}</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

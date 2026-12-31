@@ -1,0 +1,233 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Records of Work - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head v2-no-print">
+    <div class="v2-page-head__copy">
+      <a href="/lesson-plans" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Lesson Plans</span></a>
+      <p class="v2-eyebrow">Records of Work</p>
+      <h1 class="v2-page-title">Records of Work</h1>
+      <p class="v2-page-sub">Teaching record for the selected class, learning area, term and year.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if canReviewSubmissions %}
+      <a href="/lesson-plans/records/submissions" class="v2-btn v2-btn--secondary">{{ ui.icon('records', 16) }}<span>Weekly submissions</span></a>
+      {% endif %}
+      <a href="/lesson-plans/records.pdf?class_id={{ selectedClassId }}&subject_id={{ selectedSubjectId }}&year={{ year }}&term={{ term or '' }}" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 16) }}<span>Download PDF</span></a>
+      <button type="button" data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 16) }}<span>Print record of work</span></button>
+    </div>
+  </header>
+
+  {# Plain GET form: changing any select submits immediately; the button is the no-JS fallback. #}
+  <section class="v2-card v2-card--pad v2-no-print" aria-label="Filter records">
+    <details class="v2-filter-disclosure"><summary>{{ ui.icon('filter', 18) }} <span>Filters</span></summary>
+<form data-live-filter method="GET" action="/lesson-plans/records" class="v2-filter-bar" id="recordFilterForm">
+      <div class="v2-field">
+        <label class="v2-label" for="class_id">Class</label>
+        <select id="class_id" name="class_id" class="v2-select">
+          {% for c in classes %}
+          <option value="{{ c.id }}"{% if selectedClassId == c.id %} selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="subject_id">Learning Area (Subject)</label>
+        <select id="subject_id" name="subject_id" class="v2-select">
+          {% for s in subjects %}
+          <option value="{{ s.id }}"{% if selectedSubjectId == s.id %} selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="term">Term</label>
+        <select id="term" name="term" class="v2-select">
+          <option value="">All terms</option>
+          {% for termOption in [1, 2, 3] %}
+          <option value="{{ termOption }}"{% if term == termOption %} selected{% endif %}>Term {{ termOption }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="year">Academic year</label>
+        <select id="year" name="year" class="v2-select">
+          {% for yearOption in yearOptions %}
+          <option value="{{ yearOption }}"{% if year == yearOption %} selected{% endif %}>{{ yearOption }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="v2-field" style="grid-column: 1 / -1;">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('filter', 14) }}<span>View Record</span></button>
+      </div>
+    </form>
+</details>
+  </section>
+
+  {% if planSaved %}
+  <div class="v2-alert v2-alert--success v2-no-print" role="status">{{ ui.icon('success', 18) }} Lesson plan saved and available here.</div>
+  {% endif %}
+  {% if saved %}
+  <div class="v2-alert v2-alert--success v2-no-print" role="status">
+    {{ ui.icon('success', 18) }}
+    <div>Record of Work updated.</div>
+  </div>
+  {% endif %}
+
+  <article class="v2-doc" aria-labelledby="record-title">
+    <header class="v2-doc__band">
+      <img class="v2-doc__crest" src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="56" height="56">
+      <div class="v2-doc__bandcopy">
+        <p class="v2-doc__school">{{ schoolName | upper }}</p>
+        <p class="v2-doc__addr">P.O. Box 7774 - 40100, Kisumu - Kenya</p>
+        <p class="v2-doc__title" id="record-title">Teacher's Record of Work</p>
+      </div>
+    </header>
+
+    <div class="v2-doc__body">
+      <dl class="v2-doc__meta">
+        <div><dt>Class</dt><dd>{{ targetClass.name if targetClass else '—' }}</dd></div>
+        <div><dt>Learning Area</dt><dd>{{ targetSubject.name if targetSubject else '—' }}</dd></div>
+        <div><dt>Teacher</dt><dd>{{ teacherName or '—' }}</dd></div>
+        <div><dt>Term / Year</dt><dd>{% if term %}Term {{ term }} / {% endif %}{{ year }}</dd></div>
+      </dl>
+
+      {% if records.length == 0 %}
+      <div class="v2-empty v2-empty--inline">
+        <span class="v2-empty__icon">{{ ui.icon('records', 22) }}</span>
+        <h2 class="v2-empty__title">No records yet</h2>
+        <p class="v2-empty__copy">
+          {% if isTeachingStaff %}
+          No lesson plans or delivery records found for {{ targetClass.name if targetClass else 'this class' }} and {{ targetSubject.name if targetSubject else 'this learning area' }}. Record delivery in Curriculum Assistant to add it here.
+          {% else %}
+          No saved lesson plans found for {{ targetClass.name if targetClass else 'this class' }} and {{ targetSubject.name if targetSubject else 'this learning area' }}.
+          {% endif %}
+        </p>
+      </div>
+      {% else %}
+      <div class="v2-doc__headrow" aria-hidden="true">
+        <span>Date</span>
+        <span>Strand &amp; Sub-strand</span>
+        <span>Work Covered / Outcomes</span>
+        <span>Status / New Date</span>
+        <span>Reflection / Remarks</span>
+        <span>Teacher</span>
+      </div>
+      <div class="v2-doc__rows">
+        {% for rec in records %}
+        <article class="v2-doc__entry">
+          <div class="v2-doc__cell">
+            <span class="v2-doc__label">Date</span>
+            <strong>{{ rec.plan_date | date }}</strong>
+            {% if rec.term %}<span>Term {{ rec.term }} &middot; W{{ rec.week }} &middot; L{{ rec.lesson_no }}</span>{% endif %}
+          </div>
+          <div class="v2-doc__cell">
+            <span class="v2-doc__label">Strand &amp; Sub-strand</span>
+            <strong>{{ rec.strand_title }}</strong>
+            <span>{{ rec.sub_strand_title }}</span>
+          </div>
+          <div class="v2-doc__cell">
+            <span class="v2-doc__label">Work Covered / Outcomes</span>
+            {% if rec.record_source == 'curriculum_assistant' %}<span class="v2-badge v2-badge--info" style="align-self: flex-start;">Curriculum Assistant</span>{% endif %}
+            <p class="v2-doc__prose">{{ rec.objectives }}</p>
+          </div>
+          <div class="v2-doc__cell">
+            <span class="v2-doc__label">Status / New Date</span>
+            {% if rec.record_source == 'curriculum_assistant' %}
+              {% if rec.status == 'completed' %}<span class="v2-badge v2-badge--success">Completed</span>{% else %}<span class="v2-badge v2-badge--warning">{{ rec.status | replace('_', ' ') | title }}</span>{% endif %}
+              {% if rec.covered_on %}<span>{{ rec.covered_on | date }}</span>{% endif %}
+              {% if rec.rescheduled_to %}<span>New date: {{ rec.rescheduled_to | date }}</span>{% endif %}
+            {% else %}
+              {% if rec.covered_on %}<span class="v2-badge v2-badge--success">Covered &middot; {{ rec.covered_on | date }}</span>{% else %}<span class="v2-badge v2-badge--info">Planned</span>{% endif %}
+            {% endif %}
+          </div>
+          <div class="v2-doc__cell">
+            <span class="v2-doc__label">Reflection / Remarks</span>
+            {% if rec.reflection %}<span><strong>Reflection:</strong> {{ rec.reflection }}</span>{% endif %}
+            {% if rec.remarks %}<span><strong>Remarks:</strong> {{ rec.remarks }}</span>{% endif %}
+            {% if not rec.reflection and not rec.remarks %}<span class="v2-doc__muted">None recorded</span>{% endif %}
+          </div>
+          <div class="v2-doc__cell">
+            <span class="v2-doc__label">Teacher</span>
+            <span>{{ rec.teacher_name }}</span>
+            {% if rec.record_source == 'lesson_plan' and rec.id %}<a class="v2-panel__link v2-no-print" href="/lesson-plans/{{ rec.id }}">Open plan</a>{% endif %}
+          </div>
+        </article>
+
+        {% if canEditDelivery and rec.record_source == 'curriculum_assistant' %}
+        <details class="v2-details v2-doc__edit v2-no-print">
+          <summary>{{ ui.icon('edit', 15) }}<span style="margin-left: 6px;">Edit this lesson record</span></summary>
+          <form method="POST" action="/lesson-plans/records/{{ rec.scheme_id }}/{{ rec.lesson_id }}" class="v2-form v2-form-grid" style="margin-top: var(--space-3);">
+            <input type="hidden" name="class_id" value="{{ selectedClassId }}">
+            <input type="hidden" name="subject_id" value="{{ selectedSubjectId }}">
+            {% if rec.teacher_id %}<input type="hidden" name="teacher_id" value="{{ rec.teacher_id }}">{% endif %}
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="term" value="{{ term or '' }}">
+
+            <div class="v2-field">
+              <label class="v2-label" for="delivery_status_{{ loop.index }}">Status</label>
+              <select id="delivery_status_{{ loop.index }}" name="delivery_status" class="v2-select" required>
+                <option value="completed"{% if rec.status == 'completed' %} selected{% endif %}>Completed</option>
+                <option value="partially_covered"{% if rec.status == 'partially_covered' %} selected{% endif %}>Partially covered</option>
+                <option value="not_covered"{% if rec.status == 'not_covered' %} selected{% endif %}>Not covered</option>
+                <option value="rescheduled"{% if rec.status == 'rescheduled' %} selected{% endif %}>Rescheduled</option>
+              </select>
+            </div>
+            <div class="v2-field">
+              <label class="v2-label" for="taught_on_{{ loop.index }}">Date taught</label>
+              <input type="date" id="taught_on_{{ loop.index }}" name="taught_on" class="v2-input" value="{{ rec.covered_on or '' }}">
+            </div>
+            <div class="v2-field">
+              <label class="v2-label" for="rescheduled_to_{{ loop.index }}">Rescheduled date</label>
+              <input type="date" id="rescheduled_to_{{ loop.index }}" name="rescheduled_to" class="v2-input" value="{{ rec.rescheduled_to or '' }}">
+            </div>
+            <div class="v2-field v2-field--full">
+              <label class="v2-label" for="actual_work_{{ loop.index }}">Actual work covered</label>
+              <textarea id="actual_work_{{ loop.index }}" name="actual_work" class="v2-textarea" rows="3" maxlength="12000">{{ rec.objectives }}</textarea>
+            </div>
+            <div class="v2-field">
+              <label class="v2-label" for="reflection_{{ loop.index }}">Reflection</label>
+              <textarea id="reflection_{{ loop.index }}" name="reflection" class="v2-textarea" rows="2" maxlength="6000">{{ rec.reflection or '' }}</textarea>
+            </div>
+            <div class="v2-field">
+              <label class="v2-label" for="remarks_{{ loop.index }}">Remarks</label>
+              <textarea id="remarks_{{ loop.index }}" name="remarks" class="v2-textarea" rows="2" maxlength="4000">{{ rec.remarks or '' }}</textarea>
+            </div>
+            <div class="v2-field v2-field--full">
+              <div class="v2-actions">
+                <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('save', 15) }}<span>Save record</span></button>
+              </div>
+            </div>
+          </form>
+        </details>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <footer class="v2-doc__signatures">
+        <div>
+          <p><strong>Subject Teacher Signature:</strong> _______________________</p>
+          <p>Date: _______________</p>
+        </div>
+        <div>
+          <p><strong>Head Teacher Remarks / Stamp:</strong> _______________________</p>
+          <p>Date Checked: _______________</p>
+        </div>
+      </footer>
+    </div>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var buttons = document.querySelectorAll('[data-print]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () { window.print(); });
+    }
+  })();
+</script>
+{% endblock %}

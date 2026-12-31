@@ -1,0 +1,47 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Course certificate - {{ schoolName }}{% endblock %}
+
+{% block head %}
+<style>
+  @media print {
+    .v2-sidebar, .v2-topbar, .v2-appbar, .v2-tabbar, .v2-subnav, .v2-skip, .certificate-actions { display: none !important; }
+    .v2-main { margin: 0 !important; padding: 0 !important; }
+    .v2-container { max-width: none !important; padding: 0 !important; }
+    .certificate-sheet { box-shadow: none !important; border: 0 !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <article class="certificate-sheet v2-card" style="max-width: 760px; margin-inline: auto; text-align: center; padding: var(--space-8) var(--space-5); border-top: 6px solid var(--color-brand);">
+    <img src="/static/img/logo-sm.png" alt="" width="56" height="56" style="margin: 0 auto var(--space-3); display: block;">
+    <p class="v2-eyebrow" style="letter-spacing: 0.14em;">{{ schoolName | upper }} &middot; INDEPENDENT LEARNING</p>
+    <h1 class="v2-page-title" style="margin-top: var(--space-2); color: var(--color-brand-text);">Certificate of Completion</h1>
+    <p class="v2-small v2-muted" style="margin-top: var(--space-4);">This certificate is awarded to</p>
+    <h2 style="font-size: var(--text-2xl); font-weight: var(--weight-bold); margin-top: var(--space-2); letter-spacing: -0.01em;">{{ certificate.full_name }}</h2>
+    <p class="v2-small v2-muted" style="margin-top: var(--space-3);">for completing the free learning course</p>
+    <h3 style="font-size: var(--text-lg); font-weight: var(--weight-semibold); margin-top: var(--space-1); color: var(--color-brand-text);">{{ certificate.course_title }}</h3>
+    <p class="v2-small v2-muted" style="margin-top: var(--space-1);">{{ certificate.category }}</p>
+    <p class="v2-small" style="margin-top: var(--space-4);">Awarded {{ certificate.awarded_at | date('long') }}</p>
+    <p class="v2-xs v2-muted" style="margin-top: var(--space-3); font-family: var(--font-mono);">Certificate {{ certificate.certificate_code }}</p>
+  </article>
+
+  <div class="certificate-actions v2-actions" style="justify-content: center;">
+    <a class="v2-btn v2-btn--primary" href="/learning/certificates/{{ certificate.certificate_code }}/download">{{ ui.icon('download', 18) }}<span>Download PDF certificate</span></a>
+    <button class="v2-btn v2-btn--secondary" type="button" data-print-certificate>{{ ui.icon('print', 18) }}<span>Print or save as PDF</span></button>
+    <a class="v2-btn v2-btn--ghost" href="/learning/courses">Return to My Learning</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var button = document.querySelector('[data-print-certificate]');
+    if (button) button.addEventListener('click', function () { window.print(); });
+  })();
+</script>
+{% endblock %}

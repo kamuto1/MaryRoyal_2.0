@@ -1,0 +1,294 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Examinations & Assessments - {{ schoolName }}{% endblock %}
+
+{% macro assessmentStageName(exam) %}
+  {% if exam.assessment_stage == 'custom' %}{{ exam.assessment_stage_label }}
+  {% elif exam.assessment_stage == 'opening' %}Opening exams
+  {% elif exam.assessment_stage == 'end_term' %}End term exams
+  {% else %}Midterm exams{% endif %}
+{% endmacro %}
+
+{% block content %}
+{% set isLead = user.role in ['head_teacher', 'deputy', 'senior_teacher', 'director'] %}
+{% set activeExamCount = 0 %}
+{% set closedExamCount = 0 %}
+{% set marksEntered = 0 %}
+{% set rubricsEntered = 0 %}
+{% for exam in exams %}
+  {% if exam.status == 'active' %}{% set activeExamCount = activeExamCount + 1 %}{% else %}{% if exam.status == 'closed' %}{% set closedExamCount = closedExamCount + 1 %}{% endif %}{% endif %}
+  {% set marksEntered = marksEntered + (exam.marks_count | int) %}
+  {% set rubricsEntered = rubricsEntered + (exam.rubrics_count | int) %}
+{% endfor %}
+{% set targetCount = 0 %}
+{% for group in markTargetGroups %}
+  {% set targetCount = targetCount + group.targets.length %}
+{% endfor %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Assessments</p>
+      <h1 class="v2-page-title">Examinations</h1>
+      <p class="v2-page-sub">Choose a class and learning area to enter or review marks.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if user.role in ['deputy', 'head_teacher', 'senior_teacher'] %}
+      <a href="/exams/new" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Create exam</span></a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if flash_success %}<div class="v2-alert v2-alert--success" role="status">{{ flash_success }}</div>{% endif %}
+  {% if flash_error %}<div class="v2-alert v2-alert--danger" role="alert">{{ flash_error }}</div>{% endif %}
+
+  {% if user.role == 'director' %}
+  <section class="v2-stack" aria-label="Director examinations dashboard">
+    <div class="v2-hero">
+      <div class="v2-stack v2-stack--sm" style="position: relative; z-index: 1; gap: var(--space-2);">
+        <p class="v2-hero__eyebrow">Director &middot; Examinations</p>
+        <h2 class="v2-hero__title">Assessment overview</h2>
+        <p class="v2-hero__sub">School-wide exam readiness, marks entry and results at a glance.</p>
+      </div>
+      <div class="v2-hero__actions">
+        <a href="/exams/new" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Create exam</span></a>
+        <a href="/classes/subjects" class="v2-btn v2-btn--secondary">{{ ui.icon('book', 18) }}<span>Class subjects</span></a>
+      </div>
+    </div>
+
+    <div class="v2-grid v2-grid--stats">
+      <article class="v2-stat v2-stat--brand">
+        <div class="v2-stat__top">
+          <span class="v2-stat__label">Exam sessions</span>
+          <span class="v2-stat__icon">{{ ui.icon('exams', 18) }}</span>
+        </div>
+        <div class="v2-stat__value">{{ exams.length }}</div>
+        <div class="v2-stat__meta">{{ activeExamCount }} active{% if closedExamCount > 0 %} &middot; {{ closedExamCount }} closed{% endif %}</div>
+      </article>
+      <article class="v2-stat v2-stat--success">
+        <div class="v2-stat__top">
+          <span class="v2-stat__label">Marks recorded</span>
+          <span class="v2-stat__icon">{{ ui.icon('marks', 18) }}</span>
+        </div>
+        <div class="v2-stat__value">{{ marksEntered }}</div>
+        <div class="v2-stat__meta">{{ rubricsEntered }} rating rubric{{ '' if rubricsEntered == 1 else 's' }}</div>
+      </article>
+      <article class="v2-stat v2-stat--brand">
+        <div class="v2-stat__top">
+          <span class="v2-stat__label">Classes</span>
+          <span class="v2-stat__icon">{{ ui.icon('classes', 18) }}</span>
+        </div>
+        <div class="v2-stat__value">{{ classes.length }}</div>
+        <div class="v2-stat__meta">School classes</div>
+      </article>
+      <article class="v2-stat v2-stat--{{ 'success' if targetCount > 0 else 'warning' }}">
+        <div class="v2-stat__top">
+          <span class="v2-stat__label">Learning areas</span>
+          <span class="v2-stat__icon">{{ ui.icon('book', 18) }}</span>
+        </div>
+        <div class="v2-stat__value">{{ targetCount }}</div>
+        <div class="v2-stat__meta">{{ subjects.length }} subject{{ '' if subjects.length == 1 else 's' }} &middot; marks ready</div>
+      </article>
+    </div>
+
+    <div class="v2-grid v2-grid--2">
+      <section class="v2-card v2-stack" aria-labelledby="director-exam-readiness">
+        <div>
+          <h2 class="v2-card__title" id="director-exam-readiness">Marks entry readiness</h2>
+          <p class="v2-small v2-muted">Class learning areas available for marks entry this year.</p>
+        </div>
+        {% if targetCount > 0 %}
+        <div class="v2-row v2-row--between">
+          <span class="v2-badge v2-badge--success">{{ ui.icon('check', 14) }} {{ targetCount }} ready</span>
+          <span class="v2-small v2-muted">{{ markTargetGroups.length }} grade group{{ '' if markTargetGroups.length == 1 else 's' }}</span>
+        </div>
+        <a href="#exam-launcher-title" class="v2-btn v2-btn--primary v2-btn--sm" style="align-self: flex-start;">{{ ui.icon('edit', 14) }}<span>Open marks launcher</span></a>
+        {% else %}
+        <div class="v2-alert v2-alert--warning" role="status">
+          {{ ui.icon('warning', 18) }}
+          <div><strong>No class subjects are assigned yet.</strong> Assign learning areas to classes before marks entry.</div>
+        </div>
+        <a href="/classes/subjects" class="v2-btn v2-btn--primary v2-btn--sm" style="align-self: flex-start;">{{ ui.icon('book', 14) }}<span>Manage class subjects</span></a>
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-stack" aria-labelledby="director-exam-tools">
+        <div>
+          <h2 class="v2-card__title" id="director-exam-tools">Exam tools</h2>
+          <p class="v2-small v2-muted">Shortcuts for exam administration.</p>
+        </div>
+        <div class="v2-exam-tools">
+          <a href="/exams/new" class="v2-exam-tools__row">
+            <span class="v2-exam-tools__icon">{{ ui.icon('add', 18) }}</span>
+            <span class="v2-exam-tools__text">
+              <span class="v2-exam-tools__title">Create a new exam</span>
+              <span class="v2-exam-tools__meta">Set term, year, stage and maximum marks</span>
+            </span>
+            {{ ui.icon('chevron-right', 18, 'v2-exam-tools__chev') }}
+          </a>
+          {% if exams.length > 0 %}
+          <a href="/exams/{{ exams[0].id }}/overview" class="v2-exam-tools__row">
+            <span class="v2-exam-tools__icon">{{ ui.icon('results', 18) }}</span>
+            <span class="v2-exam-tools__text">
+              <span class="v2-exam-tools__title">Latest exam overview</span>
+              <span class="v2-exam-tools__meta">{{ exams[0].name }} &middot; class averages and subject marks</span>
+            </span>
+            {{ ui.icon('chevron-right', 18, 'v2-exam-tools__chev') }}
+          </a>
+          {% endif %}
+          <a href="/classes/subjects" class="v2-exam-tools__row">
+            <span class="v2-exam-tools__icon">{{ ui.icon('book', 18) }}</span>
+            <span class="v2-exam-tools__text">
+              <span class="v2-exam-tools__title">Class subject assignments</span>
+              <span class="v2-exam-tools__meta">Learning areas available for marks entry</span>
+            </span>
+            {{ ui.icon('chevron-right', 18, 'v2-exam-tools__chev') }}
+          </a>
+          <a href="/curriculum/dashboard" class="v2-exam-tools__row">
+            <span class="v2-exam-tools__icon">{{ ui.icon('chart-line', 18) }}</span>
+            <span class="v2-exam-tools__text">
+              <span class="v2-exam-tools__title">Curriculum coverage</span>
+              <span class="v2-exam-tools__meta">Coverage by subject across the school</span>
+            </span>
+            {{ ui.icon('chevron-right', 18, 'v2-exam-tools__chev') }}
+          </a>
+        </div>
+      </section>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if exams and exams.length > 0 and markTargetGroups and markTargetGroups.length > 0 %}
+  <section class="v2-card v2-card--pad v2-stack" aria-labelledby="exam-launcher-title">
+    <div class="v2-row" style="gap: var(--space-3);">
+      <div class="v2-muted" style="font-size: 1.5rem; flex-shrink: 0;">{{ ui.icon('edit', 20) }}</div>
+      <div style="min-width: 0;">
+        <h2 class="v2-card__title" id="exam-launcher-title">Enter marks</h2>
+        <p class="v2-card__sub">Learning areas come from the Curriculum Assistant for each grade.</p>
+      </div>
+    </div>
+    <form method="GET" action="/exams/marks" class="v2-form" style="margin-top: var(--space-4);">
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="quick-exam">Exam</label>
+          <select id="quick-exam" name="exam_id" class="v2-select" required>
+            {% for exam in exams %}
+            <option value="{{ exam.id }}"{% if loop.first %} selected{% endif %}>{{ exam.name }} · {{ assessmentStageName(exam) }} · Term {{ exam.term }} · {{ exam.year }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="quick-target">Class and learning area</label>
+          <select id="quick-target" name="target" class="v2-select" required>
+            <option value="">Choose class and learning area</option>
+            {% for group in markTargetGroups %}
+            <optgroup label="{{ group.label }}">
+              {% for target in group.targets %}
+              <option value="{{ target.class_id }}|{{ target.subject_id }}">{{ target.class_name }} · {{ target.subject_name }}</option>
+              {% endfor %}
+            </optgroup>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="v2-actions" style="margin-top: var(--space-3);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('edit', 18) }}<span>Open marks sheet</span></button>
+      </div>
+    </form>
+  </section>
+  {% elif exams and exams.length > 0 and user.role != 'director' %}
+  <div class="v2-alert v2-alert--warning" role="status">
+    {{ ui.icon('warning', 18) }}
+    <div><strong>No class subjects are assigned yet.</strong> Ask the office to assign learning areas to classes before marks entry.</div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="exam-list-title">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="exam-list-title">Exam sessions</h2>
+        <p class="v2-section-note">Open a session to enter marks, view results or update its settings.</p>
+      </div>
+      <span class="v2-badge v2-badge--info">{{ exams.length }} session{{ '' if exams.length == 1 else 's' }}</span>
+    </div>
+
+    {% if exams.length > 0 %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for exam in exams %}
+      {% set statusBadge = 'warning' %}{% if exam.status == 'active' %}{% set statusBadge = 'success' %}{% else %}{% if exam.status == 'closed' %}{% set statusBadge = 'danger' %}{% endif %}{% endif %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <span class="v2-status-dot v2-status-dot--{{ exam.status }}" aria-hidden="true"></span>
+            <h3 class="v2-card__title">{{ exam.name }}</h3>
+            <p class="v2-panel__sub">{{ assessmentStageName(exam) }} &middot; Term {{ exam.term }} &middot; {{ exam.year }} &middot; Maximum {{ exam.max_marks }}</p>
+          </div>
+          <span class="v2-badge v2-badge--{{ statusBadge }}">{{ exam.status | capitalize }}</span>
+        </div>
+        <div class="v2-row" style="gap: var(--space-2); font-size: var(--text-xs); color: var(--color-text-secondary);">
+          <span class="v2-badge v2-badge--neutral">{{ exam.marks_count or 0 }} marks</span>
+          <span class="v2-badge v2-badge--neutral">{{ exam.rubrics_count or 0 }} rubrics</span>
+        </div>
+        <div class="v2-actions">
+          {% if isLead %}
+          <a href="/exams/{{ exam.id }}/overview" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>Overview</span></a>
+          {% endif %}
+          {% if quickTarget %}
+          <a href="/exams/{{ exam.id }}/marks/{{ quickTarget.class_id }}/{{ quickTarget.subject_id }}" class="v2-btn v2-btn--{{ 'secondary' if isLead else 'primary' }} v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Enter marks</span></a>
+          <a href="/exams/{{ exam.id }}/results/{{ quickTarget.class_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('results', 14) }}<span>Results</span></a>
+          {% endif %}
+          {% if isLead %}
+          <a href="/exams/{{ exam.id }}/edit" class="v2-btn v2-btn--ghost v2-btn--sm">{{ ui.icon('settings', 14) }}<span>Settings</span></a>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Exam</th>
+            <th scope="col">Type / Term / Year</th>
+            <th scope="col">Max Marks</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for exam in exams %}
+          {% set statusBadge2 = 'warning' %}{% if exam.status == 'active' %}{% set statusBadge2 = 'success' %}{% else %}{% if exam.status == 'closed' %}{% set statusBadge2 = 'danger' %}{% endif %}{% endif %}
+          <tr>
+            <td>
+              <div style="font-weight: 600;">{{ exam.name }}</div>
+              <div class="v2-small v2-muted">{{ exam.marks_count or 0 }} marks &middot; {{ exam.rubrics_count or 0 }} rubrics</div>
+            </td>
+            <td>{{ assessmentStageName(exam) }} · Term {{ exam.term }} · {{ exam.year }}</td>
+            <td>{{ exam.max_marks }}</td>
+            <td><span class="v2-badge v2-badge--{{ statusBadge2 }}">{{ exam.status | capitalize }}</span></td>
+            <td class="is-num">
+              <div class="v2-actions v2-actions--end">
+                {% if isLead %}
+                <a href="/exams/{{ exam.id }}/overview" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>Overview</span></a>
+                {% endif %}
+                {% if quickTarget %}
+                <a href="/exams/{{ exam.id }}/marks/{{ quickTarget.class_id }}/{{ quickTarget.subject_id }}" class="v2-btn v2-btn--{{ 'secondary' if isLead else 'primary' }} v2-btn--sm">{{ ui.icon('edit', 14) }}<span>Enter marks</span></a>
+                <a href="/exams/{{ exam.id }}/results/{{ quickTarget.class_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('results', 14) }}<span>Results</span></a>
+                {% endif %}
+                {% if isLead %}
+                <a href="/exams/{{ exam.id }}/edit" class="v2-btn v2-btn--ghost v2-btn--sm">{{ ui.icon('settings', 14) }}<span>Settings</span></a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No exams yet', 'When an exam is created, it will appear here for marks entry and results.', '/exams/new' if user.role in ['deputy', 'head_teacher', 'senior_teacher', 'director'] else '', 'Create first exam' if user.role in ['deputy', 'head_teacher', 'senior_teacher', 'director'] else '', 'exams') }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

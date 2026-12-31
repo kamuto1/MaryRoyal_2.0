@@ -1,0 +1,117 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ targetClass.name }} — Fee Summary {{ currentYear }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/finance" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Finance Overview</span></a>
+      <p class="v2-eyebrow">Class fee summary</p>
+      <h1 class="v2-page-title">{{ targetClass.name }} — Fee Summary {{ currentYear }}</h1>
+      <p class="v2-page-sub">Per-learner payment status for {{ currentYear }}. {{ totalItems }} learner{{ 's' if totalItems != 1 else '' }}.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a href="/finance/payments/record?class_id={{ targetClass.id }}" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
+    </div>
+  </header>
+
+  <section class="v2-card v2-card--pad v2-form" aria-label="Filter learners" style="margin-bottom: var(--space-5);">
+    <form method="GET" action="/finance/class/{{ targetClass.id }}" class="v2-filter-bar v2-filter-bar--3">
+      <div class="v2-field">
+        <label class="v2-label" for="search">Search</label>
+        <input type="text" name="q" id="search" value="{{ search }}" class="v2-input" placeholder="Name or admission no." style="min-width: 180px;">
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="status">Status</label>
+        <select name="status" id="status" class="v2-select">
+          <option value="">All</option>
+          <option value="Paid" {% if statusFilter == 'Paid' %}selected{% endif %}>Paid</option>
+          <option value="Partial" {% if statusFilter == 'Partial' %}selected{% endif %}>Partial</option>
+          <option value="Unpaid" {% if statusFilter == 'Unpaid' %}selected{% endif %}>Unpaid</option>
+        </select>
+      </div>
+      <div class="v2-actions">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('filter', 18) }}<span>Filter</span></button>
+        <a href="/finance/class/{{ targetClass.id }}" class="v2-btn v2-btn--secondary">Reset</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="learner-fees-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="learner-fees-heading">Learner Fee Status</h2>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% if learners.length == 0 %}
+      <p class="v2-small v2-muted" style="text-align: center; padding: var(--space-6);">No learners found.</p>
+      {% endif %}
+      {% for l in learners %}
+      {% set statusBadge = 'danger' %}{% if l.payStatus == 'Paid' %}{% set statusBadge = 'success' %}{% elif l.payStatus == 'Partial' %}{% set statusBadge = 'warning' %}{% endif %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ l.full_name }}</h3>
+            <p class="v2-panel__sub">{{ l.admission_no }}</p>
+          </div>
+          <span class="v2-badge v2-badge--{{ statusBadge }}">{{ l.payStatus }}</span>
+        </div>
+        <dl class="v2-dl" style="grid-template-columns: repeat(3, 1fr);">
+          <div><dt>Expected</dt><dd>{{ l.total_fee | currency }}</dd></div>
+          <div><dt>Paid</dt><dd style="color: var(--color-success-text); font-weight: 700;">{{ l.total_paid | currency }}</dd></div>
+          <div><dt>Balance</dt><dd style="font-weight: 700; color: {% if l.balance > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %};">{{ l.balance | currency }}</dd></div>
+        </dl>
+        <div class="v2-actions">
+          <a href="/finance/payments?learner_id={{ l.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('receipt', 14) }}<span>View Payments</span></a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Learner</th>
+            <th scope="col">Adm No.</th>
+            <th scope="col" class="is-num">Expected</th>
+            <th scope="col" class="is-num">Paid</th>
+            <th scope="col" class="is-num">Balance</th>
+            <th scope="col" class="is-num">Status</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if learners.length == 0 %}
+          <tr><td colspan="7" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No learners found.</td></tr>
+          {% endif %}
+          {% for l in learners %}
+          {% set statusBadge = 'danger' %}{% if l.payStatus == 'Paid' %}{% set statusBadge = 'success' %}{% elif l.payStatus == 'Partial' %}{% set statusBadge = 'warning' %}{% endif %}
+          <tr>
+            <td style="font-weight: 600;">{{ l.full_name }}</td>
+            <td class="v2-small v2-muted">{{ l.admission_no }}</td>
+            <td class="is-num">{{ l.total_fee | currency }}</td>
+            <td class="is-num" style="color: var(--color-success-text); font-weight: 600;">{{ l.total_paid | currency }}</td>
+            <td class="is-num" style="font-weight: 600; color: {% if l.balance > 0 %}var(--color-danger-text){% else %}var(--color-success-text){% endif %};">{{ l.balance | currency }}</td>
+            <td class="is-num"><span class="v2-badge v2-badge--{{ statusBadge }}">{{ l.payStatus }}</span></td>
+            <td class="is-num"><a href="/finance/payments?learner_id={{ l.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('receipt', 14) }}<span>Payments</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if totalPages > 1 %}
+    <nav class="v2-pagination" aria-label="Pagination" style="margin-top: var(--space-4);">
+      <div class="v2-pagination__links">
+        {% for p in range(1, totalPages + 1) %}
+        <a href="{{ baseUrl }}?page={{ p }}{% if statusFilter %}&status={{ statusFilter }}{% endif %}{% if search %}&q={{ search }}{% endif %}" class="v2-pagebtn {% if p == page %}v2-pagebtn--active{% endif %}">{{ p }}</a>
+        {% endfor %}
+      </div>
+    </nav>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

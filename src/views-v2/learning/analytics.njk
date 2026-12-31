@@ -1,0 +1,95 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <p class="v2-eyebrow">Teacher workspace &middot; Learning insights</p>
+      <h1 class="v2-page-title">{{ title }}</h1>
+      <p class="v2-page-sub">Track assignment activity and course engagement while protecting learner privacy.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <a class="v2-btn v2-btn--secondary" href="/learning/assignments">{{ ui.icon('arrow-left', 18) }}<span>Back to assignments</span></a>
+      <a class="v2-btn v2-btn--secondary" href="/learning/courses/manage">{{ ui.icon('curriculum', 18) }}<span>Manage courses</span></a>
+    </div>
+  </header>
+
+  <section class="v2-grid v2-grid--stats" aria-label="Assignment summary">
+    {{ ui.statCard('Assignments', summary.assignments, 'Total created', '', '', 'clipboard') }}
+    {{ ui.statCard('Learners assigned', summary.assigned, 'Recipients', '', '', 'users', 'gold') }}
+    {{ ui.statCard('Submitted', summary.submitted, 'Work received', '', '', 'check-circle', 'success') }}
+    {{ ui.statCard('Awaiting marking', summary.awaiting, 'Needs a teacher', '', '', 'clock', 'warning' if summary.awaiting else 'success') }}
+  </section>
+
+  <section class="v2-stack" aria-labelledby="assignment-progress-title">
+    {{ ui.sectionHead('Assignment progress by learning area', 'Compare submissions and marking across your classes.') }}
+    <h2 class="v2-sr" id="assignment-progress-title">Assignment progress by learning area</h2>
+    {% if assignments.length %}
+    <div class="v2-table-wrap">
+      <table class="v2-table">
+        <thead><tr><th>Class</th><th>Subject</th><th class="is-num">Assignments</th><th class="is-num">Assigned</th><th class="is-num">Submitted</th><th class="is-num">Awaiting marking</th><th class="is-num">Marked</th><th class="is-num">Average</th></tr></thead>
+        <tbody>
+          {% for row in assignments %}
+          <tr>
+            <td>{{ row.grade | gradeLabel }} &middot; {{ row.class_name }}</td>
+            <td>{{ row.subject_name }}</td>
+            <td class="is-num">{{ row.assignment_count }}</td>
+            <td class="is-num">{{ row.assigned_learners }}</td>
+            <td class="is-num">{{ row.submissions }}</td>
+            <td class="is-num">{{ row.awaiting_marking }}</td>
+            <td class="is-num">{{ row.marked_submissions }}</td>
+            <td class="is-num">{% if row.average_percentage !== null and row.average_percentage !== undefined %}{{ row.average_percentage }}%{% else %}-{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="v2-empty v2-empty--inline">
+      <h2 class="v2-empty__title">No assignment activity yet</h2>
+      <p class="v2-empty__copy">Create an assignment to see submissions here.</p>
+      <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/learning/assignments">Open assignments</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="v2-stack" aria-labelledby="course-engagement-title">
+    {{ ui.sectionHead('Free course engagement', 'See who is active, who has finished, and how practice is going.', '/learning/courses/manage', 'Manage courses') }}
+    <h2 class="v2-sr" id="course-engagement-title">Free course engagement</h2>
+    {% if courses.length %}
+    <div class="v2-grid v2-grid--2">
+      {% for course in courses %}
+      <article class="v2-card v2-stack" style="gap: var(--space-3);">
+        <div class="v2-row v2-row--between" style="align-items: flex-start;">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/learning/courses/{{ course.id }}" style="color: inherit;">{{ course.title }}</a></h3>
+            <p class="v2-xs v2-muted" style="margin-top: 2px;">{{ course.subject_name or course.category }}</p>
+          </div>
+          <span class="v2-badge {% if course.status == 'published' %}v2-badge--success{% else %}{% if course.status == 'pending_review' %}v2-badge--warning{% else %}v2-badge--neutral{% endif %}{% endif %} v2-nowrap">{{ course.status | replace('_',' ') | title }}</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2);">
+          <div class="v2-card" style="padding: var(--space-3); box-shadow: none; background: var(--color-bg-subtle);">
+            <div class="v2-stat__label">Learners</div>
+            <div class="v2-small" style="margin-top: 4px;"><strong>{{ course.active_learners }}</strong> active &middot; <strong>{{ course.completed_learners }}</strong> completed</div>
+          </div>
+          <div class="v2-card" style="padding: var(--space-3); box-shadow: none; background: var(--color-bg-subtle);">
+            <div class="v2-stat__label">Practice</div>
+            <div class="v2-small" style="margin-top: 4px;"><strong>{{ course.practice_attempts }}</strong> attempts &middot; <strong>{% if course.average_percentage !== null and course.average_percentage !== undefined %}{{ course.average_percentage }}%{% else %}-{% endif %}</strong> avg</div>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="v2-empty v2-empty--inline">
+      <h2 class="v2-empty__title">No free course activity yet</h2>
+      <p class="v2-empty__copy">Published courses will appear here as learners take part.</p>
+      <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/learning/courses/manage">Open courses</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

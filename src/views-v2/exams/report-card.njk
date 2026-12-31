@@ -1,0 +1,141 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Term {{ term }} Report Card · {{ learner.full_name }}{% endblock %}
+
+{% block bodyClass %}{% if user.role != 'teacher' %}exam-report-document{% endif %}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <div class="v2-actions no-print" style="margin-bottom: var(--space-4); justify-content: space-between;">
+    <a href="/exams/my-results" class="v2-panel__link">{{ ui.icon('arrow-left', 15) }}<span>Results</span></a>
+    <div class="v2-actions">
+      {% if canDownloadReportCards %}
+      <a href="/exams/term-report/{{ year }}/{{ term }}/class/{{ learner.class_id }}.pdf" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 18) }}<span>Download class reports</span></a>
+      {% endif %}
+      {% if user.role != 'teacher' %}
+      <a href="/exams/term-report/{{ year }}/{{ term }}/{{ learner.id }}.pdf" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 18) }}<span>Download report card</span></a>
+      <button data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 18) }}<span>Print report card</span></button>
+      {% else %}
+      <span class="v2-badge v2-badge--neutral">View only</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <article class="v2-card v2-card--pad v2-stack exam-report-card" style="max-width: 800px; margin: 0 auto;">
+    <header class="v2-stack" style="text-align: center; border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-4); margin-bottom: var(--space-4);">
+      <div class="v2-row" style="justify-content: center; gap: var(--space-3); margin-bottom: var(--space-3);">
+        <img src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="58" height="58">
+        <div class="v2-stack" style="text-align: left;">
+          <h1 style="margin: 0; font-size: 1.5rem;">{{ schoolName }}</h1>
+          <p style="margin: 0; font-size: 0.875rem; color: var(--color-text-tertiary);">P.O. Box 7774 - 40100, Kisumu - Kenya · 0718 216374 / 0765 216374</p>
+          <h2 style="margin: var(--space-1) 0 0; font-size: 1.125rem; text-transform: uppercase; letter-spacing: 1px;">TERM {{ term }} LEARNER REPORT · {{ year }}</h2>
+        </div>
+      </div>
+      <div class="v2-row" style="justify-content: center; gap: var(--space-4); font-size: 0.875rem;">
+        <div><span>Class:</span> <strong>{{ learner.class_name }}</strong></div>
+        <div><span>Adm No:</span> <strong>{{ learner.admission_no }}</strong></div>
+      </div>
+    </header>
+
+    <section class="v2-card v2-card--pad v2-stack" aria-label="Learner information">
+      <h2 class="v2-card__title" style="margin-bottom: var(--space-3);">Learner details</h2>
+      <dl class="v2-dl">
+        <div><dt>Learner</dt><dd>{{ learner.full_name }}</dd></div>
+        <div><dt>Grade / class</dt><dd>{{ learner.class_name }}</dd></div>
+        <div><dt>Class teacher</dt><dd>{{ learner.class_teacher_name or '—' }}</dd></div>
+        <div><dt>Attendance this term</dt><dd>{{ attendance.present }} present / {{ attendance.recorded }} recorded</dd></div>
+      </dl>
+    </section>
+
+    <section class="v2-card v2-card--pad v2-stack" aria-label="Assessment progress">
+      <h2 class="v2-card__title" style="margin-bottom: var(--space-3);">Assessment progress</h2>
+      <div class="v2-grid v2-grid--3">
+        {% for stage in stages %}
+        {% set progress = stageSummaries[stage.key] %}
+        <article class="v2-card v2-card--pad v2-stack" style="text-align: center;">
+          <span class="v2-small v2-strong">{{ stage.label }}</span>
+          {% if progress.available %}
+          <strong style="font-size: 1.5rem; {% if progress.average is not none %}color: var(--color-brand-text);{% endif %}">{% if progress.average is not none %}{{ progress.average }}%{% else %}Awaiting marks{% endif %}</strong>
+          <small class="v2-muted">{% if progress.average is not none %}{{ progress.grade }} · {{ progress.marked }} learning areas{% else %}Assessment set up{% endif %}</small>
+          {% else %}
+          <strong style="font-size: 1.5rem; color: var(--color-text-tertiary);">Not recorded</strong>
+          <small class="v2-muted">No {{ stage.label | lower }} exam recorded</small>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="learning-progress-heading">
+      <div class="v2-section-head">
+        <h2 class="v2-section-title" id="learning-progress-heading">Learning area progress</h2>
+        <p class="v2-section-note">Scores are shown with the CBE performance level.</p>
+      </div>
+      <div class="v2-table-wrap">
+        <table class="v2-table">
+          <thead>
+            <tr>
+              <th scope="col">Learning area</th>
+              <th scope="col">Opening exams</th>
+              <th scope="col">Midterm exams</th>
+              <th scope="col">End term exams</th>
+              <th scope="col">Term progress</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for subject in subjects %}
+            <tr>
+              <td data-label="Learning area"><strong>{{ subject.name }}</strong></td>
+              {% for stage in stages %}
+              {% set mark = subject.results[stage.key] %}
+              <td data-label="{{ stage.label }}">
+                {% if mark %}<strong>{{ mark.score }} / {{ mark.max_marks }}</strong><br><small>{{ mark.grade }} · {{ mark.percentage }}%</small>{% else %}<span class="v2-muted">—</span>{% endif %}
+              </td>
+              {% endfor %}
+              <td data-label="Term progress">{% if subject.average is not none %}<strong>{{ subject.average }}%</strong><br><small>{{ subject.grade }}</small>{% else %}<span class="v2-muted">—</span>{% endif %}</td>
+            </tr>
+            {% else %}<tr><td colspan="5" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No curriculum learning areas are available for this grade.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="v2-card v2-card--pad" aria-label="Overall progress">
+      <div class="v2-row v2-row--between" style="align-items: center;">
+        <span class="v2-strong">Overall term progress</span>
+        <strong style="font-size: 1.25rem; {% if overallAverage is not none %}color: var(--color-brand-text);{% endif %}">{% if overallAverage is not none %}{{ overallAverage }}% · {{ overallGrade }}{% else %}Awaiting assessment results{% endif %}</strong>
+      </div>
+    </section>
+
+    <section class="v2-card v2-card--pad v2-stack" aria-labelledby="teacher-comment-heading">
+      <h2 class="v2-card__title" id="teacher-comment-heading">Teacher comment</h2>
+      <p class="v2-card__sub">{{ overallComment }}</p>
+    </section>
+
+    <footer class="v2-stack" style="border-top: 1px solid var(--color-border); padding-top: var(--space-6); margin-top: var(--space-4);" aria-label="Report approval signatures">
+      <div class="v2-grid v2-grid--2">
+        <div class="v2-stack">
+          <span class="v2-small v2-muted">Class teacher</span>
+          <strong>{{ learner.class_teacher_name or ' ' }}</strong>
+          <i></i><small class="v2-muted">Signature &amp; date</small>
+        </div>
+        <div class="v2-stack">
+          <span class="v2-small v2-muted">Head teacher</span>
+          <strong> </strong>
+          <i></i><small class="v2-muted">Signature &amp; date</small>
+        </div>
+      </div>
+      <p class="v2-small v2-muted" style="text-align: center; margin-top: var(--space-4);">{{ schoolName }} · P.O. Box 7774 - 40100, Kisumu - Kenya</p>
+    </footer>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('click', function (event) {
+    if (event.target.closest('[data-print]')) window.print();
+  });
+</script>
+{% endblock %}

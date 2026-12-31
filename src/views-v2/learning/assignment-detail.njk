@@ -1,0 +1,324 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ assignment.title }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a class="v2-panel__link" href="/learning/assignments" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to assignments</span></a>
+      <p class="v2-eyebrow">{{ assignment.assignment_type | title }} &middot; {{ assignment.subject_name }}</p>
+      <h1 class="v2-page-title">{{ assignment.title }}</h1>
+      <p class="v2-page-sub">{{ assignment.class_name }} &middot; {{ assignment.grade | gradeLabel }} &middot; {{ assignment.due_at | dateTime if assignment.due_at else 'No deadline' }}</p>
+    </div>
+    {% if isTeacher and assignment.status == 'draft' %}
+    <div class="v2-page-head__actions">
+      <form method="POST" action="/learning/assignments/{{ assignment.id }}/publish" style="margin: 0;">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('send', 18) }}<span>Publish to class</span></button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+
+  <section class="v2-card v2-stack" aria-labelledby="assignment-instructions-title">
+    <div class="v2-row v2-row--between" style="align-items: flex-start; gap: var(--space-4);">
+      <div style="flex: 1 1 260px; min-width: 0;">
+        <h2 class="v2-card__title" id="assignment-instructions-title">Instructions</h2>
+        <p class="learning-preserve v2-small" style="margin-top: var(--space-2); line-height: 1.6;">{{ assignment.instructions }}</p>
+      </div>
+      <dl class="v2-dl" style="flex: 0 1 240px; min-width: 180px;">
+        <div><dt>Marks</dt><dd><strong>{{ assignment.max_marks }}</strong></dd></div>
+        {% if assignment.due_at %}<div><dt>Due</dt><dd>{{ assignment.due_at | date('short') }}</dd></div>{% endif %}
+        {% if assignment.outcome_text %}<div><dt>Learning outcome</dt><dd>{{ assignment.outcome_text }}</dd></div>{% endif %}
+      </dl>
+    </div>
+
+    {% if assignmentFiles.length %}
+    <div class="v2-stack v2-stack--sm">
+      <h3 class="v2-strong v2-small">Learning resources</h3>
+      <ul class="v2-stack v2-stack--sm" style="list-style: none; margin: 0; padding: 0;">
+        {% for file in assignmentFiles %}
+        <li class="v2-itemrow" style="align-items: flex-start; flex-direction: column; gap: var(--space-2);">
+          <div class="v2-row">
+            {{ ui.icon('attachment', 16) }}
+            <a href="/learning/files/{{ file.id }}">{{ file.file_name }}</a>
+            <small class="v2-muted">{% if file.size_bytes < 1024 %}&lt;1 KB{% else %}{{ (file.size_bytes / 1024) | round }} KB{% endif %}</small>
+          </div>
+          {% if file.is_image %}
+          <img src="/learning/files/{{ file.id }}" alt="{{ file.file_name }}" loading="lazy" style="display: block; max-width: 100%; max-height: 420px; border-radius: var(--radius-md); border: 1px solid var(--color-border);">
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if assignment.youtube_video_id %}
+    <div class="v2-stack v2-stack--sm">
+      <h3 class="v2-strong v2-small">Watch this lesson</h3>
+      <div class="learning-video-frame" style="margin-top: 0;">
+        <iframe src="https://www.youtube-nocookie.com/embed/{{ assignment.youtube_video_id }}?rel=0&amp;playsinline=1" title="{{ assignment.title }} lesson video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  {% if isTeacher or isStaffReviewer %}
+  <section class="v2-stack" aria-labelledby="submissions-title">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="submissions-title">Learner submissions</h2>
+      <span class="v2-badge v2-badge--brand">{{ submissions.length }}</span>
+    </div>
+    {% if submissions.length %}
+    <div class="v2-table-wrap">
+      <table class="v2-table">
+        <thead><tr><th>Learner</th><th>Status</th><th>Answers</th><th>Mark</th></tr></thead>
+        <tbody>
+          {% for submissionRow in submissions %}
+          <tr>
+            <td style="vertical-align: top;">
+              <strong>{{ submissionRow.learner_name }}</strong><br>
+              <small class="v2-muted">{{ submissionRow.admission_no }}</small>
+            </td>
+            <td style="vertical-align: top;">
+              {{ submissionRow.submission_status | replace('_', ' ') | title if submissionRow.submission_status else submissionRow.recipient_status | title }}
+              {% if submissionRow.submitted_at %}<br><small class="v2-muted">{{ submissionRow.submitted_at | dateTime }}</small>{% endif %}
+            </td>
+            <td style="vertical-align: top; min-width: 220px;">
+              {% if submissionRow.submission_id %}
+                {% if submissionRow.answer_text %}<p class="v2-small learning-preserve">{{ submissionRow.answer_text }}</p>{% endif %}
+                {% if submissionRow.files.length %}
+                <ul class="v2-stack v2-stack--sm" style="list-style: none; margin: var(--space-2) 0; padding: 0;">
+                  {% for file in submissionRow.files %}
+                  <li>{{ ui.icon('attachment', 14) }} <a href="/learning/files/{{ file.id }}">{{ file.file_name }}</a> <small class="v2-muted">Version {{ file.submission_version }} &middot; {% if file.size_bytes < 1024 %}&lt;1 KB{% else %}{{ (file.size_bytes / 1024) | round }} KB{% endif %}</small></li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+                {% for question in questions %}
+                <div style="margin: var(--space-2) 0;">
+                  <strong class="v2-small">{{ question.position }}. {{ question.prompt }}</strong><br>
+                  <span class="v2-small">{{ submissionRow.answers[question.id] or 'No answer submitted' }}</span>
+                  {% if question.answer_key %}<br><small class="v2-muted">Answer: {{ question.answer_key.accepted_answers | join(', ') }}</small>{% endif %}
+                </div>
+                {% endfor %}
+              {% else %}
+              <span class="v2-muted v2-small">No submission yet</span>
+              {% endif %}
+            </td>
+            <td style="vertical-align: top; min-width: 240px;">
+              {% if submissionRow.submission_id %}
+                {% if submissionRow.score !== null and submissionRow.score !== undefined %}
+                <p class="v2-strong v2-small v2-num" style="margin-bottom: var(--space-2);">{{ submissionRow.score }}/{{ assignment.max_marks }} &middot; {{ submissionRow.percentage }}%</p>
+                {% endif %}
+                {% if isTeacher %}
+                <form method="POST" action="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/mark" class="v2-stack v2-stack--sm" {% if rubric.length %}data-rubric-form{% endif %}>
+                  <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+                  {% if rubric.length %}
+                  <fieldset class="v2-stack v2-stack--sm" style="border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); margin: 0;">
+                    <legend class="v2-xs v2-strong">Mark against the rubric</legend>
+                    {% for criterion in rubric %}
+                    <div class="v2-stack v2-stack--sm" style="gap: 6px;">
+                      <div>
+                        <label class="v2-label" for="rubric-score-{{ criterion.id }}">{{ criterion.title }} &middot; {{ criterion.max_marks }} marks</label>
+                        {% if criterion.description %}<p class="v2-hint">{{ criterion.description }}</p>{% endif %}
+                        <input id="rubric-score-{{ criterion.id }}" class="v2-input rubric-score-input" type="number" name="rubric_score_{{ criterion.id }}" min="0" max="{{ criterion.max_marks }}" step="0.01" value="{{ submissionRow.rubricScores[criterion.id].score if submissionRow.rubricScores[criterion.id] else '' }}" required>
+                      </div>
+                      <div class="v2-field">
+                        <label class="v2-label" for="rubric-feedback-{{ criterion.id }}">Criterion feedback</label>
+                        <textarea id="rubric-feedback-{{ criterion.id }}" class="v2-textarea" name="rubric_feedback_{{ criterion.id }}" rows="2">{{ submissionRow.rubricScores[criterion.id].feedback or '' if submissionRow.rubricScores[criterion.id] else '' }}</textarea>
+                      </div>
+                    </div>
+                    {% endfor %}
+                    <p class="v2-small"><strong>Total: <output data-rubric-total>0</output> / {{ assignment.max_marks }}</strong></p>
+                  </fieldset>
+                  {% else %}
+                  <div class="v2-field">
+                    <label class="v2-label" for="score-{{ submissionRow.submission_id }}">Score</label>
+                    <input id="score-{{ submissionRow.submission_id }}" class="v2-input" type="number" name="score" min="0" max="{{ assignment.max_marks }}" step="0.01" value="{{ submissionRow.score if submissionRow.score !== null and submissionRow.score !== undefined else submissionRow.auto_score or '' }}" required>
+                  </div>
+                  {% endif %}
+                  <div class="v2-field">
+                    <label class="v2-label" for="feedback-{{ submissionRow.submission_id }}">Overall feedback</label>
+                    <textarea id="feedback-{{ submissionRow.submission_id }}" class="v2-textarea" name="feedback" rows="2">{{ submissionRow.feedback or '' }}</textarea>
+                  </div>
+                  <div class="v2-actions">
+                    <button class="v2-btn v2-btn--primary v2-btn--sm" type="submit">{{ ui.icon('save', 14) }}<span>Save mark</span></button>
+                    <button class="v2-btn v2-btn--secondary v2-btn--sm" type="submit" formaction="/learning/assignments/{{ assignment.id }}/submissions/{{ submissionRow.submission_id }}/return" formnovalidate>Return for improvement</button>
+                  </div>
+                </form>
+                {% endif %}
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="v2-empty v2-empty--inline"><p class="v2-empty__copy">No learners are assigned to this class yet.</p></div>
+    {% endif %}
+  </section>
+  {% if isTeacher and rubric.length %}
+  <script>
+    document.querySelectorAll('[data-rubric-form]').forEach(function (form) {
+      var output = form.querySelector('[data-rubric-total]');
+      function updateTotal() {
+        var total = 0;
+        form.querySelectorAll('.rubric-score-input').forEach(function (field) { total += Number(field.value || 0); });
+        output.textContent = (Math.round(total * 100) / 100).toString();
+      }
+      form.addEventListener('input', updateTotal);
+      updateTotal();
+    });
+  </script>
+  {% endif %}
+
+  {% else %}{% if isParent %}
+  <section class="v2-card v2-stack" aria-labelledby="parent-learner-title">
+    <h2 class="v2-card__title" id="parent-learner-title">For {{ parentLearner.full_name }}</h2>
+    <p class="v2-small v2-muted">{{ parentLearner.class_name }} &middot; {{ parentLearner.grade | gradeLabel }} &middot; {{ assignment.subject_name }}</p>
+    <dl class="v2-dl">
+      <div><dt>Work status</dt><dd>{{ parentLearner.submission_status | replace('_', ' ') | title if parentLearner.submission_status else parentLearner.recipient_status | replace('_', ' ') | title }}</dd></div>
+      {% if parentLearner.score !== null and parentLearner.score !== undefined %}
+      <div><dt>Result</dt><dd><strong>{{ parentLearner.score }}/{{ parentLearner.max_marks }} &middot; {{ parentLearner.percentage }}%</strong>{% if parentLearner.feedback %}<br>{{ parentLearner.feedback }}{% endif %}</dd></div>
+      {% else %}{% if parentLearner.submission_status %}
+      <div><dt>Result</dt><dd>The learner's work has been sent to the teacher. The mark will appear here when it is released.</dd></div>
+      {% endif %}{% endif %}
+    </dl>
+  </section>
+
+  {% else %}
+  {% if result %}
+  <section class="v2-card v2-stack" aria-labelledby="result-title" style="border-left: 4px solid var(--color-success);">
+    <h2 class="v2-card__title" id="result-title">Your result</h2>
+    <div class="v2-stat__value v2-num">{{ result.score }} / {{ result.max_marks }} &middot; {{ result.percentage }}%</div>
+    <p class="v2-small">{{ result.feedback or 'Your work has been checked.' }}</p>
+    <p class="v2-xs v2-muted">Marked {{ result.marking_method }} &middot; {{ result.released_at | date('short') }}</p>
+    {% if rubric.length %}
+    <div class="v2-stack v2-stack--sm">
+      <h3 class="v2-strong v2-small">Rubric feedback</h3>
+      {% for criterion in rubric %}
+      <div class="v2-kv" style="align-items: flex-start;">
+        <div class="v2-kv__main">
+          <span class="v2-kv__title">{{ criterion.title }}</span>
+          {% if criterion.description %}<span class="v2-kv__meta">{{ criterion.description }}</span>{% endif %}
+          {% if criterion.feedback %}<span class="v2-small">{{ criterion.feedback }}</span>{% endif %}
+        </div>
+        <span class="v2-badge v2-badge--brand v2-nowrap">{{ criterion.score or 0 }}/{{ criterion.max_marks }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if submission and submission.status in ['submitted', 'late', 'awaiting_marking', 'auto_marked', 'teacher_marked'] %}
+  <section class="v2-card v2-stack" aria-labelledby="submitted-title">
+    <div class="v2-row v2-row--between">
+      <h2 class="v2-card__title" id="submitted-title">Work submitted</h2>
+      <span class="v2-badge v2-badge--info">{{ submission.status | replace('_', ' ') | title }}</span>
+    </div>
+    <p class="v2-small">{{ submission.auto_feedback or 'Your teacher will review your answers and return feedback here.' }}</p>
+  </section>
+  {% if submissionFiles.length %}
+  <section class="v2-card v2-stack" aria-labelledby="submitted-files-title">
+    <h2 class="v2-card__title" id="submitted-files-title">Submitted files</h2>
+    <ul class="v2-stack v2-stack--sm" style="list-style: none; margin: 0; padding: 0;">
+      {% for file in submissionFiles %}
+      <li class="v2-itemrow">
+        <div class="v2-row">{{ ui.icon('attachment', 15) }}<a href="/learning/files/{{ file.id }}">{{ file.file_name }}</a></div>
+        <small class="v2-muted v2-xs">Version {{ file.submission_version }} &middot; {% if file.size_bytes < 1024 %}&lt;1 KB{% else %}{{ (file.size_bytes / 1024) | round }} KB{% endif %}</small>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% else %}
+  {% if submission and submission.status == 'returned' %}
+  <div class="v2-alert v2-alert--danger" role="alert">
+    {{ ui.icon('warning', 18) }}
+    <div><strong>Returned for improvement</strong><p>{{ submission.auto_feedback }}</p></div>
+  </div>
+  {% endif %}
+  <form method="POST" enctype="multipart/form-data" action="/learning/assignments/{{ assignment.id }}/submit" class="v2-card v2-stack" id="learner-submission-form">
+    <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+    <h2 class="v2-card__title">{% if submission and submission.status == 'draft' %}Continue your draft{% else %}Complete your work{% endif %}</h2>
+    {% for question in questions %}
+    <div class="v2-field">
+      <label class="v2-label" for="answer-{{ question.id }}">{{ question.position }}. {{ question.prompt }} <small class="v2-muted" style="font-weight: var(--weight-regular);">({{ question.marks }} marks)</small></label>
+      {% if question.question_type == 'multiple_choice' %}
+      <select class="v2-select question-answer" id="answer-{{ question.id }}" data-question-id="{{ question.id }}">
+        <option value="">Choose an answer</option>
+        {% for option in question.options %}<option value="{{ option }}" {% if submission.answers[question.id] == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+      </select>
+      {% else %}{% if question.question_type == 'multiple_response' %}
+      <fieldset class="v2-stack v2-stack--sm" style="border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); margin: 0;">
+        {% for option in question.options %}
+        <label class="v2-check" style="min-height: 36px; padding: 0;">
+          <input class="question-answer" type="checkbox" data-question-id="{{ question.id }}" value="{{ option }}" {% if option in (submission.answers[question.id] or []) %}checked{% endif %}>
+          <span>{{ option }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      {% else %}{% if question.question_type == 'matching' %}
+      <div class="v2-stack v2-stack--sm">
+        {% for pair in question.options %}
+        <label class="v2-field" style="gap: 4px;">
+          <span class="v2-label">{{ pair.left }}</span>
+          <select class="v2-select matching-answer" data-question-id="{{ question.id }}" data-match-key="{{ pair.left }}">
+            <option value="">Choose a match</option>
+            {% for match in question.options %}<option value="{{ match.right }}">{{ match.right }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endfor %}
+      </div>
+      {% else %}{% if question.question_type == 'true_false' %}
+      <select class="v2-select question-answer" id="answer-{{ question.id }}" data-question-id="{{ question.id }}">
+        <option value="">Choose True or False</option>
+        <option value="true">True</option>
+        <option value="false">False</option>
+      </select>
+      {% else %}
+      <textarea class="v2-textarea question-answer" id="answer-{{ question.id }}" data-question-id="{{ question.id }}" rows="4" maxlength="12000">{{ submission.answers[question.id] or '' }}</textarea>
+      {% endif %}{% endif %}{% endif %}{% endif %}
+    </div>
+    {% endfor %}
+    <div class="v2-field">
+      <label class="v2-label" for="answer_text">{% if questions.length %}Additional notes or written work{% else %}Your answer{% endif %}</label>
+      <textarea id="answer_text" class="v2-textarea" name="answer_text" rows="6" maxlength="30000">{{ submission.answer_text or '' }}</textarea>
+    </div>
+    <div class="v2-field">
+      <label class="v2-label" for="submission_files">Attach your work</label>
+      <input id="submission_files" class="v2-input" type="file" name="submission_files" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png,.webp" multiple>
+      <p class="v2-hint">Up to 5 private files, 8 MB each. PDF, DOCX, XLSX and image formats are accepted.</p>
+    </div>
+    <input type="hidden" name="answers_json" id="answers_json">
+    <div class="v2-actions">
+      <button class="v2-btn v2-btn--secondary" type="submit" formaction="/learning/assignments/{{ assignment.id }}/save">{{ ui.icon('save', 18) }}<span>Save draft</span></button>
+      <button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('send', 18) }}<span>Submit assignment</span></button>
+    </div>
+  </form>
+  <script>
+    document.getElementById('learner-submission-form').addEventListener('submit', function () {
+      var answers = {};
+      document.querySelectorAll('.question-answer').forEach(function (field) {
+        var id = field.dataset.questionId;
+        if (field.type === 'checkbox') {
+          if (!Array.isArray(answers[id])) answers[id] = [];
+          if (field.checked) answers[id].push(field.value);
+        } else answers[id] = field.value;
+      });
+      document.querySelectorAll('.matching-answer').forEach(function (field) {
+        var id = field.dataset.questionId;
+        if (!answers[id] || typeof answers[id] !== 'object' || Array.isArray(answers[id])) answers[id] = {};
+        answers[id][field.dataset.matchKey] = field.value;
+      });
+      document.getElementById('answers_json').value = JSON.stringify(answers);
+    });
+  </script>
+  {% endif %}
+  {% endif %}{% endif %}
+</div>
+{% endblock %}

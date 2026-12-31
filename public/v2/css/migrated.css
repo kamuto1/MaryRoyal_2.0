@@ -1,0 +1,34 @@
+/* V2 styling for forms and tables retained when older pages were migrated. */
+.v2-body .card, .v2-body .fee-summary-card {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: 1rem; padding: 1rem; margin-block: .75rem;
+}
+.v2-body .card-title, .v2-body .page-header h1 { color: var(--color-text); }
+.v2-body .card-header, .v2-body .header-action, .v2-body .page-header,
+.v2-body .fee-schedule-actions, .v2-body .flex-between {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem;
+}
+.v2-body .form-group { display: grid; gap: .35rem; margin-block: .65rem; }
+.v2-body .form-grid, .v2-body .fee-summary-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem;
+}
+.v2-body .form-control {
+  width: 100%; min-width: 0; padding: .65rem .8rem; border: 1px solid var(--color-border-strong);
+  border-radius: .65rem; background: var(--color-surface); color: var(--color-text);
+}
+.v2-body .form-label, .v2-body .field-label { font-weight: 600; }
+.v2-body .subtitle, .v2-body .muted, .v2-body .form-hint { color: var(--color-text-secondary); }
+.v2-body .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .6rem .85rem;
+  border: 1px solid var(--color-border); border-radius: .65rem; background: var(--color-surface);
+  color: var(--color-text); font-weight: 600; text-decoration: none;
+}
+.v2-body .btn-primary { background: var(--color-brand); color: var(--color-on-brand); border-color: var(--color-brand); }
+.v2-body .btn-sm { padding: .35rem .6rem; font-size: .875rem; }
+.v2-body .table-responsive { overflow-x: auto; }
+.v2-body .table-responsive table, .v2-body .data-table { width: 100%; border-collapse: collapse; }
+.v2-body .table-responsive th, .v2-body .table-responsive td, .v2-body .data-table th, .v2-body .data-table td {
+  padding: .6rem; text-align: start; border-bottom: 1px solid var(--color-border);
+}
+.v2-body .badge { display: inline-block; padding: .2rem .55rem; border-radius: 999px; background: var(--color-brand-soft-2); }
+.v2-body .back-link { display: inline-flex; align-items: center; gap: .3rem; margin-bottom: .5rem; }

@@ -1,0 +1,223 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Schemes of Work - {{ schoolName }}{% endblock %}
+
+{% set readOnlyReviewer = user.role in ['head_teacher', 'director'] %}
+{% set canReview = user.role in ['head_teacher', 'deputy', 'senior_teacher', 'developer'] %}
+{% set canUploadSchemePdf = user.role in ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher'] %}
+{% set canReviewDocuments = user.role in ['head_teacher', 'deputy', 'senior_teacher', 'developer'] %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to dashboard</span></a>
+      <p class="v2-eyebrow">Schemes</p>
+      <h1 class="v2-page-title">Schemes of Work</h1>
+      <p class="v2-page-sub">{% if canReview %}Review each complete weekly plan before approving or returning it.{% else %}Curriculum schemes aligned with approved CBE learning outcomes.{% endif %}</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if canUploadSchemePdf %}
+      <a href="/schemes/documents/upload" class="v2-btn v2-btn--outline">{{ ui.icon('upload', 18) }}<span>Upload scheme PDF</span></a>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="v2-card v2-stack" aria-labelledby="scheme-pdf-title">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="scheme-pdf-title">Scheme of work PDFs</h2>
+      <p class="v2-section-note">Uploaded PDFs are shared with teachers after approval by the Deputy, Senior Teacher or Head Teacher.</p>
+      <span class="v2-badge v2-badge--{{ 'warning' if pendingDocumentCount else 'info' }}">{{ pendingDocumentCount }} awaiting approval · {{ schemeDocuments.length }} PDF{{ '' if schemeDocuments.length == 1 else 's' }}</span>
+    </div>
+
+    <details class="v2-details" open data-scheme-filter-disclosure>
+      <summary class="v2-details__summary">
+        <span>Filter schemes</span>
+        <span class="v2-small v2-muted">
+          {% if documentFilters.grade is not none or documentFilters.subject or documentFilters.term is not none or documentFilters.year is not none %}
+          Filters applied
+          {% else %}
+          Optional
+          {% endif %}
+        </span>
+      </summary>
+      <form method="GET" action="/schemes" class="v2-form v2-filter-bar v2-filter-bar--4" data-scheme-pdf-filters style="margin-top: var(--space-3);">
+        <div class="v2-field">
+          <label class="v2-label" for="document_grade">Grade</label>
+          <select class="v2-select" id="document_grade" name="grade">
+            <option value="">All grades</option>
+            {% for grade in [0,1,2,3,4,5,6,7,8,9] %}
+            <option value="{{ grade }}" {% if documentFilters.grade == grade %}selected{% endif %}>
+              {{ 'PP1 / PP2' if grade == 0 else 'Grade ' + grade }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="document_subject">Subject</label>
+          <input class="v2-input" id="document_subject" name="subject" value="{{ documentFilters.subject }}" placeholder="Search subject">
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="document_term">Term</label>
+          <select class="v2-select" id="document_term" name="term">
+            <option value="">All terms</option>
+            {% for term in [1,2,3] %}
+            <option value="{{ term }}" {% if documentFilters.term == term %}selected{% endif %}>Term {{ term }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="document_year">Year</label>
+          <input class="v2-input" id="document_year" name="year" type="number" min="2000" max="2100" value="{{ documentFilters.year or '' }}" placeholder="Any year">
+        </div>
+        <div class="v2-actions">
+          <button type="submit" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('search', 16) }}<span>Find schemes</span></button>
+          <a href="/schemes" class="v2-btn v2-btn--secondary v2-btn--sm">Clear</a>
+        </div>
+      </form>
+    </details>
+
+    {% if schemeDocuments.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm" style="margin-top: var(--space-3);">
+      {% for document in schemeDocuments %}
+      <article class="v2-card v2-panel v2-panel--{{ document.status }}">
+        {% set docStatusBadge = 'warning' %}{% if document.status == 'approved' %}{% set docStatusBadge = 'success' %}{% elif document.status == 'returned' %}{% set docStatusBadge = 'danger' %}{% endif %}
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ document.subject }}</h3>
+            <p class="v2-panel__sub">{{ 'PP1 / PP2' if document.grade == 0 else 'Grade ' + document.grade }} · Term {{ document.term }} · {{ document.year }}</p>
+          </div>
+          <span class="v2-badge v2-badge--{{ docStatusBadge }}">{{ document.status | replace('_', ' ') | title }}</span>
+        </div>
+        <p class="v2-small v2-muted">{{ document.file_name }}</p>
+        <div class="v2-actions">
+          <a href="/schemes/documents/{{ document.id }}" class="v2-btn v2-btn--sm {% if canReviewDocuments and document.status == 'pending' %}v2-btn--primary{% else %}v2-btn--secondary{% endif %}">{% if canReviewDocuments and document.status == 'pending' %}{{ ui.icon('eye', 14) }}<span>Review PDF</span>{% else %}{{ ui.icon('file', 14) }}<span>View PDF</span>{% endif %}</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Subject</th>
+            <th scope="col">Grade</th>
+            <th scope="col">Term / Year</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for document in schemeDocuments %}
+          {% set docStatusBadge2 = 'warning' %}{% if document.status == 'approved' %}{% set docStatusBadge2 = 'success' %}{% elif document.status == 'returned' %}{% set docStatusBadge2 = 'danger' %}{% endif %}
+          <tr>
+            <td style="font-weight: 600;">{{ document.subject }}</td>
+            <td>{{ 'PP1 / PP2' if document.grade == 0 else 'Grade ' + document.grade }}</td>
+            <td>Term {{ document.term }} · {{ document.year }}</td>
+            <td><span class="v2-badge v2-badge--{{ docStatusBadge2 }}">{{ document.status | replace('_', ' ') | title }}</span></td>
+            <td class="is-num"><a href="/schemes/documents/{{ document.id }}" class="v2-btn v2-btn--sm {% if canReviewDocuments and document.status == 'pending' %}v2-btn--primary{% else %}v2-btn--secondary{% endif %}">{% if canReviewDocuments and document.status == 'pending' %}{{ ui.icon('eye', 14) }}<span>Review PDF</span>{% else %}{{ ui.icon('file', 14) }}<span>View PDF</span>{% endif %}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No scheme PDFs match', 'Change the filters' ~ (', or publish a scheme PDF for teachers to browse' if canUploadSchemePdf else ''), '/schemes/documents/upload' if canUploadSchemePdf else '', 'Upload scheme PDF' if canUploadSchemePdf else '', 'upload') }}
+    {% endif %}
+  </section>
+
+  {% if canReview %}
+  <section class="v2-card v2-stack" aria-label="Approval queue" style="margin-bottom: var(--space-5);">
+    <h2 class="v2-card__title">{{ pendingCount }} scheme{% if pendingCount != 1 %}s{% endif %} waiting for review</h2>
+    <p class="v2-card__sub">Open a submitted scheme to review its outcomes, inquiry questions, learning experiences and assessment.</p>
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="schemes-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="schemes-heading">Schemes of Work</h2>
+    </div>
+
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% if schemes.length == 0 %}
+      {{ ui.emptyState('No schemes of work', 'No schemes of work created yet. Teachers submit schemes here for academic review.', '', '', 'schemes') }}
+      {% endif %}
+      {% for s in schemes %}
+      <article class="v2-card v2-panel v2-panel--{{ s.status }}">
+        <div class="v2-panel__head">
+          {% set schemeStatusBadge = 'warning' %}{% if s.status in ['saved', 'approved'] %}{% set schemeStatusBadge = 'success' %}{% elif s.status == 'returned' %}{% set schemeStatusBadge = 'danger' %}{% endif %}
+          {% set schemeStatusText = 'Waiting for review' %}{% if s.status in ['submitted', 'pending_approval'] %}{% set schemeStatusText = 'Waiting for review' %}{% elif s.status == 'returned' %}{% set schemeStatusText = 'Changes requested' %}{% else %}{% set schemeStatusText = s.status | replace('_', ' ') | title %}{% endif %}
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ s.subject_name }}</h3>
+            <p class="v2-panel__sub">{{ s.class_name }} ({{ s.grade | gradeLabel }}) · Term {{ s.term }}, {{ s.year }}</p>
+          </div>
+          <span class="v2-badge v2-badge--{{ schemeStatusBadge }}">{{ schemeStatusText }}</span>
+        </div>
+        <div class="v2-actions v2-actions--end">
+          <a href="/schemes/{{ s.id }}" class="v2-btn v2-btn--sm {% if canReview and s.status in ['submitted', 'pending_approval'] %}v2-btn--primary{% else %}v2-btn--secondary{% endif %}">{% if canReview and s.status in ['submitted', 'pending_approval'] %}{{ ui.icon('eye', 14) }}<span>Review scheme</span>{% elif readOnlyReviewer %}{{ ui.icon('eye', 14) }}<span>View</span>{% else %}{{ ui.icon('edit', 14) }}<span>View / Edit</span>{% endif %}</a>
+          {% if s.status == 'saved' %}
+          <a href="/schemes/{{ s.id }}/print" class="v2-btn v2-btn--primary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print</span></a>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Subject</th>
+            <th scope="col">Class / Grade</th>
+            <th scope="col">Term / Year</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="is-num">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if schemes.length == 0 %}
+          <tr>
+            <td colspan="5" style="text-align: center; padding: var(--space-8); color: var(--color-text-tertiary);">No schemes of work created yet. Teachers submit schemes here for academic review.</td>
+          </tr>
+          {% endif %}
+
+          {% for s in schemes %}
+          {% set schemeStatusBadge2 = 'warning' %}{% if s.status in ['saved', 'approved'] %}{% set schemeStatusBadge2 = 'success' %}{% elif s.status == 'returned' %}{% set schemeStatusBadge2 = 'danger' %}{% endif %}
+          {% set schemeStatusText2 = 'Waiting for review' %}{% if s.status in ['submitted', 'pending_approval'] %}{% set schemeStatusText2 = 'Waiting for review' %}{% elif s.status == 'returned' %}{% set schemeStatusText2 = 'Changes requested' %}{% else %}{% set schemeStatusText2 = s.status | replace('_', ' ') | title %}{% endif %}
+          <tr>
+            <td data-label="Subject"><strong>{{ s.subject_name }}</strong></td>
+            <td data-label="Class / Grade">{{ s.class_name }} ({{ s.grade | gradeLabel }})</td>
+            <td data-label="Term / Year">Term {{ s.term }}, {{ s.year }}</td>
+            <td data-label="Status">
+              <span class="v2-badge v2-badge--{{ schemeStatusBadge2 }}">{{ schemeStatusText2 }}</span>
+            </td>
+            <td class="is-num" data-label="Actions">
+              <div class="v2-actions v2-actions--end">
+                <a href="/schemes/{{ s.id }}" class="v2-btn v2-btn--sm {% if canReview and s.status in ['submitted', 'pending_approval'] %}v2-btn--primary{% else %}v2-btn--secondary{% endif %}">{% if canReview and s.status in ['submitted', 'pending_approval'] %}{{ ui.icon('eye', 14) }}<span>Review scheme</span>{% elif readOnlyReviewer %}{{ ui.icon('eye', 14) }}<span>View</span>{% else %}{{ ui.icon('edit', 14) }}<span>View / Edit</span>{% endif %}</a>
+                {% if s.status == 'saved' %}
+                <a href="/schemes/{{ s.id }}/print" class="v2-btn v2-btn--primary v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print</span></a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var filters = document.querySelector('[data-scheme-pdf-filters]');
+    var grade = document.getElementById('document_grade');
+    if (filters && grade) grade.addEventListener('change', function () { filters.requestSubmit(); });
+    var filterDisclosure = document.querySelector('[data-scheme-filter-disclosure]');
+    if (filterDisclosure && window.matchMedia('(max-width: 600px)').matches) filterDisclosure.open = false;
+  })();
+</script>
+{% endblock %}

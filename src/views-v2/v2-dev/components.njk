@@ -1,0 +1,280 @@
+{% extends "v2-dev/layout.njk" %}
+{% block title %}Components{% endblock %}
+{% block heading %}Component library{% endblock %}
+{% block content %}
+{% import "partials/ui.njk" as ui %}
+<header class="v2-page-head">
+  <div class="v2-page-head__copy">
+    <p class="v2-eyebrow">Design system · {{ componentCount }}+ components</p>
+    <h1 class="v2-page-title">Component library</h1>
+    <p class="v2-page-sub">Every interactive element used by the rebuilt frontend: 44px touch targets, visible focus rings, token colours only and reduced-motion support. Toggle the theme (top right) to check dark mode.</p>
+  </div>
+</header>
+
+<div class="v2-stack v2-stack--lg">
+
+  <section class="v2-card" aria-labelledby="c-buttons">
+    <h2 class="v2-card__title" id="c-buttons">1 · Buttons</h2>
+    <div class="demo-surface v2-mt-4 demo-row">
+      <button type="button" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Primary action</span></button>
+      <button type="button" class="v2-btn v2-btn--secondary"><span>Secondary</span></button>
+      <button type="button" class="v2-btn v2-btn--ghost"><span>Ghost</span></button>
+      <button type="button" class="v2-btn v2-btn--danger">{{ ui.icon('delete', 18) }}<span>Delete</span></button>
+      <button type="button" class="v2-btn v2-btn--danger-soft"><span>Remove</span></button>
+      <button type="button" class="v2-btn v2-btn--primary" disabled><span>Disabled</span></button>
+    </div>
+    <div class="demo-surface v2-mt-2 demo-row">
+      <button type="button" class="v2-btn v2-btn--primary v2-btn--sm"><span>Small</span></button>
+      <button type="button" class="v2-btn v2-btn--primary"><span>Default (44px)</span></button>
+      <button type="button" class="v2-btn v2-btn--primary v2-btn--lg"><span>Large</span></button>
+      <button type="button" class="v2-btn v2-btn--secondary v2-btn--block"><span>Block button</span></button>
+    </div>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-iconbtn">
+    <h2 class="v2-card__title" id="c-iconbtn">2 · Icon buttons</h2>
+    <div class="demo-surface v2-mt-4 demo-row">
+      <button type="button" class="v2-iconbtn" aria-label="Search">{{ ui.icon('search', 20) }}</button>
+      <button type="button" class="v2-iconbtn" aria-label="Notifications"><span>{{ ui.icon('bell', 20) }}</span><span class="v2-dot"></span></button>
+      <button type="button" class="v2-iconbtn" aria-label="Toggle theme">{{ ui.icon('moon', 20) }}</button>
+      <button type="button" class="v2-iconbtn" aria-label="Edit">{{ ui.icon('edit', 20) }}</button>
+      <button type="button" class="v2-iconbtn" aria-label="Download">{{ ui.icon('download', 20) }}</button>
+    </div>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-badges">
+    <h2 class="v2-card__title" id="c-badges">3 · Badges &amp; 4 · Avatars</h2>
+    <div class="demo-surface v2-mt-4 demo-row">
+      {{ ui.badge('Neutral') }} {{ ui.badge('Brand', 'brand') }} {{ ui.badge('Info', 'info') }} {{ ui.badge('Success', 'success') }} {{ ui.badge('Warning', 'warning') }} {{ ui.badge('Danger', 'danger') }} {{ ui.badge('Gold', 'gold') }}
+    </div>
+    <div class="demo-surface v2-mt-2 demo-row">
+      {{ ui.avatar('Mary Wanjiku', 'sm') }} {{ ui.avatar('Daniel Otieno', 'md') }} {{ ui.avatar('Grace Kamau', 'lg') }}
+      <span class="v2-small v2-muted">Initials fallback, decorative (aria-hidden) — names are always printed next to them.</span>
+    </div>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-alerts">
+    <h2 class="v2-card__title" id="c-alerts">5 · Alerts</h2>
+    <div class="v2-stack v2-stack--sm v2-mt-4">
+      {{ ui.alert('Fee structure for Term 1 has been published.', 'info') }}
+      {{ ui.alert('Attendance register saved for Grade 6 East.', 'success', 'success') }}
+      {{ ui.alert('Three learners have outstanding balances above KES 10,000.', 'warning') }}
+      {{ ui.alert('Your password could not be changed. Please try again.', 'danger') }}
+    </div>
+  </section>
+
+  <section aria-labelledby="c-stats">
+    {{ ui.sectionHead('6 · Stat cards', 'Dashboard KPIs — value is never colour-only; labels carry meaning') }}
+    <div class="v2-grid v2-grid--stats">
+      {{ ui.statCard('Learners', '612', 'Across PP1 – Grade 9', '', '', 'learners') }}
+      {{ ui.statCard('Attendance today', '94%', '581 present · 15 absent', '', '', 'attendance', 'success') }}
+      {{ ui.statCard('Fees collected', 'KES 1.24M', 'Term 1 · 68% of billed', '', '', 'money', 'gold') }}
+      {{ ui.statCard('Pending reviews', '7', 'Schemes and lesson plans', '', '', 'records', 'warning') }}
+    </div>
+  </section>
+
+  <section aria-labelledby="c-cards">
+    {{ ui.sectionHead('7 · Cards, 8 · List cards & 9 · Quick tiles') }}
+    <div class="v2-card">
+      <div class="v2-card__head"><h3 class="v2-card__title">Card with header and footer</h3><span class="v2-badge v2-badge--brand">Term 1</span></div>
+      <div class="v2-card__body"><p class="v2-small v2-muted">Cards use the surface token, a hairline border and the level-1 shadow. Max content width stays readable on desktop.</p></div>
+      <div class="v2-card__foot"><a href="/v2/dev/palette" class="v2-btn v2-btn--secondary v2-btn--sm">Open palette</a></div>
+    </div>
+    <div class="v2-list v2-mt-4">
+      {{ ui.listCard('Wanjiku, Mary Njeri', 'Grade 6 East · ADM-2026-0142', 'Active', '/v2/dev/components', 'MW') }}
+      {{ ui.listCard('Otieno, Daniel Ouma', 'Grade 6 East · ADM-2026-0143', '', '/v2/dev/components', 'DO') }}
+      {{ ui.listCard('Kamau, Grace Wambui', 'Grade 6 East · ADM-2026-0144', 'Fee balance', '/v2/dev/components', 'GK') }}
+    </div>
+    <div class="v2-tiles v2-mt-4">
+      <a href="/v2/dev/components" class="v2-tile v2-tile--feature"><span class="v2-tile__icon">{{ ui.icon('sparkle', 20) }}</span><span class="v2-tile__title">Curriculum assistant</span><span class="v2-tile__meta">Find approved guidance</span></a>
+      <a href="/v2/dev/components" class="v2-tile"><span class="v2-tile__icon">{{ ui.icon('attendance', 20) }}</span><span class="v2-tile__title">Attendance</span><span class="v2-tile__meta">Take a register</span></a>
+      <a href="/v2/dev/components" class="v2-tile v2-tile--gold"><span class="v2-tile__icon">{{ ui.icon('exams', 20) }}</span><span class="v2-tile__title">Marks</span><span class="v2-tile__meta">Record exam scores</span></a>
+      <a href="/v2/dev/components" class="v2-tile"><span class="v2-tile__icon">{{ ui.icon('schemes', 20) }}</span><span class="v2-tile__title">Schemes</span><span class="v2-tile__meta">Schemes of work</span></a>
+    </div>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-forms">
+    <h2 class="v2-card__title" id="c-forms">10 · Forms — inputs, select, textarea, checkbox, radio, password</h2>
+    <form class="v2-form v2-mt-4" novalidate>
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="demo-name">Full name <span class="v2-req" aria-hidden="true">*</span></label>
+          <input class="v2-input" id="demo-name" name="demo-name" type="text" value="Mary Njeri Wanjiku" required aria-describedby="demo-name-hint">
+          <p class="v2-hint" id="demo-name-hint">As it appears on the birth certificate.</p>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="demo-select">Class</label>
+          <select class="v2-select" id="demo-select" name="demo-select">
+            <option>PP1</option><option selected>Grade 6 East</option><option>Grade 9</option>
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="demo-err">Guardian phone</label>
+          <input class="v2-input" id="demo-err" name="demo-err" type="tel" value="0712" aria-invalid="true" aria-describedby="demo-err-msg">
+          <p class="v2-error" id="demo-err-msg">Enter a valid phone number (10 digits).</p>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="demo-pw">Password</label>
+          <div class="v2-password">
+            <input class="v2-input" id="demo-pw" name="demo-pw" type="password" value="correct-horse" autocomplete="new-password" aria-describedby="demo-pw-hint">
+            <button type="button" class="v2-password__toggle" data-v2-password-toggle="demo-pw" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+          <p class="v2-hint" id="demo-pw-hint">At least 10 characters.</p>
+        </div>
+        <div class="v2-field v2-field--full">
+          <label class="v2-label" for="demo-notes">Notes</label>
+          <textarea class="v2-textarea" id="demo-notes" name="demo-notes" placeholder="Optional notes for the class teacher"></textarea>
+        </div>
+      </div>
+      <div class="v2-check"><input type="checkbox" id="demo-terms" name="demo-terms" checked><label for="demo-terms">Send an SMS to the guardian when attendance is marked<small>Standard network rates may apply.</small></label></div>
+      <fieldset style="border:0; padding:0; margin:0;">
+        <legend class="v2-label" style="padding:0; margin-bottom:6px;">Attendance status</legend>
+        <div class="demo-row">
+          <label class="v2-check"><input type="radio" name="demo-att" value="present" checked><span>Present</span></label>
+          <label class="v2-check"><input type="radio" name="demo-att" value="absent"><span>Absent</span></label>
+          <label class="v2-check"><input type="radio" name="demo-att" value="late"><span>Late</span></label>
+        </div>
+      </fieldset>
+      <div class="v2-row"><button type="submit" class="v2-btn v2-btn--primary">Save</button><button type="button" class="v2-btn v2-btn--secondary">Cancel</button></div>
+    </form>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-table">
+    <h2 class="v2-card__title" id="c-table">11 · Table (scrolls horizontally on small screens)</h2>
+    <div class="v2-table-wrap v2-mt-4">
+      <table class="v2-table">
+        <caption>Grade 6 East — sample marks</caption>
+        <thead><tr><th scope="col">Learner</th><th scope="col">Admission no.</th><th scope="col" class="is-num">Maths</th><th scope="col" class="is-num">English</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr><td><a href="/v2/dev/components">Mary N. Wanjiku</a></td><td class="v2-num">ADM-0142</td><td class="is-num">86</td><td class="is-num">78</td><td><span class="v2-badge v2-badge--success">Complete</span></td></tr>
+          <tr><td><a href="/v2/dev/components">Daniel O. Otieno</a></td><td class="v2-num">ADM-0143</td><td class="is-num">72</td><td class="is-num">69</td><td><span class="v2-badge v2-badge--success">Complete</span></td></tr>
+          <tr><td><a href="/v2/dev/components">Grace W. Kamau</a></td><td class="v2-num">ADM-0144</td><td class="is-num">—</td><td class="is-num">81</td><td><span class="v2-badge v2-badge--warning">Maths missing</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-nav">
+    <h2 class="v2-card__title" id="c-nav">12 · Chips / sub-navigation · 13 · Pagination · 14 · Progress</h2>
+    <nav class="v2-subnav v2-mt-4" aria-label="Demo sub navigation">
+      <a href="/v2/dev/components" class="v2-chip is-active" aria-current="page">Overview</a>
+      <a href="/v2/dev/components" class="v2-chip">Courses</a>
+      <a href="/v2/dev/components" class="v2-chip">Assignments &amp; homework</a>
+      <a href="/v2/dev/components" class="v2-chip">Live classes</a>
+    </nav>
+    <nav class="v2-pagination" aria-label="Demo pagination">
+      <p class="v2-pagination__info">Page 2 of 7</p>
+      <div class="v2-pagination__links">
+        <a href="/v2/dev/components" class="v2-pagebtn" aria-label="First page">{{ ui.icon('arrow-left', 16) }}</a>
+        <a href="/v2/dev/components" class="v2-pagebtn">1</a>
+        <span class="v2-pagebtn is-active" aria-current="page">2</span>
+        <a href="/v2/dev/components" class="v2-pagebtn">3</a>
+        <a href="/v2/dev/components" class="v2-pagebtn">4</a>
+        <span class="v2-pagination__ellipsis">…</span>
+        <a href="/v2/dev/components" class="v2-pagebtn">7</a>
+        <a href="/v2/dev/components" class="v2-pagebtn" aria-label="Next page">{{ ui.icon('arrow-right', 16) }}</a>
+      </div>
+    </nav>
+    <div class="v2-stack v2-stack--sm v2-mt-4">
+      <div class="v2-row v2-row--between"><span class="v2-small v2-strong">Syllabus coverage</span><span class="v2-small v2-muted v2-num">72%</span></div>
+      <div class="v2-progress" role="progressbar" aria-label="Syllabus coverage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"><span style="width: 72%;"></span></div>
+      <div class="v2-progress v2-progress--success" role="progressbar" aria-label="Fees collected" aria-valuemin="0" aria-valuemax="100" aria-valuenow="68"><span style="width: 68%;"></span></div>
+      <div class="v2-progress v2-progress--warning" role="progressbar" aria-label="Lesson plans approved" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><span style="width: 40%;"></span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="c-empty">
+    {{ ui.sectionHead('15 · Empty state · 16 · Skeleton loaders', 'Empty states always explain what happens next') }}
+    {{ ui.emptyState('No learners match your filters', 'Try a different class, admission number or clear the search.', '/v2/dev/components', 'Clear filters', 'search') }}
+    <div class="v2-card v2-mt-4">
+      <p class="v2-small v2-strong">Loading placeholders</p>
+      <div class="v2-stack v2-stack--sm v2-mt-2">
+        {{ ui.skeleton('20px') }}{{ ui.skeleton('56px') }}{{ ui.skeleton('56px') }}
+      </div>
+    </div>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-overlays">
+    <h2 class="v2-card__title" id="c-overlays">17 · Toast · 18 · Bottom sheet · 19 · Dialog · 20 · Popover</h2>
+    <div class="demo-surface v2-mt-4 demo-row">
+      <button type="button" class="v2-btn v2-btn--primary" data-v2-demo-toast="success" data-v2-demo-message="Attendance register saved.">Show success toast</button>
+      <button type="button" class="v2-btn v2-btn--secondary" data-v2-demo-toast="danger" data-v2-demo-message="Could not save. Please try again.">Show error toast</button>
+      <button type="button" class="v2-btn v2-btn--secondary" data-v2-more-open aria-haspopup="dialog" aria-controls="v2-more-sheet" aria-expanded="false">Open bottom sheet</button>
+      <button type="button" class="v2-btn v2-btn--secondary" data-v2-open-dialog="demo-dialog">Open dialog</button>
+      <button type="button" class="v2-btn v2-btn--secondary" data-v2-toggle-hidden="demo-popover-wrap" aria-controls="demo-popover-wrap" aria-expanded="false">Toggle popover</button>
+    </div>
+    <div class="v2-popover-wrap" id="demo-popover-wrap" hidden style="margin-top: 12px;">
+      <div class="v2-popover" style="position: static;">
+        <p class="v2-popover__title">Notifications</p>
+        <a href="/v2/dev/components" class="v2-popover__row"><span class="v2-popover__icon">{{ ui.icon('complaints', 18) }}</span><span class="v2-popover__text"><strong>Complaints &amp; inquiries</strong><small>New activity in this section</small></span><span class="v2-badge v2-badge--brand">2</span></a>
+        <a href="/v2/dev/components" class="v2-popover__row"><span class="v2-popover__icon">{{ ui.icon('leave', 18) }}</span><span class="v2-popover__text"><strong>Leave</strong><small>New activity in this section</small></span><span class="v2-badge v2-badge--brand">1</span></a>
+      </div>
+    </div>
+    {% include "v2-dev/_demo-sheet.njk" %}
+    <dialog id="demo-dialog" class="v2-dialog" aria-labelledby="demo-dialog-title">
+      <form method="dialog" class="v2-dialog__body">
+        <h2 class="v2-dialog__title" id="demo-dialog-title">Delete this draft?</h2>
+        <p class="v2-dialog__text">This cannot be undone. The learner record stays intact.</p>
+        <div class="v2-dialog__actions">
+          <button type="submit" value="cancel" class="v2-btn v2-btn--secondary">Cancel</button>
+          <button type="submit" value="confirm" class="v2-btn v2-btn--danger">Delete draft</button>
+        </div>
+      </form>
+    </dialog>
+  </section>
+
+  <section class="v2-card" aria-labelledby="c-shell">
+    <h2 class="v2-card__title" id="c-shell">21 · Shell previews — app bar, bottom tabs, desktop sidebar</h2>
+    <div class="v2-stack v2-mt-4">
+      <div>
+        <p class="v2-small v2-strong">Mobile app bar + bottom tab bar (static preview)</p>
+        <div class="v2-card v2-card--flush v2-mt-2" style="max-width: 390px;">
+          <div class="v2-appbar" style="position: static; padding: 0 10px;">
+            <span class="v2-appbar__brand"><img src="/static/img/logo-sm.png" alt="" width="32" height="32"></span>
+            <div class="v2-appbar__title"><span class="v2-appbar__eyebrow">MRS</span><span class="v2-appbar__page">Today</span></div>
+            <span class="v2-iconbtn" aria-hidden="true">{{ ui.icon('search', 21) }}</span>
+            <span class="v2-iconbtn" aria-hidden="true">{{ ui.icon('moon', 20) }}</span>
+          </div>
+          <div style="height: 96px; background: var(--color-bg);"></div>
+          <div class="v2-tabbar" style="position: static; padding: 4px;">
+            <span class="v2-tabbar__item is-active"><span class="v2-tabbar__icon">{{ ui.icon('home', 22) }}</span><span class="v2-tabbar__label">Today</span></span>
+            <span class="v2-tabbar__item"><span class="v2-tabbar__icon">{{ ui.icon('attendance', 22) }}</span><span class="v2-tabbar__label">Attendance</span></span>
+            <span class="v2-tabbar__item"><span class="v2-tabbar__icon">{{ ui.icon('classes', 22) }}</span><span class="v2-tabbar__label">Classes</span></span>
+            <span class="v2-tabbar__item"><span class="v2-tabbar__icon">{{ ui.icon('book', 22) }}<span class="v2-tabbar__badge">3</span></span><span class="v2-tabbar__label">Learning</span></span>
+            <span class="v2-tabbar__item"><span class="v2-tabbar__icon">{{ ui.icon('menu', 22) }}</span><span class="v2-tabbar__label">More</span></span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <p class="v2-small v2-strong">Desktop sidebar (blue, collapsible) — static preview</p>
+        <div class="v2-card v2-card--flush v2-mt-2" style="max-width: 420px;">
+          <aside class="v2-sidebar" style="display: flex; position: static; height: 360px;">
+            <div class="v2-sidebar__head">
+              <span class="v2-sidebar__brand"><img src="/static/img/logo-sm.png" alt="" width="36" height="36"><span class="v2-sidebar__brandcopy"><strong>MRS</strong><span>Teacher workspace</span></span></span>
+            </div>
+            <div class="v2-sidebar__scroll">
+              <div class="v2-nav">
+                <div class="v2-nav__group">
+                  <p class="v2-nav__label">Overview</p>
+                  <ul class="v2-nav__list">
+                    <li><span class="v2-nav__item is-active"><span class="v2-nav__icon">{{ ui.icon('home', 19) }}</span><span class="v2-nav__text">Today</span></span></li>
+                  </ul>
+                </div>
+                <div class="v2-nav__group">
+                  <p class="v2-nav__label">Teaching</p>
+                  <ul class="v2-nav__list">
+                    <li><span class="v2-nav__item"><span class="v2-nav__icon">{{ ui.icon('book', 19) }}</span><span class="v2-nav__text">E-learning</span></span></li>
+                    <li><span class="v2-nav__item"><span class="v2-nav__icon">{{ ui.icon('attendance', 19) }}</span><span class="v2-nav__text">Attendance</span><span class="v2-nav__badge">2</span></span></li>
+                    <li><span class="v2-nav__item"><span class="v2-nav__icon">{{ ui.icon('exams', 19) }}</span><span class="v2-nav__text">Examinations</span></span></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <div class="v2-sidebar__foot"><span class="v2-nav__item v2-nav__item--logout"><span class="v2-nav__icon">{{ ui.icon('logout', 19) }}</span><span class="v2-nav__text">Sign out</span></span></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

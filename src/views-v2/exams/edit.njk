@@ -1,0 +1,98 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Edit {{ exam.name }} - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/exams" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Examinations</span></a>
+      <p class="v2-eyebrow">Exam · Edit</p>
+      <h1 class="v2-page-title">Edit examination</h1>
+      <p class="v2-page-sub">Changes apply school-wide. Maximum marks cannot be lowered below an existing score.</p>
+    </div>
+  </header>
+
+  {% if errors and errors.length %}
+  <div class="v2-alert v2-alert--danger" role="alert" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('warning', 18) }}
+    <div><strong>Check these fields:</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-card--pad v2-stack" style="max-width: 720px;">
+    <form method="POST" action="/exams/{{ exam.id }}/edit" class="v2-form">
+      <div class="v2-field">
+        <label class="v2-label" for="name">Exam title</label>
+        <input id="name" name="name" class="v2-input" value="{{ data.name }}" maxlength="200" required>
+      </div>
+      <div class="v2-field">
+        <label class="v2-label" for="assessment_stage">Assessment section</label>
+        <select id="assessment_stage" name="assessment_stage" class="v2-select" required>
+          <option value="opening"{% if data.assessment_stage == 'opening' %} selected{% endif %}>Opening exams</option>
+          <option value="mid_term"{% if data.assessment_stage == 'mid_term' %} selected{% endif %}>Midterm exams</option>
+          <option value="end_term"{% if data.assessment_stage == 'end_term' %} selected{% endif %}>End term exams</option>
+          <option value="custom"{% if data.assessment_stage == 'custom' %} selected{% endif %}>Custom assessment</option>
+        </select>
+      </div>
+      <details id="exam-custom-stage" class="v2-field"{% if data.assessment_stage == 'custom' %} open{% endif %}>
+        <summary class="v2-label">+ Add another assessment type</summary>
+        <div class="v2-field" style="margin-top: var(--space-3);">
+          <label class="v2-label" for="assessment_stage_label">Custom assessment name</label>
+          <input id="assessment_stage_label" name="assessment_stage_label" class="v2-input" value="{{ data.assessment_stage_label or '' }}" maxlength="80" aria-describedby="assessment-stage-help">
+          <small id="assessment-stage-help" class="v2-hint">For example, "Mid-year assessment" or "Mock exam".</small>
+        </div>
+      </details>
+
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="term">Term</label>
+          <select id="term" name="term" class="v2-select" required>
+            {% for term in [1, 2, 3] %}
+            <option value="{{ term }}" {% if data.term == term %}selected{% endif %}>Term {{ term }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="year">Academic year</label>
+          <input id="year" name="year" type="number" class="v2-input" min="2020" max="2100" value="{{ data.year }}" required>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="max_marks">Maximum marks</label>
+          <input id="max_marks" name="max_marks" type="number" class="v2-input" min="1" max="500" value="{{ data.max_marks }}" required>
+        </div>
+        <div class="v2-field">
+          <label class="v2-label" for="status">Status</label>
+          <select id="status" name="status" class="v2-select" required>
+            {% for status in ['active', 'closed', 'draft'] %}
+            <option value="{{ status }}" {% if data.status == status %}selected{% endif %}>{{ status | capitalize }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('save', 18) }}<span>Save exam changes</span></button>
+        <a href="/exams/{{ exam.id }}/overview" class="v2-btn v2-btn--secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var stage = document.getElementById('assessment_stage');
+    var customStage = document.getElementById('exam-custom-stage');
+    if (!stage || !customStage) return;
+    stage.addEventListener('change', function () {
+      customStage.open = stage.value === 'custom';
+    });
+    customStage.addEventListener('toggle', function () {
+      if (customStage.open) stage.value = 'custom';
+    });
+  })();
+</script>
+{% endblock %}

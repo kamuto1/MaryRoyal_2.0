@@ -1,0 +1,74 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ parent.full_name }} - Parents &amp; Guardians{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-profile-hero">
+    <a href="/learners/parents" class="v2-profile-hero__back">{{ ui.icon('arrow-left', 15) }}<span>Back to parents &amp; guardians</span></a>
+    <div class="v2-profile-hero__identity">
+      {{ ui.avatar(parent.full_name, 'lg') }}
+      <div class="v2-profile-hero__copy">
+        <h1 class="v2-profile-hero__name">{{ parent.full_name }}</h1>
+        <div class="v2-row" style="flex-wrap:wrap;">
+          <span class="v2-badge v2-badge--info">{{ parent.relationship or 'Parent / guardian' }}</span>
+          <span class="v2-badge v2-badge--{{ 'success' if parent.account_status == 'active' else 'warning' }}">{{ parent.account_status | capitalize }}</span>
+        </div>
+        <p class="v2-profile-hero__meta">Username: <code class="v2-code">{{ parent.username or 'No account linked' }}</code> · Phone: {{ parent.phone or 'Not provided' }}</p>
+      </div>
+    </div>
+    <div class="v2-profile-hero__actions">
+      {% if user.id == parent.user_id %}<a href="/accounts/change-password" class="v2-btn v2-btn--secondary">{{ ui.icon('lock',18) }}<span>Change password</span></a>{% endif %}
+      <a class="v2-btn v2-btn--secondary" href="/accounts/new-parent">{{ ui.icon('key', 18) }}<span>Parent account tools</span></a>
+    </div>
+  </header>
+
+  <section class="v2-grid v2-grid--stats" aria-label="Parent summary">
+    <article class="v2-stat v2-stat--brand"><div class="v2-stat__top"><span class="v2-stat__label">Linked learners</span><span class="v2-stat__icon">{{ ui.icon('learners', 18) }}</span></div><div class="v2-stat__value">{{ learners.length }}</div><div class="v2-stat__meta">Learners linked to this account</div></article>
+    <article class="v2-stat v2-stat--{{ 'success' if parent.account_status == 'active' else 'warning' }}"><div class="v2-stat__top"><span class="v2-stat__label">Account</span><span class="v2-stat__icon">{{ ui.icon('key', 18) }}</span></div><div class="v2-stat__value" style="font-size:var(--text-lg);">{{ parent.account_status | capitalize }}</div><div class="v2-stat__meta">{{ parent.username or 'No account linked' }}</div></article>
+    <article class="v2-stat v2-stat--brand"><div class="v2-stat__top"><span class="v2-stat__label">Relationship</span><span class="v2-stat__icon">{{ ui.icon('users', 18) }}</span></div><div class="v2-stat__value" style="font-size:var(--text-lg);">{{ parent.relationship or 'Parent / guardian' }}</div><div class="v2-stat__meta">Contact classification</div></article>
+    <article class="v2-stat v2-stat--brand"><div class="v2-stat__top"><span class="v2-stat__label">Phone</span><span class="v2-stat__icon">{{ ui.icon('phone', 18) }}</span></div><div class="v2-stat__value" style="font-size:var(--text-lg);">{{ parent.phone or 'Not provided' }}</div><div class="v2-stat__meta">Primary contact</div></article>
+  </section>
+
+  <div class="v2-grid v2-grid--2">
+    <section class="v2-card v2-stack" aria-labelledby="parent-contact-heading">
+      <h2 class="v2-card__title" id="parent-contact-heading">Contact and account</h2>
+      <dl class="v2-dl">
+        <div><dt>Phone</dt><dd>{{ parent.phone or 'Not provided' }}</dd></div>
+        <div><dt>Email</dt><dd>{{ parent.email or 'Not provided' }}</dd></div>
+        <div><dt>Relationship</dt><dd>{{ parent.relationship or 'Parent / guardian' }}</dd></div>
+        <div><dt>Username</dt><dd>{{ parent.username or 'No account linked' }}</dd></div>
+        <div><dt>Account status</dt><dd><span class="v2-badge v2-badge--{{ 'success' if parent.account_status == 'active' else 'warning' }}">{{ parent.account_status | capitalize }}</span></dd></div>
+        {% if parent.id_number %}<div><dt>Identification</dt><dd>{{ parent.id_number }}</dd></div>{% endif %}
+        {% if parent.occupation %}<div><dt>Occupation</dt><dd>{{ parent.occupation }}</dd></div>{% endif %}
+      </dl>
+    </section>
+
+    <section class="v2-card v2-stack" aria-labelledby="parent-learners-heading">
+      <div class="v2-row v2-row--between">
+        <h2 class="v2-card__title" id="parent-learners-heading">Linked learners</h2>
+        <span class="v2-badge v2-badge--info">{{ learners | length }}</span>
+      </div>
+      {% if learners.length %}
+      <div class="v2-rows">
+        {% for learner in learners %}
+        <a href="/learners/{{ learner.id }}" class="v2-itemrow" style="text-decoration: none; color: inherit;">
+          <span class="v2-row" style="gap: var(--space-3); min-width: 0;">
+            {{ ui.avatar(learner.full_name, 'sm') }}
+            <span class="v2-itemrow__main">
+              <span class="v2-itemrow__title" style="display: block;">{{ learner.full_name }}</span>
+              <span class="v2-itemrow__meta" style="display: flex;">{{ learner.admission_no }}{% if learner.class_name %} · {{ learner.grade | gradeLabel }} · {{ learner.class_name }}{% endif %}</span>
+            </span>
+          </span>
+          {{ ui.icon('chevron-right', 18, 'v2-muted') }}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="v2-small v2-muted">No learners are linked to this parent or guardian yet.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Coverage dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero v2-module-hero">
+    <div class="v2-stack v2-stack--sm v2-dashboard-heading__copy">
+      <p class="v2-hero__eyebrow">Academic progress</p>
+      <h1 class="v2-hero__title">Curriculum coverage</h1>
+      <p class="v2-hero__sub">Lesson progress and confirmed scheme weeks.</p>
+    </div>
+    <div class="v2-hero__actions">
+      <a href="/curriculum/assistant?term=1&week=1" class="v2-btn v2-btn--primary">{{ ui.icon('curriculum', 18) }}<span>Curriculum assistant</span></a>
+    </div>
+  </header>
+
+  <section class="v2-grid v2-grid--stats" aria-label="Curriculum totals">
+    <article class="v2-stat v2-stat--brand">
+      <div class="v2-stat__top"><span class="v2-stat__label">Assistant lessons</span><span class="v2-stat__icon">{{ ui.icon('book', 18) }}</span></div>
+      <div class="v2-stat__value">{{ totals.lessons_completed }} / {{ totals.lessons_total }}</div>
+      <div class="v2-stat__meta">Completed from active lessons</div>
+    </article>
+    <article class="v2-stat v2-stat--success">
+      <div class="v2-stat__top"><span class="v2-stat__label">Scheme weeks</span><span class="v2-stat__icon">{{ ui.icon('calendar', 18) }}</span></div>
+      <div class="v2-stat__value">{{ totals.weeks_confirmed }} / {{ totals.weeks_total }}</div>
+      <div class="v2-stat__meta">Confirmed weeks</div>
+    </article>
+    <article class="v2-stat v2-stat--brand">
+      <div class="v2-stat__top"><span class="v2-stat__label">Class subjects</span><span class="v2-stat__icon">{{ ui.icon('classes', 18) }}</span></div>
+      <div class="v2-stat__value">{{ totals.class_subjects }}</div>
+      <div class="v2-stat__meta">Subjects assigned to classes</div>
+    </article>
+    <article class="v2-stat v2-stat--{{ 'warning' if behindSchedule.length or totals.awaiting_approval else 'success' }}">
+      <div class="v2-stat__top"><span class="v2-stat__label">Needs attention</span><span class="v2-stat__icon">{{ ui.icon('warning', 18) }}</span></div>
+      <div class="v2-stat__value">{{ behindSchedule.length + totals.awaiting_approval }}</div>
+      <div class="v2-stat__meta">Below 40% or awaiting approval</div>
+    </article>
+  </section>
+
+  <p class="v2-small v2-muted">Approved reference catalogue: <strong>{{ totals.total_items }}</strong> items, including {{ totals.total_strands }} strands and {{ totals.total_sub_strands }} sub-strands.</p>
+
+  <section class="v2-card v2-stack" aria-labelledby="coverage-progress-heading">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="coverage-progress-heading">{{ ui.icon('chart-line', 18) }} Class and subject progress</h2>
+        <p class="v2-section-note">Lesson counts follow the active lessons teachers see in Curriculum Assistant.</p>
+      </div>
+    </div>
+    {% if coverageGroups.length %}
+    <div class="v2-stack">
+      {% for group in coverageGroups %}
+      <details class="v2-card v2-card--pad">
+        <summary class="v2-row v2-row--between" style="cursor:pointer; gap:var(--space-3);">
+          <span style="min-width:0;">
+            <strong>{{ group.label }}</strong>
+            <span class="v2-small v2-muted" style="display:block;">{{ group.class_subjects }} class subjects · {{ group.confirmed_weeks }} / {{ group.total_weeks }} weeks · {{ group.completed_lessons }} / {{ group.total_lessons }} lessons</span>
+          </span>
+          <span class="v2-badge v2-badge--{{ 'success' if group.percentage >= 70 else ('warning' if group.percentage < 40 else 'info') }}">{{ group.percentage }}%</span>
+        </summary>
+        <div class="v2-only-mobile v2-stack v2-stack--sm" style="margin-top:var(--space-3);">
+          {% for st in group.rows %}
+          <article class="v2-card v2-panel">
+            <div class="v2-panel__head">
+              <div style="min-width:0;"><h3 class="v2-card__title">{{ st.class_name }}</h3><p class="v2-panel__sub">{{ st.subject_name }}</p></div>
+              <span class="v2-badge v2-badge--{{ 'warning' if st.awaiting_approval else ('success' if st.percentage >= 70 else ('warning' if st.percentage < 40 else 'info')) }}">{{ 'Awaiting approval' if st.awaiting_approval else (st.percentage ~ '%') }}</span>
+            </div>
+            <dl class="v2-dl">
+              <div><dt>Confirmed weeks</dt><dd>{% if st.total_weeks %}{{ st.confirmed_weeks }} / {{ st.total_weeks }}{% else %}—{% endif %}</dd></div>
+              <div><dt>Lessons taught</dt><dd>{% if st.total_lessons %}{{ st.completed_lessons }} / {{ st.total_lessons }}{% else %}—{% endif %}</dd></div>
+              <div><dt>Last activity</dt><dd>{% if st.last_update %}{{ st.last_update | date('short') }}{% else %}No activity{% endif %}</dd></div>
+            </dl>
+            <div class="v2-actions">
+              <a href="/curriculum/coverage/{{ st.class_id }}?subject_id={{ st.subject_id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>Inspect</span></a>
+              {% if group.grade != null %}<a href="/exams/grade/{{ group.grade }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('results', 14) }}<span>Grade exams</span></a>{% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        <div class="v2-only-desktop v2-table-wrap" style="margin-top:var(--space-3);">
+          <table class="v2-table">
+            <thead><tr><th>Class</th><th>Subject</th><th class="is-num">Confirmed weeks</th><th class="is-num">Lessons taught</th><th>Progress</th><th>Last activity</th><th class="is-num">Actions</th></tr></thead>
+            <tbody>
+              {% for st in group.rows %}
+              <tr>
+                <td><strong>{{ st.class_name }}</strong></td><td>{{ st.subject_name }}</td>
+                <td class="is-num">{% if st.total_weeks %}{{ st.confirmed_weeks }} / {{ st.total_weeks }}{% else %}—{% endif %}</td>
+                <td class="is-num">{% if st.total_lessons %}{{ st.completed_lessons }} / {{ st.total_lessons }}{% else %}—{% endif %}</td>
+                <td>{% if st.awaiting_approval %}<span class="v2-badge v2-badge--warning">Awaiting approved lessons</span>{% else %}<strong>{{ st.percentage }}%</strong> · {{ st.completed_lessons }} of {{ st.total_lessons }} lessons{% endif %}</td>
+                <td>{% if st.last_update %}{{ st.last_update | date('short') }}{% else %}<span class="v2-muted">No activity</span>{% endif %}</td>
+                <td class="is-num"><div class="v2-actions v2-actions--end"><a href="/curriculum/coverage/{{ st.class_id }}?subject_id={{ st.subject_id }}" class="v2-btn v2-btn--secondary v2-btn--sm">Inspect</a>{% if group.grade != null %}<a href="/exams/grade/{{ group.grade }}" class="v2-btn v2-btn--ghost v2-btn--sm">Grade exams</a>{% endif %}</div></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+    {% else %}
+    {{ ui.emptyState('No class-subjects recorded', 'Add subjects to a class to see real curriculum coverage here.', '', '', 'curriculum') }}
+    {% endif %}
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="behind-heading">
+    <div class="v2-section-head"><h2 class="v2-section-title" id="behind-heading">{{ ui.icon('clock', 18) }} Behind schedule</h2><span class="v2-badge v2-badge--{{ 'warning' if behindSchedule.length else 'success' }}">{{ behindSchedule.length }} class-subjects</span></div>
+    {% if behindSchedule.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for st in behindSchedule %}
+      <article class="v2-card v2-panel"><div class="v2-panel__head"><div style="min-width:0;"><h3 class="v2-card__title">{{ st.class_name }}</h3><p class="v2-panel__sub">{{ st.subject_name }}</p></div><span class="v2-badge v2-badge--warning">{{ st.percentage }}%</span></div><dl class="v2-dl"><div><dt>Weeks</dt><dd>{{ st.confirmed_weeks }} / {{ st.total_weeks }}</dd></div><div><dt>Lessons</dt><dd>{{ st.completed_lessons }} / {{ st.total_lessons }}</dd></div></dl><a href="/curriculum/coverage/{{ st.class_id }}?subject_id={{ st.subject_id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('arrow-right', 14) }}<span>Open</span></a></article>
+      {% endfor %}
+    </div>
+    <div class="v2-only-desktop v2-table-wrap"><table class="v2-table"><thead><tr><th>Class</th><th>Subject</th><th class="is-num">Weeks</th><th class="is-num">Lessons</th><th>Progress</th><th class="is-num">Actions</th></tr></thead><tbody>{% for st in behindSchedule %}<tr><td><strong>{{ st.class_name }}</strong></td><td>{{ st.subject_name }}</td><td class="is-num">{{ st.confirmed_weeks }} / {{ st.total_weeks }}</td><td class="is-num">{{ st.completed_lessons }} / {{ st.total_lessons }}</td><td><span class="v2-badge v2-badge--warning">{{ st.percentage }}%</span></td><td class="is-num"><a href="/curriculum/coverage/{{ st.class_id }}?subject_id={{ st.subject_id }}" class="v2-btn v2-btn--primary v2-btn--sm">Open</a></td></tr>{% endfor %}</tbody></table></div>
+    {% else %}
+    {{ ui.emptyState('All on track', 'No released class-subject is below the 40% coverage threshold.', '', '', 'success') }}
+    {% endif %}
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="teacher-progress-heading">
+    <div class="v2-section-head"><h2 class="v2-section-title" id="teacher-progress-heading">{{ ui.icon('staff', 18) }} Teacher progress</h2></div>
+    {% if teacherProgress.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">{% for tp in teacherProgress %}<article class="v2-card v2-panel"><h3 class="v2-card__title">{{ tp.teacher_name }}</h3><dl class="v2-dl"><div><dt>Weeks confirmed</dt><dd>{{ tp.weeks_confirmed }}</dd></div><div><dt>Lessons taught</dt><dd>{{ tp.lessons_completed }}</dd></div><div><dt>Sub-strands covered</dt><dd>{{ tp.sub_strands_covered }}</dd></div><div><dt>Schemes</dt><dd>{{ tp.schemes_created }}</dd></div><div><dt>Lesson plans</dt><dd>{{ tp.lesson_plans_created }}</dd></div><div><dt>Last activity</dt><dd>{% if tp.last_activity %}{{ tp.last_activity | date('short') }}{% else %}No activity{% endif %}</dd></div></dl></article>{% endfor %}</div>
+    <div class="v2-only-desktop v2-table-wrap"><table class="v2-table"><thead><tr><th>Teacher</th><th class="is-num">Weeks confirmed</th><th class="is-num">Lessons taught</th><th class="is-num">Sub-strands covered</th><th class="is-num">Schemes</th><th class="is-num">Lesson plans</th><th>Last activity</th></tr></thead><tbody>{% for tp in teacherProgress %}<tr><td><strong>{{ tp.teacher_name }}</strong></td><td class="is-num">{{ tp.weeks_confirmed }}</td><td class="is-num">{{ tp.lessons_completed }}</td><td class="is-num">{{ tp.sub_strands_covered }}</td><td class="is-num">{{ tp.schemes_created }}</td><td class="is-num">{{ tp.lesson_plans_created }}</td><td>{% if tp.last_activity %}{{ tp.last_activity | date('short') }}{% else %}<span class="v2-muted">No activity</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}
+    {{ ui.emptyState('No active teachers recorded', 'Active teacher progress will appear here.', '', '', 'staff') }}
+    {% endif %}
+  </section>
+  <p class="v2-small v2-muted">Progress updates when a teacher marks an active lesson complete in Curriculum Assistant.</p>
+</div>
+{% endblock %}

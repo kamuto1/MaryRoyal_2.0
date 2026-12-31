@@ -1,0 +1,161 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/dashboard" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Dashboard</span></a>
+      <p class="v2-eyebrow">Developer</p>
+      <h1 class="v2-page-title">{{ title }}</h1>
+      <p class="v2-page-sub">Aggregate system counts only. No personal data, payroll, welfare or message content is available here.</p>
+    </div>
+    <div class="v2-page-head__actions">
+      <form method="POST" action="/dev/backup" class="v2-form" style="display: inline;">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('download', 18) }}<span>Back up now</span></button>
+      </form>
+      <a href="/audit" class="v2-btn v2-btn--secondary">{{ ui.icon('audit', 18) }}<span>View audit log</span></a>
+    </div>
+  </header>
+
+  <section class="v2-stat-grid-2" aria-label="System counts" style="margin-bottom: var(--space-5);">
+    {% for metric in metrics %}
+    <section class="v2-card v2-card--pad v2-stack" style="text-align: center;">
+      <div class="v2-row" style="justify-content: center; gap: var(--space-2); margin-bottom: var(--space-2);">
+        <span class="v2-stat__label">{{ metric.label }}</span>
+        <span class="v2-muted" style="font-size: 1.5rem;">{{ ui.icon(metric.icon, 20) }}</span>
+      </div>
+      <div class="v2-stat__value">{{ metric.value }}</div>
+    </section>
+    {% endfor %}
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="accounts-by-role-heading" style="margin-bottom: var(--space-5);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="accounts-by-role-heading">{{ ui.icon('users', 18) }} Accounts by role</h2>
+    </div>
+
+    {% if roles.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm">
+      {% for role in roles %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title">{{ role.label | title }}</h3>
+            <p class="v2-panel__sub">accounts</p>
+          </div>
+          <span class="v2-badge v2-badge--neutral">{{ role.count }}</span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Role</th>
+            <th scope="col" class="is-num">Count</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for role in roles %}
+          <tr>
+            <td>{{ role.label | title }}</td>
+            <td class="is-num"><span class="v2-badge v2-badge--neutral">{{ role.count }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No accounts recorded', 'No accounts have been recorded yet.', '', '', 'users') }}
+    {% endif %}
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="dev-support-heading" style="margin-bottom: var(--space-5);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="dev-support-heading">{{ ui.icon('chat', 18) }} Private developer support</h2>
+      <a href="/dev/support" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('mail', 14) }}<span>Open support inbox</span></a>
+    </div>
+    <p class="v2-card__sub">{{ supportOverview.active }} active conversation{{ 's' if supportOverview.active != 1 }} · {{ supportOverview.urgent }} urgent · {{ supportOverview.tickets }} resolved evidence ticket{{ 's' if supportOverview.tickets != 1 }}</p>
+    <p class="v2-small v2-muted">Users contact the Developer through a private thread. Resolved requests are retained as read-only support tickets.</p>
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="db-backups-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="db-backups-heading">{{ ui.icon('download', 18) }} Database backups</h2>
+      <span class="v2-badge v2-badge--neutral">{{ backupDirLabel }}</span>
+    </div>
+    <p class="v2-card__sub">Last daily backup: <strong>{{ backupStatus.daily }}</strong> · Last weekly backup: <strong>{{ backupStatus.weekly }}</strong></p>
+    {% if backupError %}<div class="v2-alert v2-alert--warning" role="status" style="margin: var(--space-3) 0;">{{ backupError }}</div>{% endif %}
+    <p class="v2-small v2-muted">Restoring replaces current application data with the selected snapshot. A safety backup is created first; type <code class="v2-code">RESTORE</code> to confirm.</p>
+
+    {% if backups.length %}
+    <div class="v2-only-mobile v2-stack v2-stack--sm" style="margin-top: var(--space-3);">
+      {% for backup in backups %}
+      <article class="v2-card v2-panel">
+        <div class="v2-panel__head">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><code>{{ backup.filename }}</code></h3>
+            <p class="v2-panel__sub"><span class="v2-badge v2-badge--info">{{ backup.kind | capitalize }}</span> · {{ backup.createdAt | date('short') if backup.createdAt else '—' }} · {% if backup.sizeBytes %}{{ (backup.sizeBytes / 1024) | round(1) }} KB{% else %}—{% endif %}</p>
+          </div>
+        </div>
+        <form method="POST" action="/dev/backup/{{ backup.filename | urlencode }}/restore" class="v2-form" style="margin-top: var(--space-3);">
+          <label class="sr-only" for="restore-confirm-{{ loop.index }}">Type RESTORE to confirm this restore</label>
+          <input id="restore-confirm-{{ loop.index }}" name="confirmation" type="text" class="v2-input" required pattern="RESTORE" autocomplete="off" aria-label="Type RESTORE to confirm" placeholder="Type RESTORE">
+          <button type="submit" class="v2-btn v2-btn--outline v2-btn--sm">{{ ui.icon('download', 14) }}<span>Restore</span></button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="v2-only-desktop v2-table-wrap" style="margin-top: var(--space-3);">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Backup file</th>
+            <th scope="col">Schedule</th>
+            <th scope="col">Created (UTC)</th>
+            <th scope="col" class="is-num">Size</th>
+            <th scope="col" class="is-num">Restore</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for backup in backups %}
+          <tr>
+            <td><code>{{ backup.filename }}</code></td>
+            <td><span class="v2-badge v2-badge--info">{{ backup.kind | capitalize }}</span></td>
+            <td>{{ backup.createdAt | date('short') if backup.createdAt else '—' }}</td>
+            <td class="is-num">{% if backup.sizeBytes %}{{ (backup.sizeBytes / 1024) | round(1) }} KB{% else %}—{% endif %}</td>
+            <td class="is-num">
+              <form method="POST" action="/dev/backup/{{ backup.filename | urlencode }}/restore" class="v2-form" style="display: inline;">
+                <label class="sr-only" for="restore-confirm-{{ loop.index }}">Type RESTORE to confirm this restore</label>
+                <input id="restore-confirm-{{ loop.index }}" name="confirmation" type="text" class="v2-input" required pattern="RESTORE" autocomplete="off" aria-label="Type RESTORE to confirm" placeholder="Type RESTORE" style="width: 120px;">
+                <button type="submit" class="v2-btn v2-btn--outline v2-btn--sm">{{ ui.icon('download', 14) }}<span>Restore</span></button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="v2-empty v2-empty--inline" style="margin-top: var(--space-4);">
+      <span class="v2-empty__icon">{{ ui.icon('download', 28) }}</span>
+      <p class="v2-empty__title">No backups recorded yet</p>
+      <p class="v2-empty__copy">Use "Back up now" to create one.</p>
+    </div>
+    {% endif %}
+
+    <p class="v2-small v2-muted" style="margin-top: var(--space-4);">Backups are compressed, split into private storage parts, integrity-checked and never served to the browser. Session data and migration history are excluded from restore. For unattended backups, schedule <code class="v2-code">scripts/backup_weekly.js</code> (add <code class="v2-code">--daily</code> for a daily job).</p>
+  </section>
+
+  <div class="v2-alert v2-alert--info" role="alert">
+    {{ ui.icon('info', 18) }}
+    <div>Schema changes are applied through database migrations. Direct record editing and raw SQL tools are not available to the Developer role.</div>
+  </div>
+</div>
+{% endblock %}

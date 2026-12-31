@@ -1,0 +1,114 @@
+{#
+  Mary Royal School — v2 UI macros.
+  Import in v2 templates:  {% import "partials/ui.njk" as ui %}
+  Every colour comes from tokens.css via app.css. Icons come from the local
+  sprite /static/v2/icons.svg (no external fonts, CDNs or icon sets).
+#}
+
+{% macro icon(name, size=20, cls='') -%}
+<svg class="v2-icon {{ cls }}" width="{{ size }}" height="{{ size }}" aria-hidden="true" focusable="false"><use href="/static/v2/icons.svg#i-{{ name or 'file' }}" style="fill: currentColor;"></use></svg>
+{%- endmacro %}
+
+{% macro avatar(name, size='md', cls='') -%}
+{% set nm = (name or 'User') | string | trim %}
+{% set nm = nm or 'User' %}
+<span class="v2-avatar v2-avatar--{{ size }} {{ cls }}" aria-hidden="true">{{ nm.split(' ')[0][0] }}{{ nm.split(' ')[1][0] if nm.split(' ')[1] else '' }}</span>
+{%- endmacro %}
+
+{% macro badge(text, tone='neutral') -%}
+<span class="v2-badge v2-badge--{{ tone }}">{{ text }}</span>
+{%- endmacro %}
+
+{% macro sectionHead(title, note='', actionHref='', actionLabel='', actionIcon='') %}
+<div class="v2-section-head">
+  <div>
+    <h2 class="v2-section-title">{{ title }}</h2>
+    {% if note %}<p class="v2-section-note">{{ note }}</p>{% endif %}
+  </div>
+  {% if actionHref %}
+  <a href="{{ actionHref }}" class="v2-btn v2-btn--ghost v2-btn--sm">
+    {% if actionIcon %}{{ icon(actionIcon, 16) }}{% endif %}<span>{{ actionLabel }}</span>
+  </a>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro pageHeader(title, eyebrow='', subtitle='', actionHref='', actionLabel='', actionIcon='', secondaryHref='', secondaryLabel='', secondaryIcon='') %}
+<header class="v2-page-head">
+  <div class="v2-page-head__copy">
+    {% if eyebrow %}<p class="v2-eyebrow">{{ eyebrow }}</p>{% endif %}
+    <h1 class="v2-page-title">{{ title }}</h1>
+    {% if subtitle %}<p class="v2-page-sub">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if actionHref or secondaryHref %}
+  <div class="v2-page-head__actions">
+    {% if actionHref %}
+    <a href="{{ actionHref }}" class="v2-btn v2-btn--primary">{% if actionIcon %}{{ icon(actionIcon, 18) }}{% endif %}<span>{{ actionLabel }}</span></a>
+    {% endif %}
+    {% if secondaryHref %}
+    <a href="{{ secondaryHref }}" class="v2-btn v2-btn--secondary">{% if secondaryIcon %}{{ icon(secondaryIcon, 18) }}{% endif %}<span>{{ secondaryLabel }}</span></a>
+    {% endif %}
+  </div>
+  {% endif %}
+</header>
+{% endmacro %}
+
+{% macro statCard(label, value, meta='', href='', hrefLabel='', iconName='', tone='brand') %}
+<article class="v2-stat v2-stat--{{ tone }}">
+  <div class="v2-stat__top">
+    <span class="v2-stat__label">{{ label }}</span>
+    {% if iconName %}<span class="v2-stat__icon">{{ icon(iconName, 18) }}</span>{% endif %}
+  </div>
+  <div class="v2-stat__value">{{ value }}</div>
+  {% if meta %}<div class="v2-stat__meta">{{ meta }}</div>{% endif %}
+  {% if href %}<a href="{{ href }}" class="v2-stat__link">{{ hrefLabel or 'View' }}{{ icon('arrow-right', 16) }}</a>{% endif %}
+</article>
+{% endmacro %}
+
+{% macro listCard(title, meta='', status='', href='', avatar='', iconName='') %}
+<a href="{{ href }}" class="v2-listcard">
+  {% if iconName %}
+  <span class="v2-listcard__icon">{{ icon(iconName, 20) }}</span>
+  {% else %}
+  <span class="v2-avatar v2-avatar--md" aria-hidden="true">{{ (avatar or title) | string | truncate(2, true, '') | upper }}</span>
+  {% endif %}
+  <span class="v2-listcard__body">
+    <span class="v2-listcard__title">{{ title }}</span>
+    {% if meta %}<span class="v2-listcard__meta">{{ meta }}</span>{% endif %}
+    {% if status %}<span class="v2-badge v2-badge--info">{{ status }}</span>{% endif %}
+  </span>
+  <span class="v2-listcard__chev">{{ icon('chevron-right', 18) }}</span>
+</a>
+{% endmacro %}
+
+{% macro emptyState(title, copy, ctaHref='', ctaLabel='', iconName='help') %}
+<section class="v2-empty">
+  <span class="v2-empty__icon">{{ icon(iconName, 26) }}</span>
+  <h2 class="v2-empty__title">{{ title }}</h2>
+  <p class="v2-empty__copy">{{ copy }}</p>
+  {% if ctaHref %}<a href="{{ ctaHref }}" class="v2-btn v2-btn--primary"><span>{{ ctaLabel }}</span></a>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro skeleton(height='96px') %}
+<div class="v2-skeleton" style="height: {{ height }};" aria-hidden="true"></div>
+{% endmacro %}
+
+{% macro alert(text, tone='info', iconName='') %}
+<div class="v2-alert v2-alert--{{ tone }}" role="{{ 'alert' if tone == 'danger' else 'status' }}">
+  {{ icon(iconName or ('warning' if tone in ['danger', 'warning'] else 'info'), 18) }}
+  <div>{{ text }}</div>
+</div>
+{% endmacro %}
+
+{% macro field(label, name, value='', type='text', hint='', required=false, id='') %}
+<div class="v2-field">
+  <label class="v2-label" for="{{ id or name }}">{{ label }}{% if required %} <span class="v2-req" aria-hidden="true">*</span>{% endif %}</label>
+  {% if type == 'textarea' %}
+  <textarea class="v2-input" id="{{ id or name }}" name="{{ name }}"{% if required %} required{% endif %}>{{ value }}</textarea>
+  {% else %}
+  <input class="v2-input" id="{{ id or name }}" type="{{ type }}" name="{{ name }}" value="{{ value }}"{% if required %} required{% endif %}>
+  {% endif %}
+  {% if hint %}<p class="v2-hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}

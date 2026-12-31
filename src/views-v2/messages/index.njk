@@ -1,0 +1,172 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-hero" aria-labelledby="messages-title">
+    <div>
+      <a href="/dashboard" class="v2-hero-back">{{ ui.icon('arrow-left',15) }} Back to Dashboard</a>
+      <p class="v2-hero__eyebrow">Messages</p>
+      <h1 class="v2-hero__title" id="messages-title">{% if isAdmin %}Private Messages — Inbox{% else %}Message School Administration{% endif %}</h1>
+      <p class="v2-hero__sub">{% if isAdmin %}Anonymous messages from teaching staff.{% else %}Send an anonymous message to school leadership.{% endif %}</p>
+    </div>
+  </header>
+
+  {% if isAdmin %}
+  <div class="v2-alert v2-alert--brand" role="alert" style="margin-bottom: var(--space-5);">
+    {{ ui.icon('info', 18) }}
+    <div><strong>Privacy notice:</strong> Only the Director and Head Teacher can read these messages. They contain no sender account, name, network address or device information. Replies stay private to the sender using the access code shown when they submitted the message.</div>
+  </div>
+
+  {% if messages.length == 0 %}
+  {{ ui.emptyState('No messages yet', 'No messages have been received yet.', '', '', 'mail') }}
+  {% endif %}
+
+  <section class="v2-stack" aria-labelledby="messages-list-heading" style="gap: var(--space-3);">
+    <h2 class="v2-section-title" id="messages-list-heading">Messages</h2>
+
+    {% for item in messages %}
+    {% set statusBadge = 'brand' %}{% if item.status == 'unread' %}{% set statusBadge = 'warning' %}{% elif item.status == 'archived' %}{% set statusBadge = 'neutral' %}{% endif %}
+    <article class="v2-card v2-panel v2-panel--{{ item.status }}">
+      <div class="v2-panel__head">
+        <div style="min-width: 0;">
+          <div class="v2-row" style="gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-1);">
+            {% if item.category %}
+            <span class="v2-badge v2-badge--info">{{ item.category | capitalize }}</span>
+            {% endif %}
+            <span class="v2-badge v2-badge--{{ statusBadge }}">{{ item.status | capitalize }}</span>
+            <span class="v2-small v2-muted">{{ item.created_at | date('short') }}</span>
+          </div>
+        </div>
+        <div class="v2-actions v2-actions--end">
+          {% if item.status != 'read' %}
+          <form method="POST" action="/messages/{{ item.id }}/read" class="v2-form" style="display: inline;">
+            <button type="submit" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('eye', 14) }}<span>Mark as read</span></button>
+          </form>
+          {% endif %}
+          {% if item.status != 'archived' %}
+          <form method="POST" action="/messages/{{ item.id }}/archive" class="v2-form" style="display: inline;">
+            <button type="submit" class="v2-btn v2-btn--ghost v2-btn--sm">{{ ui.icon('bookmark', 14) }}<span>Archive</span></button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+
+      <p class="v2-card__sub" style="white-space: pre-wrap;">{{ item.body }}</p>
+
+      {% if item.replies.length %}
+      <div class="v2-stack v2-stack--sm" style="margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border);">
+        <h3 class="v2-small v2-strong">Replies sent</h3>
+        {% for reply in item.replies %}
+        <div class="v2-card v2-card--pad" style="margin-top: var(--space-2);">
+          <p>{{ reply.body }}</p>
+          <time class="v2-xs v2-muted">{{ reply.created_at | date('short') }}</time>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if item.can_reply %}
+      <details class="v2-details" style="margin-top: var(--space-4);">
+        <summary>{{ ui.icon('arrow-left', 16) }}<span>Reply privately to sender</span></summary>
+        <form method="POST" action="/messages/{{ item.id }}/reply" class="v2-form" style="margin-top: var(--space-3);">
+          <div class="v2-field">
+            <label class="v2-label" for="reply-{{ item.id }}">Your reply</label>
+            <textarea id="reply-{{ item.id }}" name="body" class="v2-textarea" rows="3" maxlength="2000" required placeholder="Write a helpful response..."></textarea>
+            <small class="v2-hint">Only the person with this message's access code can read your reply.</small>
+          </div>
+          <button type="submit" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('send', 16) }}<span>Send private reply</span></button>
+        </form>
+      </details>
+      {% else %}
+      <p class="v2-small v2-muted" style="margin-top: var(--space-3);">Private replies are available for messages sent after reply access codes were introduced.</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+
+  {% else %}
+  <div class="v2-alert v2-alert--brand" role="alert" style="margin-bottom: var(--space-5);">
+    {{ ui.icon('info', 18) }}
+    <div>
+      <h3 class="v2-alert__title">Your privacy</h3>
+      <p>This message is stored <strong>anonymously</strong> and can only be read by the Director and Head Teacher. No account, name, network address or device information is saved with it. After sending, save the access code shown so you can privately check for a reply.</p>
+    </div>
+  </div>
+
+  {% if replyAccessCode %}
+  <section class="v2-card v2-card--pad v2-stack" aria-labelledby="message-access-code-title" style="margin-bottom: var(--space-5);">
+    <h2 class="v2-card__title" id="message-access-code-title">Save your reply access code</h2>
+    <p class="v2-card__sub">Keep this code private. Anyone with it can read replies to your message.</p>
+    <div class="v2-field">
+      <label class="v2-label" for="reply-access-code">Reply access code</label>
+      <input id="reply-access-code" class="v2-input" type="text" readonly value="{{ replyAccessCode }}">
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-card--pad v2-stack" aria-labelledby="message-reply-lookup-title" style="margin-bottom: var(--space-5);">
+    <h2 class="v2-card__title" id="message-reply-lookup-title">Check for a reply</h2>
+    <p class="v2-card__sub">Enter the access code you saved after sending your message.</p>
+    <form method="POST" action="/messages/replies" class="v2-form">
+      <div class="v2-field">
+        <label class="v2-label" for="reply-access-code-entry">Reply access code</label>
+        <input id="reply-access-code-entry" name="reply_access_code" class="v2-input" type="text" autocomplete="off" required>
+      </div>
+      <button type="submit" class="v2-btn v2-btn--secondary">{{ ui.icon('search', 18) }}<span>Check replies</span></button>
+    </form>
+
+    {% if replyThread %}
+    <div class="v2-stack v2-stack--sm" style="margin-top: var(--space-5);">
+      <div class="v2-card v2-card--pad">
+        <h3>Your message{% if replyThread.category %} · {{ replyThread.category | capitalize }}{% endif %}</h3>
+        <p>{{ replyThread.body }}</p>
+        <time class="v2-xs v2-muted">{{ replyThread.createdAt | date('short') }}</time>
+      </div>
+      {% if replyThread.replies.length %}
+      {% for reply in replyThread.replies %}
+      <div class="v2-card v2-card--pad" style="margin-top: var(--space-2); border-left: 3px solid var(--color-brand);">
+        <h3>Reply from school leadership</h3>
+        <p>{{ reply.body }}</p>
+        <time class="v2-xs v2-muted">{{ reply.createdAt | date('short') }}</time>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p class="v2-small v2-muted">No reply has been sent yet. Check again later.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if not submitted %}
+  <section class="v2-card v2-card--pad v2-stack" style="max-width: 700px;">
+    <h2 class="v2-card__title" style="margin-bottom: var(--space-4);">Send a message</h2>
+    <form method="POST" action="/messages" class="v2-form">
+      <div class="v2-field">
+        <label class="v2-label" for="category">Category <span class="v2-muted">(optional)</span></label>
+        <select id="category" name="category" class="v2-select">
+          <option value="">-- No category --</option>
+          {% for option in categories %}
+          <option value="{{ option }}" {% if formData.category == option %}selected{% endif %}>{{ option | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="body">Your message <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea id="body" name="body" class="v2-textarea" rows="7" maxlength="2000" required placeholder="Write your message to the school administration...">{{ formData.body }}</textarea>
+        <small class="v2-hint">Maximum 2000 characters.</small>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Send anonymously</span></button>
+        <a href="/dashboard" class="v2-btn v2-btn--secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

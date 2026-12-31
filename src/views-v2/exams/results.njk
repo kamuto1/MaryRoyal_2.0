@@ -1,0 +1,93 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Results Sheet: {{ exam.name }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      {% if user.role in ['director', 'head_teacher', 'deputy', 'senior_teacher'] %}
+      <a href="/exams/{{ exam.id }}/overview" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Whole-school exam overview</span></a>
+      {% else %}
+      <a href="/exams" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Exams</span></a>
+      {% endif %}
+      <p class="v2-eyebrow">Exam results · {{ exam.name }}</p>
+      <h1 class="v2-page-title">Results Sheet: {{ exam.name }}</h1>
+      <p class="v2-page-sub">{{ targetClass.name }} · Class Mean Score: <strong>{{ classMean }}</strong> · Total Learners: {{ totalLearners }}</p>
+    </div>
+    <div class="v2-page-head__actions">
+      {% if exam.assessment_stage == 'end_term' and user.role in ['director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary'] %}
+      <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/class/{{ targetClass.id }}.pdf" class="v2-btn v2-btn--secondary">{{ ui.icon('download', 18) }}<span>Download all report cards</span></a>
+      {% endif %}
+      <button data-print class="v2-btn v2-btn--primary">{{ ui.icon('print', 18) }}<span>Print results</span></button>
+    </div>
+  </header>
+
+  <div class="v2-table-wrap">
+    <table class="v2-table" id="exam-results-table">
+      <thead>
+        <tr>
+          <th scope="col">Adm No</th>
+          <th scope="col">Learner Name</th>
+          {% for s in subjects %}
+          <th scope="col" class="is-num">{{ s.code or s.name | truncate(10) }}</th>
+          {% endfor %}
+          <th scope="col" class="is-num">Total</th>
+          <th scope="col" class="is-num">Average</th>
+          <th scope="col" class="is-num">Grade</th>
+          {% if exam.assessment_stage == 'end_term' %}<th scope="col" class="is-num">Term report</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for lr in learnerResults %}
+        <tr>
+          <td><strong>{{ lr.admission_no }}</strong></td>
+          <td><a href="/learners/{{ lr.id }}">{{ lr.full_name }}</a></td>
+          {% for s in subjects %}
+          {% set score = lr.scores[s.id] %}
+          <td class="is-num">
+            {% if score is defined and score is not none %}
+            <strong>{{ score }}</strong>
+            {% if lr.subjectGrades and lr.subjectGrades[s.id] %}<div class="v2-small v2-muted">{{ lr.subjectGrades[s.id] }}</div>{% endif %}
+            {% else %}
+            <span class="v2-muted">-</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+          <td class="is-num" style="font-weight: bold; color: var(--color-brand-text);">{{ lr.total }}</td>
+          <td class="is-num" style="font-weight: bold;">{{ lr.average }}</td>
+          <td class="is-num">{% if lr.grade != '-' %}<span class="v2-badge v2-badge--info">{{ lr.grade }}</span>{% else %}—{% endif %}</td>
+          {% if exam.assessment_stage == 'end_term' %}
+          <td class="is-num">
+            {% if user.role == 'teacher' %}
+            <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/{{ lr.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('file', 14) }}<span>View</span></a>
+            {% else %}
+            <a href="/exams/term-report/{{ exam.year }}/{{ exam.term }}/{{ lr.id }}.pdf" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('download', 14) }}<span>Download</span></a>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr style="background: var(--color-brand-soft); font-weight: bold;">
+          <td colspan="2">Subject Averages</td>
+          {% for s in subjects %}
+          <td class="is-num">{{ subjectStats[s.id].average or '-' }}</td>
+          {% endfor %}
+          <td colspan="{% if exam.assessment_stage == 'end_term' %}5{% else %}4{% endif %}" class="is-num">Class Mean: {{ classMean }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('click', function (event) {
+    if (event.target.closest('[data-print]')) window.print();
+  });
+</script>
+{% endblock %}

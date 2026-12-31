@@ -1,0 +1,86 @@
+{% import "partials/ui.njk" as ui %}
+{% if selectedLesson %}
+    <section id="assistant-selected-lesson" class="v2-stack" aria-labelledby="selected-lesson-heading" style="margin-top:var(--space-5);">
+      <div class="v2-card v2-card--pad v2-stack v2-lesson-content">
+        <div class="v2-lesson-heading">
+          <p class="v2-lesson-code">{{ selectedLesson.lesson_id }}</p>
+          
+
+        {% if canEditLesson %}
+      <details class="v2-details v2-lesson-edit">
+        <summary class="v2-lesson-icon-action" aria-label="Edit lesson" title="Edit lesson">{{ ui.icon('edit',18) }} <span>Edit lesson</span> {{ ui.icon('chevron-down',14) }}</summary>
+        <form method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ selectedLesson.lesson_id }}/edit" class="v2-form" style="margin-top:var(--space-3);">
+          <div class="v2-form-grid">
+            <div class="v2-field"><label class="v2-label" for="edit-sub-strand">Lesson title</label><input class="v2-input" id="edit-sub-strand" name="sub_strand" value="{{ selectedLesson.sub_strand }}" maxlength="500" required></div>
+            <div class="v2-field"><label class="v2-label" for="edit-strand">Strand</label><input class="v2-input" id="edit-strand" name="strand" value="{{ selectedLesson.strand }}" maxlength="500" required></div>
+            <div class="v2-field"><label class="v2-label" for="edit-outcomes">Learning outcomes</label><textarea class="v2-input" id="edit-outcomes" name="outcomes" rows="4" maxlength="12000" required>{{ selectedLesson.outcomes }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-experiences">Learning activities</label><textarea class="v2-input" id="edit-experiences" name="learning_experiences" rows="4" maxlength="12000" required>{{ selectedLesson.learning_experiences }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-assessment">Assessment</label><textarea class="v2-input" id="edit-assessment" name="assessment" rows="3" maxlength="8000" required>{{ selectedLesson.assessment }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-questions">Key inquiry questions</label><textarea class="v2-input" id="edit-questions" name="key_questions" rows="3" maxlength="6000">{{ selectedLesson.key_questions }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-competencies">Core competencies</label><textarea class="v2-input" id="edit-competencies" name="competencies" rows="3" maxlength="6000">{{ selectedLesson.competencies }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-values">Values</label><textarea class="v2-input" id="edit-values" name="values_text" rows="2" maxlength="4000">{{ selectedLesson.values_text }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="edit-resources">Learning resources</label><textarea class="v2-input" id="edit-resources" name="resources" rows="2" maxlength="4000">{{ selectedLesson.resources }}</textarea></div>
+          </div>
+          <button type="submit" class="v2-btn v2-btn--primary">Save changes</button>
+        </form>
+      </details>
+      {% endif %}
+        <span class="v2-badge v2-badge--success">{{ selectedLesson.lesson_type | capitalize }}</span>
+        </div>
+        <div class="v2-lesson-intro">
+          <h2 class="v2-section-title" id="selected-lesson-heading">{{ selectedLesson.sub_strand }}</h2>
+          <p class="v2-small v2-muted">Lesson {{ lessonPosition }} of {{ lessons.length }}</p>
+        </div>
+        <p class="v2-small v2-muted"><strong>Strand:</strong> {{ selectedLesson.strand | upper }}</p>
+        <div class="v2-lesson-section"><h3 class="v2-card__title">{{ 'Assessment focus' if selectedLesson.lesson_type == 'assessment' else 'Learning outcomes' }}</h3><ul class="v2-lesson-bullets">{% for point in selectedLesson.outcome_points %}<li>{{ point }}</li>{% endfor %}</ul></div>
+        {% if selectedLesson.question_points.length %}<div><h3 class="v2-card__title">Key inquiry questions</h3><ul class="v2-lesson-bullets">{% for point in selectedLesson.question_points %}<li>{{ point }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if selectedLesson.experience_points.length %}<div><h3 class="v2-card__title">Learning experiences</h3><ul class="v2-lesson-bullets">{% for point in selectedLesson.experience_points %}<li>{{ point }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if selectedLesson.competencies %}<div><h3 class="v2-card__title">Core competencies</h3><ul class="v2-lesson-bullets">{% for point in selectedLesson.competency_points %}<li>{{ point }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if selectedLesson.values_text %}<div><h3 class="v2-card__title">Values</h3><p>{{ selectedLesson.values_text }}</p></div>{% endif %}
+        {% if selectedLesson.resources %}<div><h3 class="v2-card__title">Learning resources</h3><p>{{ selectedLesson.resources }}</p></div>{% endif %}
+        {% if selectedLesson.assessment %}<div><h3 class="v2-card__title">Assessment</h3><p>{{ selectedLesson.assessment }}</p></div>{% endif %}
+        <details class="v2-lesson-source"><summary>Source record</summary><p class="v2-small v2-muted">KICD · {{ selectedLesson.lesson_id }}</p></details>
+        {% if isProgressTracked %}
+
+      <details class="v2-details v2-delivery-dropdown">
+        <summary class="v2-lesson-source-summary">Lesson delivery</summary>
+        <form method="POST" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ selectedLesson.lesson_id }}/complete" class="v2-form" style="margin-top:var(--space-3);">
+          <div class="v2-form-grid">
+            <div class="v2-field"><label class="v2-label" for="delivery-status">Status</label><select class="v2-select" id="delivery-status" name="delivery_status" required><option value="" disabled {% if not selectedLesson.delivery_status %}selected{% endif %}>Choose status</option><option value="completed" {% if selectedLesson.delivery_status == 'completed' %}selected{% endif %}>Completed</option><option value="partially_covered" {% if selectedLesson.delivery_status == 'partially_covered' %}selected{% endif %}>Partially covered</option><option value="not_covered" {% if selectedLesson.delivery_status == 'not_covered' %}selected{% endif %}>Not covered</option><option value="rescheduled" {% if selectedLesson.delivery_status == 'rescheduled' %}selected{% endif %}>Rescheduled</option></select></div>
+            <div class="v2-field"><label class="v2-label" for="delivery-date">Date taught</label><input class="v2-input" id="delivery-date" type="date" name="taught_on" value="{{ selectedLesson.taught_on or todayNairobiDate }}"></div>
+            <div class="v2-field"><label class="v2-label" for="rescheduled-date">New teaching date</label><input class="v2-input" id="rescheduled-date" type="date" name="rescheduled_to" value="{{ selectedLesson.rescheduled_to or '' }}"></div>
+            <div class="v2-field"><label class="v2-label" for="actual-work">Work covered</label><textarea class="v2-input" id="actual-work" name="actual_work" rows="3" maxlength="12000">{{ selectedLesson.actual_work or selectedLesson.outcomes }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="reflection">Reflection</label><textarea class="v2-input" id="reflection" name="reflection" rows="2" maxlength="6000">{{ selectedLesson.reflection or '' }}</textarea></div>
+            <div class="v2-field"><label class="v2-label" for="remarks">Remarks</label><textarea class="v2-input" id="remarks" name="remarks" rows="2" maxlength="4000" {% if selectedLesson.delivery_status == 'completed' %}required{% endif %}>{{ selectedLesson.remarks or '' }}</textarea></div>
+          </div>
+          <button type="submit" class="v2-btn v2-btn--primary" data-save-delivery>Save delivery</button>
+        </form>
+      </details>
+        {% endif %}
+      </div>
+      <div class="v2-lesson-actions">
+        <div class="v2-lesson-actions__tools">
+      {% if isProgressTracked %}
+      {% if selectedLesson.delivery_status != 'completed' %}
+      <details class="v2-details">
+      <summary class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('check-circle',16) }} Mark completed</summary>
+      <form method="POST" class="v2-form" style="margin-top:var(--space-3);" action="/curriculum/assistant/{{ selectedScheme.id }}/lessons/{{ selectedLesson.lesson_id }}/complete">
+        <input type="hidden" name="delivery_status" value="completed">
+        <input type="hidden" name="taught_on" value="{{ todayNairobiDate }}">
+        <label class="v2-label" for="complete-remarks">Remarks</label>
+        <textarea class="v2-input" id="complete-remarks" name="remarks" required maxlength="4000" rows="3"></textarea>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--sm">Confirm completion</button>
+      </form>
+      </details>
+      {% else %}<span class="v2-badge v2-badge--success">Completed</span>{% endif %}
+      {% endif %}
+
+        </div>
+              <div class="v2-row v2-row--between v2-lesson-bottom-nav">
+        {% if previousLessonUrl %}<a href="{{ previousLessonUrl }}#assistant-selected-lesson" class="v2-btn v2-btn--secondary v2-btn--sm">Previous</a>{% else %}<span></span>{% endif %}
+        {% if nextLessonUrl %}<a href="{{ nextLessonUrl }}#assistant-selected-lesson" class="v2-btn v2-btn--primary v2-btn--sm">Next lesson {{ ui.icon('arrow-right',14) }}</a>{% endif %}
+      </div>
+      </div>
+
+    </section>
+{% endif %}

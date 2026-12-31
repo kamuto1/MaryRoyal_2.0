@@ -1,0 +1,88 @@
+{% extends "layouts/base.njk" %}
+
+{% block title %}Set Up Two-Factor Authentication - {{ schoolName }}{% endblock %}
+{% block bodyClass %}v2-auth-body{% endblock %}
+
+{% block content %}
+<div class="v2-auth">
+  <aside class="v2-auth__brand v2-auth__brand--photo" aria-label="{{ schoolName }} community">
+    <div class="v2-auth__mark">
+      <img src="/static/img/logo.webp" alt="" width="44" height="44">
+      <span>{{ schoolName }}</span>
+    </div>
+    <figure class="v2-auth__photo">
+      <img src="/static/img/auth-2fa-community-2.webp" alt="{{ schoolName }} learners and staff celebrating together" width="640" height="420" loading="eager">
+    </figure>
+    <div class="v2-auth__pitch">
+      <span class="v2-auth__kicker">{{ schoolName | upper }}</span>
+      <h2 style="font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.15;">Learn. Grow. Shine.</h2>
+      <p>One secure step keeps your school community connected.</p>
+    </div>
+  </aside>
+
+  <section class="v2-auth__panel" aria-labelledby="setup-title">
+    <div class="v2-auth__card">
+      <div class="v2-auth__mark" style="color: var(--color-text);">
+        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        <span class="v2-strong">{{ schoolName }}</span>
+      </div>
+      <div>
+        <p class="v2-eyebrow">{{ 'Authenticator replacement' if resetMode else 'Account protection' }}</p>
+        <h1 class="v2-auth__title" id="setup-title" style="font-size: var(--text-2xl); margin-top: 4px;">{{ 'Replace Authenticator' if resetMode else 'Set Up Two-Step Verification' }}</h1>
+        <p class="v2-auth__lead">
+          {% if resetMode %}
+          Scan the new code, then verify it. Your old authenticator remains active until setup is complete.
+          {% else %}
+          Your administrative account needs two-step verification before you can continue.
+          {% endif %}
+        </p>
+      </div>
+
+      {% if error %}
+      <div class="v2-alert v2-alert--danger" role="alert">
+        {{ ui.icon('warning', 18) }}
+        <div>{{ error }}</div>
+      </div>
+      {% endif %}
+
+      {% if qrDataUrl or secretKey %}
+      <div class="v2-card v2-card--tint v2-stack v2-stack--sm" style="align-items: center; text-align: center;">
+        {% if qrDataUrl %}
+        <div class="v2-qr">
+          <img src="{{ qrDataUrl }}" alt="Authenticator setup QR code" width="190" height="190">
+        </div>
+        {% endif %}
+        {% if secretKey %}
+        <div>
+          <p class="v2-small v2-muted">Can’t scan? Enter this setup key manually.</p>
+          <code class="v2-setup-key" id="totp-manual-key" dir="ltr">{{ secretKey }}</code>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <ol class="v2-steps">
+        <li><span>1</span><div><strong>Open your authenticator app</strong><small>Any TOTP app works — for example the one you already use for school accounts.</small></div></li>
+        <li><span>2</span><div><strong>Scan the QR code or enter the setup key</strong><small>Tapping the key selects it so you can copy it.</small></div></li>
+        <li><span>3</span><div><strong>Enter the current 6-digit code to confirm</strong><small>Setup finishes only when the code is verified.</small></div></li>
+      </ol>
+
+      <form method="POST" action="/setup-2fa" class="v2-form">
+        <div class="v2-field">
+          <label class="v2-label" for="token">6-digit code from your app</label>
+          <input class="v2-input v2-code" type="text" id="token" name="token"
+            pattern="[0-9]{6}" maxlength="6" required autofocus inputmode="numeric"
+            autocomplete="one-time-code" placeholder="000000" data-v2-otp>
+        </div>
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg v2-btn--block">Complete setup</button>
+      </form>
+
+      <div class="v2-auth__alt" style="border-top: 1px solid var(--color-border); padding-top: var(--space-4);">
+        <form method="POST" action="/logout" data-confirm-signout>
+          <button class="v2-btn v2-btn--ghost v2-btn--sm" type="submit">{{ ui.icon('arrow-left', 16) }}<span>Cancel and sign out</span></button>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

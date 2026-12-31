@@ -1,0 +1,166 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Compose Diary Message - {{ schoolName }}{% endblock %}
+
+{% macro draftFields() %}
+  <input type="hidden" name="grade_id" value="{{ draft.grade_id }}">
+  <input type="hidden" name="subject" value="{{ draft.subject }}">
+  <input type="hidden" name="body" value="{{ draft.body }}">
+  <input type="hidden" name="allow_replies" value="{{ 'true' if draft.allow_replies else 'false' }}">
+{% endmacro %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/diary" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Diary</span></a>
+      <p class="v2-eyebrow">Diary</p>
+      <h1 class="v2-page-title">Compose Diary Message</h1>
+      <p class="v2-page-sub">Search for learners by name or admission number. Guardians receive one consolidated message.</p>
+    </div>
+  </header>
+
+  {% if limits %}
+  <div class="v2-alert v2-alert--brand" role="status" style="margin-bottom: var(--space-4); display: flex; gap: var(--space-4); flex-wrap: wrap;">
+    <div><strong>{{ limits.totalRemaining }} / 10</strong> sends left today · <strong>{{ limits.gradewideRemaining }} / 3</strong> grade-wide sends left</div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="learner-search-heading">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="learner-search-heading">{{ ui.icon('search', 18) }} Find learners</h2>
+    </div>
+
+    <form method="GET" action="/diary/compose" class="v2-card v2-card--pad v2-form" id="learnerSearchForm" data-live-search>
+      {{ draftFields() }}
+      {% for id in selected %}<input type="hidden" name="learner_ids" value="{{ id }}">{% endfor %}
+      <div class="v2-field">
+        <label class="v2-label" for="q">Name or admission number</label>
+        <input type="search" id="q" name="q" class="v2-input" value="{{ q }}" placeholder="At least 2 characters" minlength="2" autocomplete="off">
+        <small class="v2-hint">Results update as you type; the Search button also works without JavaScript.</small>
+      </div>
+      <div class="v2-actions" style="margin-top: var(--space-3);">
+        <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('search', 16) }}<span>Search</span></button>
+      </div>
+    </form>
+
+    {% if searchError %}<div class="v2-alert v2-alert--warning" role="alert" style="margin-top: var(--space-3);">{{ searchError }}</div>{% endif %}
+
+    {% if q and q.length >= 2 %}
+    <div class="v2-table-wrap" style="margin-top: var(--space-3);">
+      <table class="v2-table">
+        <thead>
+          <tr>
+            <th scope="col">Learner</th>
+            <th scope="col">Admission</th>
+            <th scope="col">Class</th>
+            <th scope="col" class="is-num">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in results %}
+          <tr>
+            <td data-label="Learner"><strong>{{ l.full_name }}</strong></td>
+            <td data-label="Admission">{{ l.admission_no }}</td>
+            <td data-label="Class"><span class="v2-badge v2-badge--info">{{ l.class_name }}</span></td>
+            <td class="is-num" data-label="Action">
+              <form method="POST" action="/diary/compose" class="v2-form" style="display: inline;">
+                {{ draftFields() }}
+                {% for id in selected %}<input type="hidden" name="learner_ids" value="{{ id }}">{% endfor %}
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="add_learner" value="{{ l.id }}">
+                <button type="submit" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('plus', 14) }}<span>Add</span></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No learners match “{{ q }}” in your classes.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="message-heading" style="margin-top: var(--space-5);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="message-heading">{{ ui.icon('edit', 18) }} Message</h2>
+    </div>
+
+    <form method="POST" action="/diary/preview" class="v2-form" style="padding: var(--space-4);">
+      <div class="v2-field">
+        <label class="v2-label">Grade-wide target (optional)</label>
+        <select name="grade_id" class="v2-select">
+          <option value="">-- No grade-wide send --</option>
+          {% for c in classes %}
+          <option value="{{ c.id }}" {% if draft.grade_id == c.id %}selected{% endif %}>{{ c.name }} ({{ c.grade | gradeLabel }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label">Selected learners ({{ chips.length }})</label>
+        <div class="v2-stack v2-stack--sm" style="flex-wrap: wrap; gap: var(--space-2);">
+          {% for l in chips %}
+          <span class="v2-chip">{{ l.full_name }} · {{ l.admission_no }}
+            <button type="submit" form="remove-{{ l.id }}" class="v2-btn v2-btn--ghost v2-btn--xs" title="Remove {{ l.full_name }}">{{ ui.icon('x', 12) }}</button>
+          </span>
+          {% else %}
+          <span class="v2-small v2-muted">No learners selected yet. Search above and add them.</span>
+          {% endfor %}
+        </div>
+        {% for l in chips %}<input type="hidden" name="learner_ids" value="{{ l.id }}">{% endfor %}
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="subject">Subject <span class="v2-req" aria-hidden="true">*</span></label>
+        <input type="text" id="subject" name="subject" class="v2-input" required value="{{ draft.subject }}" placeholder="Term 1 progress and class project">
+      </div>
+
+      <div class="v2-field">
+        <label class="v2-label" for="body">Message body <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea id="body" name="body" class="v2-textarea" rows="5" required placeholder="Write your message to parents/guardians...">{{ draft.body }}</textarea>
+      </div>
+
+      <div class="v2-field" style="display: flex; align-items: center; gap: var(--space-2);">
+        <input type="checkbox" id="allow_replies" name="allow_replies" value="true" {% if draft.allow_replies %}checked{% endif %}>
+        <label for="allow_replies" class="v2-label" style="margin: 0;">Allow parent replies to this message</label>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('arrow-right', 16) }}<span>Preview &amp; confirm targeting</span></button>
+        <a href="/diary" class="v2-btn v2-btn--secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  {% for l in chips %}
+  <form id="remove-{{ l.id }}" method="POST" action="/diary/compose" class="v2-form" style="display: none;">
+    {{ draftFields() }}
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="remove_learner" value="{{ l.id }}">
+    {% for id in selected %}{% if id != l.id %}<input type="hidden" name="learner_ids" value="{{ id }}">{% endif %}{% endfor %}
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var form = document.getElementById('learnerSearchForm');
+    var input = document.getElementById('q');
+    if (!form || !input) return;
+    var timer = null;
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      if (input.value.trim().length < 2) return;
+      timer = setTimeout(function () { form.submit(); }, 450);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); form.submit(); }
+    });
+  })();
+</script>
+{% endblock %}

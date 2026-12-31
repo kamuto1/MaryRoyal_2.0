@@ -1,0 +1,97 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Manage courses - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <section class="v2-hero" aria-labelledby="course-manage-title">
+    <div>
+      <p class="v2-hero__eyebrow">Teacher workspace &middot; Independent learning</p>
+      <h1 class="v2-hero__title" id="course-manage-title">Courses</h1>
+      <p class="v2-hero__sub">Build short, curriculum-linked lessons and share them with your learners.</p>
+    </div>
+    <div class="v2-hero__actions">
+      <a class="v2-btn v2-btn--primary" href="/learning/courses/new">{{ ui.icon('add', 18) }}<span>Create course</span></a>
+      <a class="v2-btn v2-btn--secondary" href="/learning/analytics">{{ ui.icon('chart-line', 18) }}<span>Learning analytics</span></a>
+    </div>
+  </section>
+
+  {% if reviewer %}
+  <section class="v2-stack" aria-labelledby="course-review-title">
+    <div class="v2-section-head">
+      <div>
+        <p class="v2-eyebrow">Reviewer workspace</p>
+        <h2 class="v2-section-title" id="course-review-title">Courses awaiting approval</h2>
+        <p class="v2-section-note">Review a course, then publish it for the matching learner group.</p>
+      </div>
+      <span class="v2-badge v2-badge--warning">{{ pendingCount }} pending</span>
+    </div>
+
+    {% if pendingCourses.length %}
+    <div class="v2-grid v2-grid--2">
+      {% for course in pendingCourses %}
+      <article class="v2-card v2-stack" style="border-left: 4px solid var(--color-accent); gap: var(--space-3);">
+        <div class="v2-row v2-row--between" style="align-items: flex-start;">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/learning/courses/{{ course.id }}" style="color: inherit;">{{ course.title }}</a></h3>
+            <p class="v2-xs v2-muted" style="margin-top: 4px;">{{ course.category }} &middot; Grades {{ course.grade_min }}-{{ course.grade_max }} &middot; {{ course.lesson_count }} lessons{% if course.subject_name %} &middot; {{ course.subject_name }}{% endif %}</p>
+          </div>
+          <span class="v2-badge v2-badge--warning v2-nowrap">Awaiting review</span>
+        </div>
+        <div class="v2-actions">
+          <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/learning/courses/{{ course.id }}">Preview course</a>
+          <form method="POST" action="/learning/courses/{{ course.id }}/approve" style="margin: 0;">
+            <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+            <button class="v2-btn v2-btn--primary v2-btn--sm" type="submit">{{ ui.icon('check', 15) }}<span>Approve and publish</span></button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    {{ ui.emptyState('Nothing is waiting for approval', 'New teacher submissions will appear in this queue.', '', '', 'check-circle') }}
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="v2-stack" aria-labelledby="my-courses-title">
+    <div class="v2-section-head">
+      <div>
+        <p class="v2-eyebrow">Your workspace</p>
+        <h2 class="v2-section-title" id="my-courses-title">Your courses</h2>
+        <p class="v2-section-note">Open a saved course to view its lessons and current review status.</p>
+      </div>
+    </div>
+
+    {% if courses.length %}
+    <div class="v2-grid v2-grid--2">
+      {% for course in courses %}
+      <article class="v2-card v2-stack" style="gap: var(--space-3);">
+        <div class="v2-row v2-row--between" style="align-items: flex-start;">
+          <div style="min-width: 0;">
+            <h3 class="v2-card__title"><a href="/learning/courses/{{ course.id }}" style="color: inherit;">{{ course.title }}</a></h3>
+            <p class="v2-xs v2-muted" style="margin-top: 4px;">{{ course.category }} &middot; Grades {{ course.grade_min }}-{{ course.grade_max }} &middot; {{ course.lesson_count }} lessons{% if course.subject_name %} &middot; {{ course.subject_name }}{% endif %}</p>
+          </div>
+          <span class="v2-badge {% if course.status == 'published' %}v2-badge--success{% else %}{% if course.status == 'pending_review' %}v2-badge--warning{% else %}v2-badge--neutral{% endif %}{% endif %} v2-nowrap">{{ course.status | replace('_', ' ') | title }}</span>
+        </div>
+        <div class="v2-actions">
+          <a class="v2-btn v2-btn--secondary v2-btn--sm" href="/learning/courses/{{ course.id }}">Open course</a>
+          {% if course.author_id == user.id and course.status == 'pending_review' %}
+          <a class="v2-btn v2-btn--ghost v2-btn--sm" href="/learning/courses/{{ course.id }}/edit">Edit and resubmit</a>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <section class="v2-empty">
+      <span class="v2-empty__icon" aria-hidden="true">{{ ui.icon('book', 26) }}</span>
+      <h2 class="v2-empty__title">No courses created yet</h2>
+      <p class="v2-empty__copy">Add a short video or written lesson and connect it to an approved curriculum outcome.</p>
+      <a class="v2-btn v2-btn--primary" href="/learning/courses/new">Create a free course</a>
+    </section>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

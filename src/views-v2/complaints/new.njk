@@ -1,0 +1,53 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Submit a Complaint or Concern - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/complaints" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Complaints</span></a>
+      <p class="v2-eyebrow">Complaints</p>
+      <h1 class="v2-page-title">Submit a Complaint or Inquiry</h1>
+      <p class="v2-page-sub">{% if user.role == 'director' %}Send a concern to school leadership or directly to a user.{% else %}This communication goes directly to the Head Teacher and Director.{% endif %}</p>
+    </div>
+  </header>
+
+  {% if flash_error %}
+  <div class="v2-alert v2-alert--danger" role="alert" style="margin-bottom: var(--space-4);">{{ flash_error }}</div>
+  {% endif %}
+
+  <div class="v2-alert v2-alert--info" role="alert" style="margin-bottom: var(--space-4);">
+    {{ ui.icon('info', 18) }}
+    <div><strong>Confidential channel:</strong> Complaints are visible to school leadership and, when selected by the Director, the named recipient.</div>
+  </div>
+
+  <section class="v2-card v2-card--pad v2-stack" style="max-width: 700px;">
+    <form method="POST" action="/complaints/new" class="v2-form">
+      <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+      {% if user.role == 'director' %}
+      <div class="v2-field">
+        <label class="v2-label" for="to-user-id">Send directly to a user <span class="v2-muted">(optional)</span></label>
+        <select id="to-user-id" name="to_user_id" class="v2-select">
+          <option value="">School administration (Head Teacher and Director)</option>
+          {% for recipient in recipients %}
+          <option value="{{ recipient.id }}" {% if formData.to_user_id == recipient.id %}selected{% endif %}>{{ recipient.full_name }} · {{ recipient.role | replace('_', ' ') | title }}</option>
+          {% endfor %}
+        </select>
+        <small class="v2-hint">The selected user and school leadership will be able to view this complaint.</small>
+      </div>
+      {% endif %}
+      <div class="v2-field">
+        <label class="v2-label" for="body">Complaint or issue description <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea id="body" name="body" class="v2-textarea" rows="8" maxlength="12000" placeholder="Please provide specific details including dates, classes, or individuals involved..." required>{{ formData.body }}</textarea>
+      </div>
+
+      <div class="v2-actions v2-actions--end" style="margin-top: var(--space-4);">
+        <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Submit to Leadership</span></button>
+        <a href="/complaints" class="v2-btn v2-btn--secondary">Cancel</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

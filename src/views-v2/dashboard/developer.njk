@@ -1,0 +1,41 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Developer Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Developer · system operations',
+    'Developer console',
+    'Migrations, seeds, audit trails and pilot feedback.',
+    '/dev', 'Open developer center', 'dev'
+  ) }}
+
+  <section aria-label="Developer tools">
+    {{ ui.sectionHead('System tools', 'Diagnostics and administration') }}
+    <div class="v2-tiles">
+      <a href="/dev" class="v2-tile v2-tile--feature">
+        <span class="v2-tile__icon">{{ ui.icon('dev', 20) }}</span>
+        <span class="v2-tile__title">Developer Center</span>
+        <span class="v2-tile__meta">Database migrations, seeds &amp; debug logs</span>
+      </a>
+      {% for link in quickLinks %}
+        {% if link.url != '/dev' %}
+        <a href="{{ link.url }}" class="v2-tile">
+          <span class="v2-tile__icon">{{ ui.icon(link.icon or 'arrow-right', 20) }}</span>
+          <span class="v2-tile__title">{{ link.title }}</span>
+          <span class="v2-tile__meta">{{ link.desc }}</span>
+        </a>
+        {% endif %}
+      {% endfor %}
+      <a href="/curriculum/upload" class="v2-tile">
+        <span class="v2-tile__icon">{{ ui.icon('upload', 20) }}</span>
+        <span class="v2-tile__title">Curriculum uploads</span>
+        <span class="v2-tile__meta">Import approved designs and schemes</span>
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}

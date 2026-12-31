@@ -1,0 +1,47 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Deputy Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+{% set approvals = extraData.academicApprovals %}
+{% set approvalTotal = approvals.curriculumDesigns + approvals.schemePdfs + approvals.schemes + approvals.recordsOfWork if approvals else 0 %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Deputy principal · academics & operations',
+    'Good day, ' ~ user.full_name,
+    'Assessment, attendance and curriculum oversight in one view.',
+    '/exams', 'Exams & assessment', 'award'
+  ) }}
+
+  <section aria-label="Academic indicators">
+    <div class="v2-grid v2-grid--stats">
+      {{ parts.stat('Approvals due', approvalTotal, 'Designs, schemes and records of work', 'list-check', 'warning' if approvalTotal > 0 else 'success', '/curriculum', 'Review queue') }}
+      {{ parts.stat('Active exams', stats['Active Exams'], 'Sessions currently open', 'award', 'brand', '/exams', 'Manage exams') }}
+      {{ parts.stat('Total classes', stats['Total Classes'], 'Streams across the school', 'classes', 'brand', '/timetable', 'Timetable') }}
+    </div>
+  </section>
+
+  <section aria-label="Quick actions">
+    {{ ui.sectionHead('Quick actions', 'Where you need to go next') }}
+    {{ parts.tiles(quickLinks) }}
+  </section>
+
+  <section aria-labelledby="deputy-approvals-title">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title" id="deputy-approvals-title">Academic approvals</h2>
+        <p class="v2-section-note">Submissions waiting on your review</p>
+      </div>
+      <span class="v2-badge v2-badge--{{ 'warning' if approvalTotal > 0 else 'success' }}">{{ approvalTotal }} waiting</span>
+    </div>
+    <div class="v2-card">{{ parts.approvals(approvals) }}</div>
+  </section>
+
+  <section aria-label="Curriculum coverage">
+    {{ ui.sectionHead('Curriculum coverage', 'Progress by subject across the school') }}
+    {{ parts.subjectProgress(subjectProgress) }}
+  </section>
+</div>
+{% endblock %}

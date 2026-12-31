@@ -1,0 +1,138 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ course.title }} - Free course{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <a class="v2-panel__link" href="/learning/courses{% if not learner %}/manage{% endif %}">{{ ui.icon('arrow-left', 15) }}<span>Back to courses</span></a>
+
+  <section class="v2-hero" aria-labelledby="course-title">
+    <div style="min-width: 0; position: relative; z-index: 1;">
+      <div class="v2-row" style="margin-bottom: var(--space-2);">
+        <span class="v2-badge v2-badge--gold">{{ course.category }}</span>
+        <span class="v2-badge" style="background: color-mix(in srgb, var(--neutral-0) 16%, transparent); color: var(--color-sidebar-text);">Grades {{ course.grade_min }}-{{ course.grade_max }}</span>
+      </div>
+      <p class="v2-hero__eyebrow">Independent learning</p>
+      <h1 class="v2-hero__title" id="course-title">{{ course.title }}</h1>
+      <p class="v2-hero__sub">{{ course.difficulty | title }} &middot; {{ course.duration_minutes }} minutes{% if course.subject_name %} &middot; {{ course.subject_name }}{% endif %}</p>
+      <p class="v2-hero__sub learning-preserve" style="margin-top: var(--space-2);">{{ course.description }}</p>
+      {% if course.course_kind == 'enrichment' %}
+      <p class="v2-xs" style="margin-top: var(--space-2); color: var(--color-sidebar-muted);">{{ ui.icon('lightbulb', 15) }} Enrichment course &middot; this complements official KICD curriculum instruction.</p>
+      {% endif %}
+      {% if learner %}
+      <p class="v2-xs" style="margin-top: var(--space-2); color: var(--color-accent-on-brand);">{{ ui.icon('award', 15) }} {{ streak }} day{% if streak != 1 %}s{% endif %} learning streak &middot; keep it going</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="v2-grid v2-grid--2">
+    <section class="v2-card v2-stack" aria-label="Enrolment and actions">
+      {% if learner and enrollment and enrollment.status != 'withdrawn' %}
+      <div class="v2-row v2-row--between" style="align-items: flex-end;">
+        <div>
+          <div class="v2-stat__label">Course complete</div>
+          <div class="v2-stat__value v2-num">{{ completion }}%</div>
+        </div>
+        {{ ui.badge('In progress' if completion < 100 else 'Completed', 'success' if completion >= 100 else 'brand') }}
+      </div>
+      {% if enrollment.certificate_code %}
+      <div class="v2-progress v2-progress--success" role="progressbar" aria-label="Course completion" aria-valuenow="{{ completion }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ completion }}%;"></span></div>
+      <div class="v2-actions">
+        <a class="v2-btn v2-btn--primary" href="/learning/certificates/{{ enrollment.certificate_code }}">{{ ui.icon('award', 18) }}<span>View certificate</span></a>
+        <a class="v2-btn v2-btn--secondary" href="/learning/certificates/{{ enrollment.certificate_code }}/download">{{ ui.icon('download', 18) }}<span>Download PDF</span></a>
+      </div>
+      {% else %}
+      <div class="v2-progress" role="progressbar" aria-label="Course completion" aria-valuenow="{{ completion }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ completion }}%;"></span></div>
+      <p class="v2-small v2-muted">Complete each required lesson to finish this course.</p>
+      {% endif %}
+      {% else %}{% if learner %}
+      <p class="v2-small v2-muted">{% if enrollment and enrollment.status == 'withdrawn' %}Continue this course and complete the required lessons.{% else %}Free to join. Learn at your own pace.{% endif %}</p>
+      <form method="POST" action="/learning/courses/{{ course.id }}/enroll" style="margin: 0;">
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        <button class="v2-btn v2-btn--primary v2-btn--block" type="submit">{{ ui.icon('play-list', 18) }}<span>{% if enrollment and enrollment.status == 'withdrawn' %}Continue course{% else %}Enrol for free{% endif %}</span></button>
+      </form>
+      {% endif %}{% endif %}
+      <div class="v2-actions">
+        {% if canEditCourse %}<a class="v2-btn v2-btn--secondary" href="/learning/courses/{{ course.id }}/edit">{{ ui.icon('edit', 16) }}<span>Edit course</span></a>{% endif %}
+        {% if canReview %}
+        <form method="POST" action="/learning/courses/{{ course.id }}/approve" style="margin: 0;">
+          <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+          <button class="v2-btn v2-btn--primary" type="submit">{{ ui.icon('check', 17) }}<span>Approve and publish</span></button>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" aria-label="Course summary">
+      <dl class="v2-dl">
+        <div><dt>Category</dt><dd>{{ course.category }}</dd></div>
+        <div><dt>Level</dt><dd>{{ course.difficulty | title }}</dd></div>
+        <div><dt>Estimated time</dt><dd>{{ course.duration_minutes }} minutes</dd></div>
+        <div><dt>Lessons</dt><dd>{{ lessons.length }}</dd></div>
+        {% if course.subject_name %}<div><dt>Curriculum area</dt><dd>{{ course.subject_name }}</dd></div>{% endif %}
+      </dl>
+    </section>
+  </div>
+
+  {% if canViewInsights %}
+  <section class="v2-stack" aria-labelledby="course-outcomes-title">
+    {{ ui.sectionHead('Strengths and reteaching needs', 'Each learner is counted once per lesson, using their latest practice result.') }}
+    <h2 class="v2-sr" id="course-outcomes-title">Course outcomes</h2>
+    {% if courseInsights.length %}
+    <div class="v2-table-wrap">
+      <table class="v2-table">
+        <thead><tr><th>Outcome / lesson</th><th class="is-num">Assessed</th><th class="is-num">Average</th><th class="is-num">Strengths</th><th>Needs reteaching</th><th>Next step</th></tr></thead>
+        <tbody>
+          {% for insight in courseInsights %}
+          <tr>
+            <td><strong>{{ insight.outcome_text }}</strong><br><small class="v2-muted">{{ insight.lesson_title }}</small></td>
+            <td class="is-num">{{ insight.learner_count }}</td>
+            <td class="is-num">{{ insight.average_percentage }}%</td>
+            <td class="is-num">{{ insight.strong_learners }}</td>
+            <td>{% if insight.needs_support_learners %}<span class="v2-badge v2-badge--warning">{{ insight.needs_support_learners }} learner{% if insight.needs_support_learners != 1 %}s{% endif %}</span>{% else %}<span class="v2-muted">None identified</span>{% endif %}</td>
+            <td><a href="/learning/courses/{{ course.id }}/lessons/{{ insight.lesson_id }}">Review lesson</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.emptyState('No practice evidence yet', 'Insights appear after learners complete practice questions in this course.', '', '', 'chart-bar') }}
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="v2-stack" aria-labelledby="course-lessons-title">
+    {{ ui.sectionHead('Course lessons', 'Go at your own pace.') }}
+    <h2 class="v2-sr" id="course-lessons-title">Course lessons</h2>
+    {% if lessons.length %}
+    <ol class="v2-stack" style="list-style: none; margin: 0; padding: 0; gap: var(--space-2);">
+      {% for lesson in lessons %}
+      <li class="v2-card v2-row v2-row--between" style="gap: var(--space-3); padding: var(--space-3) var(--space-4);">
+        <div class="v2-row" style="gap: var(--space-3); align-items: flex-start; flex-wrap: nowrap; flex: 1; min-width: 0;">
+          <span class="v2-avatar v2-avatar--sm" aria-hidden="true" style="background: {% if lesson.completed_at %}var(--color-success-soft){% else %}var(--color-brand-soft){% endif %}; color: {% if lesson.completed_at %}var(--color-success-text){% else %}var(--color-brand-text){% endif %};">{% if lesson.completed_at %}{{ ui.icon('check', 15) }}{% else %}{{ loop.index }}{% endif %}</span>
+          <div style="min-width: 0;">
+            <div class="v2-itemrow__title">{{ lesson.title }}</div>
+            <div class="v2-itemrow__meta">
+              <span>{{ lesson.estimated_minutes }} min</span>
+              <span>{{ 'Required' if lesson.required else 'Optional' }}</span>
+              {% if lesson.exercise_count %}<span>{{ lesson.exercise_count }} practice questions</span>{% endif %}
+              {% if lesson.completed_at %}<span class="v2-badge v2-badge--success">Completed</span>{% endif %}
+            </div>
+          </div>
+        </div>
+        {% if (enrollment and enrollment.status != 'withdrawn') or isAuthor or canReview %}
+        <a class="v2-btn v2-btn--secondary v2-btn--sm v2-nowrap" href="/learning/courses/{{ course.id }}/lessons/{{ lesson.id }}">{% if lesson.completed_at %}Review{% else %}Open lesson{% endif %}</a>
+        {% else %}
+        <span class="v2-xs v2-muted v2-nowrap">Enrol to open</span>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    {{ ui.emptyState('No lessons yet', 'This course does not have lessons yet.', '', '', 'book') }}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

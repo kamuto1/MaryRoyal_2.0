@@ -1,0 +1,114 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% import "dashboard/_parts.njk" as parts %}
+
+{% block title %}Director Dashboard - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  {{ parts.hero(
+    'Director · executive overview',
+    'Executive overview',
+    'Welcome back, ' ~ user.full_name ~ '. School-wide metrics and what needs a decision.'
+  ) }}
+
+  <nav class="v2-subnav" aria-label="Dashboard sections">
+    <a href="/dashboard" class="v2-chip is-active" aria-current="page">Overview</a>
+    <a href="/finance/reports" class="v2-chip">Financial statements</a>
+    <a href="/curriculum/dashboard" class="v2-chip">Academics</a>
+  </nav>
+
+  <section aria-label="School metrics" data-live-url="/dashboard/metrics-data">
+    <div class="v2-grid v2-grid--stats">
+      {{ parts.stat('Active learners', counts.learners, 'Currently enrolled', 'learners', 'brand', '/learners', 'View directory', 'learners') }}
+      {{ parts.stat('School staff', counts.staff, 'Teaching and administration', 'staff', 'gold', '/staff', 'Manage staff', 'staff') }}
+      {{ parts.stat('Total classes', counts.classes, 'Streams across all grades', 'classes', 'success', '/classes', 'View streams', 'classes') }}
+      {{ parts.stat('Pending feedback', pendingFeedbackCount, 'Anonymous messages to review', 'feedback', 'warning' if pendingFeedbackCount > 0 else 'success', '/feedback/manage', 'Anonymous inbox', 'feedback') }}
+
+    </div>
+  </section>
+
+  {{ parts.leadershipLinks('director') }}
+
+  <section aria-label="Decision queue">
+    {{ ui.sectionHead('Decision queue', 'Items waiting on leadership') }}
+    <div class="v2-grid v2-grid--cards">
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Pending staff leave', 'leave', 'Applications submitted by staff', '/leave', 'All requests') }}
+        {% if pendingLeave and pendingLeave.length > 0 %}
+        <div class="v2-rows">
+          {% for req in pendingLeave %}
+          <div class="v2-itemrow">
+            <div class="v2-itemrow__main">
+              <div class="v2-itemrow__title">{{ req.staff_name }} <span class="v2-muted">({{ req.staff_role | replace('_', ' ') }})</span></div>
+              <div class="v2-itemrow__meta">{{ req.leave_type | capitalize }} · {{ req.start_date | date('short') }} – {{ req.end_date | date('short') }}</div>
+              {% if req.reason %}<div class="v2-itemrow__meta"><em>{{ req.reason | truncate(60) }}</em></div>{% endif %}
+            </div>
+            <div class="v2-itemrow__side"><a href="/leave" class="v2-btn v2-btn--primary v2-btn--sm">Review</a></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        {{ parts.empty('success', 'Nothing pending', 'No staff leave applications await review.', '/leave', 'Open leave register') }}
+        {% endif %}
+      </section>
+
+      <section class="v2-card v2-panel">
+        {{ parts.panelHead('Pilot status', 'bookmark', 'Latest implementation report', '/pilot', 'Pilot details') }}
+        {% if pilotReport %}
+        <div class="v2-row v2-row--between">
+          <span class="v2-strong">Latest pilot report</span>
+          <span class="v2-badge v2-badge--{{ 'success' if pilotReport.status == 'approved' else 'warning' }}">{{ pilotReport.status }}</span>
+        </div>
+        <p class="v2-small v2-muted">Generated {{ pilotReport.created_at | date('long') }}</p>
+        <a href="/pilot" class="v2-btn v2-btn--primary" style="align-self: flex-start;">Open pilot report</a>
+        {% else %}
+        {{ parts.empty('bookmark', 'No formal report yet', 'Active pilot testing is in progress. Track issues and requirements in the meantime.', '/pilot', 'Track pilot feedback', true) }}
+        {% endif %}
+      </section>
+
+    </div>
+  </section>
+
+  <section aria-label="Curriculum coverage">
+    {{ ui.sectionHead('Curriculum coverage', 'Progress by subject across the school') }}
+    {{ parts.subjectProgress(subjectProgress) }}
+  </section>
+
+  <section aria-label="Recent system activity">
+    <div class="v2-section-head">
+      <div>
+        <h2 class="v2-section-title">Recent system activity</h2>
+        <p class="v2-section-note">Actions recorded across staff and school modules</p>
+      </div>
+      <a href="/audit" class="v2-panel__link">View full audit log {{ ui.icon('arrow-right', 15) }}</a>
+    </div>
+    <div class="v2-card">
+      {% if recentActivity and recentActivity.length > 0 %}
+      <div class="v2-rows">
+        {% for activity in recentActivity %}
+        {% if loop.index <= 3 %}
+        <div class="v2-itemrow">
+          <div class="v2-itemrow__main">
+            <div class="v2-itemrow__title">{{ activity.actor_name }} <span class="v2-muted">({{ activity.actor_role | replace('_', ' ') }})</span></div>
+            <div class="v2-itemrow__meta">
+              {% if activity.table_name == 'system_activity' %}
+              {{ activity.after_data.method }} {{ activity.after_data.route }}
+              {% else %}
+              {{ activity.action | replace('_', ' ') | capitalize }} · {{ activity.table_name or 'system' }}
+              {% endif %}
+            </div>
+          </div>
+          <div class="v2-itemrow__side v2-small v2-muted">{{ activity.created_at | date('short') }}</div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% else %}
+      {{ parts.empty('audit', 'No activity recorded yet', 'System actions will appear here as staff work in the school system.', '/audit', 'Open audit log') }}
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

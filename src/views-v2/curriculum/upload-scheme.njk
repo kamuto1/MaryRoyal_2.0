@@ -1,0 +1,53 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Upload Grade Curriculum CSV - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/curriculum/assistant" class="v2-panel__link">{{ ui.icon('arrow-left',15) }}<span>Back to curriculum assistant</span></a>
+      <p class="v2-eyebrow">Curriculum upload</p>
+      <h1 class="v2-page-title">Upload a grade curriculum CSV</h1>
+      <p class="v2-page-sub">Upload one complete grade file. Subjects, terms, weeks and learning content are read from its rows and sent for academic approval.</p>
+    </div>
+  </header>
+
+  {% if flash_success %}<div class="v2-alert v2-alert--success" role="status">{{ flash_success }}</div>{% endif %}
+  {% if flash_error %}<div class="v2-alert v2-alert--danger" role="alert">{{ flash_error }}</div>{% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="csv-tools-heading">
+    <h2 class="v2-card__title" id="csv-tools-heading">Download and update a curriculum CSV</h2>
+    <p class="v2-card__sub">Start with the blank column template, or download the latest schemes for a grade and academic year.</p>
+    <a href="/curriculum/csv-template" class="v2-btn v2-btn--secondary">{{ ui.icon('download',18) }}<span>Download blank CSV template</span></a>
+    {% if availableGradeYears.length %}
+    <form action="/curriculum/grade-csv" method="GET" class="v2-form">
+      <div class="v2-field"><label class="v2-label" for="grade_year">Grade and academic year</label><select class="v2-select" id="grade_year" name="grade_year" required><option value="">Choose a grade and year</option>{% for item in availableGradeYears %}<option value="{{ item.grade }}:{{ item.year }}">{{ 'Early Years' if item.grade == 0 else 'Grade ' + item.grade }} · {{ item.year }}</option>{% endfor %}</select></div>
+      <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('download',18) }}<span>Download full grade CSV</span></button>
+    </form>
+    {% else %}
+    <p class="v2-small v2-muted">No uploaded grade schemes are available to export yet. You can still download the blank template.</p>
+    {% endif %}
+  </section>
+
+  <section class="v2-card v2-stack" aria-labelledby="csv-upload-heading">
+    <h2 class="v2-card__title" id="csv-upload-heading">Upload complete curriculum CSV</h2>
+    <form action="/curriculum/upload-scheme" method="POST" enctype="multipart/form-data" class="v2-form" data-upload-progress-form>
+      <div class="v2-field"><label class="v2-label" for="grade">Confirm grade (optional)</label><select class="v2-select" id="grade" name="grade"><option value="">Detect from lesson IDs</option>{% for grade in [0,1,2,3,4,5,6,7,8,9] %}<option value="{{ grade }}">{{ 'PG / PP1 / PP2' if grade == 0 else 'Grade ' + grade }}</option>{% endfor %}</select><p class="v2-hint">The grade is detected from lesson IDs. Select a grade only if you want the file checked against it.</p></div>
+      <div class="v2-field"><label class="v2-label" for="scheme_csv">Complete curriculum CSV <span aria-hidden="true">*</span></label><input type="file" class="v2-input" id="scheme_csv" name="scheme_csv" accept=".csv,text/csv" required><p class="v2-hint">Maximum 10 MB. Use one row per lesson and keep every subject for that grade in this file. All rows are validated before saving.</p></div>
+      <div class="v2-alert v2-alert--info" role="note"><div><strong>What happens after upload</strong><p>The new curriculum stays hidden from teachers until approved. After approval, it replaces the active version. Completed lesson and Record of Work history remain unchanged until the replacement is approved.</p></div></div>
+      <div class="v2-actions"><button type="submit" class="v2-btn v2-btn--primary" data-upload-progress-button>{{ ui.icon('upload',18) }}<span data-upload-progress-label>Validate full grade and upload</span></button><a href="/curriculum/assistant" class="v2-btn v2-btn--secondary">Cancel</a></div>
+      <div class="v2-alert v2-alert--info" data-upload-progress-panel role="status" aria-live="polite" hidden><div data-upload-progress-message>Preparing your CSV upload…</div></div>
+    </form>
+  </section>
+</div>
+<script>
+(() => {
+  const form=document.querySelector('[data-upload-progress-form]'); if(!form)return;
+  const button=form.querySelector('[data-upload-progress-button]'); const label=form.querySelector('[data-upload-progress-label]'); const panel=form.querySelector('[data-upload-progress-panel]'); const message=form.querySelector('[data-upload-progress-message]'); const fileInput=form.querySelector('input[type=file]');
+  const invalidLessonId=csv=>{const rows=csv.replace(/^\uFEFF/,'').split(/\r?\n/).filter(r=>r.trim());if(rows.length<2)return 'The CSV must include a header and at least one lesson.';const headers=rows[0].split(',').map(v=>v.trim().toLowerCase());const i=headers.findIndex(v=>v==='lesson_id'||v==='lesson id');if(i<0)return 'The CSV needs a Lesson ID column.';for(let n=1;n<rows.length;n++){const fields=rows[n].split(',');if(!/^G\d+-[A-Z0-9]+-T\d+-W\d+-L\d+$/i.test(String(fields[i]||'').trim()))return `Row ${n+1} has an invalid lesson_id.`;}return null;};
+  form.addEventListener('submit',async event=>{event.preventDefault();if(!form.reportValidity())return;button.disabled=true;label.textContent='Checking CSV…';panel.hidden=false;message.textContent='Checking lesson IDs before upload…';let validation;try{validation=invalidLessonId(await fileInput.files[0].text());}catch{validation='The selected CSV could not be read.';}if(validation){button.disabled=false;label.textContent='Validate full grade and upload';message.textContent=validation;message.setAttribute('role','alert');return;}label.textContent='Uploading CSV…';message.textContent='Lesson IDs are valid. Uploading your CSV…';const request=new XMLHttpRequest();request.open('POST',form.action);request.timeout=120000;request.setRequestHeader('Accept','application/json');request.upload.onprogress=e=>{if(e.lengthComputable)message.textContent=`Uploading CSV… ${Math.round(e.loaded/e.total*100)}%`;};request.onload=()=>{let result;try{result=JSON.parse(request.responseText);}catch{button.disabled=false;label.textContent='Validate full grade and upload';message.textContent='The server returned an unreadable response.';return;}if(request.status>=400||!result.success){button.disabled=false;label.textContent='Validate full grade and upload';message.textContent=result.error||'The curriculum CSV could not be saved.';message.setAttribute('role','alert');return;}window.location.assign('/curriculum/upload-scheme?success='+encodeURIComponent(result.message||'Upload complete.'));};request.onerror=()=>{button.disabled=false;label.textContent='Validate full grade and upload';message.textContent='The connection was interrupted. Please try again.';};request.send(new FormData(form));});
+})();
+</script>
+{% endblock %}

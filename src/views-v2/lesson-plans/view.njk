@@ -1,0 +1,156 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/lesson-plans" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Lesson Plans</span></a>
+      <p class="v2-eyebrow">Lesson Plan</p>
+      <h1 class="v2-page-title">{{ plan.subject_name }} Lesson Plan</h1>
+      <p class="v2-page-sub">{{ plan.class_name }} · Date: {{ plan.plan_date | date('short') }} · Version {{ plan.version or 1 }}</p>
+    </div>
+    <div class="v2-page-head__actions" style="flex-wrap: wrap; gap: var(--space-2);">
+      <span class="v2-badge v2-badge--{{ 'success' if plan.status == 'approved' else ('info' if plan.status == 'submitted' else ('danger' if plan.status == 'returned' else ('success' if plan.status == 'saved' else 'warning'))) }}" style="font-size: var(--text-base); padding: var(--space-2) var(--space-3);">{{ plan.status | capitalize }}</span>
+      {% if canReview and plan.status == 'submitted' and user.id != plan.teacher_id %}
+      <form method="POST" action="/lesson-plans/{{ plan.id }}/approve" class="v2-form" style="display: inline;">
+        <button type="submit" class="v2-btn v2-btn--success v2-btn--sm">{{ ui.icon('check', 14) }}<span>Approve Plan</span></button>
+      </form>
+      <form method="POST" action="/lesson-plans/{{ plan.id }}/return" class="v2-form" style="display: inline-flex; gap: var(--space-1);">
+        <input type="text" name="comment" class="v2-input" required placeholder="Return reason..." style="width: 140px;">
+        <button type="submit" class="v2-btn v2-btn--danger v2-btn--sm">{{ ui.icon('x', 14) }}<span>Return</span></button>
+      </form>
+      {% endif %}
+      {% if plan.status in ['saved', 'approved'] %}
+      <a href="/lesson-plans/{{ plan.id }}/print" class="v2-btn v2-btn--outline v2-btn--sm" target="_blank" rel="noopener">{{ ui.icon('print', 14) }}<span>Print Plan</span></a>
+      <a href="/lesson-plans/{{ plan.id }}/download.docx" class="v2-btn v2-btn--outline v2-btn--sm" download>{{ ui.icon('download', 14) }}<span>Download .docx</span></a>
+      {% endif %}
+      {% if plan.status == 'approved' %}
+      <form method="POST" action="/lesson-plans/{{ plan.id }}/new-version" class="v2-form" style="display: inline;">
+        <button type="submit" class="v2-btn v2-btn--outline v2-btn--sm">{{ ui.icon('file-copy', 14) }}<span>Create new version</span></button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if plan.status == 'returned' and plan.approval_comment %}
+  <div class="v2-alert v2-alert--warning" role="alert" style="margin-bottom: var(--space-5);">
+    {{ ui.icon('warning', 18) }}
+    <div><strong>Returned for revision:</strong> {{ plan.approval_comment }}</div>
+  </div>
+  {% endif %}
+  {% if plan.status == 'approved' and plan.approved_at %}
+  <div class="v2-alert v2-alert--info" role="alert" style="margin-bottom: var(--space-5);">
+    {{ ui.icon('info', 18) }}
+    <div><strong>Approved</strong> and locked. Create a new version to make changes.</div>
+  </div>
+  {% endif %}
+
+  <section class="v2-card v2-card--pad" style="background: var(--color-brand-soft); margin-bottom: var(--space-5);">
+    <dl class="v2-dl v2-dl--grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+      <div><dt>Strand</dt><dd>{{ content.header.strand or '—' }}</dd></div>
+      <div><dt>Sub-strand</dt><dd>{{ content.header.subStrand or '—' }}</dd></div>
+      <div><dt>Duration</dt><dd>{{ content.header.durationMinutes or 40 }} minutes</dd></div>
+      <div><dt>Teacher</dt><dd>{{ content.header.teacher or plan.teacher_name }}</dd></div>
+      <div><dt>Version</dt><dd>v{{ plan.version or 1 }}</dd></div>
+      <div><dt>Source</dt><dd>{{ content.sourceDisplay }}</dd></div>
+    </dl>
+    {% if plan.recommendation_reason %}
+    <p class="v2-hint" style="margin-top: var(--space-3);"><strong>Assistant recommendation:</strong> {{ plan.recommendation_reason }}</p>
+    {% endif %}
+  </section>
+
+  <form method="POST" action="/lesson-plans/{{ plan.id }}/save" class="v2-form">
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-section-head">
+        <h2 class="v2-section-title">Lesson Details</h2>
+      </div>
+      <div class="v2-form-grid">
+        <div class="v2-field">
+          <label class="v2-label" for="plan_date">Lesson Date</label>
+          <input type="date" id="plan_date" name="plan_date" class="v2-input" value="{{ plan.plan_date }}" {% if not isOwner or plan.status in ['approved','rejected'] %}readonly{% endif %} style="max-width: 200px;">
+        </div>
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-section-head">
+        <h2 class="v2-section-title">Specific Learning Outcomes</h2>
+        <p class="v2-section-note">{% if content.curriculumLesson and content.curriculumLesson.lesson_id %}loaded from Curriculum Assistant{% else %}from the approved KICD tree{% endif %} (read only)</p>
+      </div>
+      <div class="v2-field">
+        <textarea id="outcomes_text" name="outcomes_text" class="v2-textarea" rows="4" readonly>{{ outcomesText }}</textarea>
+        <p class="v2-hint">{% if content.curriculumLesson and content.curriculumLesson.lesson_id %}These approved outcomes and the related lesson activities, resources and assessment are loaded from the matching Curriculum Assistant lesson.{% else %}These source outcomes cannot be edited.{% endif %} Lesson objectives may be adjusted separately.</p>
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-field">
+        <label class="v2-label" for="objectives">Lesson Objectives (editable){% if content.curriculumLesson and content.curriculumLesson.lesson_id %} — prefilled from the Curriculum Assistant{% endif %} <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea id="objectives" name="objectives" class="v2-textarea" rows="4" {% if not isOwner or plan.status in ['approved','rejected'] %}readonly{% endif %} required>{{ plan.objectives }}</textarea>
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-field">
+        <label class="v2-label" for="activities">Learning Experiences — Introduction / Main / Closing <span class="v2-req" aria-hidden="true">*</span></label>
+        <textarea id="activities" name="activities" class="v2-textarea" rows="6" {% if not isOwner or plan.status in ['approved','rejected'] %}readonly{% endif %} required>{{ plan.activities }}</textarea>
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-field">
+        <label class="v2-label" for="resources">Learning Resources &amp; Teaching Aids</label>
+        <textarea id="resources" name="resources" class="v2-textarea" rows="3" {% if not isOwner or plan.status in ['approved','rejected'] %}readonly{% endif %}>{{ plan.resources }}</textarea>
+      </div>
+    </section>
+
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-field">
+        <label class="v2-label" for="assessment">Assessment question &amp; "meets" criteria</label>
+        <textarea id="assessment" name="assessment" class="v2-textarea" rows="4" {% if not isOwner or plan.status in ['approved','rejected'] %}readonly{% endif %}>{{ plan.assessment }}</textarea>
+      </div>
+    </section>
+
+    {% if content.keyInquiryQuestions.length %}
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-field">
+        <label class="v2-label">Key Inquiry Questions (from {% if content.curriculumLesson and content.curriculumLesson.lesson_id %}Curriculum Assistant{% else %}the approved KICD tree{% endif %})</label>
+        <ul class="v2-stack v2-stack--sm" style="margin-top: var(--space-2); padding-left: 1.25rem;">
+          {% for q in content.keyInquiryQuestions %}<li>{{ q }}</li>{% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if content.suggestedAssessment.length %}
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-field">
+        <label class="v2-label">Suggested Assessment (from {% if content.curriculumLesson and content.curriculumLesson.lesson_id %}Curriculum Assistant{% else %}the approved KICD tree{% endif %})</label>
+        <ul class="v2-stack v2-stack--sm" style="margin-top: var(--space-2); padding-left: 1.25rem;">
+          {% for a in content.suggestedAssessment %}<li>{{ a }}</li>{% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="v2-card v2-stack" style="margin-bottom: var(--space-5);">
+      <div class="v2-field">
+        <label class="v2-label" for="teacher_notes">Teacher Notes (editable)</label>
+        <textarea id="teacher_notes" name="teacher_notes" class="v2-textarea" rows="3" {% if not isOwner or plan.status in ['approved','rejected'] %}readonly{% endif %} placeholder="Optional notes for this lesson">{{ content.teacherNotes }}</textarea>
+      </div>
+    </section>
+
+    <p class="v2-hint" style="margin-bottom: var(--space-4);"><strong>{% if content.curriculumLesson and content.curriculumLesson.lesson_id %}Curriculum Assistant references{% else %}KICD page references{% endif %}:</strong> {{ content.pageReferencesFlat }}</p>
+
+    {% if isOwner and plan.status not in ['approved','rejected'] %}
+    <div class="v2-dialog__actions v2-dialog__actions--sticky" style="display: flex; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border);">
+      <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg v2-btn--block">{% if plan.status == 'saved' %}{{ ui.icon('save', 18) }}<span>Save as New Version (v{{ (plan.version or 1) + 1 }})</span>{% else %}{{ ui.icon('save', 18) }}<span>Save Lesson Plan</span>{% endif %}</button>
+      <a href="/lesson-plans" class="v2-btn v2-btn--secondary v2-btn--lg v2-btn--block">{{ ui.icon('x', 18) }}<span>Cancel</span></a>
+    </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

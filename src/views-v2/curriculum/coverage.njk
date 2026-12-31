@@ -1,0 +1,46 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+{% block title %}Coverage · {{ targetClass.name }}{% endblock %}
+{% block content %}
+<div class="v2-stack v2-stack--lg v2-dashboard">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/curriculum/dashboard" class="v2-panel__link">{{ ui.icon('arrow-left', 15) }} Coverage dashboard</a>
+      <p class="v2-eyebrow">Curriculum</p>
+      <h1 class="v2-page-title">{{ targetClass.name }} coverage</h1>
+      <p class="v2-page-sub">Record sub-strand completion</p>
+    </div>
+  </header>
+  <form method="GET" action="/curriculum/coverage/{{ targetClass.id }}" class="v2-card v2-stack">
+    <label for="coverage-subject">Subject</label>
+    <div class="v2-row v2-coverage-filter">
+      <select id="coverage-subject" name="subject_id" class="v2-input" required>
+        {% for s in subjects %}<option value="{{ s.id }}" {% if selectedSubjectId == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+      <button class="v2-btn v2-btn--primary" type="submit">Show</button>
+    </div>
+  </form>
+  <section class="v2-card v2-stack" aria-labelledby="coverage-title">
+    <h2 class="v2-section-title" id="coverage-title">Sub-strands</h2>
+    {% for ss in subStrands %}
+    {% set cov = coverageMap[ss.id] %}
+    <article class="v2-coverage-item">
+      <div class="v2-row v2-row--between">
+        <div><h3 class="v2-card__title">{{ ss.item_text }}</h3><p class="v2-small v2-muted">{{ ss.parent_text or '—' }}</p></div>
+        {{ ui.badge('Covered' if cov else 'Pending', 'success' if cov else 'warning') }}
+      </div>
+      <form method="POST" action="/curriculum/coverage" class="v2-row v2-coverage-filter">
+        <input type="hidden" name="class_id" value="{{ targetClass.id }}">
+        <input type="hidden" name="subject_id" value="{{ selectedSubjectId }}">
+        <input type="hidden" name="sub_strand_id" value="{{ ss.id }}">
+        <label for="covered-{{ ss.id }}" class="v2-small">Date</label>
+        <input id="covered-{{ ss.id }}" type="date" name="covered_on" value="{{ cov.covered_on if cov else today }}" class="v2-input" required>
+        <button type="submit" class="v2-btn v2-btn--{{ 'secondary' if cov else 'primary' }} v2-btn--sm">{{ 'Update' if cov else 'Mark covered' }}</button>
+      </form>
+    </article>
+    {% else %}
+    <p class="v2-small v2-muted">No approved sub-strands available. Awaiting Head Teacher approval.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

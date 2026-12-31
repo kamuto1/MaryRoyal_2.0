@@ -1,0 +1,98 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Confirm Send — Diary - {{ schoolName }}{% endblock %}
+
+{% block content %}
+<div class="v2-stack v2-stack--lg">
+  <header class="v2-page-head">
+    <div class="v2-page-head__copy">
+      <a href="/diary/compose" class="v2-panel__link" style="margin-bottom: var(--space-2);">{{ ui.icon('arrow-left', 15) }}<span>Back to Edit</span></a>
+      <p class="v2-eyebrow">Diary · Preview</p>
+      <h1 class="v2-page-title">Confirm Diary Message</h1>
+      <p class="v2-page-sub">Review targeting breakdown before dispatching message.</p>
+    </div>
+  </header>
+
+  <div class="v2-stat-grid-2" style="margin-bottom: var(--space-5);">
+    <section class="v2-card v2-card--pad" style="text-align: center; background: var(--color-brand-soft); border-radius: var(--radius-md);">
+      <div class="v2-small v2-muted v2-strong" style="text-transform: uppercase; letter-spacing: 0.05em;">Targeted Learners</div>
+      <div class="v2-stat__value" style="color: var(--color-brand-text);">{{ learnerCount }}</div>
+    </section>
+    <section class="v2-card v2-card--pad" style="text-align: center; background: var(--color-brand-soft); border-radius: var(--radius-md);">
+      <div class="v2-small v2-muted v2-strong" style="text-transform: uppercase; letter-spacing: 0.05em;">Guardians Receiving</div>
+      <div class="v2-stat__value" style="color: var(--color-brand-text);">{{ guardianCount }}</div>
+    </section>
+    <section class="v2-card v2-card--pad" style="text-align: center; background: {% if skippedCount > 0 %}var(--color-danger-soft){% else %}var(--color-brand-soft){% endif %}; border-radius: var(--radius-md);">
+      <div class="v2-small v2-muted v2-strong" style="text-transform: uppercase; letter-spacing: 0.05em;">Skipped (No Guardian)</div>
+      <div class="v2-stat__value" style="color: {% if skippedCount > 0 %}var(--color-danger-text){% else %}var(--color-brand-text){% endif %};">{{ skippedCount }}</div>
+    </section>
+  </div>
+
+  {% if targetClass %}
+  <div class="v2-alert v2-alert--warning" role="alert" style="margin-bottom: var(--space-5);">
+    {{ ui.icon('warning', 18) }}
+    <div><strong>Grade-Wide Broadcast Notice:</strong> This message targets all active learners in <strong>{{ targetClass.name }}</strong> ({{ learnerCount }} learners).</div>
+  </div>
+  {% endif %}
+
+  {% if skipped and skipped.length > 0 %}
+  <section class="v2-card v2-stack" aria-labelledby="skipped-heading" style="margin-bottom: var(--space-5); border-color: var(--color-danger-border);">
+    <div class="v2-section-head" style="background: var(--color-danger-soft); border-color: var(--color-danger-border);">
+      <h2 class="v2-section-title" id="skipped-heading" style="color: var(--color-danger-text);">Skipped Learners ({{ skipped.length }}) — Will be recorded in audit</h2>
+    </div>
+    <ul class="v2-stack v2-stack--sm" style="padding: var(--space-4); margin: 0;">
+      {% for s in skipped %}
+      <li><strong>{{ s.learner_name }}</strong>: {{ s.reason }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section class="v2-card v2-stack" aria-labelledby="message-preview-heading" style="max-width: 760px; margin-bottom: var(--space-5);">
+    <div class="v2-section-head">
+      <h2 class="v2-section-title" id="message-preview-heading">Message Preview</h2>
+    </div>
+
+    <div class="v2-card__body" style="padding: var(--space-5);">
+      <div style="margin-bottom: var(--space-4);">
+        <span class="v2-small v2-muted v2-strong" style="text-transform: uppercase;">Subject</span>
+        <div style="font-size: 1.125rem; font-weight: 600; color: var(--color-text);">{{ subject }}</div>
+      </div>
+      <div style="margin-bottom: var(--space-5);">
+        <span class="v2-small v2-muted v2-strong" style="text-transform: uppercase;">Body</span>
+        <div style="padding: var(--space-4); background: var(--color-bg-subtle); border-radius: var(--radius-md); border: 1px solid var(--color-border); white-space: pre-wrap; font-size: var(--text-base);">{{ body }}</div>
+      </div>
+      <div style="margin-bottom: var(--space-5); font-size: var(--text-sm); color: var(--color-text-secondary);">
+        <strong>Replies:</strong> {% if allow_replies %}<span style="color: var(--color-success-text);">Enabled — Parents can reply</span>{% else %}<span style="color: var(--color-danger-text);">Disabled — Read-only broadcast</span>{% endif %}
+      </div>
+
+      <form method="POST" action="/diary/send" class="v2-form">
+        <input type="hidden" name="subject" value="{{ subject }}">
+        <input type="hidden" name="body" value="{{ body }}">
+        <input type="hidden" name="allow_replies" value="{% if allow_replies %}true{% else %}false{% endif %}">
+        {% if grade_id %}
+        <input type="hidden" name="grade_id" value="{{ grade_id }}">
+        {% endif %}
+        {% for lid in selectedLearnerIds %}
+        <input type="hidden" name="learner_ids" value="{{ lid }}">
+        {% endfor %}
+
+        {% if targetClass %}
+        <div class="v2-field" style="margin-bottom: var(--space-4); padding: var(--space-3); background: var(--color-brand-soft); border: 1px solid var(--color-brand-border); border-radius: var(--radius-md);">
+          <label style="display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; cursor: pointer;">
+            <input type="checkbox" name="confirm_grade_wide" value="true" required>
+            <span>I confirm broadcasting this message to all {{ guardianCount }} guardians of {{ targetClass.name }}</span>
+          </label>
+        </div>
+        {% endif %}
+
+        <div class="v2-actions v2-actions--end">
+          <button type="submit" class="v2-btn v2-btn--primary v2-btn--lg">{{ ui.icon('send', 18) }}<span>Send Diary Message Now</span></button>
+          <a href="/diary/compose" class="v2-btn v2-btn--secondary">Edit Message</a>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
