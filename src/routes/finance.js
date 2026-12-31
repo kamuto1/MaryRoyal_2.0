@@ -14,6 +14,8 @@ const { getCurrentSchoolYear } = require('../lib/school-year');
 const { generateReceiptPdf } = require('../lib/receipt-pdf');
 const { generateMonthlyFinancePdf } = require('../lib/monthly-finance-report-pdf');
 const { generateReceiptNumber } = require('../lib/receipt-number');
+const JSZip = require('jszip');
+const PDFDocument = require('pdfkit');
 const { isMpesaConfigured } = require('../lib/mpesa-daraja');
 const {
   FeeScheduleValidationError,
@@ -23,6 +25,12 @@ const {
   parseFeeScheduleInput
 } = require('../lib/grade-fee-schedule');
 const { createPdf: generateGradeFeePdf } = require('../lib/grade-fee-schedule-pdf');
+
+function isValidDateOnly(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 // ---------------------------------------------------------------------------
 // GET /finance/my-statement - Learner's own or parent's linked learner statements.
@@ -130,6 +138,9 @@ router.get('/', requireAuth, canViewFinance, async (req, res, next) => {
       [currentYear]
     );
     const totalCollected = parseFloat(totalPaymentsRes.total_collected || 0);
+    const dailyCollectionRes = req.session.user.role === 'secretary'
+      ? await queryOne(`SELECT COALESCE(SUM(amount),0) AS total, COUNT(*)::int AS count FROM payments WHERE payment_date = CURRENT_DATE`)
+      : null;
 
     // 2. Total expected fees this year across all active learners
     // Calculated by multiplying active learners per class by that class's fee structures for the year
@@ -198,6 +209,8 @@ router.get('/', requireAuth, canViewFinance, async (req, res, next) => {
       title: 'Finance Overview',
       currentYear,
       totalCollected,
+      dailyCollection: Number(dailyCollectionRes?.total || 0),
+      dailyTransactionCount: Number(dailyCollectionRes?.count || 0),
       totalExpected,
       totalOutstanding,
       classBreakdown,
@@ -498,6 +511,20 @@ router.get('/payments', requireAuth, canViewFinance, async (req, res, next) => {
 
     let whereConditions = [];
     let params = [];
+    if (req.session.user.role === 'parent') {
+      params.push(req.session.user.id);
+      whereConditions.push(`EXISTS (SELECT 1 FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id WHERE g.user_id=$${params.length} AND lg.learner_id=p.learner_id)`);
+    }
+    if (req.query.learner_id) {
+      const learnerId = String(req.query.learner_id);
+      if (req.session.user.role === 'parent') {
+        const linked = await queryOne(`SELECT 1 FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id WHERE g.user_id=$1 AND lg.learner_id=$2 LIMIT 1`, [req.session.user.id, learnerId]);
+        if (!linked) return res.status(403).render('error.njk', { title: 'Access Denied', message: 'This learner is not linked to your account.', code: 403 });
+      }
+      params.push(learnerId);
+      whereConditions.push(`p.learner_id=$${params.length}`);
+    }
+    if (req.query.day === 'today') whereConditions.push(`p.payment_date = (now() AT TIME ZONE 'Africa/Nairobi')::date`);
 
     if (search) {
       params.push(`%${search}%`);
@@ -558,6 +585,7 @@ router.get('/payments', requireAuth, canViewFinance, async (req, res, next) => {
       search,
       selectedMethod: method,
       selectedClass: classId,
+      selectedDay: req.query.day || '',
       classes,
       flash_success: req.query.success || null,
       flash_error: req.query.error || null
@@ -565,6 +593,28 @@ router.get('/payments', requireAuth, canViewFinance, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/payments/receipts.zip', requireAuth, requireRole('director', 'accountant', 'developer'), async (req, res, next) => {
+  try {
+    const date = String(req.query.date || '');
+    if (!isValidDateOnly(date)) {
+      return res.status(400).render('error.njk', { title: 'Choose a date', message: 'Choose a valid payment date for the receipt archive.', code: 400 });
+    }
+    const receipts = await queryAll(
+      `SELECT r.receipt_no FROM receipts r JOIN payments p ON p.id=r.payment_id
+       WHERE p.payment_date=$1 ORDER BY r.receipt_no`, [date]
+    );
+    if (!receipts.length) return res.redirect(`/finance/payments?error=No+receipts+were+issued+on+that+date`);
+    const archive = new JSZip();
+    for (const row of receipts) {
+      const details = await loadReceiptDetails(row.receipt_no, req.session.user);
+      if (details) archive.file(`${String(row.receipt_no).replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`, await generateReceiptPdf(details.receipt, details));
+    }
+    const buffer = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    res.set({ 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.attachment(`fee-receipts-${date}.zip`).send(buffer);
+  } catch (err) { next(err); }
 });
 
 // ---------------------------------------------------------------------------
@@ -717,16 +767,20 @@ function requireReceiptAccess(req, res, next) {
 async function loadReceiptDetails(receiptNo, user) {
   const receipt = await queryOne(
       `SELECT r.receipt_no, r.created_at AS receipt_date,
-              p.id AS payment_id, p.amount, p.method, p.reference, p.payment_date,
+              p.id AS payment_id, p.amount, p.method, p.reference, p.payment_date, p.created_at AS recorded_at,
               p.fee_section,
               l.id AS learner_id, l.full_name AS learner_name, l.admission_no,
               c.id AS class_id, c.name AS class_name,
-              u.full_name AS received_by_name
+              u.full_name AS received_by_name, guardian.full_name AS payer_name
        FROM receipts r
        JOIN payments p ON r.payment_id = p.id
        JOIN learners l ON p.learner_id = l.id
        LEFT JOIN classes c ON l.class_id = c.id
        LEFT JOIN profiles u ON p.received_by = u.id
+       LEFT JOIN LATERAL (
+         SELECT g.full_name FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id
+         WHERE lg.learner_id=l.id ORDER BY lg.is_primary DESC LIMIT 1
+       ) guardian ON TRUE
        WHERE r.receipt_no = $1`,
       [receiptNo]
     );
@@ -1085,6 +1139,50 @@ router.get('/class/:classId', requireAuth, canViewFinance, async (req, res, next
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/class/:classId/balances.pdf', requireAuth, requireRole('director', 'accountant', 'developer'), async (req, res, next) => {
+  try {
+    const date = String(req.query.date || '');
+    if (!isValidDateOnly(date)) {
+      return res.status(400).render('error.njk', { title: 'Choose a date', message: 'Choose a valid date for the class balance report.', code: 400 });
+    }
+    const targetClass = await queryOne('SELECT name FROM classes WHERE id=$1', [req.params.classId]);
+    if (!targetClass) return res.status(404).render('error.njk', { title: 'Not Found', message: 'Class not found.', code: 404 });
+    const year = Number(date.slice(0, 4));
+    const rows = await queryAll(
+      `SELECT learner.full_name, learner.admission_no,
+              COALESCE(fees.total_fee,0) AS total_fee, COALESCE(paid.total_paid,0) AS total_paid
+       FROM learners learner
+       LEFT JOIN (SELECT class_id,SUM(amount) total_fee FROM fee_structures WHERE year=$2 GROUP BY class_id) fees ON fees.class_id=learner.class_id
+       LEFT JOIN (SELECT learner_id,SUM(amount) total_paid FROM payments WHERE payment_date <= $3 AND EXTRACT(YEAR FROM payment_date)=$2 GROUP BY learner_id) paid ON paid.learner_id=learner.id
+       WHERE learner.class_id=$1 AND learner.status='active' ORDER BY learner.full_name`, [req.params.classId, year, date]
+    );
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 42, info: { Title: `${targetClass.name} fee balances as of ${date}`, Author: 'Mary Royal School' } });
+    const chunks = []; doc.on('data', chunk => chunks.push(chunk));
+    const done = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
+    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+    if (require('fs').existsSync(logo)) doc.image(logo, 42, 35, { fit: [42, 42] });
+    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(18).text('MARY ROYAL SCHOOL', 96, 38);
+    doc.fillColor('#172033').fontSize(14).text(`${targetClass.name} — Fee Balances`, 42, 100);
+    doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text(`Balances as at ${date} · School year ${year}`, 42, 121);
+    let y = 155; const columns = [42, 72, 330, 455, 580, 705];
+    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(8);
+    ['#','Learner','Admission no.','Expected','Paid','Balance'].forEach((label, index) => doc.text(label, columns[index], y, { width: index === 1 ? 240 : 110 }));
+    y += 18; doc.moveTo(42, y).lineTo(800, y).strokeColor('#CBD5E1').stroke();
+    let expectedTotal = 0, paidTotal = 0;
+    rows.forEach((row, index) => {
+      if (y > 520) { doc.addPage(); y = 48; }
+      const expected = Number(row.total_fee || 0), paid = Number(row.total_paid || 0); expectedTotal += expected; paidTotal += paid;
+      doc.fillColor('#172033').font('Helvetica').fontSize(8);
+      [String(index + 1), row.full_name, row.admission_no || '—', `KES ${expected.toLocaleString('en-KE')}`, `KES ${paid.toLocaleString('en-KE')}`, `KES ${Math.max(0, expected-paid).toLocaleString('en-KE')}`].forEach((value, cell) => doc.text(value, columns[cell], y, { width: cell === 1 ? 240 : 110, ellipsis: true }));
+      y += 17;
+    });
+    doc.moveTo(42, y + 4).lineTo(800, y + 4).strokeColor('#CBD5E1').stroke();
+    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(9).text(`Totals · Expected KES ${expectedTotal.toLocaleString('en-KE')} · Paid KES ${paidTotal.toLocaleString('en-KE')} · Due KES ${Math.max(0, expectedTotal-paidTotal).toLocaleString('en-KE')}`, 42, y + 12);
+    doc.end(); const pdf = await done;
+    res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' }).attachment(`fee-balances-${String(targetClass.name).replace(/[^A-Za-z0-9_-]/g,'-')}-${date}.pdf`).send(pdf);
+  } catch (err) { next(err); }
 });
 
 module.exports = router;

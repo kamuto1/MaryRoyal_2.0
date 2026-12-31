@@ -1,49 +1,74 @@
-{% extends \"layouts/base.njk\" %}
-{% import \"partials/ui.njk\" as ui %}
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
 
-{% block title %}Print slip - {{ learner.full_name }}{% endblock %}
+{% block title %}{% if isFullForm %}Admission form{% else %}Admission slip{% endif %} - {{ learner.full_name }}{% endblock %}
+{% block head %}
+<style>
+  .admission-print { max-width: 960px; margin-inline: auto; }
+  .admission-print__brand { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 1rem; padding: 1.25rem; border-radius: 1rem; color: #fff; background: linear-gradient(120deg,#1748c8,#253487); }
+  .admission-print__brand img { width: 58px; height: 58px; object-fit: contain; padding: .35rem; border-radius: .8rem; background: #fff; }
+  .admission-print__brand h1 { margin: 0; font-size: clamp(1.25rem,3vw,1.8rem); }
+  .admission-print__brand p { margin: .2rem 0 0; color: #e3eaff; }
+  .admission-print__label { padding: .5rem .7rem; border: 1px solid #ffffff66; border-radius: 999px; font-size: .75rem; font-weight: 800; text-transform: uppercase; }
+  .admission-print__meta { display: flex; justify-content: space-between; gap: 1rem; margin: 1rem 0; color: var(--color-text-secondary); }
+  .admission-print__section { overflow: hidden; margin-top: 1rem; border: 1px solid var(--color-border); border-radius: .9rem; background: var(--color-surface); }
+  .admission-print__section h2 { margin: 0; padding: .75rem 1rem; color: #123b9e; background: #eaf1ff; font-size: 1rem; }
+  .admission-print__grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admission-print__field { min-width: 0; padding: .75rem 1rem; border-top: 1px solid var(--color-border); }
+  .admission-print__field dt { margin-bottom: .25rem; color: var(--color-text-tertiary); font-size: .72rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; }
+  .admission-print__field dd { margin: 0; overflow-wrap: anywhere; }
+  .admission-print__signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 2.5rem; }
+  .admission-print__signature { padding-top: 2.5rem; border-top: 1px solid var(--color-text-secondary); text-align: center; }
+  .admission-print__footer { margin-top: 1.5rem; padding-top: .75rem; border-top: 1px solid var(--color-border); color: var(--color-text-tertiary); text-align: center; font-size: .8rem; }
+  @media (max-width: 600px) { .admission-print__brand { grid-template-columns: 48px 1fr; } .admission-print__brand img { width: 44px; height: 44px; } .admission-print__label { grid-column: 1/-1; justify-self: start; } .admission-print__grid { grid-template-columns: 1fr; } .admission-print__meta { flex-direction: column; } }
+  @media print { .v2-appbar,.v2-sidebar,.v2-bottom-nav,.v2-mobile-nav,.v2-footer,.v2-print-actions,.v2-skip { display:none!important; } .v2-main,.v2-content,.v2-shell-main { margin:0!important; padding:0!important; } .admission-print { max-width:none; } .admission-print__brand,.admission-print__section h2 { print-color-adjust:exact; -webkit-print-color-adjust:exact; } .admission-print__section,.admission-print__grid,.admission-print__signatures { break-inside:avoid; } }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class=\"v2-stack v2-stack--lg\">
-  <header class=\"v2-page-head\">
-    <div class=\"v2-page-head__copy\">
-      <a href=\"/learners/{{ learner.id }}\" class=\"v2-panel__link\" style=\"margin-bottom: var(--space-2);\">
-        {{ ui.icon('arrow-left', 15) }}<span>Back to learner profile</span>
-      </a>
-      <h1 class=\"v2-page-title\">{{ learner.full_name }} - Print slip</h1>
-      <p class=\"v2-page-sub\">Print this slip for {{ learner.full_name }}.</p>
-    </div>
-  </header>
-
-  <div class=\"v2-card v2-card--pad\">
-    <div class=\"v2-card__head\">
-      <h2 class=\"v2-card__title\">{{ learner.full_name }}</h2>
-      <p class=\"v2-card__sub\">
-        Admission no: {{ learner.admission_no }}<br>
-        Class: {{ learner.class_name or 'Unassigned' }}<br>
-        Grade: {{ learner.grade | gradeLabel }}<br>
-        Status: <span class=\"v2-badge v2-badge--{{ 'success' if learner.status == 'active' else 'warning' }}\">{{ learner.status | capitalize }}</span>
-      </p>
-    </div>
-
-    <div class=\"v2-card__body\">
-      <h3>Learner details</h3>
-      <dl class=\"v2-dl\">
-        <div><dt>Phone</dt><dd>{{ learner.phone or 'Not provided' }}</dd></div>
-        <div><dt>Email</dt><dd>{{ learner.email or 'Not provided' }}</dd></div>
-        <div><dt>Relationship</dt><dd>{{ learner.relationship or 'Student' }}</dd></div>
-        <div><dt>Admission date</dt><dd>{{ learner.created_at | date('short') }}</dd></div>
-        {% if learner.photo_path %}
-        <div><dt>Photo</dt><dd><img src=\"{{ learner.photo_path }}\" alt=\"{{ learner.full_name }}\" class=\"v2-avatar v2-avatar--md\" style=\"object-fit: cover; width: 100px; height: 100px;\"></dd></div>
-        {% endif %}
-      </dl>
-    </div>
-
-    <div class=\"v2-card__actions\">
-      <a href=\"/learners/{{ learner.id }}/print-slip\" target=\"_blank\" rel=\"noopener\" class=\"v2-btn v2-btn--primary\">
-        {{ ui.icon('print', 18) }}<span>Print slip</span>
-      </a>
-    </div>
+<main class="v2-stack v2-stack--lg admission-print">
+  <div class="v2-actions v2-print-actions">
+    <a class="v2-btn v2-btn--secondary" href="/learners/{{ learner.id }}">{{ ui.icon('arrow-left', 16) }}<span>Back to learner</span></a>
+    <button class="v2-btn v2-btn--primary" type="button" data-print>{{ ui.icon('print', 16) }}<span>Print / Save PDF</span></button>
   </div>
-</div>
+  <header class="admission-print__brand">
+    <img src="/static/img/logo-sm.png" alt="{{ schoolName }} crest">
+    <div><h1>{{ schoolName | upper }}</h1><p>{{ schoolAddress or 'Official school record' }}</p></div>
+    <span class="admission-print__label">{% if isFullForm %}Learner admission form{% else %}Admission slip{% endif %}</span>
+  </header>
+  <div class="admission-print__meta"><span>Admission number: <strong>{{ learner.admission_no or 'Pending' }}</strong></span><span>Prepared: {{ learner.enrolled_at | date('long') if learner.enrolled_at else learner.created_at | date('long') }}</span></div>
+
+  <section class="admission-print__section"><h2>Learner details</h2><dl class="admission-print__grid">
+    <div class="admission-print__field"><dt>Full name</dt><dd>{{ learner.full_name or '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Class / grade</dt><dd>{{ learner.class_name or 'Unassigned' }}{% if learner.grade is not none %} · {{ learner.grade | gradeLabel }}{% endif %}</dd></div>
+    <div class="admission-print__field"><dt>Date of birth</dt><dd>{{ learner.dob | date('short') if learner.dob else '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Gender</dt><dd>{{ learner.gender | capitalize if learner.gender else '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Nationality</dt><dd>{{ learner.nationality or '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Birth certificate / UPI</dt><dd>{{ learner.birth_cert_no or '—' }}{% if learner.nemis_upi %} · {{ learner.nemis_upi }}{% endif %}</dd></div>
+    <div class="admission-print__field"><dt>Previous school</dt><dd>{{ learner.previous_school or '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Status</dt><dd>{{ learner.status | capitalize if learner.status else '—' }}</dd></div>
+    {% if learner.photo_path %}<div class="admission-print__field"><dt>Photograph</dt><dd><img src="{{ learner.photo_path }}" alt="Learner photograph" style="max-width:90px;max-height:110px;object-fit:cover"></dd></div>{% endif %}
+  </dl></section>
+
+  {% if isFullForm %}
+  {% for guardian in guardians %}
+  <section class="admission-print__section"><h2>{% if guardian.is_primary %}Primary{% else %}Additional{% endif %} parent / guardian</h2><dl class="admission-print__grid">
+    <div class="admission-print__field"><dt>Name</dt><dd>{{ guardian.full_name or '—' }}</dd></div><div class="admission-print__field"><dt>Relationship</dt><dd>{{ guardian.relationship or '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Phone</dt><dd>{{ guardian.phone or '—' }}</dd></div><div class="admission-print__field"><dt>Email</dt><dd>{{ guardian.email or '—' }}</dd></div>
+    <div class="admission-print__field"><dt>ID number</dt><dd>{{ guardian.id_number or '—' }}</dd></div><div class="admission-print__field"><dt>Occupation</dt><dd>{{ guardian.occupation or '—' }}</dd></div>
+  </dl></section>
+  {% endfor %}
+  <section class="admission-print__section"><h2>Home, health and support</h2><dl class="admission-print__grid">
+    <div class="admission-print__field"><dt>Residence</dt><dd>{{ learner.residence or '—' }}</dd></div><div class="admission-print__field"><dt>Nearest landmark</dt><dd>{{ learner.nearest_landmark or '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Transport</dt><dd>{{ learner.transport_mode | replace('_', ' ') | capitalize if learner.transport_mode else '—' }}</dd></div><div class="admission-print__field"><dt>Emergency contact</dt><dd>{{ learner.emergency_name or '—' }} · {{ learner.emergency_phone or '—' }}</dd></div>
+    <div class="admission-print__field"><dt>Allergies</dt><dd>{{ learner.allergies or 'None recorded' }}</dd></div><div class="admission-print__field"><dt>Medical / learning support</dt><dd>{{ learner.chronic_conditions or learner.medical_notes or learner.special_needs or 'None recorded' }}</dd></div>
+  </dl></section>
+  <div class="admission-print__signatures"><div class="admission-print__signature">Head teacher signature and stamp</div><div class="admission-print__signature">Parent / guardian signature and date</div></div>
+  {% else %}
+  <section class="admission-print__section"><h2>Primary parent / guardian</h2><dl class="admission-print__grid">
+    <div class="admission-print__field"><dt>Name</dt><dd>{{ primaryGuardian.full_name or '—' }}</dd></div><div class="admission-print__field"><dt>Relationship</dt><dd>{{ primaryGuardian.relationship or '—' }}</dd></div><div class="admission-print__field"><dt>Phone</dt><dd>{{ primaryGuardian.phone or '—' }}</dd></div><div class="admission-print__field"><dt>Email</dt><dd>{{ primaryGuardian.email or '—' }}</dd></div>
+  </dl></section>
+  {% endif %}
+  <footer class="admission-print__footer">{{ schoolName }} · Confidential learner admission record</footer>
+</main>
 {% endblock %}

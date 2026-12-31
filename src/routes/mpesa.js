@@ -17,16 +17,146 @@ const {
   getMpesaConfig,
   initiateStkPush,
   isCallbackTokenValid,
+  isMpesaConfigured,
   normalizeKenyanPhone,
   readStkCallback
 } = require('../lib/mpesa-daraja');
 
 const router = express.Router();
+const FINANCE_ROLES = ['developer', 'director', 'head_teacher', 'accountant', 'secretary'];
 
 function statementRedirect(res, learnerId, status) {
   const params = new URLSearchParams({ learner_id: learnerId, mpesa: status });
   return res.redirect(303, `/finance/my-statement?${params}`);
 }
+
+router.get('/prompt', requireAuth, requireRole(...FINANCE_ROLES), async (req, res, next) => {
+  try {
+    const learners = await query(
+      `SELECT l.id, l.full_name, l.admission_no, c.name AS class_name,
+              GREATEST(0, COALESCE((SELECT SUM(fs.amount) FROM fee_structures fs
+                WHERE fs.class_id = l.class_id AND fs.year = $1), 0)
+                - COALESCE((SELECT SUM(p.amount) FROM payments p
+                  WHERE p.learner_id = l.id AND EXTRACT(YEAR FROM p.payment_date) = $1), 0)) AS balance
+       FROM learners l LEFT JOIN classes c ON c.id = l.class_id
+       WHERE l.status = 'active'
+       ORDER BY l.full_name`,
+      [getCurrentSchoolYear()]
+    );
+    return res.render('finance/mpesa-prompt.njk', {
+      title: 'Send M-Pesa prompt',
+      learners: learners.rows,
+      mpesaConfigured: isMpesaConfigured()
+    });
+  } catch (error) { next(error); }
+});
+
+router.post('/staff-stk-push', requireAuth, requireRole(...FINANCE_ROLES), async (req, res) => {
+  const startedAt = performance.now();
+  let outcome = 'error';
+  let requestId = null;
+  const userId = req.session.user.id;
+  try {
+    const config = getMpesaConfig();
+    const learnerId = String(req.body.learner_id || '');
+    const amountText = String(req.body.amount || '');
+    const feeSection = String(req.body.fee_section || 'tuition');
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(learnerId)
+        || !/^[0-9]+$/.test(amountText)
+        || !['tuition', 'uniform', 'food', 'transport', 'activity', 'other'].includes(feeSection)) {
+      outcome = 'invalid';
+      return res.status(400).json({ error: 'Choose a learner, fee section and whole KES amount.' });
+    }
+    const amount = Number(amountText);
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+      outcome = 'invalid';
+      return res.status(400).json({ error: 'Enter a valid whole KES amount.' });
+    }
+    let phone;
+    try { phone = normalizeKenyanPhone(req.body.phone); }
+    catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      outcome = 'invalid';
+      return res.status(400).json({ error: 'Enter a valid Kenyan M-Pesa phone number.' });
+    }
+
+    const learner = await queryOne(
+      `SELECT l.id, l.full_name,
+              COALESCE((SELECT SUM(fs.amount) FROM fee_structures fs
+                WHERE fs.class_id = l.class_id AND fs.year = $2), 0) AS total_fee,
+              COALESCE((SELECT SUM(p.amount) FROM payments p
+                WHERE p.learner_id = l.id AND EXTRACT(YEAR FROM p.payment_date) = $2), 0) AS total_paid
+       FROM learners l WHERE l.id = $1 AND l.status = 'active'`,
+      [learnerId, getCurrentSchoolYear()]
+    );
+    if (!learner) return res.status(404).json({ error: 'Active learner not found.' });
+    const balance = Math.max(0, Number(learner.total_fee) - Number(learner.total_paid));
+    if (amount > Math.floor(balance)) {
+      outcome = 'invalid';
+      return res.status(400).json({ error: 'The amount is higher than the learner’s outstanding balance.' });
+    }
+
+    requestId = crypto.randomUUID();
+    const accountReference = `MRS${requestId.replace(/-/g, '').slice(0, 9).toUpperCase()}`;
+    const created = await transaction(async client => {
+      const active = await client.query(
+        `SELECT id FROM mpesa_stk_requests WHERE initiated_by = $1 AND learner_id = $2
+          AND status IN ('initiating', 'pending', 'review') LIMIT 1 FOR UPDATE`,
+        [userId, learnerId]
+      );
+      if (active.rows[0]) return false;
+      await client.query(
+        `INSERT INTO mpesa_stk_requests
+          (id, parent_id, initiated_by, learner_id, amount, phone, fee_section, account_reference, status)
+         VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, 'initiating')`,
+        [requestId, userId, learnerId, amount, phone, feeSection, accountReference]
+      );
+      return true;
+    });
+    if (!created) {
+      outcome = 'pending';
+      return res.status(409).json({ error: 'An M-Pesa request is already waiting for this learner.' });
+    }
+
+    const push = await initiateStkPush(config, { phone, amount, accountReference });
+    await query(
+      `UPDATE mpesa_stk_requests SET merchant_request_id = $1, checkout_request_id = $2,
+        status = 'pending', result_description = $3, updated_at = NOW()
+       WHERE id = $4 AND initiated_by = $5 AND status = 'initiating'`,
+      [push.merchantRequestId, push.checkoutRequestId, push.customerMessage, requestId, userId]
+    );
+    outcome = 'accepted';
+    return res.status(202).json({ requestId, status: 'pending', message: 'Prompt sent. Waiting for the parent to approve it on their phone.' });
+  } catch (error) {
+    if (error instanceof MpesaConfigurationError) {
+      outcome = 'configuration';
+      return res.status(503).json({ error: 'M-Pesa sandbox is not configured for this school.' });
+    }
+    if (requestId) {
+      try {
+        await query(`UPDATE mpesa_stk_requests SET status='failed', result_description='Unable to start M-Pesa request.', updated_at=NOW() WHERE id=$1 AND initiated_by=$2 AND status='initiating'`, [requestId, userId]);
+      } catch { console.error('Unable to persist failed staff M-Pesa request status.'); }
+    }
+    const reference = `MPESA-STAFF-${Date.now().toString(36).toUpperCase()}`;
+    console.error(reference, error instanceof Error ? error.message : 'Unexpected staff STK Push error.');
+    return res.status(502).json({ error: 'M-Pesa did not accept the prompt. Check the phone number and try again.' });
+  } finally {
+    metric('mpesa.staff_stk_push.requests', 1, { outcome });
+    metric('mpesa.staff_stk_push.duration_ms', performance.now() - startedAt, { outcome });
+  }
+});
+
+router.get('/staff-request/:id', requireAuth, requireRole(...FINANCE_ROLES), async (req, res, next) => {
+  try {
+    const request = await queryOne(
+      `SELECT status, result_description, mpesa_receipt_number FROM mpesa_stk_requests
+       WHERE id = $1 AND initiated_by = $2`,
+      [req.params.id, req.session.user.id]
+    );
+    if (!request) return res.sendStatus(404);
+    return res.json(request);
+  } catch (error) { next(error); }
+});
 
 router.post('/stk-push', requireAuth, requireRole('parent'), async (req, res) => {
   const startedAt = performance.now();
@@ -168,7 +298,7 @@ router.post('/callback/:callbackToken', async (req, res) => {
 
     const result = await runWithSecurityContext({ role: 'mpesa_webhook' }, () => transaction(async client => {
       const result = await client.query(
-        `SELECT id, parent_id, learner_id, amount, phone, merchant_request_id, status
+        `SELECT id, parent_id, initiated_by, learner_id, amount, phone, fee_section, merchant_request_id, status
          FROM mpesa_stk_requests
          WHERE checkout_request_id = $1
          FOR UPDATE`,
@@ -234,9 +364,9 @@ router.post('/callback/:callbackToken', async (req, res) => {
       );
       const payment = await client.query(
         `INSERT INTO payments (learner_id, amount, method, reference, payment_date, received_by, fee_section)
-         VALUES ($1, $2, 'mpesa', $3, (NOW() AT TIME ZONE 'Africa/Nairobi')::date, NULL, NULL)
+         VALUES ($1, $2, 'mpesa', $3, (NOW() AT TIME ZONE 'Africa/Nairobi')::date, $4, $5)
          RETURNING id`,
-        [request.learner_id, request.amount, callback.receiptNumber]
+        [request.learner_id, request.amount, callback.receiptNumber, request.initiated_by, request.fee_section || 'tuition']
       );
 
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['mrs.receipt-number']);

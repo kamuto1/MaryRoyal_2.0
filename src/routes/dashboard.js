@@ -243,12 +243,14 @@ async function getDirectorDashboardData() {
   let outcome = 'error';
 
   try {
-    const [counts, feedback, pilotReport, pendingLeave, subjectProgress, recentActivity] = await Promise.all([
+    const [counts, feedback, pilotReport, pendingLeave, subjectProgress, recentActivity, recentPayments] = await Promise.all([
       authQueryOne(
         `SELECT
            (SELECT COUNT(*) FROM learners WHERE status = 'active')::int AS learners,
            (SELECT COUNT(*) FROM profiles WHERE status = 'active' AND role NOT IN ('learner', 'parent'))::int AS staff,
-           (SELECT COUNT(*) FROM classes)::int AS classes`
+           (SELECT COUNT(*) FROM classes)::int AS classes,
+           (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE payment_date = (now() AT TIME ZONE 'Africa/Nairobi')::date) AS daily_collected,
+           (SELECT COUNT(*) FROM payments WHERE payment_date = (now() AT TIME ZONE 'Africa/Nairobi')::date)::int AS daily_transactions`
       ),
       authQueryOne(
         `SELECT COUNT(*)::int AS count
@@ -278,17 +280,31 @@ async function getDirectorDashboardData() {
          JOIN profiles profile ON profile.id = activity.actor_id
          ORDER BY activity.created_at DESC
          LIMIT 8`
+      ),
+      authQuery(
+        `SELECT p.amount, p.method, p.payment_date, r.receipt_no,
+                learner.full_name AS learner_name, learner.admission_no,
+                class.name AS class_name
+         FROM payments p
+         JOIN learners learner ON learner.id = p.learner_id
+         LEFT JOIN classes class ON class.id = learner.class_id
+         LEFT JOIN receipts r ON r.payment_id = p.id
+         ORDER BY p.payment_date DESC, p.created_at DESC
+         LIMIT 5`
       )
     ]);
 
     outcome = 'success';
     return {
       counts: counts || { learners: 0, staff: 0, classes: 0 },
+      dailyCollection: Number(counts?.daily_collected || 0),
+      dailyTransactionCount: Number(counts?.daily_transactions || 0),
       pendingFeedbackCount: Number(feedback?.count || 0),
       pilotReport,
       pendingLeave: pendingLeave.rows,
       subjectProgress,
-      recentActivity: recentActivity.rows
+      recentActivity: recentActivity.rows,
+      recentPayments: recentPayments.rows
     };
   } finally {
     metric('dashboard.director_data.loaded', 1, { outcome });

@@ -26,7 +26,9 @@
     <div class="v2-profile-hero__actions">
       {% if user.id == learner.user_id %}<a href="/accounts/change-password" class="v2-btn v2-btn--secondary">{{ ui.icon('lock',18) }}<span>Change password</span></a>{% endif %}
       <a href="/learners/{{ learner.id }}/print-slip" target="_blank" class="v2-btn v2-btn--secondary">{{ ui.icon('print', 18) }}<span>Print slip</span></a>
+      {% if user.role in ['secretary', 'deputy', 'senior_teacher', 'head_teacher', 'director'] %}
       <a href="/learners/{{ learner.id }}/print-form" target="_blank" class="v2-btn v2-btn--secondary">{{ ui.icon('file', 18) }}<span>Full form</span></a>
+      {% endif %}
       {% if user.role in ['developer', 'director', 'head_teacher'] and learner.user_id %}
       <form method="POST" action="/accounts/{{ learner.user_id }}/reset-password" data-v2-confirm="Reset the password for {{ learner.full_name }}? Their current session will end.">
         <button type="submit" class="v2-btn v2-btn--secondary">{{ ui.icon('key', 18) }}<span>Reset password</span></button>
@@ -83,7 +85,7 @@
         <div><dt>Absent</dt><dd style="color: var(--color-danger-text);"><strong>{{ attSummary.absentDays }}</strong></dd></div>
       </dl>
       <div style="margin-top: var(--space-3); text-align: center;">
-        <a href="/attendance/learner/{{ learner.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('calendar', 14) }}<span>Full History</span></a>
+        <a href="/attendance/learner/{{ learner.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('calendar', 14) }}<span>Full History</span></a>
       </div>
     </section>
   </div>
@@ -105,7 +107,7 @@
         {% if user.role == 'parent' %}
         <a href="/finance/my-statement" class="v2-btn v2-btn--secondary">{{ ui.icon('arrow-right', 14) }}<span>My Statement</span></a>
         {% else %}
-        <a href="/finance" class="v2-btn v2-btn--secondary">{{ ui.icon('wallet', 14) }}<span>Manage Payments</span></a>
+        <a href="/finance" class="v2-btn v2-btn--primary">{{ ui.icon('wallet', 14) }}<span>Manage Payments</span></a>
         {% endif %}
       </div>
     </section>
@@ -178,6 +180,9 @@
   {% if canViewFinance %}
   <section class="v2-card v2-stack" aria-label="Payment history" style="margin-top: var(--space-4);">
     <details class="v2-profile-disclosure"><summary>{{ ui.icon('receipt', 18) }} Payment history</summary>
+    <div class="v2-actions" style="margin: var(--space-3) 0;">
+      <a href="/learners/{{ learner.id }}/payments.pdf" class="v2-btn v2-btn--primary">{{ ui.icon('download', 16) }}<span>Download all transactions</span></a>
+    </div>
     {% if payments.length %}
     <div class="v2-only-mobile v2-stack v2-stack--sm">
       {% for payment in payments %}

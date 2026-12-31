@@ -54,7 +54,7 @@
           <div><dt>Average score</dt><dd>{{ item.average_score or '—' }}</dd></div>
         </dl>
         <div class="v2-actions">
-          <a href="/exams/{{ exam.id }}/results/{{ item.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View results</span></a>
+          <a href="/exams/{{ exam.id }}/results/{{ item.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View results</span></a>
         </div>
       </article>
       {% else %}
@@ -82,7 +82,7 @@
             <td>{{ item.learner_count }}</td>
             <td>{{ item.mark_count }}</td>
             <td>{{ item.average_score or '—' }}</td>
-            <td class="is-num"><a href="/exams/{{ exam.id }}/results/{{ item.id }}" class="v2-btn v2-btn--secondary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View results</span></a></td>
+            <td class="is-num"><a href="/exams/{{ exam.id }}/results/{{ item.id }}" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('chart-line', 14) }}<span>View results</span></a></td>
           </tr>
           {% else %}
           <tr><td colspan="6" style="text-align: center; padding: var(--space-6); color: var(--color-text-tertiary);">No classes are available.</td></tr>

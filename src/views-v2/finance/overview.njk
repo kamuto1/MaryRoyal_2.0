@@ -13,6 +13,7 @@
     </div>
     <div class="v2-hero__actions">
       <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary">{{ ui.icon('plus', 18) }}<span>Record Payment</span></a>
+      <a href="/finance/mpesa/prompt" data-modal-page="Prompt parent to pay" class="v2-btn v2-btn--secondary">{{ ui.icon('phone', 18) }}<span>Send M-Pesa prompt</span></a>
       <a href="/finance/balances" class="v2-btn v2-btn--secondary">{{ ui.icon('users', 18) }}<span>Learner Balances</span></a>
     </div>
   </header>
@@ -27,7 +28,20 @@
   </nav>
 
   {% if not viewTab or viewTab == 'overview' %}
-  <div class="v2-fin-summary{% if user.role == 'secretary' %} v2-fin-summary--2{% endif %}">
+  {% if user.role == 'secretary' %}
+  <div class="v2-fin-summary v2-fin-summary--2">
+    <section class="v2-fin-summary__card v2-fin-summary__card--success" aria-labelledby="daily-collected-heading">
+      <span class="v2-fin-summary__label" id="daily-collected-heading">Collected today</span>
+      <span class="v2-fin-summary__meta">{{ dailyTransactionCount }} transactions · resets at midnight</span>
+      <span class="v2-fin-summary__value">{{ dailyCollection | currency }}</span>
+    </section>
+    <section class="v2-fin-summary__card v2-fin-summary__card--brand">
+      <span class="v2-fin-summary__label">Payment desk</span><span class="v2-fin-summary__meta">Record or prompt a payment</span>
+      <a href="/finance/payments?day=today" class="v2-btn v2-btn--primary v2-btn--sm" style="margin-top: var(--space-2);">Today's payments</a>
+    </section>
+  </div>
+  {% else %}
+  <div class="v2-fin-summary">
     <section class="v2-fin-summary__card v2-fin-summary__card--brand" aria-labelledby="total-expected-heading">
       <span class="v2-fin-summary__label" id="total-expected-heading">Total expected</span>
       <span class="v2-fin-summary__meta">Active grades and terms</span>
@@ -55,7 +69,9 @@
     <div class="v2-fin-progress-card__head"><div><p class="v2-eyebrow">Collection progress</p><h2>{{ totalCollected | currency }}</h2><p class="v2-section-note">Collected of {{ totalExpected | currency }} expected</p></div><span class="v2-badge v2-badge--success">{{ collectionRate | round(0) }}% collected</span></div>
     <div class="v2-progress v2-progress--success" role="progressbar" aria-label="Fee collection progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ collectionBar | round(0) }}"><span style="width: {{ collectionBar }}%;"></span></div>
   </section>
+  {% endif %}
 
+  {% if user.role != 'secretary' %}
   <section class="v2-card v2-stack" aria-labelledby="class-breakdown-heading">
     <div class="v2-section-head">
       <h2 class="v2-section-title" id="class-breakdown-heading">Fee Summary by Class</h2>
@@ -126,6 +142,7 @@
     </div>
   </section>
 
+  {% endif %}
   <section class="v2-card v2-stack" aria-labelledby="recent-payments-heading">
     <div class="v2-section-head">
       <h2 class="v2-section-title" id="recent-payments-heading">Recent Payments</h2>
@@ -197,7 +214,9 @@
   </section>
 
   {% elif viewTab == 'payments' %}
-  <section class="v2-card v2-card--pad v2-form" aria-label="Filter payments" style="margin-bottom: var(--space-5);">
+  <details class="v2-filter-disclosure v2-card v2-card--pad" aria-label="Filter payments" {% if search or selectedMethod or selectedClass or selectedDay %}open{% endif %}>
+    <summary>Filter payments</summary>
+    <section class="v2-form" style="margin-top: var(--space-3);">
     <form method="GET" action="/finance/payments" class="v2-filter-bar v2-filter-bar--4">
       <div class="v2-field">
         <label class="v2-label" for="search">Search Learner / Receipt / Ref</label>
@@ -224,15 +243,20 @@
         </select>
       </div>
       <div class="v2-actions">
+        {% if selectedDay %}<input type="hidden" name="day" value="today">{% endif %}
         <button type="submit" class="v2-btn v2-btn--primary">{{ ui.icon('filter', 18) }}<span>Filter Payments</span></button>
       </div>
     </form>
-  </section>
+    </section>
+  </details>
 
   <section class="v2-card v2-stack" aria-labelledby="all-payments-heading">
     <div class="v2-section-head">
       <h2 class="v2-section-title" id="all-payments-heading">All Recorded Payments ({{ totalItems }})</h2>
-      <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('plus', 14) }}<span>Record Payment</span></a>
+      <div class="v2-actions">
+        {% if user.role in ['director', 'accountant', 'developer'] %}<details class="v2-filter-disclosure v2-filter-disclosure--compact"><summary class="v2-btn v2-btn--secondary v2-btn--sm">Download daily receipts ZIP</summary><form method="get" action="/finance/payments/receipts.zip" class="v2-actions"><label class="v2-sr-only" for="receipts-date">Payment date</label><input id="receipts-date" class="v2-input" type="date" name="date" required><button class="v2-btn v2-btn--primary v2-btn--sm" type="submit">Download ZIP</button></form></details>{% endif %}
+        <a href="/finance/payments/record" data-modal-page="Record fee payment" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('plus', 14) }}<span>Record Payment</span></a>
+      </div>
     </div>
 
     <div class="v2-only-mobile v2-card v2-card--flush">
@@ -308,8 +332,9 @@
   <div class="v2-grid v2-grid--2" style="margin-bottom: var(--space-5);">
     {% if canManageFeeSchedules %}
     <section class="v2-card v2-card--pad v2-stack" aria-labelledby="quick-entry-heading">
-      <h2 class="v2-card__title" id="quick-entry-heading">Term fee entry</h2>
-      <p class="v2-card__sub">Set a fee for one class and term.</p>
+      <details class="v2-filter-disclosure">
+      <summary id="quick-entry-heading">Term fee entry <span class="v2-small v2-muted">Set a fee for one class and term</span></summary>
+      <div class="v2-stack" style="margin-top: var(--space-3);">
       <form method="POST" action="/finance/structure" class="v2-form">
         <div class="v2-field">
           <label class="v2-label" for="class_id">Target Class <span class="v2-req" aria-hidden="true">*</span></label>
@@ -344,6 +369,8 @@
           <button type="submit" class="v2-btn v2-btn--primary v2-btn--block">{{ ui.icon('save', 18) }}<span>Save Fee Structure</span></button>
         </div>
       </form>
+      </div>
+      </details>
     </section>
     {% endif %}
 

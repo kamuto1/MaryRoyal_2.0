@@ -23,7 +23,12 @@
       {{ parts.stat('Active learners', counts.learners, 'Currently enrolled', 'learners', 'brand', '/learners', 'View directory', 'learners') }}
       {{ parts.stat('School staff', counts.staff, 'Teaching and administration', 'staff', 'gold', '/staff', 'Manage staff', 'staff') }}
       {{ parts.stat('Total classes', counts.classes, 'Streams across all grades', 'classes', 'success', '/classes', 'View streams', 'classes') }}
-      {{ parts.stat('Pending feedback', pendingFeedbackCount, 'Anonymous messages to review', 'feedback', 'warning' if pendingFeedbackCount > 0 else 'success', '/feedback/manage', 'Anonymous inbox', 'feedback') }}
+      <article class="v2-stat v2-stat--success">
+        <div class="v2-stat__top"><span class="v2-stat__label">Collected today</span><span class="v2-stat__icon">{{ ui.icon('fees', 18) }}</span></div>
+        <div class="v2-stat__value">{{ dailyCollection | currency }}</div>
+        <div class="v2-stat__meta">{{ dailyTransactionCount }} payments · resets daily</div>
+        <a class="v2-stat__hit" href="/finance/payments?day=today" aria-label="View today's collected payments"></a>
+      </article>
 
     </div>
   </section>
@@ -55,17 +60,20 @@
       </section>
 
       <section class="v2-card v2-panel">
-        {{ parts.panelHead('Pilot status', 'bookmark', 'Latest implementation report', '/pilot', 'Pilot details') }}
-        {% if pilotReport %}
-        <div class="v2-row v2-row--between">
-          <span class="v2-strong">Latest pilot report</span>
-          <span class="v2-badge v2-badge--{{ 'success' if pilotReport.status == 'approved' else 'warning' }}">{{ pilotReport.status }}</span>
+        {{ parts.panelHead('Recent payments', 'receipt', 'Latest school collections', '/finance/payments', 'All payments') }}
+        {% if recentPayments and recentPayments.length %}
+        <div class="v2-rows">
+          {% for payment in recentPayments %}
+          <a class="v2-itemrow v2-dashboard-payment" href="{% if payment.receipt_no %}/finance/receipts/{{ payment.receipt_no }}{% else %}/finance/payments{% endif %}">
+            <div class="v2-itemrow__main"><div class="v2-itemrow__title">{{ payment.learner_name }}</div><div class="v2-itemrow__meta">{{ payment.class_name or 'School account' }} · {{ payment.method | capitalize }} · {{ payment.payment_date | date('short') }}</div></div>
+            <div class="v2-itemrow__side v2-strong">{{ payment.amount | currency }}</div>
+          </a>
+          {% endfor %}
         </div>
-        <p class="v2-small v2-muted">Generated {{ pilotReport.created_at | date('long') }}</p>
-        <a href="/pilot" class="v2-btn v2-btn--primary" style="align-self: flex-start;">Open pilot report</a>
         {% else %}
-        {{ parts.empty('bookmark', 'No formal report yet', 'Active pilot testing is in progress. Track issues and requirements in the meantime.', '/pilot', 'Track pilot feedback', true) }}
+        {{ parts.empty('receipt', 'No payments yet', 'Recorded payments will appear here.', '/finance/payments', 'Open payments') }}
         {% endif %}
+        {% if pilotReport %}<p class="v2-small v2-muted" style="margin-top: var(--space-3);">Pilot status: {{ pilotReport.status | capitalize }} · <a href="/pilot">View pilot details</a></p>{% else %}<p class="v2-small v2-muted" style="margin-top: var(--space-3);"><a href="/pilot">View pilot status</a></p>{% endif %}
       </section>
 
     </div>
@@ -77,7 +85,7 @@
   </section>
 
   <section aria-label="Recent system activity">
-    <div class="v2-section-head">
+    <div class="v2-section-head v2-section-head--blue">
       <div>
         <h2 class="v2-section-title">Recent system activity</h2>
         <p class="v2-section-note">Actions recorded across staff and school modules</p>

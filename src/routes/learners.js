@@ -2,11 +2,14 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('node:fs');
+const PDFDocument = require('pdfkit');
+const JSZip = require('jszip');
 const multer = require('multer');
 const sharp = require('sharp');
 const fileStorage = require('../lib/file-storage');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
-const { requireAuth, requireRole, paginate, logAudit, canEditLearner, canAccessClass, validateRequired } = require('../middleware/auth');
+const { requireAuth, requireRole, paginate, logAudit, canEditLearner, canAccessClass, canViewFinance, validateRequired } = require('../middleware/auth');
 const { metric } = require('@vercel/functions');
 
 // Multer storage in memory so we can compress photos with sharp before writing to disk
@@ -964,6 +967,101 @@ router.get('/:id/print-form', requireAuth, requireRole(...ADMISSION_ROLES), asyn
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/admission-forms.zip', requireAuth, requireRole(...ADMISSION_ROLES), async (req, res, next) => {
+  try {
+    const learners = await queryAll(
+      `SELECT l.id,l.full_name,l.admission_no,l.dob,l.gender,l.nationality,l.residence,l.status,
+              c.name AS class_name, primary_guardian.full_name AS guardian_name,
+              primary_guardian.phone AS guardian_phone, primary_guardian.relationship
+       FROM learners l LEFT JOIN classes c ON c.id=l.class_id
+       LEFT JOIN LATERAL (
+         SELECT g.full_name,g.phone,g.relationship FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id
+         WHERE lg.learner_id=l.id ORDER BY lg.is_primary DESC LIMIT 1
+       ) primary_guardian ON TRUE
+       ORDER BY l.full_name`
+    );
+    if (!learners.length) return res.redirect('/learners?error=No+learner+forms+are+available');
+    const archive = new JSZip();
+    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+    const moneyDate = value => value ? new Date(value).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi' }) : '—';
+    for (const learner of learners) {
+      const doc = new PDFDocument({ size: 'A4', margin: 46, info: { Title: `Admission form ${learner.admission_no || learner.full_name}`, Author: 'Mary Royal School' } });
+      const chunks = []; doc.on('data', chunk => chunks.push(chunk));
+      const complete = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
+      if (fs.existsSync(logo)) doc.image(logo, 46, 42, { fit: [54, 54] });
+      doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(18).text('MARY ROYAL SCHOOL', 112, 48);
+      doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text('Learner admission record · Kisumu, Kenya', 112, 73);
+      doc.moveTo(46, 108).lineTo(550, 108).strokeColor('#2563EB').lineWidth(2).stroke();
+      doc.fillColor('#172033').font('Helvetica-Bold').fontSize(15).text('LEARNER ADMISSION FORM', 46, 126);
+      doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text(`Prepared ${moneyDate(new Date())}`, 46, 149);
+      const fields = [
+        ['Full name', learner.full_name], ['Admission number', learner.admission_no], ['Class', learner.class_name],
+        ['Date of birth', moneyDate(learner.dob)], ['Gender', learner.gender], ['Nationality', learner.nationality],
+        ['Residence', learner.residence], ['Status', learner.status], ['Parent / guardian', learner.guardian_name],
+        ['Relationship', learner.relationship], ['Guardian phone', learner.guardian_phone]
+      ];
+      let y = 186;
+      for (let i = 0; i < fields.length; i += 1) {
+        const col = i % 2; if (col === 0 && i > 0) y += 58;
+        const x = col === 0 ? 46 : 305;
+        doc.roundedRect(x, y, 244, 48, 5).fillAndStroke('#F1F5FE', '#DCE3EF');
+        doc.fillColor('#5D6B82').font('Helvetica-Bold').fontSize(7).text(fields[i][0].toUpperCase(), x + 10, y + 8, { width: 224 });
+        doc.fillColor('#172033').font('Helvetica').fontSize(10).text(String(fields[i][1] || '—'), x + 10, y + 22, { width: 224, ellipsis: true });
+      }
+      y += 92;
+      doc.fillColor('#172033').font('Helvetica-Bold').fontSize(9).text('School notes', 46, y);
+      doc.moveTo(46, y + 48).lineTo(285, y + 48).strokeColor('#8A98AE').stroke();
+      doc.text('Parent / guardian signature', 46, y + 54, { width: 239, align: 'center' });
+      doc.moveTo(311, y + 48).lineTo(550, y + 48).strokeColor('#8A98AE').stroke();
+      doc.text('School approval and stamp', 311, y + 54, { width: 239, align: 'center' });
+      doc.fillColor('#5D6B82').font('Helvetica').fontSize(8).text('Mary Royal School · Confidential learner record', 46, 760, { width: 504, align: 'center' });
+      doc.end();
+      const filename = String(learner.admission_no || learner.id).replace(/[^A-Za-z0-9_-]/g, '_');
+      archive.file(`${filename}-admission-form.pdf`, await complete);
+    }
+    const buffer = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    res.set({ 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).attachment('mary-royal-admission-forms.zip').send(buffer);
+  } catch (err) { next(err); }
+});
+
+router.get('/:id/payments.pdf', requireAuth, canViewFinance, async (req, res, next) => {
+  try {
+    const learner = await queryOne('SELECT l.id,l.full_name,l.admission_no,c.name AS class_name FROM learners l LEFT JOIN classes c ON c.id=l.class_id WHERE l.id=$1', [req.params.id]);
+    if (!learner) return res.status(404).render('error.njk', { title: 'Not Found', message: 'Learner not found.', code: 404 });
+    if (req.session.user.role === 'parent') {
+      const linked = await queryOne('SELECT 1 FROM learner_guardians lg JOIN guardians g ON g.id=lg.guardian_id WHERE g.user_id=$1 AND lg.learner_id=$2 LIMIT 1', [req.session.user.id, learner.id]);
+      if (!linked) return res.status(403).render('error.njk', { title: 'Access Denied', message: 'This learner is not linked to your account.', code: 403 });
+    }
+    const payments = await queryAll(
+      `SELECT p.payment_date,p.amount,p.method,p.reference,p.fee_section,r.receipt_no,receiver.full_name AS received_by
+       FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id LEFT JOIN profiles receiver ON receiver.id=p.received_by
+       WHERE p.learner_id=$1 ORDER BY p.payment_date,p.created_at`, [learner.id]
+    );
+    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: `Fee transaction history ${learner.full_name}`, Author: 'Mary Royal School' } });
+    const chunks = []; doc.on('data', chunk => chunks.push(chunk));
+    const complete = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
+    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+    if (fs.existsSync(logo)) doc.image(logo, 44, 34, { fit: [48, 48] });
+    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(17).text('MARY ROYAL SCHOOL', 102, 37);
+    doc.fillColor('#172033').fontSize(13).text('Fee transaction history', 44, 101);
+    doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text(`${learner.full_name} · ${learner.admission_no} · ${learner.class_name || 'Class not assigned'}`, 44, 123);
+    let y = 157; const cols = [44, 128, 224, 322, 408, 506];
+    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(8);
+    ['Date','Receipt','Category','Method / reference','Received by','Amount'].forEach((value,i)=>doc.text(value,cols[i],y,{width:i===3?80:76})); y += 18;
+    doc.moveTo(44,y).lineTo(550,y).strokeColor('#DCE3EF').stroke();
+    let total = 0;
+    for (const payment of payments) {
+      if (y > 740) { doc.addPage(); y = 48; }
+      total += Number(payment.amount || 0); doc.fillColor('#172033').font('Helvetica').fontSize(7.5);
+      const vals = [new Date(payment.payment_date).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi'}),payment.receipt_no||'—',String(payment.fee_section||'tuition').replace(/_/g,' '),`${payment.method||'—'}${payment.reference?` / ${payment.reference}`:''}`,payment.received_by||'Accounts Office',`KES ${Number(payment.amount||0).toLocaleString('en-KE')}`];
+      vals.forEach((value,i)=>doc.text(String(value),cols[i],y,{width:i===3?80:76,ellipsis:true})); y += 18;
+    }
+    doc.moveTo(44,y+4).lineTo(550,y+4).strokeColor('#DCE3EF').stroke(); doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(10).text(`Total paid: KES ${total.toLocaleString('en-KE')}`,44,y+14);
+    doc.end(); const pdf = await complete;
+    res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' }).attachment(`${String(learner.admission_no||learner.id).replace(/[^A-Za-z0-9_-]/g,'_')}-fee-history.pdf`).send(pdf);
+  } catch (err) { next(err); }
 });
 
 // ---------------------------------------------------------------------------

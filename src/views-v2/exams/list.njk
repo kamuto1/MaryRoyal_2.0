@@ -26,20 +26,6 @@
   {% set targetCount = targetCount + group.targets.length %}
 {% endfor %}
 <div class="v2-stack v2-stack--lg">
-  <header class="v2-page-head">
-    <div class="v2-page-head__copy">
-      <p class="v2-eyebrow">Assessments</p>
-      <h1 class="v2-page-title">Examinations</h1>
-      <p class="v2-page-sub">Choose a class and learning area to enter or review marks.</p>
-    </div>
-    <div class="v2-page-head__actions">
-      {% if user.role in ['deputy', 'head_teacher', 'senior_teacher'] %}
-      <a href="/exams/new" data-modal-page="Create exam" class="v2-btn v2-btn--primary">{{ ui.icon('add', 18) }}<span>Create exam</span></a>
-      {% endif %}
-    </div>
-  </header>
-
-  {% if flash_success %}<div class="v2-alert v2-alert--success" role="status">{{ flash_success }}</div>{% endif %}
   {% if flash_error %}<div class="v2-alert v2-alert--danger" role="alert">{{ flash_error }}</div>{% endif %}
 
   {% if user.role == 'director' %}
@@ -209,7 +195,10 @@
         <h2 class="v2-section-title" id="exam-list-title">Exam sessions</h2>
         <p class="v2-section-note">Open a session to enter marks, view results or update its settings.</p>
       </div>
-      <span class="v2-badge v2-badge--info">{{ exams.length }} session{{ '' if exams.length == 1 else 's' }}</span>
+      <div class="v2-actions">
+        {% if user.role in ['deputy', 'head_teacher', 'senior_teacher'] %}<a href="/exams/new" data-modal-page="Create exam" class="v2-btn v2-btn--primary v2-btn--sm">{{ ui.icon('add', 15) }}<span>Create exam</span></a>{% endif %}
+        <span class="v2-badge v2-badge--info">{{ exams.length }} session{{ '' if exams.length == 1 else 's' }}</span>
+      </div>
     </div>
 
     {% if exams.length > 0 %}

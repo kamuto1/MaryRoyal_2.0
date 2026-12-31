@@ -1,0 +1,65 @@
+{% extends "layouts/base.njk" %}
+{% import "partials/ui.njk" as ui %}
+
+{% block title %}Send M-Pesa prompt - {{ schoolName }}{% endblock %}
+{% block content %}
+<main class="v2-stack v2-stack--lg v2-mpesa-prompt">
+  <header class="v2-page-head">
+    <div><p class="v2-eyebrow">Finance · Sandbox</p><h1 class="v2-page-title">Prompt parent to pay</h1><p class="v2-page-sub">Send an M-Pesa STK prompt to the parent’s phone. The fee payment and receipt are recorded after Safaricom confirms payment.</p></div>
+  </header>
+  {% if not mpesaConfigured %}<div class="v2-alert v2-alert--warning" role="alert">M-Pesa sandbox is not configured for this school.</div>{% endif %}
+  <section class="v2-card v2-card--pad">
+    <form id="mpesa-prompt-form" class="v2-form" action="/finance/mpesa/staff-stk-push" method="post">
+      <div class="v2-field"><label class="v2-label" for="mpesa-learner">Learner <span class="v2-req">*</span></label><select class="v2-select" name="learner_id" id="mpesa-learner" required><option value="">Choose learner</option>{% for learner in learners %}<option value="{{ learner.id }}" data-balance="{{ learner.balance }}"{% if learner.balance <= 0 %} disabled{% endif %}>{{ learner.full_name }} · {{ learner.admission_no }} · {{ learner.class_name or 'Unassigned' }} · Due {{ learner.balance | currency }}</option>{% endfor %}</select><small id="mpesa-balance-hint" class="v2-hint">Choose a learner with an outstanding balance.</small></div>
+      <div class="v2-field"><label class="v2-label" for="mpesa-phone">Parent M-Pesa number <span class="v2-req">*</span></label><input class="v2-input" type="tel" id="mpesa-phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="07xx xxx xxx" required><small class="v2-hint">Use the parent’s Safaricom number. 07…, 01…, or +254… are accepted.</small></div>
+      <div class="v2-form-grid"><div class="v2-field"><label class="v2-label" for="mpesa-amount">Amount (KES) <span class="v2-req">*</span></label><input class="v2-input" type="number" name="amount" id="mpesa-amount" min="1" step="1" inputmode="numeric" required></div><div class="v2-field"><label class="v2-label" for="mpesa-fee-section">Fee section</label><select class="v2-select" name="fee_section" id="mpesa-fee-section"><option value="tuition">Tuition</option><option value="uniform">Uniform</option><option value="food">Food</option><option value="transport">Transport</option><option value="activity">Activity</option><option value="other">Other</option></select></div></div>
+      <div id="mpesa-prompt-status" class="v2-callout" role="status" aria-live="polite" hidden></div>
+      <div class="v2-dialog__actions"><button class="v2-btn v2-btn--primary v2-btn--lg" type="submit" {% if not mpesaConfigured %}disabled{% endif %}><span class="mpesa-spinner" aria-hidden="true" hidden></span>{{ ui.icon('phone', 17) }}<span data-prompt-label>Send M-Pesa prompt</span></button></div>
+    </form>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<style>.mpesa-spinner{width:1rem;height:1rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:mpesa-spin .7s linear infinite}@keyframes mpesa-spin{to{transform:rotate(360deg)}}</style>
+<script>
+(function(){
+  var form=document.getElementById('mpesa-prompt-form');
+  var learner=document.getElementById('mpesa-learner');
+  var amount=document.getElementById('mpesa-amount');
+  var hint=document.getElementById('mpesa-balance-hint');
+  var status=document.getElementById('mpesa-prompt-status');
+  if(!form||!learner||!amount||!status)return;
+  learner.addEventListener('change',function(){
+    var option=learner.options[learner.selectedIndex];
+    var due=Number(option&&option.dataset.balance||0);
+    amount.max=String(Math.floor(due));
+    hint.textContent=due>0?'Outstanding balance: KES '+new Intl.NumberFormat('en-KE').format(due):'Choose a learner with an outstanding balance.';
+  });
+  function show(message,tone){status.hidden=false;status.className='v2-callout v2-callout--'+tone;status.textContent=message;}
+  function setBusy(busy){var button=form.querySelector('button[type=submit]');button.disabled=busy;button.querySelector('.mpesa-spinner').hidden=!busy;button.querySelector('[data-prompt-label]').textContent=busy?'Waiting for payment…':'Send M-Pesa prompt';}
+  async function poll(id){
+    for(var i=0;i<90;i+=1){
+      await new Promise(function(resolve){setTimeout(resolve,3000)});
+      var response=await fetch('/finance/mpesa/staff-request/'+encodeURIComponent(id),{headers:{Accept:'application/json'},credentials:'same-origin'});
+      if(!response.ok)throw new Error('Could not check payment status. Refresh the page and review the payments list.');
+      var result=await response.json();
+      if(result.status==='paid'){show('Payment received. Receipt '+(result.mpesa_receipt_number||'issued')+' has been recorded automatically.','success');setBusy(false);return;}
+      if(result.status==='failed'){show(result.result_description||'The M-Pesa payment was not completed. You can send another prompt.','danger');setBusy(false);return;}
+      if(result.status==='review'){show('Payment needs staff review before it can be recorded.','warning');setBusy(false);return;}
+    }
+    show('The prompt is still waiting. Check the phone and refresh the payments list to confirm the final result.','warning');setBusy(false);
+  }
+  form.addEventListener('submit',async function(event){
+    event.preventDefault();
+    status.hidden=true;setBusy(true);
+    try{
+      var response=await fetch(form.action,{method:'POST',body:new URLSearchParams(new FormData(form)),headers:{Accept:'application/json'},credentials:'same-origin'});
+      var result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Could not send the M-Pesa prompt.');
+      show(result.message||'Prompt sent. Waiting for payment…','info');
+      await poll(result.requestId);
+    }catch(error){show(error.message||'Could not send the M-Pesa prompt.','danger');setBusy(false);}
+  });
+})();
+</script>
+{% endblock %}
