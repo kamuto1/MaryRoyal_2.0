@@ -503,7 +503,7 @@
   if (doc.body.hasAttribute('data-live-notifications')) {
     var notifTimer = null;
     var notifInFlight = false;
-    var notifDelay = 12000;
+    var notifDelay = 60000;
     function updateNotifications(counts) {
       var total = 0;
       Object.keys(counts || {}).forEach(function (key) { total += Number(counts[key] || 0); });
@@ -539,7 +539,7 @@
         })
         .then(function (result) {
           if (result && result.counts) updateNotifications(result.counts);
-          notifDelay = 12000;
+          notifDelay = 60000;
           schedulePoll(notifDelay);
         })
         .catch(function () {

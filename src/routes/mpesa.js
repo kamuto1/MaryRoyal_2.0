@@ -12,6 +12,7 @@ const {
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { generateReceiptNumber } = require('../lib/receipt-number');
 const { getCurrentSchoolYear } = require('../lib/school-year');
+const { normalizeFeeSections } = require('../lib/fee-sections');
 const {
   MpesaConfigurationError,
   getMpesaConfig,
@@ -80,13 +81,14 @@ router.post('/staff-stk-push', requireAuth, requireRole(...FINANCE_ROLES), async
     const config = getMpesaConfig();
     const learnerId = String(req.body.learner_id || '');
     const amountText = String(req.body.amount || '');
-    const feeSection = String(req.body.fee_section || 'tuition');
+    const feeSections = normalizeFeeSections(req.body.fee_sections || req.body.fee_section, { defaultToTuition: true });
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(learnerId)
         || !/^[0-9]+$/.test(amountText)
-        || !['tuition', 'uniform', 'food', 'transport', 'activity', 'other'].includes(feeSection)) {
+        || !feeSections) {
       outcome = 'invalid';
-      return res.status(400).json({ error: 'Choose a learner, fee section and whole KES amount.' });
+      return res.status(400).json({ error: 'Choose a learner, at least one fee section and a whole KES amount.' });
     }
+    const feeSection = feeSections.map(section => section[0].toUpperCase() + section.slice(1)).join(', ');
     const amount = Number(amountText);
     if (!Number.isSafeInteger(amount) || amount < 1) {
       outcome = 'invalid';

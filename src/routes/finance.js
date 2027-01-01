@@ -714,6 +714,15 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
 // ---------------------------------------------------------------------------
 router.post('/payments/record', requireAuth, canViewFinance, async (req, res, next) => {
   try {
+    const wizardInstance = typeof req.body._wizard_instance === 'string'
+      ? req.body._wizard_instance.trim().slice(0, 80)
+      : '';
+    if (wizardInstance && req.session._paymentReceipts?.[wizardInstance]) {
+      const previousReceipt = req.session._paymentReceipts[wizardInstance];
+      const receiptUrl = `/finance/receipts/${encodeURIComponent(previousReceipt)}`;
+      if (wantsJson(req)) return res.json({ ok: true, receiptNo: previousReceipt, receiptUrl, downloadUrl: `${receiptUrl}/pdf` });
+      return res.redirect(`${receiptUrl}?payment=confirmed`);
+    }
     const blocked = guardWizardSubmission(req, res, 'fee-payment', 3, 'Complete each payment step before confirming the receipt.');
     if (blocked) return blocked;
     const { learner_id, amount, method, payment_date, reference } = req.body;
@@ -767,7 +776,6 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
     }
 
     const payYear = new Date(payment_date).getFullYear() || new Date().getFullYear();
-
     const receiptResult = await transaction(async (client) => {
       // 1. Insert payment
       const pRes = await client.query(
@@ -799,15 +807,25 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
           'payments',
           paymentId,
           null,
-          JSON.stringify({ learner_id: learnerId, amount: parsedAmount, method, reference, receiptNo, payment_date })
+          JSON.stringify({ learner_id: learnerId, amount: parsedAmount, method, reference, receiptNo, payment_date, wizard_instance: wizardInstance || null })
         ]
       );
 
       return receiptNo;
     });
 
+    const receiptUrl = `/finance/receipts/${encodeURIComponent(receiptResult)}`;
+    if (wizardInstance) {
+      req.session._paymentReceipts ||= {};
+      req.session._paymentReceipts[wizardInstance] = receiptResult;
+      const completed = Object.keys(req.session._paymentReceipts);
+      for (const stale of completed.slice(0, Math.max(0, completed.length - 20))) delete req.session._paymentReceipts[stale];
+    }
     clearWizardProgress(req, 'fee-payment');
-    return res.redirect(`/finance/receipts/${receiptResult}?payment=confirmed`);
+    if (wantsJson(req)) {
+      return res.json({ ok: true, receiptNo: receiptResult, receiptUrl, downloadUrl: `${receiptUrl}/pdf` });
+    }
+    return res.redirect(`${receiptUrl}?payment=confirmed`);
   } catch (err) {
     next(err);
   }

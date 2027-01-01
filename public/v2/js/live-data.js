@@ -36,7 +36,7 @@
     clearInterval(timer);
     if (!document.hidden) {
       refresh();
-      timer = setInterval(refresh, 20000);
+      timer = setInterval(refresh, 60000);
     }
   }
   document.addEventListener('visibilitychange', resume);

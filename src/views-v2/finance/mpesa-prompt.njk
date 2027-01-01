@@ -11,7 +11,19 @@
     <form id="mpesa-prompt-form" class="v2-form" action="/finance/mpesa/staff-stk-push" method="post">
       <div class="v2-field"><label class="v2-label" for="mpesa-learner-search">Learner <span class="v2-req">*</span></label><input class="v2-input" type="search" id="mpesa-learner-search" list="mpesa-learner-options" placeholder="Search learner name or admission number" autocomplete="off" required><datalist id="mpesa-learner-options">{% for learner in learners %}{% if learner.balance > 0 %}<option value="{{ learner.full_name }} · {{ learner.admission_no }} · {{ learner.class_name or 'Unassigned' }}" data-id="{{ learner.id }}" data-balance="{{ learner.balance }}"></option>{% endif %}{% endfor %}</datalist><input type="hidden" name="learner_id" id="mpesa-learner"><small id="mpesa-balance-hint" class="v2-hint">Choose a matching learner with an outstanding balance.</small></div>
       <div class="v2-field"><label class="v2-label" for="mpesa-phone">Parent M-Pesa number <span class="v2-req">*</span></label><input class="v2-input" type="tel" id="mpesa-phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="07xx xxx xxx" required><small class="v2-hint">Use the parent’s Safaricom number. 07…, 01…, or +254… are accepted.</small></div>
-      <div class="v2-form-grid"><div class="v2-field"><label class="v2-label" for="mpesa-amount">Amount (KES) <span class="v2-req">*</span></label><input class="v2-input" type="number" name="amount" id="mpesa-amount" min="1" step="1" inputmode="numeric" required></div><div class="v2-field"><label class="v2-label" for="mpesa-fee-section">Fee section</label><select class="v2-select" name="fee_section" id="mpesa-fee-section"><option value="tuition">Tuition</option><option value="uniform">Uniform</option><option value="food">Food</option><option value="transport">Transport</option><option value="activity">Activity</option><option value="other">Other</option></select></div></div>
+      <div class="v2-form-grid v2-mpesa-prompt__payment-details">
+        <div class="v2-field"><label class="v2-label" for="mpesa-amount">Amount (KES) <span class="v2-req">*</span></label><input class="v2-input" type="number" name="amount" id="mpesa-amount" min="1" step="1" inputmode="numeric" required></div>
+        <fieldset class="v2-field">
+          <legend class="v2-label">Fee sections <span class="v2-req">*</span></legend>
+          <div class="v2-fee-section-picker">
+            <label class="v2-check v2-fee-section-picker__all"><input type="checkbox" value="all" data-mpesa-fee-all><span><strong>All sections</strong><small>Select every section for this prompt</small></span></label>
+            {% for section in ['tuition', 'uniform', 'food', 'transport', 'activity', 'other'] %}
+            <label class="v2-check"><input type="checkbox" name="fee_sections" value="{{ section }}" data-mpesa-fee-section><span>{{ section | capitalize }}</span></label>
+            {% endfor %}
+          </div>
+          <small class="v2-hint">Choose one or more sections for this prompt.</small>
+        </fieldset>
+      </div>
       <div id="mpesa-prompt-status" class="v2-callout" role="status" aria-live="polite" hidden></div>
       <div class="v2-dialog__actions"><button class="v2-btn v2-btn--primary v2-btn--lg" type="submit" {% if not mpesaConfigured %}disabled{% endif %}><span class="mpesa-spinner" aria-hidden="true" hidden></span>{{ ui.icon('phone', 17) }}<span data-prompt-label>Send M-Pesa prompt</span></button></div>
     </form>
@@ -29,7 +41,13 @@
   var amount=document.getElementById('mpesa-amount');
   var hint=document.getElementById('mpesa-balance-hint');
   var status=document.getElementById('mpesa-prompt-status');
+  var allSections=form&&form.querySelector('[data-mpesa-fee-all]');
+  var feeSections=form?Array.from(form.querySelectorAll('[data-mpesa-fee-section]')):[];
   if(!form||!learner||!amount||!status)return;
+  function syncAllSections(){var count=feeSections.filter(function(field){return field.checked}).length;allSections.checked=count===feeSections.length;allSections.indeterminate=count>0&&count<feeSections.length;}
+  allSections.addEventListener('change',function(){feeSections.forEach(function(field){field.checked=allSections.checked});allSections.indeterminate=false;});
+  feeSections.forEach(function(field){field.addEventListener('change',syncAllSections)});
+  syncAllSections();
   function matchLearner(){
     var option=options.find(function(item){return item.value.toLocaleLowerCase()===search.value.trim().toLocaleLowerCase()});
     learner.value=option?option.dataset.id:'';
@@ -43,7 +61,7 @@
   function setBusy(busy){var button=form.querySelector('button[type=submit]');button.disabled=busy;button.querySelector('.mpesa-spinner').hidden=!busy;button.querySelector('[data-prompt-label]').textContent=busy?'Waiting for payment…':'Send M-Pesa prompt';}
   async function poll(id){
     for(var i=0;i<90;i+=1){
-      await new Promise(function(resolve){setTimeout(resolve,3000)});
+      await new Promise(function(resolve){setTimeout(resolve,5000)});
       var response=await fetch('/finance/mpesa/staff-request/'+encodeURIComponent(id),{headers:{Accept:'application/json'},credentials:'same-origin'});
       if(!response.ok)throw new Error('Could not check payment status. Refresh the page and review the payments list.');
       var result=await response.json();
@@ -57,6 +75,7 @@
     event.preventDefault();
     matchLearner();
     if(!learner.value){show('Choose a learner from the suggestions before sending the prompt.','danger');search.focus();return;}
+    if(!feeSections.some(function(field){return field.checked})){show('Choose at least one fee section for this prompt.','danger');return;}
     status.hidden=true;setBusy(true);
     try{
       var response=await fetch(form.action,{method:'POST',body:new URLSearchParams(new FormData(form)),headers:{Accept:'application/json'},credentials:'same-origin'});
