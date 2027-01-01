@@ -474,7 +474,16 @@
                     return { response: response, html: '' };
                   });
                 }
-                return response.text().then(function (resultHtml) { return { response: response, html: resultHtml }; });
+                return response.text().then(function (resultHtml) {
+                  if (!response.ok) {
+                    var errorDoc = new DOMParser().parseFromString(resultHtml, 'text/html');
+                    var detail = errorDoc.querySelector('.error-message, .v2-alert--danger, [role="alert"]');
+                    var detailText = detail && detail.textContent.trim();
+                    var statusText = 'Payment request failed (HTTP ' + response.status + (response.statusText ? ' ' + response.statusText : '') + ').';
+                    throw new Error(detailText ? statusText + ' ' + detailText : statusText + ' Check the server error reference before retrying.');
+                  }
+                  return { response: response, html: resultHtml };
+                });
               })
               .then(function (result) {
                 if (!result.html && !result.response.redirected) throw new Error('The server did not return a receipt confirmation. Your payment has not been confirmed.');
@@ -511,7 +520,9 @@
                 var message = receiptDoc.querySelector('.v2-alert--danger');
                 var errorMessage = receiptDoc.querySelector('.error-message');
                 var detail = message && message.textContent.trim() || errorMessage && errorMessage.textContent.trim();
-                showSubmitError(detail || (!result.response.ok ? 'Payment could not be recorded. Review the details and retry.' : 'The server did not confirm this payment. No receipt was issued.'));
+                showSubmitError(detail || (!result.response.ok
+                  ? 'Payment request failed (HTTP ' + result.response.status + (result.response.statusText ? ' ' + result.response.statusText : '') + '). Check the server error reference before retrying.'
+                  : 'The server did not confirm this payment. No receipt was issued.'));
               }).catch(function (error) {
                 showSubmitError(error && error.message ? error.message : 'Payment could not be recorded. Please retry.');
               });
