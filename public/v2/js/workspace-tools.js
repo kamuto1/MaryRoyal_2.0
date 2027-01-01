@@ -446,10 +446,38 @@
           liveForm.addEventListener('submit', function (submitEvent) {
             if (submitEvent.submitter !== liveForm.querySelector('[data-wizard-confirm]')) return;
             submitEvent.preventDefault();
-            var confirm = submitEvent.submitter; confirm.disabled = true; confirm.setAttribute('aria-busy', 'true');
-            fetch(liveForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'text/html' }, body: new FormData(liveForm) })
-              .then(function (response) { return response.text().then(function (resultHtml) { return { response: response, html: resultHtml }; }); })
+            var confirm = submitEvent.submitter;
+            var inlineAlert = liveForm.querySelector('[data-wizard-inline-error]');
+            if (inlineAlert) { inlineAlert.hidden = true; inlineAlert.textContent = ''; }
+            confirm.disabled = true; confirm.setAttribute('aria-busy', 'true');
+            function showSubmitError(message) {
+              var alert = liveForm.querySelector('[data-payment-submit-error]') || inlineAlert;
+              if (!alert) {
+                alert = document.createElement('div');
+                alert.className = 'v2-alert v2-alert--danger';
+                alert.setAttribute('role', 'alert');
+                alert.dataset.paymentSubmitError = '1';
+                liveForm.prepend(alert);
+              }
+              alert.hidden = false;
+              alert.textContent = message;
+              confirm.disabled = false;
+              confirm.removeAttribute('aria-busy');
+            }
+            fetch(liveForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new FormData(liveForm) })
+              .then(function (response) {
+                if (isSignInRedirect(response)) throw new Error('Your session has expired. Sign in again to continue.');
+                var type = response.headers.get('content-type') || '';
+                if (type.indexOf('application/json') !== -1) {
+                  return response.json().then(function (payload) {
+                    if (!response.ok) throw new Error(payload.error || payload.message || 'Payment could not be recorded. Please retry.');
+                    return { response: response, html: '' };
+                  });
+                }
+                return response.text().then(function (resultHtml) { return { response: response, html: resultHtml }; });
+              })
               .then(function (result) {
+                if (!result.html && !result.response.redirected) throw new Error('The server did not return a receipt confirmation. Your payment has not been confirmed.');
                 if (isSignInRedirect(result.response)) {
                   showPaymentLoadError(body, new Error('Your session has expired. Sign in again to continue.'));
                   return;
@@ -481,11 +509,12 @@
                   return;
                 }
                 var message = receiptDoc.querySelector('.v2-alert--danger');
-                var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert');
-                alert.textContent = message ? message.textContent.trim() : (!result.response.ok ? 'Payment could not be recorded. The form is still open so you can review and retry.' : 'Payment was not confirmed. Review the details and try again.');
-                liveForm.prepend(alert);
-                confirm.disabled = false; confirm.removeAttribute('aria-busy');
-              }).catch(function () { confirm.disabled = false; confirm.removeAttribute('aria-busy'); var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert'); alert.textContent = 'Payment could not be recorded. Please retry.'; liveForm.prepend(alert); });
+                var errorMessage = receiptDoc.querySelector('.error-message');
+                var detail = message && message.textContent.trim() || errorMessage && errorMessage.textContent.trim();
+                showSubmitError(detail || (!result.response.ok ? 'Payment could not be recorded. Review the details and retry.' : 'The server did not confirm this payment. No receipt was issued.'));
+              }).catch(function (error) {
+                showSubmitError(error && error.message ? error.message : 'Payment could not be recorded. Please retry.');
+              });
           });
         }).catch(function (error) { showPaymentLoadError(body, error); });
     }
