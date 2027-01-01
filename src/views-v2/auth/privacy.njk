@@ -11,7 +11,7 @@
       <header class="v2-stack v2-stack--sm">
         <div class="v2-row v2-row--between">
           <div class="v2-auth__mark" style="color: var(--color-text);">
-            <img src="/static/img/logo.webp" alt="" width="40" height="40">
+            {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }}" width="40" height="40">{% endif %}
             <span class="v2-strong">{{ schoolName }}</span>
           </div>
           <form method="POST" action="/logout" class="privacy-signout-form">

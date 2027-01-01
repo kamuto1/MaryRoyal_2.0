@@ -24,10 +24,10 @@
   <article class="v2-card v2-card--pad v2-stack exam-report-card" style="max-width: 800px; margin: 0 auto;">
     <header class="v2-stack" style="text-align: center; border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-4); margin-bottom: var(--space-4);">
       <div class="v2-row" style="justify-content: center; gap: var(--space-3); margin-bottom: var(--space-3);">
-        <img src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="58" height="58">
+        {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="58" height="58">{% endif %}
         <div class="v2-stack" style="text-align: left;">
           <h1 style="margin: 0; font-size: 1.5rem;">{{ schoolName }}</h1>
-          <p style="margin: 0; font-size: 0.875rem; color: var(--color-text-tertiary);">P.O. Box 7774 - 40100, Kisumu - Kenya · 0718 216374 / 0765 216374</p>
+          <p style="margin: 0; font-size: 0.875rem; color: var(--color-text-tertiary);">{{ schoolAddress }}{% if schoolPhone %} · {{ schoolPhone }}{% endif %}</p>
           <h2 style="margin: var(--space-1) 0 0; font-size: 1.125rem; text-transform: uppercase; letter-spacing: 1px;">TERM {{ term }} LEARNER REPORT · {{ year }}</h2>
         </div>
       </div>
@@ -125,7 +125,7 @@
           <i></i><small class="v2-muted">Signature &amp; date</small>
         </div>
       </div>
-      <p class="v2-small v2-muted" style="text-align: center; margin-top: var(--space-4);">{{ schoolName }} · P.O. Box 7774 - 40100, Kisumu - Kenya</p>
+      <p class="v2-small v2-muted" style="text-align: center; margin-top: var(--space-4);">{{ schoolName }} · {{ schoolAddress }}</p>
     </footer>
   </article>
 </div>

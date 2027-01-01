@@ -21,10 +21,10 @@
 
   <div class="v2-print-container" style="max-width: 900px; margin: 0 auto; padding: var(--space-6);">
     <header class="v2-print-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--color-brand); padding-bottom: var(--space-4); margin-bottom: var(--space-5);">
-      <img src="/static/img/logo.webp" alt="School Crest" class="v2-print-crest" style="width: 60px; height: 60px; object-fit: contain;">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} crest" class="v2-print-crest" style="width: 60px; height: 60px; object-fit: contain;">{% endif %}
       <div class="v2-print-header-text" style="text-align: center; flex: 1;">
         <h1 class="v2-print-school-title" style="font-size: 1.5rem; font-weight: 800; color: var(--color-brand); letter-spacing: 0.5px; margin: 0;">{{ schoolName | upper }}</h1>
-        <p class="v2-print-school-sub" style="font-size: 0.875rem; color: var(--color-text-tertiary); margin: var(--space-1) 0 0;">P.O. Box 7774 - 40100, Kisumu - Kenya · Tel: 0718 216374 / 0765 216374</p>
+        <p class="v2-print-school-sub" style="font-size: 0.875rem; color: var(--color-text-tertiary); margin: var(--space-1) 0 0;">{{ schoolAddress }}{% if schoolPhone %} · {{ schoolPhone }}{% endif %}</p>
         <h2 class="v2-print-doc-title" style="margin: var(--space-2) 0 0; font-size: 1.125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;">DAILY SCHOOL ATTENDANCE REGISTER</h2>
       </div>
       <div style="width: 60px;"></div>

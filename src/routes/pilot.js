@@ -6,6 +6,7 @@ const PDFDocument = require('pdfkit');
 const { query, queryOne, queryAll } = require('../db/connection');
 const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { getCurrentSchoolYear } = require('../lib/school-year');
+const { getSchoolIdentity } = require('../lib/school-identity');
 
 // Default sample feedback items if PDF is missing or during initial seed
 const DEFAULT_PILOT_ITEMS = [
@@ -242,13 +243,14 @@ router.post('/generate', requireAuth, requireRole('director', 'head_teacher', 'd
       };
     });
 
+    const schoolName = getSchoolIdentity().name;
     const reportContent = {
-      title: 'Mary Royal School Pilot Implementation & Feedback Report',
-      institution: 'Mary Royal School',
+      title: `${schoolName} Pilot Implementation & Feedback Report`,
+      institution: schoolName,
       academic_year: getCurrentSchoolYear(),
       generated_at: new Date().toISOString(),
       generated_by: req.session.user.full_name,
-      executive_summary: 'This report compiles all pilot feedback items gathered from Mary Royal School administrators, teachers, and staff. Each requirement is mapped directly against the built system capabilities with exact verbatim feedback preserved.',
+      executive_summary: `This report compiles pilot feedback gathered from ${schoolName} administrators, teachers, and staff. Each requirement is mapped directly against the built system capabilities with exact verbatim feedback preserved.`,
       total_items: entries.length,
       built_count: entries.filter(e => e.status === 'built' || e.status === 'tested').length,
       entries
@@ -355,13 +357,14 @@ router.get('/download.pdf', requireAuth, requireRole('director', 'head_teacher',
     );
     if (!report) return res.status(404).render('error.njk', { title: 'Report Not Found', message: 'No pilot report has been generated yet.', code: 404 });
     const content = typeof report.content === 'string' ? JSON.parse(report.content) : (report.content || {});
-    const doc = new PDFDocument({ size: 'A4', margin: 42, info: { Title: 'Pilot Implementation Report', Author: 'Mary Royal School' } });
+    const school = getSchoolIdentity();
+    const doc = new PDFDocument({ size: 'A4', margin: 42, info: { Title: 'Pilot Implementation Report', Author: school.name } });
     const chunks = [];
     doc.on('data', chunk => chunks.push(chunk));
     const finished = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
-    doc.fillColor('#1748C8').font('Helvetica-Bold').fontSize(17).text('MARY ROYAL SCHOOL', 42, 40);
+    doc.fillColor('#1748C8').font('Helvetica-Bold').fontSize(17).text(school.name.toUpperCase(), 42, 40);
     doc.fillColor('#18243A').fontSize(14).text(content.title || 'Pilot Implementation & Feedback Report', 42, 75, { width: 510 });
-    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text(`${content.institution || 'Mary Royal School'} · Academic year ${content.academic_year || '—'}`, 42, doc.y + 8);
+    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text(`${content.institution || school.name} · Academic year ${content.academic_year || '—'}`, 42, doc.y + 8);
     if (report.status === 'approved') doc.text(`Approved ${report.approved_at ? new Date(report.approved_at).toLocaleDateString('en-KE') : ''} by ${report.approver_name || 'School Director'}`, { continued: false });
     doc.moveDown(1).fillColor('#18243A').fontSize(10).text(content.executive_summary || '', { width: 510, lineGap: 3 });
     doc.moveDown(1).fillColor('#1748C8').font('Helvetica-Bold').fontSize(12).text('Feedback implementation matrix');

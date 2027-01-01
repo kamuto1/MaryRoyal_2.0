@@ -125,10 +125,10 @@
   </div>
   <div class="register-paper">
     <header class="register-paper-header">
-      <img src="/img/logo.webp" alt="{{ schoolName }} crest" width="56" height="56">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="56" height="56">{% endif %}
       <div class="register-paper-school">
         <h2>{{ schoolName | upper }}</h2>
-        <p>P.O. Box {{ poBox or '7774 - 40100' }}, Kisumu - Kenya</p>
+        <p>{{ schoolAddress }}</p>
       </div>
       <strong>CLASS ATTENDANCE REGISTER</strong>
     </header>

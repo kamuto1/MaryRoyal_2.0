@@ -23,13 +23,12 @@ const {
   WidthType
 } = require('docx');
 const { queryAll } = require('../db/connection');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 
 const DEFAULT_ROWS = 74;
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F'];
 const BLUE = '002EA8';
 const LIGHT_BLUE = 'E8EEFB';
-const PO_BOX = '7774 - 40100';
-const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 const DOCX_PAGE_WIDTH = 11906;
 const DOCX_PAGE_HEIGHT = 16838;
 const DOCX_TABLE_WIDTH = 16000;
@@ -234,20 +233,23 @@ function formatGeneratedAt(date = new Date()) {
 }
 
 function addPdfHeader(doc, register) {
+  const school = getSchoolIdentity();
+  const logoPath = getSchoolCrestFilePath(school);
   const pageWidth = doc.page.width;
   const margin = 22;
   const logoSize = 42;
   const headerY = 18;
-  doc.image(LOGO_PATH, margin, headerY, { fit: [logoSize, logoSize] });
+  if (logoPath && fs.existsSync(logoPath)) doc.image(logoPath, margin, headerY, { fit: [logoSize, logoSize] });
+  const headingX = margin + (logoPath && fs.existsSync(logoPath) ? logoSize + 10 : 0);
   doc.font('Helvetica-Bold').fontSize(17).fillColor('#000000')
-    .text('MARY ROYAL SCHOOL', margin + logoSize + 10, headerY + 1, {
-      width: pageWidth - (margin * 2) - logoSize - 130,
+    .text(school.name.toLocaleUpperCase('en'), headingX, headerY + 1, {
+      width: pageWidth - headingX - margin - 130,
       align: 'center',
       lineBreak: false
     });
   doc.font('Helvetica').fontSize(8.5)
-    .text(`P.O. Box ${PO_BOX}, Kisumu - Kenya`, margin + logoSize + 10, headerY + 22, {
-      width: pageWidth - (margin * 2) - logoSize - 130,
+    .text(school.address, headingX, headerY + 22, {
+      width: pageWidth - headingX - margin - 130,
       align: 'center',
       lineBreak: false
     });
@@ -396,7 +398,7 @@ async function generateRegisterPdf(registers, actor) {
   if (!registers.length || registers.some(register => !normalizeWeeks(register.weeks))) {
     throw new Error('Enter the actual term length before generating class registers.');
   }
-  if (!fs.existsSync(LOGO_PATH)) throw new Error('The Mary Royal School logo asset is missing.');
+  const school = getSchoolIdentity();
   const doc = new PDFDocument({
     size: 'A4',
     layout: 'landscape',
@@ -404,7 +406,7 @@ async function generateRegisterPdf(registers, actor) {
     bufferPages: true,
     autoFirstPage: false,
     compress: true,
-    info: { Title: 'Mary Royal School Class Attendance Register', Author: actor.name }
+    info: { Title: `${school.name} Class Attendance Register`, Author: actor.name }
   });
   const chunks = [];
   doc.on('data', chunk => chunks.push(chunk));
@@ -464,7 +466,7 @@ function docxCell(text, width, options = {}) {
   });
 }
 
-function createDocxHeader(register, logo) {
+function createDocxHeader(register, logo, school = getSchoolIdentity()) {
   const sideWidth = 2400;
   const centerWidth = DOCX_TABLE_WIDTH - sideWidth * 2;
   const titleRow = new TableRow({
@@ -476,12 +478,12 @@ function createDocxHeader(register, logo) {
           new Paragraph({
             alignment: AlignmentType.CENTER,
             spacing: { before: 0, after: 20 },
-            children: [new TextRun({ text: 'MARY ROYAL SCHOOL', bold: true, size: 28 })]
+            children: [new TextRun({ text: school.name.toLocaleUpperCase('en'), bold: true, size: 28 })]
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
             spacing: { before: 0, after: 0 },
-            children: [new TextRun({ text: `P.O. Box ${PO_BOX}, Kisumu - Kenya`, size: 17 })]
+            children: [new TextRun({ text: school.address, size: 17 })]
           })
         ],
         margins: { top: 20, bottom: 20, left: 40, right: 40 },
@@ -640,8 +642,9 @@ async function generateRegisterDocx(registers, actor) {
   if (!registers.length || registers.some(register => !normalizeWeeks(register.weeks))) {
     throw new Error('Enter the actual term length before generating class registers.');
   }
-  if (!fs.existsSync(LOGO_PATH)) throw new Error('The Mary Royal School logo asset is missing.');
-  const logo = fs.readFileSync(LOGO_PATH);
+  const school = getSchoolIdentity();
+  const logoPath = getSchoolCrestFilePath(school);
+  const logo = logoPath && fs.existsSync(logoPath) ? fs.readFileSync(logoPath) : null;
   const footer = createDocxFooter(actor);
   const sections = registers.map((register, index) => ({
     properties: {
@@ -655,7 +658,7 @@ async function generateRegisterDocx(registers, actor) {
         margin: { top: 2200, bottom: 700, left: 420, right: 420, header: 250, footer: 300 }
       }
     },
-    headers: { default: createDocxHeader(register, logo) },
+    headers: { default: createDocxHeader(register, logo, school) },
     footers: { default: footer },
     children: [createDocxRegisterTable(register), ...createDocxSummary(register)]
   }));
@@ -670,12 +673,13 @@ async function generateRegisterXlsx(registers) {
   }
   if (!registers.length) throw new Error('No class registers are available for this selection.');
   const workbook = new ExcelJS.Workbook();
+  const school = getSchoolIdentity();
   for (const register of registers) {
     let sheetName = safeFilenamePart(register.className, 'Class').slice(0, 31);
     if (workbook.getWorksheet(sheetName)) sheetName = `${sheetName.slice(0, 27)}-${workbook.worksheets.length + 1}`;
     const sheet = workbook.addWorksheet(sheetName);
-    sheet.addRow(['MARY ROYAL SCHOOL']);
-    sheet.addRow([`P.O. Box ${PO_BOX}, Kisumu - Kenya`]);
+    sheet.addRow([school.name.toLocaleUpperCase('en')]);
+    sheet.addRow([school.address]);
     sheet.addRow(['CLASS ATTENDANCE REGISTER']);
     sheet.addRow([
       `CLASS ${register.className}`,

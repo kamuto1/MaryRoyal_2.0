@@ -12,8 +12,10 @@ const { requireAuth, requireRole, logAudit } = require('../middleware/auth');
 const { createNotification, notifyRoles } = require('../lib/notifications');
 const { gradeObjectiveQuestions, normalizeAnswer, parseYoutubeVideoId } = require('../lib/learning');
 const { draftFromApprovedCurriculum } = require('../lib/local-learning-ai');
+const { getSchoolIdentity, getSchoolCrestFilePath } = require('../lib/school-identity');
 
-const SCHOOL_LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+const SCHOOL = getSchoolIdentity();
+const SCHOOL_LOGO_PATH = getSchoolCrestFilePath(SCHOOL);
 
 const AUTHOR_ROLES = ['teacher', 'senior_teacher', 'head_teacher', 'deputy', 'director', 'developer'];
 const REVIEW_ROLES = ['head_teacher', 'deputy', 'director', 'developer', 'senior_teacher'];
@@ -831,15 +833,16 @@ router.get('/certificates/:code/download', requireRole('learner'), async (req, r
     res.set({
       'Cache-Control': 'private, no-store',
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="mary-royal-certificate-${safeCode}.pdf"`
+      'Content-Disposition': `attachment; filename="${SCHOOL.abbreviation.toLowerCase()}-certificate-${safeCode}.pdf"`
     });
 
     const document = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 56 });
     document.pipe(res);
     document.lineWidth(2).strokeColor('navy').rect(32, 32, 778, 531).stroke();
     document.lineWidth(1).strokeColor('darkgoldenrod').rect(42, 42, 758, 511).stroke();
-    if (fs.existsSync(SCHOOL_LOGO_PATH)) document.image(SCHOOL_LOGO_PATH, 388, 55, { fit: [64, 64] });
-    document.font('Times-Bold').fontSize(15).fillColor('navy').text('MARY ROYAL SCHOOL', 70, 105, { align: 'center' });
+    if (SCHOOL_LOGO_PATH && fs.existsSync(SCHOOL_LOGO_PATH)) document.image(SCHOOL_LOGO_PATH, 388, 55, { fit: [64, 64] });
+    document.font('Times-Bold').fontSize(15).fillColor('navy').text(SCHOOL.name.toUpperCase(), 70, 105, { align: 'center' });
+    document.font('Times-Roman').fontSize(11).fillColor('black').text(SCHOOL.address, 70, 128, { align: 'center' });
     document.font('Times-Bold').fontSize(34).text('Certificate of Completion', 70, 155, { align: 'center' });
     document.font('Times-Roman').fontSize(18).fillColor('black').text('This certificate is awarded to', 70, 225, { align: 'center' });
     document.font('Times-Bold').fontSize(30).fillColor('navy').text(certificate.full_name, 70, 265, { align: 'center' });

@@ -60,9 +60,9 @@
 <div class="print-doc lesson-plan-print">
   <!-- Official school document header -->
   <div class="print-header">
-    <img src="{{ schoolCrest or '/static/img/logo.webp' }}" alt="{{ schoolName }} crest" width="64" height="64">
+    {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="64" height="64">{% endif %}
     <div class="print-school">{{ schoolName | upper }}</div>
-    <div class="print-address">{{ schoolAddress or 'P.O. Box 7774 - 40100, Kisumu - Kenya' }} &bull; Tel: {{ schoolPhone or '0718 216374 / 0765 216374' }}</div>
+    <div class="print-address">{{ schoolAddress }}{% if schoolPhone %} &bull; Tel: {{ schoolPhone }}{% endif %}</div>
     <div class="lp-motto">Motto: {{ schoolMotto or 'Hard Works Pays' }}</div>
     <div class="print-doc-title">LESSON PLAN</div>
     <div class="lp-subtitle">DAILY CBE LESSON PLAN</div>

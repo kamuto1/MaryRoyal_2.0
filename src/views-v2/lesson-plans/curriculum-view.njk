@@ -14,10 +14,10 @@
 
   <article class="v2-doc" aria-labelledby="curriculum-plan-title">
     <header class="v2-doc__band">
-      <img class="v2-doc__crest" src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="56" height="56">
+      {% if schoolCrest %}<img class="v2-doc__crest" src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="56" height="56">{% endif %}
       <div class="v2-doc__bandcopy">
         <p class="v2-doc__school">{{ schoolName | upper }}</p>
-        <p class="v2-doc__addr">P.O. Box 7774 - 40100, Kisumu - Kenya &middot; Tel: 0718 216374 / 0765 216374</p>
+        <p class="v2-doc__addr">{{ schoolAddress }}{% if schoolPhone %} &middot; Tel: {{ schoolPhone }}{% endif %}</p>
         <p class="v2-doc__addr">Motto: Hard Works Pays</p>
         <p class="v2-doc__title" id="curriculum-plan-title">Lesson Plan &middot; Daily CBE Lesson Plan</p>
       </div>

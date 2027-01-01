@@ -3,6 +3,7 @@ const router = express.Router();
 const path = require('path');
 const crypto = require('crypto');
 const PDFDocument = require('pdfkit');
+const { getSchoolIdentity, getSchoolCrestFilePath } = require('../lib/school-identity');
 const multer = require('multer');
 const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, requireExactRole, logAudit, hasTeachingAssignment } = require('../middleware/auth');
@@ -997,14 +998,17 @@ router.get('/:id/download.pdf', requireAuth, requireRole('teacher', 'senior_teac
        LEFT JOIN curriculum_items parent ON ci.parent_id = parent.id
        WHERE sw.scheme_id = $1 ORDER BY sw.week_number`, [scheme.id]
     );
-    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: `Scheme of Work - ${scheme.subject_name}`, Author: 'Mary Royal School' } });
+    const school = getSchoolIdentity();
+    const logo = getSchoolCrestFilePath(school);
+    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: `Scheme of Work - ${scheme.subject_name}`, Author: school.name } });
     const chunks = [];
     doc.on('data', chunk => chunks.push(chunk));
     const completed = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
-    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
-    if (require('fs').existsSync(logo)) doc.image(logo, 44, 38, { fit: [48, 48] });
-    doc.fillColor('#1748C8').font('Helvetica-Bold').fontSize(17).text('MARY ROYAL SCHOOL', 104, 42);
-    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text('Obunga · Kisumu · Kenya', 104, 65);
+    const hasLogo = logo && require('fs').existsSync(logo);
+    if (hasLogo) doc.image(logo, 44, 38, { fit: [44, 44] });
+    const headingX = hasLogo ? 104 : 44;
+    doc.fillColor('#1748C8').font('Helvetica-Bold').fontSize(17).text(school.name.toUpperCase(), headingX, 42);
+    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text(school.address, headingX, 65);
     doc.moveTo(44, 102).lineTo(551, 102).strokeColor('#1748C8').lineWidth(2).stroke();
     doc.fillColor('#18243A').font('Helvetica-Bold').fontSize(16).text('SCHEME OF WORK', 44, 120);
     doc.font('Helvetica').fontSize(10).fillColor('#596B85')

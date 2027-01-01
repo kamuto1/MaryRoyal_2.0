@@ -49,7 +49,7 @@
   <header class="v2-appbar" aria-label="School app bar">
     <a href="/dashboard" class="v2-appbar__back" data-v2-history-back aria-label="Go back">{{ ui.icon('arrow-left', 19) }}</a>
     <a href="/dashboard" class="v2-appbar__brand" aria-label="{{ schoolName }} dashboard">
-      <img src="/static/img/logo-sm.png" alt="" width="32" height="32">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" width="32" height="32">{% else %}<span class="v2-logo-fallback" aria-hidden="true">{{ schoolAbbreviation }}</span>{% endif %}
     </a>
     <div class="v2-appbar__title">
       <span class="v2-appbar__eyebrow">{{ schoolAbbreviation }}</span>
@@ -68,7 +68,7 @@
   <aside class="v2-sidebar" aria-label="Main navigation" data-v2-sidebar>
     <div class="v2-sidebar__head">
       <a href="/dashboard" class="v2-sidebar__brand" aria-label="{{ schoolName }} dashboard">
-        <img src="/static/img/logo-sm.png" alt="" width="36" height="36">
+        {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" width="36" height="36">{% else %}<span class="v2-logo-fallback" aria-hidden="true">{{ schoolAbbreviation }}</span>{% endif %}
         <span class="v2-sidebar__brandcopy">
           <strong>{{ schoolAbbreviation }}</strong>
           <span>{{ roleLabel }} workspace</span>

@@ -1,10 +1,8 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
 const PDFDocument = require('pdfkit');
-
-const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 const money = value => `KES ${Number(value || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = value => {
   if (!value) return '—';
@@ -18,7 +16,9 @@ const generatedTimestamp = value => new Intl.DateTimeFormat('en-KE', {
 }).format(value instanceof Date ? value : new Date(value));
 
 function generateReceiptPdf(receipt, details = {}) {
-  const doc = new PDFDocument({ size: 'A4', margin: 38, info: { Title: `Mary Royal School receipt ${receipt.receipt_no}`, Author: 'Mary Royal School' } });
+  const school = details.schoolIdentity || getSchoolIdentity();
+  const logoPath = details.logoPath || getSchoolCrestFilePath(school);
+  const doc = new PDFDocument({ size: 'A4', margin: 38, info: { Title: `${school.name} receipt ${receipt.receipt_no}`, Author: school.name } });
   const chunks = [];
   doc.on('data', chunk => chunks.push(chunk));
   const finished = new Promise((resolve, reject) => {
@@ -26,10 +26,13 @@ function generateReceiptPdf(receipt, details = {}) {
     doc.once('error', reject);
   });
   const left = 38; const width = 519; const blue = '#1649B8'; const dark = '#17243C'; const muted = '#5B6B84';
-  if (fs.existsSync(LOGO_PATH)) doc.image(LOGO_PATH, left, 32, { fit: [58, 58] });
-  doc.fillColor(blue).font('Helvetica-Bold').fontSize(16).text('MARY ROYAL PRIMARY & JUNIOR SCHOOL', left + 70, 38, { width: width - 70 });
-  doc.fillColor(muted).font('Helvetica').fontSize(8.5).text('P.O. Box 40100 · Kisumu, Kenya · +254 718 216 374', left + 70, 61);
-  doc.text('maryroyalschool81@gmail.com · Hard Work Pays', left + 70, 75);
+  const hasLogo = logoPath && fs.existsSync(logoPath);
+  if (hasLogo) doc.image(logoPath, left, 32, { fit: [58, 58] });
+  const headingX = left + (hasLogo ? 70 : 0);
+  doc.fillColor(blue).font('Helvetica-Bold').fontSize(16).text(school.name.toLocaleUpperCase('en'), headingX, 38, { width: width - (hasLogo ? 70 : 0) });
+  doc.fillColor(muted).font('Helvetica').fontSize(8.5).text(school.address, headingX, 61);
+  const identityLine = [school.phone, school.email, school.motto].filter(Boolean).join(' · ');
+  if (identityLine) doc.text(identityLine, headingX, 75);
   doc.moveTo(left, 101).lineTo(left + width, 101).strokeColor(blue).lineWidth(1.5).stroke();
 
   doc.roundedRect(left, 116, width, 67, 8).fill('#EEF4FF');
@@ -85,7 +88,7 @@ function generateReceiptPdf(receipt, details = {}) {
   y += 7;
   doc.fillColor(muted).font('Helvetica').fontSize(7.5).text(`Receipt reference: ${receipt.reference || receipt.receipt_no}`, left, y, { width });
   y += 17;
-  const notice = 'NOTICE: Fees once paid are non-refundable and non-transferable. Retain this receipt as proof of payment. Payment must be made through official Mary Royal School channels.';
+  const notice = `NOTICE: Fees once paid are non-refundable and non-transferable. Retain this receipt as proof of payment. Payment must be made through official ${school.name} channels.`;
   doc.fillColor(muted).font('Helvetica').fontSize(7).text(notice, left, y, { width });
   y += doc.heightOfString(notice, { width, font: 'Helvetica', fontSize: 7 }) + 20;
   doc.moveTo(left, y).lineTo(left + 205, y).strokeColor('#8391A7').stroke();
@@ -93,7 +96,7 @@ function generateReceiptPdf(receipt, details = {}) {
   doc.fillColor(muted).font('Helvetica').fontSize(7).text('Bursar / Accountant', left, y + 5, { width: 205, align: 'center' });
   doc.text('Head Teacher / Director', left + 314, y + 5, { width: 205, align: 'center' });
   doc.moveTo(left, 765).lineTo(left + width, 765).strokeColor('#D7DFEC').stroke();
-  doc.fillColor(muted).font('Helvetica').fontSize(7).text(`Mary Royal Primary & Junior School · P.O. Box 40100, Kisumu · Official Finance Document · Generated ${generatedTimestamp(details.generatedAt || new Date())} EAT`, left, 774, { width, align: 'center' });
+  doc.fillColor(muted).font('Helvetica').fontSize(7).text(`${school.name} · Official Finance Document · Generated ${generatedTimestamp(details.generatedAt || new Date())} EAT`, left, 774, { width, align: 'center' });
   doc.end();
   return finished;
 }

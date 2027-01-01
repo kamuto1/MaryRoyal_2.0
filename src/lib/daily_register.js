@@ -1,4 +1,5 @@
 const ExcelJS = require('exceljs');
+const { getSchoolIdentity } = require('./school-identity');
 const { query, queryOne, queryAll } = require('../db/connection');
 const { logAudit } = require('../middleware/auth');
 
@@ -250,10 +251,12 @@ async function compileDailyRegister(dateStr) {
  */
 async function generateRegisterExcel(compiledData) {
   const workbook = new ExcelJS.Workbook();
+  const school = getSchoolIdentity();
 
   // Summary sheet
   const summaryData = [
-    ['MARY ROYAL SCHOOL - OBUNGA, KISUMU'],
+    [school.name.toLocaleUpperCase('en')],
+    [school.address],
     ['DAILY ATTENDANCE REGISTER COMPILATION'],
     ['Date:', compiledData.date],
     ['Total Enrolled Active Learners:', compiledData.totalLearners],

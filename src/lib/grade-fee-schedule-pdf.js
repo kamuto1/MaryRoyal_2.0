@@ -1,11 +1,9 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
 const PDFDocument = require('pdfkit');
 const { calculateTotals, calculateUniformTotal } = require('./grade-fee-schedule');
-
-const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 const BLUE = '#002EA8';
 const BLUE_LIGHT = '#EEF3FF';
 const TEXT = '#1A1A1A';
@@ -30,13 +28,17 @@ function shortDate(value) {
 
 function drawHeader(doc, schedule, subtitle) {
   const left = 38;
-  doc.image(LOGO_PATH, left, 28, { fit: [54, 54] });
+  const school = getSchoolIdentity();
+  const logoPath = getSchoolCrestFilePath(school);
+  const hasLogo = logoPath && fs.existsSync(logoPath);
+  if (hasLogo) doc.image(logoPath, left, 28, { fit: [54, 54] });
+  const headingX = left + (hasLogo ? 66 : 0);
   doc.font('Helvetica-Bold').fontSize(16).fillColor(BLUE)
-    .text('MARY ROYAL SCHOOL', left + 66, 30, { width: doc.page.width - 150 });
+    .text(school.name.toLocaleUpperCase('en'), headingX, 30, { width: doc.page.width - headingX - 38 });
   doc.font('Helvetica').fontSize(8.5).fillColor(MUTED)
-    .text('P.O. Box 7774 - 40100, Kisumu - Kenya', left + 66, 53)
-    .text('maryroyalschool81@gmail.com', left + 66, 66)
-    .text('Tel. 0718216374 / 0751700264', left + 66, 79);
+    .text(school.address, headingX, 53);
+  const contact = [school.email, school.phone, school.motto].filter(Boolean);
+  if (contact.length) doc.text(contact.join(' · '), headingX, 66);
   doc.save().lineWidth(1.2).strokeColor(BLUE)
     .moveTo(left, 98).lineTo(doc.page.width - left, 98).stroke().restore();
   doc.font('Helvetica-Bold').fontSize(12).fillColor(TEXT)
@@ -51,7 +53,7 @@ function drawFooter(doc, schedule) {
   doc.save().lineWidth(0.5).strokeColor(BORDER)
     .moveTo(38, y - 6).lineTo(doc.page.width - 38, y - 6).stroke().restore();
   doc.font('Helvetica').fontSize(7.5).fillColor(MUTED)
-    .text(`Mary Royal School | Grade ${schedule.grade} | ${schedule.year} | Version ${schedule.version} | Updated ${shortDate(schedule.updated_at)}`,
+    .text(`${getSchoolIdentity().name} | Grade ${schedule.grade} | ${schedule.year} | Version ${schedule.version} | Updated ${shortDate(schedule.updated_at)}`,
       38, y, { width: doc.page.width - 76, align: 'center', lineBreak: false });
 }
 
@@ -93,14 +95,14 @@ function drawSectionTitle(doc, title, x, y) {
 }
 
 function createPdf(schedule) {
-  if (!fs.existsSync(LOGO_PATH)) throw new Error('The Mary Royal School logo asset is missing.');
+  const school = getSchoolIdentity();
 
   const doc = new PDFDocument({
     size: 'A4',
     margin: 0,
     info: {
       Title: `Grade ${schedule.grade} Fee Structure ${schedule.year}`,
-      Author: 'Mary Royal School'
+      Author: school.name
     }
   });
   const chunks = [];

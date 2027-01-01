@@ -443,7 +443,7 @@ router.get('/daily-register/download', requireAuth, requireRole(...REGISTER_ROLE
       res.setHeader('Content-Disposition', `attachment; filename="MaryRoyal_DailyRegister_${targetDate}.xlsx"`);
       return res.send(buffer);
     } else if (format === 'pdf') {
-      const buffer = await createDailyRegisterPdf({ ...registerData, summaryOnly: true }, req.app.locals.schoolName || 'Mary Royal School');
+      const buffer = await createDailyRegisterPdf({ ...registerData, summaryOnly: true }, req.app.locals.schoolName, req.app.locals.schoolIdentity);
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="MaryRoyal_DailyRegister_${targetDate}.pdf"`);
       return res.send(buffer);
@@ -504,7 +504,7 @@ router.get('/class-register', requireAuth, requireRole(...REGISTER_ACCESS_ROLES)
       selectedRegister,
       exportLinks,
       queryForClass,
-      poBox: '7774 - 40100',
+      poBox: req.app.locals.schoolIdentity?.poBox,
       streams: streamRows.map(row => row.stream),
       canExport,
       exportNotice: !filters.term

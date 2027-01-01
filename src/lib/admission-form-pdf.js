@@ -2,8 +2,13 @@
 
 const PDFDocument = require('pdfkit');
 const fs = require('node:fs');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 
-function generateAdmissionFormPdf({ learner, guardians = [], schoolName = 'Mary Royal School', schoolAddress = 'Obunga, Kisumu, Kenya', logoPath }) {
+function generateAdmissionFormPdf({ learner, guardians = [], schoolName, schoolAddress, logoPath }) {
+  const school = getSchoolIdentity();
+  schoolName = schoolName || school.name;
+  schoolAddress = schoolAddress || school.address;
+  logoPath = logoPath || getSchoolCrestFilePath(school);
   const doc = new PDFDocument({ size: 'A4', margin: 42, bufferPages: true, info: { Title: `Admission form - ${learner.full_name}`, Author: schoolName } });
   const chunks = [];
   doc.on('data', chunk => chunks.push(chunk));

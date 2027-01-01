@@ -69,7 +69,7 @@
   </header>
   <aside class="shared-desktop-sidebar" aria-label="Main navigation">
     <a href="/dashboard" class="shared-desktop-sidebar__brand" aria-label="{{ schoolName }} dashboard">
-      <img src="/static/img/logo-sm.png" alt="" width="36" height="36">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" width="36" height="36">{% else %}<span class="v2-logo-fallback" aria-hidden="true">{{ schoolAbbreviation }}</span>{% endif %}
       <span class="shared-desktop-sidebar__brand-copy"><strong>{{ schoolAbbreviation }}</strong><span>{{ user.role | replace('_',' ') | title }} workspace</span></span>
     </a>
     <button type="button" class="shared-desktop-sidebar__collapse" data-shared-sidebar-collapse aria-label="Collapse sidebar" aria-expanded="true">{{ icon('menu', 'b-icon', 20) }}</button>
@@ -80,7 +80,7 @@
   </aside>
   <header class="topbar">
     <a href="/dashboard" class="topbar-brand" aria-label="{{ schoolName }} home">
-      <img src="/static/img/logo-sm.png" alt="" class="topbar-crest" width="34" height="34">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" class="topbar-crest" width="34" height="34">{% else %}<span class="v2-logo-fallback" aria-hidden="true">{{ schoolAbbreviation }}</span>{% endif %}
       <span>
         <span class="topbar-name">{{ schoolAbbreviation }}</span>
       </span>

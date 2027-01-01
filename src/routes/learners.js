@@ -12,6 +12,7 @@ const { query, queryOne, queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole, paginate, logAudit, canEditLearner, canAccessClass, canViewFinance, validateRequired } = require('../middleware/auth');
 const { metric } = require('@vercel/functions');
 const { generateAdmissionFormPdf } = require('../lib/admission-form-pdf');
+const { getSchoolCrestFilePath } = require('../lib/school-identity');
 const kenyaCounties = require('../../public/data/kenya-locations.json').counties;
 
 // Multer storage in memory so we can compress photos with sharp before writing to disk
@@ -283,7 +284,7 @@ router.get('/admit', requireAuth, requireRole(...ADMISSION_ROLES), async (req, r
       counties: kenyaCounties,
       errors: [],
       data: {},
-      poBox: '7774 - 40100'
+      poBox: req.app.locals.schoolIdentity.poBox
     });
   } catch (err) {
     next(err);
@@ -429,7 +430,7 @@ router.post(
           errors,
           fieldErrors,
           data: req.body,
-          poBox: '7774 - 40100'
+          poBox: req.app.locals.schoolIdentity.poBox
         });
       }
 
@@ -780,7 +781,7 @@ router.get('/admissions/:id/edit', requireAuth, requireRole(...ADMISSION_ROLES),
       classes,
       counties: kenyaCounties,
       errors: [],
-      poBox: '7774 - 40100',
+      poBox: req.app.locals.schoolIdentity.poBox,
       data: {
         ...admission.learner_data,
         id: admission.id,
@@ -960,7 +961,7 @@ router.get('/:id/print-slip', requireAuth, async (req, res, next) => {
       title: `Admission Slip - ${learner.full_name} (${learner.admission_no})`,
       learner,
       primaryGuardian: guardians[0] || null,
-      poBox: '7774 - 40100'
+      poBox: req.app.locals.schoolIdentity.poBox
     });
   } catch (err) {
     next(err);
@@ -1019,7 +1020,7 @@ router.get('/:id/print-form', requireAuth, requireRole(...ADMISSION_ROLES), asyn
       learner,
       primaryGuardian: recordedGuardians[0] || null,
       guardians: recordedGuardians,
-      poBox: '7774 - 40100',
+      poBox: req.app.locals.schoolIdentity.poBox,
       isFullForm: true
     });
   } catch (err) {
@@ -1044,7 +1045,7 @@ router.get('/:id/print-form.pdf', requireAuth, async (req, res, next) => {
       learner.parent1_name && { full_name: learner.parent1_name, phone: learner.parent1_phone, email: learner.parent1_email, relationship: learner.parent1_relationship, id_number: learner.parent1_id_no, occupation: learner.parent1_occupation, is_primary: true },
       learner.parent2_name && { full_name: learner.parent2_name, phone: learner.parent2_phone, email: learner.parent2_email, relationship: learner.parent2_relationship, id_number: learner.parent2_id_no, occupation: learner.parent2_occupation, is_primary: false }
     ].filter(Boolean);
-    const logoPath = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+    const logoPath = getSchoolCrestFilePath(req.app.locals.schoolIdentity);
     const pdf = await generateAdmissionFormPdf({ learner, guardians: legacyGuardians, schoolName: req.app.locals.schoolName, schoolAddress: req.app.locals.schoolAddress, logoPath });
     const safeName = String(learner.full_name || learner.admission_no || learner.id).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
     res.set({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' })
@@ -1060,7 +1061,7 @@ router.get('/admission-forms.zip', requireAuth, requireRole(...ADMISSION_ROLES),
     );
     if (!learners.length) return res.redirect('/learners?error=No+learner+forms+are+available');
     const archive = new JSZip();
-    const logoPath = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+    const logoPath = getSchoolCrestFilePath(req.app.locals.schoolIdentity);
     for (const learner of learners) {
       const guardians = await queryAll(`SELECT g.*,lg.is_primary FROM learner_guardians lg
         JOIN guardians g ON g.id=lg.guardian_id WHERE lg.learner_id=$1 ORDER BY lg.is_primary DESC`, [learner.id]);
@@ -1069,7 +1070,8 @@ router.get('/admission-forms.zip', requireAuth, requireRole(...ADMISSION_ROLES),
       archive.file(`${filename}-admission-form.pdf`, complete);
     }
     const buffer = await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
-    res.set({ 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).attachment('mary-royal-admission-forms.zip').send(buffer);
+    const archiveName = `${req.app.locals.schoolIdentity.abbreviation.toLowerCase()}-admission-forms.zip`;
+    res.set({ 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).attachment(archiveName).send(buffer);
   } catch (err) { next(err); }
 });
 
@@ -1086,12 +1088,14 @@ router.get('/:id/payments.pdf', requireAuth, canViewFinance, async (req, res, ne
        FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id LEFT JOIN profiles receiver ON receiver.id=p.received_by
        WHERE p.learner_id=$1 ORDER BY p.payment_date,p.created_at`, [learner.id]
     );
-    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: `Fee transaction history ${learner.full_name}`, Author: 'Mary Royal School' } });
+    const identity = req.app.locals.schoolIdentity;
+    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: `Fee transaction history ${learner.full_name}`, Author: identity.name } });
     const chunks = []; doc.on('data', chunk => chunks.push(chunk));
     const complete = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
-    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
-    if (fs.existsSync(logo)) doc.image(logo, 44, 34, { fit: [48, 48] });
-    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(17).text('MARY ROYAL SCHOOL', 102, 37);
+    const logo = getSchoolCrestFilePath(identity);
+    if (logo && fs.existsSync(logo)) doc.image(logo, 44, 34, { fit: [48, 48] });
+    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(17).text(identity.name.toUpperCase(), logo ? 102 : 44, 37);
+    doc.fillColor('#596B85').font('Helvetica').fontSize(8).text(identity.address, logo ? 102 : 44, 60);
     doc.fillColor('#172033').fontSize(13).text('Fee transaction history', 44, 101);
     doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text(`${learner.full_name} · ${learner.admission_no} · ${learner.class_name || 'Class not assigned'}`, 44, 123);
     let y = 157; const cols = [44, 128, 224, 322, 408, 506];

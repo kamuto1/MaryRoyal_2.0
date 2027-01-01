@@ -8,7 +8,7 @@
   <section class="v2-auth__panel" aria-labelledby="verify-title">
     <div class="v2-auth__card">
       <div class="v2-auth__mark" style="color: var(--color-text);">
-        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" width="40" height="40">{% endif %}
         <span class="v2-strong">{{ schoolName }}</span>
       </div>
       <div>

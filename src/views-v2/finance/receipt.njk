@@ -19,8 +19,8 @@
   </div>
   <article class="mrs-receipt" aria-label="Official fee receipt">
     <header class="mrs-receipt__school">
-      <img src="/static/img/logo.webp" alt="Mary Royal School crest" width="60" height="60">
-      <div><h1>MARY ROYAL PRIMARY &amp; JUNIOR SCHOOL</h1><p>P.O. Box 40100 · Kisumu, Kenya · +254 718 216 374</p><p>maryroyalschool81@gmail.com · Hard Work Pays</p></div>
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="60" height="60">{% endif %}
+      <div><h1>{{ schoolName | upper }}</h1><p>{{ schoolAddress }}{% if schoolPhone %} · {{ schoolPhone }}{% endif %}</p>{% if schoolEmail or schoolMotto %}<p>{% if schoolEmail %}{{ schoolEmail }}{% endif %}{% if schoolEmail and schoolMotto %} · {% endif %}{% if schoolMotto %}{{ schoolMotto }}{% endif %}</p>{% endif %}</div>
     </header>
     <div class="mrs-receipt__banner"><div><span>OFFICIAL RECEIPT</span><strong>{{ receipt.receipt_no }}</strong></div><div class="mrs-receipt__status">ISSUED &amp; PAID</div></div>
     <div class="mrs-receipt__amount"><span>Amount received</span><strong>{{ receipt.amount | currency }}</strong></div>
@@ -38,9 +38,9 @@
     </section>
     <dl class="mrs-receipt__totals"><div><dt>Total invoice</dt><dd>{{ totalFee | currency }}</dd></div><div><dt>Amount paid on this receipt</dt><dd>{{ receipt.amount | currency }}</dd></div><div class="is-balance"><dt>Remaining term balance</dt><dd>{{ balanceRemaining | currency }}</dd></div></dl>
     <p class="mrs-receipt__reference">Receipt reference: {{ receipt.reference or receipt.receipt_no }} · Payment status: CONFIRMED &amp; CLEARED</p>
-    <p class="mrs-receipt__notice">NOTICE: Fees once paid are non-refundable and non-transferable. Retain this receipt as proof of payment. Payment must be made through official Mary Royal School channels.</p>
+    <p class="mrs-receipt__notice">NOTICE: Fees once paid are non-refundable and non-transferable. Retain this receipt as proof of payment. Payment must be made through official {{ schoolName }} channels.</p>
     <div class="mrs-receipt__signatures"><div>Authorized Bursar / Accountant stamp and signature</div><div>Head Teacher / Director official endorsement</div></div>
-    <footer>Mary Royal Primary &amp; Junior School · P.O. Box 40100, Kisumu · Official Finance Document · Generated {{ generatedAt | dateTime }} EAT</footer>
+    <footer>{{ schoolName }} · {{ schoolAddress }} · Official Finance Document · Generated {{ generatedAt | dateTime }} EAT</footer>
   </article>
 </div>
 {% endblock %}

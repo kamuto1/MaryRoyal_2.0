@@ -76,10 +76,10 @@
 
   <article class="v2-doc" aria-labelledby="record-title">
     <header class="v2-doc__band">
-      <img class="v2-doc__crest" src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="56" height="56">
+      {% if schoolCrest %}<img class="v2-doc__crest" src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="56" height="56">{% endif %}
       <div class="v2-doc__bandcopy">
         <p class="v2-doc__school">{{ schoolName | upper }}</p>
-        <p class="v2-doc__addr">P.O. Box 7774 - 40100, Kisumu - Kenya</p>
+        <p class="v2-doc__addr">{{ schoolAddress }}</p>
         <p class="v2-doc__title" id="record-title">Teacher's Record of Work</p>
       </div>
     </header>

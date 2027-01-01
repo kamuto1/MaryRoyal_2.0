@@ -126,10 +126,10 @@
 
   <div class="print-container">
     <div class="header">
-      <img src="/static/img/logo.webp" alt="School Crest" class="crest">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} crest" class="crest">{% endif %}
       <div class="header-text">
         <div class="school-title">{{ schoolName | upper }}</div>
-        <div class="school-sub">P.O. Box 7774 - 40100, Kisumu - Kenya &bull; Tel: 0718 216374 / 0765 216374</div>
+        <div class="school-sub">{{ schoolAddress }}{% if schoolPhone %} &bull; {{ schoolPhone }}{% endif %}</div>
         <div class="doc-title">DAILY SCHOOL ATTENDANCE REGISTER</div>
       </div>
       <div style="width: 60px;"></div>

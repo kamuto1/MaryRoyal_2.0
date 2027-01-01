@@ -1,5 +1,7 @@
 const express = require('express');
 const router = express.Router();
+const { getSchoolIdentity } = require('../lib/school-identity');
+const SCHOOL_NAME = getSchoolIdentity().name;
 const rateLimit = require('express-rate-limit');
 const OTPAuth = require('otpauth');
 const QRCode = require('qrcode');
@@ -355,7 +357,7 @@ router.post('/reset-2fa', requireAuth, twoFactorResetLimiter, async (req, res, n
 
     const secret = new OTPAuth.Secret({ size: 20 });
     const totp = new OTPAuth.TOTP({
-      issuer: 'Mary Royal School',
+      issuer: SCHOOL_NAME,
       label: user.username,
       algorithm: 'SHA1',
       digits: 6,
@@ -406,7 +408,7 @@ router.post('/verify-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
     }
 
     const totp = new OTPAuth.TOTP({
-      issuer: 'Mary Royal School',
+      issuer: SCHOOL_NAME,
       label: req.session.user.username,
       algorithm: 'SHA1',
       digits: 6,
@@ -471,7 +473,7 @@ router.get('/setup-2fa', requireAuth, async (req, res) => {
       ? OTPAuth.Secret.fromBase32(req.session.pendingTotpSecret)
       : new OTPAuth.Secret({ size: 20 });
     const totp = new OTPAuth.TOTP({
-      issuer: 'Mary Royal School',
+      issuer: SCHOOL_NAME,
       label: req.session.user.username,
       algorithm: 'SHA1',
       digits: 6,
@@ -523,7 +525,7 @@ router.post('/setup-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
     // Re-generate QR for redisplay
     try {
       const totp = new OTPAuth.TOTP({
-        issuer: 'Mary Royal School',
+        issuer: SCHOOL_NAME,
         label: req.session.user.username,
         algorithm: 'SHA1',
         digits: 6,
@@ -544,7 +546,7 @@ router.post('/setup-2fa', requireAuth, twoFactorLimiter, async (req, res) => {
 
   try {
     const totp = new OTPAuth.TOTP({
-      issuer: 'Mary Royal School',
+      issuer: SCHOOL_NAME,
       label: req.session.user.username,
       algorithm: 'SHA1',
       digits: 6,

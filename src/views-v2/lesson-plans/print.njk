@@ -24,10 +24,10 @@
 
   <article class="v2-doc" aria-labelledby="print-plan-title">
     <header class="v2-doc__band">
-      <img class="v2-doc__crest" src="{{ schoolCrest or '/static/img/logo.webp' }}" alt="{{ schoolName }} crest" width="56" height="56">
+      {% if schoolCrest %}<img class="v2-doc__crest" src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="56" height="56">{% endif %}
       <div class="v2-doc__bandcopy">
         <p class="v2-doc__school">{{ schoolName | upper }}</p>
-        <p class="v2-doc__addr">{{ schoolAddress or 'P.O. Box 7774 - 40100, Kisumu - Kenya' }} &middot; Tel: {{ schoolPhone or '0718 216374 / 0765 216374' }}</p>
+        <p class="v2-doc__addr">{{ schoolAddress }}{% if schoolPhone %} &middot; Tel: {{ schoolPhone }}{% endif %}</p>
         <p class="v2-doc__addr">Motto: {{ schoolMotto or 'Hard Works Pays' }}</p>
         <p class="v2-doc__title" id="print-plan-title">Lesson Plan &middot; Daily CBE Lesson Plan</p>
       </div>

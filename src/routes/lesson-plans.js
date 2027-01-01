@@ -13,6 +13,7 @@ const { metric } = require('@vercel/functions');
 const { DAILY_PLAN_LIMIT } = require('../lib/kicd-assistant');
 const { getCurrentSchoolYear } = require('../lib/school-year');
 const { guardWizardSubmission, wizardStepResponse } = require('../lib/wizard-progress');
+const { getSchoolIdentity, getSchoolCrestFilePath } = require('../lib/school-identity');
 const { sectionOf } = require('../lib/school-sections');
 const {
   activeCurriculumLessons,
@@ -20,8 +21,15 @@ const {
 } = require('../lib/curriculum-assistant-lessons');
 const {
   buildLessonPlanContent, buildLessonPlanDraft, contentSections, contentFromPlan,
-  GENERIC_OBJECTIVES, SCHOOL_NAME, SCHOOL_ADDRESS, SCHOOL_MOTTO, SCHOOL_PHONE, SCHOOL_CREST
+  GENERIC_OBJECTIVES
 } = require('../lib/lesson-plan-builder');
+
+const SCHOOL = getSchoolIdentity();
+const SCHOOL_NAME = SCHOOL.name;
+const SCHOOL_ADDRESS = SCHOOL.address;
+const SCHOOL_MOTTO = SCHOOL.motto;
+const SCHOOL_PHONE = SCHOOL.phone;
+const SCHOOL_CREST = SCHOOL.crestPath;
 
 const TEACHING_ROLES = ['teacher', 'senior_teacher', 'head_teacher', 'developer'];
 const REVIEW_ROLES = ['deputy', 'senior_teacher', 'head_teacher', 'director', 'developer'];
@@ -497,7 +505,9 @@ let crestBuffer;
 function schoolCrest() {
   if (crestBuffer === undefined) {
     try {
-      crestBuffer = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'img', 'logo.png'));
+      const crestPath = getSchoolCrestFilePath(SCHOOL);
+      const pngPath = crestPath && crestPath.replace(/\.webp$/i, '.png');
+      crestBuffer = pngPath ? fs.readFileSync(pngPath) : null;
     } catch (_) { crestBuffer = null; }
   }
   return crestBuffer;

@@ -1,10 +1,8 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
 const PDFDocument = require('pdfkit');
-
-const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 const BLUE = '#002EA8';
 const BLUE_LIGHT = '#EEF3FF';
 const BORDER = '#CFD9EA';
@@ -16,7 +14,8 @@ function timeLabel(value) {
 }
 
 function createClassTimetablePdf({ classInfo, sectionLabel, periods, days, slots }) {
-  if (!fs.existsSync(LOGO_PATH)) throw new Error('The Mary Royal School logo asset is missing.');
+  const school = getSchoolIdentity();
+  const logoPath = getSchoolCrestFilePath(school);
 
   const doc = new PDFDocument({
     size: 'A4',
@@ -24,7 +23,7 @@ function createClassTimetablePdf({ classInfo, sectionLabel, periods, days, slots
     margin: 0,
     info: {
       Title: `${classInfo.name} Weekly Timetable`,
-      Author: 'Mary Royal School'
+      Author: school.name
     }
   });
   const chunks = [];
@@ -40,12 +39,13 @@ function createClassTimetablePdf({ classInfo, sectionLabel, periods, days, slots
   const dayWidth = 66;
   const periodWidth = (tableWidth - dayWidth) / periods.length;
 
-  doc.image(LOGO_PATH, left, 24, { fit: [54, 54] });
+  const hasLogo = logoPath && fs.existsSync(logoPath);
+  if (hasLogo) doc.image(logoPath, left, 24, { fit: [54, 54] });
+  const headingX = hasLogo ? left + 66 : left;
   doc.font('Helvetica-Bold').fontSize(17).fillColor(BLUE)
-    .text('MARY ROYAL SCHOOL', left + 66, 27);
+    .text(school.name.toLocaleUpperCase('en'), headingX, 27, { width: right - headingX, ellipsis: true });
   doc.font('Helvetica').fontSize(9).fillColor(MUTED)
-    .text('P.O. Box 7774 - 40100, Kisumu - Kenya', left + 66, 50)
-    .text('maryroyalschool81@gmail.com  |  0718216374 / 0751700264', left + 66, 64);
+    .text([school.address, school.email, school.phone].filter(Boolean).join('  |  '), headingX, 50, { width: right - headingX, ellipsis: true });
   doc.font('Helvetica-Bold').fontSize(12).fillColor(TEXT)
     .text('WEEKLY CLASS TIMETABLE', left, 88, { width: tableWidth, align: 'center' });
   doc.font('Helvetica').fontSize(9).fillColor(MUTED)
@@ -144,7 +144,7 @@ function createClassTimetablePdf({ classInfo, sectionLabel, periods, days, slots
   doc.save().lineWidth(0.6).strokeColor(BORDER)
     .moveTo(left, doc.page.height - 30).lineTo(right, doc.page.height - 30).stroke().restore();
   doc.font('Helvetica').fontSize(7.5).fillColor(MUTED)
-    .text('Mary Royal School  |  Weekly class timetable', left, doc.page.height - 23, {
+    .text(`${school.name}  |  Weekly class timetable`, left, doc.page.height - 23, {
       width: tableWidth,
       align: 'center',
       lineBreak: false

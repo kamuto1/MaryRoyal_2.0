@@ -22,7 +22,7 @@
         <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Scoring and assessment label</legend>
         <div class="v2-field"><label class="v2-label" for="max_marks">Maximum Marks <span class="v2-req">*</span></label><input type="number" id="max_marks" name="max_marks" class="v2-input" value="{{ data.max_marks or 100 }}" min="1" max="500" required></div>
         <div class="v2-field" id="exam-custom-stage"{% if data.assessment_stage != 'custom' %} hidden{% endif %}><label class="v2-label" for="assessment_stage_label">Custom assessment name</label><input id="assessment_stage_label" name="assessment_stage_label" class="v2-input" value="{{ data.assessment_stage_label or '' }}" maxlength="80"><small class="v2-hint">Required for a custom assessment. Example: Mid-year assessment.</small></div>
-        <p class="v2-note">Results use the Mary Royal School EE1–BE2 score bands.</p>
+        <p class="v2-note">Results use the {{ schoolName }} EE1–BE2 score bands.</p>
       </fieldset>
       <fieldset class="v2-wizard-step" data-wizard-step data-step-name="Review">
         <legend class="v2-wizard-step__heading" data-wizard-heading tabindex="-1">Review examination</legend>

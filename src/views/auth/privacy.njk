@@ -14,7 +14,7 @@
     <a class="privacy-back" href="/login">{{ icon('arrow-left', 'b-icon', 16) }} Back to Sign In</a>
     {% endif %}
     <div class="privacy-brand">
-      <img src="/static/img/logo.webp" alt="{{ schoolName }} logo" width="64" height="64">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} logo" width="64" height="64">{% endif %}
       <div>
         <p class="privacy-eyebrow">
           Privacy Notice · Version {{ privacyNoticeVersion or '1.0' }}

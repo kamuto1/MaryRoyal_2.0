@@ -22,6 +22,7 @@ const { gradeLabel } = require('./lib/grade-label');
 const { startAcademicCalendarScheduler } = require('./lib/academic-calendar');
 const { runAcademicCalendarAutomation } = require('./lib/academic-calendar');
 const fileStorage = require('./lib/file-storage');
+const { getSchoolIdentity } = require('./lib/school-identity');
 const AUDITED_WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 function getAuditRoute(req) {
@@ -49,27 +50,21 @@ if (process.env.NODE_ENV === 'production' && !/^[a-f\d]{64}$/i.test(process.env.
 }
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString('hex');
 const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
-const schoolIdentity = (() => {
-  const defaults = { name: 'Mary Royal School', abbreviation: 'MRS' };
-  if (!process.env.SCHOOL_CONFIG_JSON) return defaults;
-
-  let config;
-  try {
-    config = JSON.parse(process.env.SCHOOL_CONFIG_JSON);
-  } catch {
-    throw new Error('SCHOOL_CONFIG_JSON must contain valid JSON.');
-  }
-  const identity = config?.identity || {};
-  return {
-    name: typeof identity.name === 'string' && identity.name.trim() ? identity.name.trim() : defaults.name,
-    abbreviation: typeof identity.abbreviation === 'string' && identity.abbreviation.trim()
-      ? identity.abbreviation.trim()
-      : defaults.abbreviation
-  };
-})();
+const schoolIdentity = getSchoolIdentity();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+app.locals.schoolIdentity = schoolIdentity;
+app.locals.schoolName = schoolIdentity.name;
+app.locals.schoolAbbreviation = schoolIdentity.abbreviation;
+app.locals.schoolAddress = schoolIdentity.address;
+app.locals.schoolPoBox = schoolIdentity.poBox;
+app.locals.schoolTown = schoolIdentity.town;
+app.locals.schoolCountry = schoolIdentity.country;
+app.locals.schoolMotto = schoolIdentity.motto;
+app.locals.schoolPhone = schoolIdentity.phone;
+app.locals.schoolEmail = schoolIdentity.email;
+app.locals.schoolCrest = schoolIdentity.crestPath;
 // Vercel terminates HTTPS at its edge proxy. Trust its forwarded protocol so
 // same-origin checks compare against the public HTTPS origin and secure
 // cookies/session handling see the original request scheme.
@@ -473,7 +468,14 @@ app.use(async (req, res, next) => {
   res.locals.currentPath = req.path;
   res.locals.schoolName = schoolIdentity.name;
   res.locals.schoolAbbreviation = schoolIdentity.abbreviation;
-  res.locals.schoolMotto = 'Nurturing Excellence Through CBE';
+  res.locals.schoolAddress = schoolIdentity.address;
+  res.locals.schoolPoBox = schoolIdentity.poBox;
+  res.locals.schoolTown = schoolIdentity.town;
+  res.locals.schoolCountry = schoolIdentity.country;
+  res.locals.schoolMotto = schoolIdentity.motto;
+  res.locals.schoolPhone = schoolIdentity.phone;
+  res.locals.schoolEmail = schoolIdentity.email;
+  res.locals.schoolCrest = schoolIdentity.crestPath;
   res.locals.year = getCurrentSchoolYear();
   res.locals.currentYear = getCurrentSchoolYear();
   // Mobile back control: parent path of the current page, falling back home.

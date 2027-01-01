@@ -9,14 +9,15 @@
  */
 
 const { DAILY_PLAN_LIMIT } = require('./kicd-assistant');
-
-const SCHOOL_NAME = 'Mary Royal School';
-const SCHOOL_ADDRESS = 'P.O. Box 7774 - 40100, Kisumu - Kenya';
-const SCHOOL_MOTTO = 'Hard Works Pays';
-const SCHOOL_PHONE = '0718216374';
+const { getSchoolIdentity } = require('./school-identity');
+const schoolIdentity = getSchoolIdentity();
+const SCHOOL_NAME = schoolIdentity.name;
+const SCHOOL_ADDRESS = schoolIdentity.address;
+const SCHOOL_MOTTO = schoolIdentity.motto;
+const SCHOOL_PHONE = schoolIdentity.phone;
 // Served from src/public by express.static('/static'). The PNG twin of the
 // webp crest is used inside the .docx because Word cannot embed webp images.
-const SCHOOL_CREST = '/static/img/logo.webp';
+const SCHOOL_CREST = schoolIdentity.crestPath;
 
 // Generic pedagogical objectives used only to guarantee at least three
 // objectives. They are NOT presented as specific learning outcomes.

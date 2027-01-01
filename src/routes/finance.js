@@ -27,6 +27,7 @@ const {
   parseFeeScheduleInput
 } = require('../lib/grade-fee-schedule');
 const { createPdf: generateGradeFeePdf } = require('../lib/grade-fee-schedule-pdf');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('../lib/school-identity');
 
 function safeDownloadName(value) {
   const name = String(value || 'Learner').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
@@ -1266,12 +1267,14 @@ router.get('/class/:classId/balances.pdf', requireAuth, requireRole('director', 
        LEFT JOIN (SELECT learner_id,SUM(amount) total_paid FROM payments WHERE payment_date <= $3 AND EXTRACT(YEAR FROM payment_date)=$2 GROUP BY learner_id) paid ON paid.learner_id=learner.id
        WHERE learner.class_id=$1 AND learner.status='active' ORDER BY learner.full_name`, [req.params.classId, year, date]
     );
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 42, info: { Title: `${targetClass.name} fee balances as of ${date}`, Author: 'Mary Royal School' } });
+    const school = getSchoolIdentity();
+    const logo = getSchoolCrestFilePath(school);
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 42, info: { Title: `${targetClass.name} fee balances as of ${date}`, Author: school.name } });
     const chunks = []; doc.on('data', chunk => chunks.push(chunk));
     const done = new Promise((resolve, reject) => { doc.once('end', () => resolve(Buffer.concat(chunks))); doc.once('error', reject); });
-    const logo = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
-    if (require('fs').existsSync(logo)) doc.image(logo, 42, 35, { fit: [42, 42] });
-    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(18).text('MARY ROYAL SCHOOL', 96, 38);
+    const hasLogo = logo && require('fs').existsSync(logo);
+    if (hasLogo) doc.image(logo, 42, 35, { fit: [42, 42] });
+    doc.fillColor('#123B91').font('Helvetica-Bold').fontSize(18).text(school.name.toLocaleUpperCase('en'), hasLogo ? 96 : 42, 38);
     doc.fillColor('#172033').fontSize(14).text(`${targetClass.name} — Fee Balances`, 42, 100);
     doc.fillColor('#5D6B82').font('Helvetica').fontSize(9).text(`Balances as at ${date} · School year ${year}`, 42, 121);
     let y = 155; const columns = [42, 72, 330, 455, 580, 705];

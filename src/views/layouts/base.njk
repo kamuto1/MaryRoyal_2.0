@@ -21,7 +21,7 @@
   {% if user and not isAuthChallenge %}
   <header class="topbar">
     <a href="/dashboard" class="topbar-brand" aria-label="{{ schoolName }} home">
-      <img src="/static/img/logo-sm.png" alt="" class="topbar-crest" width="34" height="34">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" class="topbar-crest" width="34" height="34">{% else %}<span class="school-logo-fallback" aria-hidden="true">{{ schoolAbbreviation }}</span>{% endif %}
       <span>
         <span class="topbar-name">{{ schoolAbbreviation }}</span>
       </span>

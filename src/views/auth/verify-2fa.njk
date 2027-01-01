@@ -20,7 +20,7 @@
   <section class="auth-form-panel" aria-labelledby="verify-title">
     <div class="auth-card">
       <div class="auth-form-brand">
-        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" width="40" height="40">{% endif %}
         <span>{{ schoolName }}</span>
       </div>
       <div class="auth-form-heading">

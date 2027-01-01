@@ -28,11 +28,11 @@
   <!-- Header with School Identity -->
   <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 20px; border-bottom: 2px solid var(--royal-blue); margin-bottom: 24px;">
     <div style="display: flex; align-items: center; gap: 16px;">
-      <img src="/static/img/logo.webp" alt="{{ schoolName }} crest" width="64" height="64" style="width: 64px; height: 64px; object-fit: contain;">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="{{ schoolName }} crest" width="64" height="64" style="width: 64px; height: 64px; object-fit: contain;">{% endif %}
       <div>
         <h1 style="font-size: 20px; color: var(--royal-blue); margin-bottom: 2px; text-transform: uppercase;">{{ schoolName }}</h1>
         <div style="font-size: 12px; color: var(--royal-blue); font-weight: 600;">"Hard Works Pays"</div>
-        <div style="font-size: 12px; color: var(--text-muted);">P.O. Box 7774 - 40100, Kisumu - Kenya</div>
+        <div style="font-size: 12px; color: var(--text-muted);">{{ schoolAddress }}</div>
       </div>
     </div>
     <div style="text-align: right;">

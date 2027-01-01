@@ -1,10 +1,9 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
 const PDFDocument = require('pdfkit');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 
-const LOGO = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
 const BLUE = '#173FBA';
 const INK = '#14213A';
 const MUTED = '#59677D';
@@ -15,9 +14,11 @@ function money(value) {
 }
 
 function generateMonthlyFinancePdf({ year, month, payments }) {
+  const school = getSchoolIdentity();
+  const logoPath = getSchoolCrestFilePath(school);
   const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: {
     Title: `Monthly Finance Report ${year}-${String(month).padStart(2, '0')}`,
-    Author: 'Mary Royal School'
+    Author: school.name
   }});
   const chunks = [];
   doc.on('data', chunk => chunks.push(chunk));
@@ -33,11 +34,13 @@ function generateMonthlyFinancePdf({ year, month, payments }) {
     return map;
   }, new Map());
 
-  if (fs.existsSync(LOGO)) doc.image(LOGO, 36, 32, { fit: [52, 52] });
-  doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(17).text('MARY ROYAL SCHOOL', 98, 34);
-  doc.fillColor(MUTED).font('Helvetica').fontSize(8.5).text('P.O. Box 7774 · 40100 Kisumu · Kenya · 0718 216374', 98, 57);
-  doc.fillColor(INK).font('Helvetica-Bold').fontSize(11).text('MONTHLY FINANCE REPORT', 98, 73);
-  doc.fillColor(MUTED).font('Helvetica').fontSize(9).text(`${monthLabel} ${year}`, 98, 89);
+  const hasLogo = logoPath && fs.existsSync(logoPath);
+  if (hasLogo) doc.image(logoPath, 36, 32, { fit: [52, 52] });
+  const headingX = hasLogo ? 98 : 36;
+  doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(17).text(school.name.toLocaleUpperCase('en'), headingX, 34, { width: doc.page.width - headingX - 36, ellipsis: true });
+  doc.fillColor(MUTED).font('Helvetica').fontSize(8.5).text([school.address, school.phone, school.email].filter(Boolean).join(' · '), headingX, 57, { width: doc.page.width - headingX - 36, ellipsis: true });
+  doc.fillColor(INK).font('Helvetica-Bold').fontSize(11).text('MONTHLY FINANCE REPORT', headingX, 73);
+  doc.fillColor(MUTED).font('Helvetica').fontSize(9).text(`${monthLabel} ${year}`, headingX, 89);
   doc.moveTo(36, 111).lineTo(doc.page.width - 36, 111).lineWidth(1.3).strokeColor(BLUE).stroke();
 
   doc.roundedRect(36, 126, doc.page.width - 72, 72, 9).fill('#EEF3FC');
@@ -85,7 +88,7 @@ function generateMonthlyFinancePdf({ year, month, payments }) {
     doc.switchToPage(i);
     const footerY = doc.page.height - 66;
     doc.moveTo(36, footerY).lineTo(doc.page.width - 36, footerY).lineWidth(.5).strokeColor(LINE).stroke();
-    doc.fillColor(MUTED).font('Helvetica').fontSize(7).text(`Mary Royal School · Official finance report · Page ${i + 1} of ${range.count}`, 36, footerY + 9, { width: doc.page.width - 72, align: 'center' });
+    doc.fillColor(MUTED).font('Helvetica').fontSize(7).text(`${school.name} · Official finance report · Page ${i + 1} of ${range.count}`, 36, footerY + 9, { width: doc.page.width - 72, align: 'center' });
   }
   doc.end();
   return finished;

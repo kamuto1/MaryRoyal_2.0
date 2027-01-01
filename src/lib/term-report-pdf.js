@@ -1,10 +1,8 @@
 'use strict';
 
 const fs = require('node:fs');
-const path = require('node:path');
 const PDFDocument = require('pdfkit');
-
-const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 const BLUE = '#002EA8';
 const INK = '#17243B';
 const MUTED = '#5E6B80';
@@ -15,9 +13,11 @@ const MARGIN = 34;
 function generateTermReportPdf(reportInput) {
   const reports = Array.isArray(reportInput) ? reportInput : [reportInput];
   const firstReport = reports[0];
+  const school = getSchoolIdentity();
+  const logoPath = getSchoolCrestFilePath(school);
   const doc = new PDFDocument({ size: 'A4', margin: 0, info: {
     Title: `Term ${firstReport.term} Report Cards`,
-    Author: 'Mary Royal School'
+    Author: school.name
   }});
   const chunks = [];
   doc.on('data', chunk => chunks.push(chunk));
@@ -30,11 +30,12 @@ function generateTermReportPdf(reportInput) {
   if (reportIndex > 0) doc.addPage({ size: 'A4', margin: 0 });
   const report = reports[reportIndex];
   const width = doc.page.width - MARGIN * 2;
-  if (fs.existsSync(LOGO_PATH)) doc.image(LOGO_PATH, MARGIN, 34, { fit: [48, 48] });
+  if (logoPath && fs.existsSync(logoPath)) doc.image(logoPath, MARGIN, 34, { fit: [48, 48] });
+  const headingX = MARGIN + (logoPath && fs.existsSync(logoPath) ? 58 : 0);
   doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(16)
-    .text('MARY ROYAL SCHOOL', MARGIN + 58, 35, { width: width - 230 });
+    .text(school.name.toLocaleUpperCase('en'), headingX, 35, { width: width - (headingX - MARGIN) - 170 });
   doc.fillColor(MUTED).font('Helvetica').fontSize(7.8)
-    .text('P.O. Box 7774 - 40100, Kisumu - Kenya · 0718 216374 / 0765 216374', MARGIN + 58, 57, { width: width - 65 });
+    .text([school.address, school.phone].filter(Boolean).join(' · '), headingX, 57, { width: width - (headingX - MARGIN) - 65 });
   doc.fillColor(INK).font('Helvetica-Bold').fontSize(10)
     .text(`TERM ${report.term} LEARNER REPORT · ${report.year}`, MARGIN + 58, 72, { width: width - 65 });
   doc.fillColor(BLUE).font('Helvetica-Bold').fontSize(9)
@@ -133,7 +134,7 @@ function generateTermReportPdf(reportInput) {
   });
 
   doc.fillColor(MUTED).font('Helvetica').fontSize(7)
-    .text('Mary Royal School · P.O. Box 7774 - 40100, Kisumu - Kenya', MARGIN, doc.page.height - 34, { width, align: 'center' });
+    .text(school.address ? `${school.name} · ${school.address}` : school.name, MARGIN, doc.page.height - 34, { width, align: 'center' });
   }
 
   doc.end();

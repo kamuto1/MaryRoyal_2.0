@@ -7,7 +7,7 @@
 <div class="v2-auth">
   <aside class="v2-auth__brand v2-auth__brand--photo" aria-label="{{ schoolName }} community">
     <div class="v2-auth__mark">
-      <img src="/static/img/logo.webp" alt="" width="44" height="44">
+      {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" width="44" height="44">{% endif %}
       <span>{{ schoolName }}</span>
     </div>
     <figure class="v2-auth__photo">
@@ -23,7 +23,7 @@
   <section class="v2-auth__panel" aria-labelledby="setup-title">
     <div class="v2-auth__card">
       <div class="v2-auth__mark" style="color: var(--color-text);">
-        <img src="/static/img/logo.webp" alt="" width="40" height="40">
+        {% if schoolCrest %}<img src="{{ schoolCrest }}" alt="" width="40" height="40">{% endif %}
         <span class="v2-strong">{{ schoolName }}</span>
       </div>
       <div>

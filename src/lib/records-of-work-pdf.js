@@ -3,11 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const PDFDocument = require('pdfkit');
-
-const LOGO_PATH = path.join(__dirname, '..', '..', 'public', 'img', 'logo.png');
-
-const SCHOOL_NAME = 'MARY ROYAL SCHOOL';
-const SCHOOL_ADDRESS = 'P.O. Box 7774 - 40100, Kisumu - Kenya';
+const { getSchoolCrestFilePath, getSchoolIdentity } = require('./school-identity');
 const SCHOOL_BLUE = '#002EA8';
 const PAGE_MARGIN = 34;
 const CELL_PADDING = 5;
@@ -29,15 +25,17 @@ function tableColumns(contentWidth) {
 }
 
 function drawHeader(doc, metadata, columns) {
+  const school = getSchoolIdentity();
+  const logoPath = getSchoolCrestFilePath(school);
   const contentWidth = doc.page.width - PAGE_MARGIN * 2;
   let y = PAGE_MARGIN;
 
-  if (fs.existsSync(LOGO_PATH)) doc.image(LOGO_PATH, PAGE_MARGIN, y - 2, { fit: [46, 46] });
+  if (logoPath && fs.existsSync(logoPath)) doc.image(logoPath, PAGE_MARGIN, y - 2, { fit: [46, 46] });
   doc.fillColor(SCHOOL_BLUE).font('Helvetica-Bold').fontSize(18)
-    .text(SCHOOL_NAME, PAGE_MARGIN, y, { width: contentWidth, align: 'center' });
+    .text(school.name.toLocaleUpperCase('en'), PAGE_MARGIN, y, { width: contentWidth, align: 'center' });
   y += 22;
   doc.fillColor('#333333').font('Helvetica').fontSize(9)
-    .text(SCHOOL_ADDRESS, PAGE_MARGIN, y, { width: contentWidth, align: 'center' });
+    .text(school.address, PAGE_MARGIN, y, { width: contentWidth, align: 'center' });
   y += 15;
   doc.fillColor('#111111').font('Helvetica-Bold').fontSize(13)
     .text("TEACHER'S RECORD OF WORK", PAGE_MARGIN, y, { width: contentWidth, align: 'center' });

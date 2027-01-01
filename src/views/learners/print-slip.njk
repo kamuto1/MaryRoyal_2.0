@@ -155,10 +155,10 @@
 
   <main class="print-container">
     <header class="school-header">
-      <img class="school-logo" src="/img/logo.webp" alt="{{ schoolName }} crest">
+      {% if schoolCrest %}<img class="school-logo" src="{{ schoolCrest }}" alt="{{ schoolName }} crest">{% endif %}
       <div>
         <h1 class="school-title">{{ schoolName | upper }}</h1>
-        <p class="school-address">P.O. Box {{ poBox or '7774 - 40100' }}, Kisumu - Kenya</p>
+        <p class="school-address">{{ schoolAddress }}</p>
       </div>
       <div class="document-label">{% if isFullForm %}OFFICIAL LEARNER ADMISSION FORM{% else %}OFFICIAL ADMISSION SLIP{% endif %}</div>
     </header>
@@ -301,7 +301,7 @@
       <div class="sig-line">Head Teacher's signature and official stamp</div>
       <div class="sig-line">Parent / Guardian signature and date</div>
     </div>
-    <footer class="confidential-note">{{ schoolName }} · Obunga, Kisumu · Confidential learner admission record</footer>
+    <footer class="confidential-note">{{ schoolName }} · {{ schoolAddress }} · Confidential learner admission record</footer>
   </main>
   <script src="/js/app.js"></script>
   <script>

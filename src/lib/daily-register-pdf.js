@@ -1,8 +1,9 @@
 'use strict';
 
 const PDFDocument = require('pdfkit');
+const { getSchoolIdentity } = require('./school-identity');
 
-function createDailyRegisterPdf(data, schoolName = 'Mary Royal School') {
+function createDailyRegisterPdf(data, schoolName = getSchoolIdentity().name, schoolIdentity = getSchoolIdentity()) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 36, info: { Title: `Daily Attendance Register ${data.date}`, Author: schoolName } });
     const chunks = [];
@@ -12,7 +13,9 @@ function createDailyRegisterPdf(data, schoolName = 'Mary Royal School') {
     const blue = '#1748C8';
     doc.fillColor(blue).font('Helvetica-Bold').fontSize(17).text(String(schoolName).toUpperCase(), 36, 35);
     doc.fillColor('#18243A').fontSize(12).text('DAILY ATTENDANCE REGISTER', 36, 60);
-    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text(`Date: ${data.date} · Learners: ${data.totalLearners} · Present: ${data.totalPresent} · Absent: ${data.totalAbsent} · Not recorded: ${data.totalNotRecorded}`, 36, 80, { width: 523 });
+    const addressLine = [schoolIdentity.address, schoolIdentity.phone].filter(Boolean).join(' · ');
+    if (addressLine) doc.fillColor('#596B85').font('Helvetica').fontSize(8).text(addressLine, 36, 78, { width: 523, ellipsis: true });
+    doc.fillColor('#596B85').font('Helvetica').fontSize(9).text(`Date: ${data.date} · Learners: ${data.totalLearners} · Present: ${data.totalPresent} · Absent: ${data.totalAbsent} · Not recorded: ${data.totalNotRecorded}`, 36, addressLine ? 92 : 80, { width: 523 });
     doc.moveTo(36, 100).lineTo(559, 100).strokeColor(blue).lineWidth(2).stroke();
     if (data.summaryOnly) {
       const summary = (data.classes || []).map(group => {
