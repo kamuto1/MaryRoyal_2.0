@@ -112,7 +112,7 @@ describe('Owner UI annotations', () => {
     const html = read('src/views/auth/login.njk');
     expect(html).toContain('data-password-toggle');
     expect(html).toContain('password-field');
-    expect(html).toContain('Nurturing Excellence Through CBE');
+    expect(html).toContain('{{ schoolMotto }}');
     expect(html).toContain('Welcome back');
     const css = read('src/public/css/style.css');
     const wrap = css.match(/\.auth-login \{[\s\S]*?\}/);
