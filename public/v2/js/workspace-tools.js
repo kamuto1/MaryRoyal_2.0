@@ -1,6 +1,40 @@
 (function () {
   'use strict';
   var timer, controller, generation = 0;
+  function isSignInRedirect(response) {
+    if (!response) return false;
+    var path = new URL(response.url || location.href, location.href).pathname;
+    return /\/(?:login|verify-2fa|setup-2fa|privacy\/accept|accounts\/change-password)$/.test(path);
+  }
+  function requirePaymentHtml(response, message) {
+    if (isSignInRedirect(response)) throw new Error('Your session has expired. Sign in again to continue.');
+    if (!response.ok) throw new Error(message || 'The payment page could not be loaded.');
+    return response.text();
+  }
+  async function readPaymentJson(response, fallback) {
+    if (isSignInRedirect(response)) throw new Error('Your session has expired. Sign in again to continue.');
+    var text = await response.text();
+    var result;
+    try { result = JSON.parse(text); }
+    catch (_) { throw new Error('The payment service returned an unexpected response. Refresh the page and try again.'); }
+    if (!response.ok) throw new Error(result.error || result.message || fallback || 'The payment request failed.');
+    return result;
+  }
+  function showPaymentLoadError(body, error) {
+    body.replaceChildren();
+    var message = document.createElement('p');
+    message.className = 'v2-alert v2-alert--danger';
+    message.setAttribute('role', 'alert');
+    message.textContent = error && error.message ? error.message : 'The payment page could not be loaded.';
+    body.append(message);
+    if (error && /session has expired/i.test(error.message || '')) {
+      var signIn = document.createElement('a');
+      signIn.className = 'v2-btn v2-btn--primary v2-btn--sm';
+      signIn.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search);
+      signIn.textContent = 'Sign in again';
+      body.append(signIn);
+    }
+  }
   function filterUrl(form) {
     var url = new URL(form.action, location.href);
     url.search = new URLSearchParams(new FormData(form)).toString();
@@ -221,7 +255,7 @@
     history.pushState(openState, '', location.pathname + location.search);
     if (paymentWizard || mpesaPrompt) {
       fetch(initialUrl, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } })
-        .then(function (response) { if (!response.ok) throw new Error('Payment form could not be loaded.'); return response.text(); })
+        .then(function (response) { return requirePaymentHtml(response, 'Payment form could not be loaded.'); })
         .then(function (html) {
           if (!dialog.open) return;
           var parsed = new DOMParser().parseFromString(html, 'text/html');
@@ -262,16 +296,14 @@
               promptStatus.textContent = 'Sending the prompt. Approve it on the parent’s phone.';
               (async function () {
                 var response = await fetch(promptForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(promptForm)) });
-                var result = await response.json();
-                if (!response.ok) throw new Error(result.error || 'M-Pesa prompt failed.');
+                var result = await readPaymentJson(response, 'M-Pesa prompt failed.');
                 promptStatus.className = 'v2-callout v2-callout--success';
                 promptStatus.textContent = result.message || 'Prompt sent. Waiting for the parent to approve it on their phone.';
                 var settled = false;
                 for (var i = 0; i < 90; i += 1) {
                   await new Promise(function (resolve) { setTimeout(resolve, 3000); });
                   var check = await fetch('/finance/mpesa/staff-request/' + encodeURIComponent(result.requestId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-                  if (!check.ok) throw new Error('Could not check payment status. Review the payments list.');
-                  var current = await check.json();
+                  var current = await readPaymentJson(check, 'Could not check payment status. Review the payments list.');
                   if (current.status === 'paid') {
                     settled = true; dialog.dataset.refreshBackgroundOnClose = '1';
                     promptStatus.textContent = 'Payment confirmed. Receipt ' + (current.receipt_no || current.mpesa_receipt_number || 'issued') + ' is ready. You can close this form.';
@@ -340,8 +372,8 @@
             if (!clickEvent.target.closest('[data-modal-mpesa-open]')) return;
             if (body.dataset.modalMpesaOpened === '1') return;
             body.dataset.modalMpesaOpened = '1';
-            fetch('/finance/mpesa/prompt', { credentials: 'same-origin', cache: 'no-store' })
-              .then(function (response) { if (!response.ok) throw new Error('M-Pesa prompt form could not be loaded.'); return response.text(); })
+            fetch('/finance/mpesa/prompt', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } })
+              .then(function (response) { return requirePaymentHtml(response, 'M-Pesa prompt form could not be loaded.'); })
               .then(function (promptHtml) {
                 var promptDoc = new DOMParser().parseFromString(promptHtml, 'text/html');
                 var promptForm = promptDoc.querySelector('#mpesa-prompt-form');
@@ -373,7 +405,7 @@
                   if (label) label.textContent = 'Waiting for payment…';
                   status.hidden = false; status.className = 'v2-callout'; status.textContent = 'Sending the prompt. Approve it on the parent’s phone.';
                   fetch(livePrompt.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(livePrompt)) })
-                    .then(function (response) { return response.json().then(function (result) { if (!response.ok) throw new Error(result.error || 'M-Pesa prompt failed.'); return result; }); })
+                    .then(function (response) { return readPaymentJson(response, 'M-Pesa prompt failed.'); })
                     .then(function (result) {
                       status.className = 'v2-callout v2-callout--success'; status.textContent = result.message || 'Prompt sent. Waiting for the parent to approve it on their phone.';
                       return (async function () {
@@ -381,8 +413,7 @@
                         for (var i = 0; i < 90; i += 1) {
                           await new Promise(function (resolve) { setTimeout(resolve, 3000); });
                           var check = await fetch('/finance/mpesa/staff-request/' + encodeURIComponent(result.requestId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-                          if (!check.ok) throw new Error('Could not check payment status. Review the payments list.');
-                          var current = await check.json();
+                          var current = await readPaymentJson(check, 'Could not check payment status. Review the payments list.');
                           if (current.status === 'paid') {
                             settled = true;
                             dialog.dataset.refreshBackgroundOnClose = '1';
@@ -410,7 +441,7 @@
                     .catch(function (error) { status.className = 'v2-callout v2-callout--danger'; status.textContent = error.message || 'M-Pesa prompt failed. Try again.'; })
                     .finally(function () { submit.disabled = false; submit.removeAttribute('aria-busy'); if (label) label.textContent = 'Send M-Pesa prompt'; });
                 });
-              }).catch(function (error) { body.dataset.modalMpesaOpened = '0'; body.textContent = error.message; });
+              }).catch(function (error) { body.dataset.modalMpesaOpened = '0'; showPaymentLoadError(body, error); });
           });
           liveForm.addEventListener('submit', function (submitEvent) {
             if (submitEvent.submitter !== liveForm.querySelector('[data-wizard-confirm]')) return;
@@ -419,6 +450,10 @@
             fetch(liveForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'text/html' }, body: new FormData(liveForm) })
               .then(function (response) { return response.text().then(function (resultHtml) { return { response: response, html: resultHtml }; }); })
               .then(function (result) {
+                if (isSignInRedirect(result.response)) {
+                  showPaymentLoadError(body, new Error('Your session has expired. Sign in again to continue.'));
+                  return;
+                }
                 var receiptDoc = new DOMParser().parseFromString(result.html, 'text/html');
                 if (result.response.redirected && /^\/finance\/receipts\//.test(new URL(result.response.url).pathname)) {
                   dialog.dataset.refreshBackgroundOnClose = '1';
@@ -452,7 +487,7 @@
                 confirm.disabled = false; confirm.removeAttribute('aria-busy');
               }).catch(function () { confirm.disabled = false; confirm.removeAttribute('aria-busy'); var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert'); alert.textContent = 'Payment could not be recorded. Please retry.'; liveForm.prepend(alert); });
           });
-        }).catch(function (error) { body.textContent = error.message || 'Payment form could not be loaded.'; });
+        }).catch(function (error) { showPaymentLoadError(body, error); });
     }
     window.addEventListener('popstate', function onModalPop() {
       if (!dialog.open) { window.removeEventListener('popstate', onModalPop); return; }

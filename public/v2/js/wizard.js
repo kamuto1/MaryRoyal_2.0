@@ -1,5 +1,16 @@
 (function () {
   'use strict';
+  function isSignInRedirect(response) {
+    if (!response) return false;
+    var path = new URL(response.url || location.href, location.href).pathname;
+    return /\/(?:login|verify-2fa|setup-2fa|privacy\/accept|accounts\/change-password)$/.test(path);
+  }
+  async function readWizardJson(response) {
+    if (isSignInRedirect(response)) throw new Error('Your session has expired. Sign in again to continue.');
+    var text = await response.text();
+    try { return JSON.parse(text); }
+    catch (_) { throw new Error('The server returned an unexpected response. Refresh the page and try again.'); }
+  }
 
   function initialise(form) {
     if (form.dataset.wizardReady === '1') return;
@@ -95,7 +106,7 @@
         var body = new URLSearchParams(new FormData(form));
         body.set('_wizard_step', String(current + 1));
         var response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: body });
-        var result = await response.json();
+        var result = await readWizardJson(response);
         if (!response.ok || !result.ok) throw new Error(result.message || 'Please check this step and try again.');
         if (result.options) {
           Object.keys(result.options).forEach(function (id) {
