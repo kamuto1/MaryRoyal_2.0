@@ -14,7 +14,7 @@
     {% if user.role in ['secretary', 'deputy', 'senior_teacher', 'head_teacher', 'director'] %}
     <div class="v2-hero__actions">
       <a href="/learners/admission-forms.zip" class="v2-btn v2-btn--secondary">{{ ui.icon('download',18) }}<span>Download admission forms</span></a>
-      <a href="/learners/admit" data-modal-page="New Admission" class="v2-btn v2-btn--primary">{{ ui.icon('add',18) }}<span>Admit new learner</span></a>
+      <a href="/learners/admit" class="v2-btn v2-btn--primary">{{ ui.icon('add',18) }}<span>Admit new learner</span></a>
     </div>
     {% endif %}
   </header>
