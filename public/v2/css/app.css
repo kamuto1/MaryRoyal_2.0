@@ -339,9 +339,9 @@ a:hover { color: var(--color-brand-hover); }
     position: fixed; top: 0; left: var(--sidebar-w); right: 0; z-index: calc(var(--z-bar) - 1);
     display: flex; align-items: center; gap: var(--space-2);
     height: var(--topbar-h); padding: 0 var(--gutter-desktop);
-    background: color-mix(in srgb, #eaf1ff 94%, transparent);
+    background: color-mix(in srgb, var(--color-surface) 94%, transparent);
     backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
-    border-bottom: 1px solid #cbdcff;
+    border-bottom: 1px solid var(--color-border);
     transition: left var(--motion-base) var(--ease-standard);
   }
   body.v2-sidebar-collapsed .v2-topbar { left: var(--sidebar-w-collapsed); }
@@ -1987,6 +1987,19 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
 .v2-workspace-dialog--payment .v2-wizard-progress { position: sticky; top: calc(-1 * var(--space-4)); z-index: 1; padding: var(--space-2) 0; background: var(--color-surface); }
 .v2-workspace-dialog--payment .v2-wizard-step { padding-bottom: var(--space-2); }
 .v2-workspace-dialog--payment .v2-alert--success { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.v2-mpesa-brand {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 56px;
+  padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4);
+  background: color-mix(in srgb, var(--color-brand) 7%, var(--color-surface));
+  border: 1px solid var(--color-brand-border); border-radius: var(--radius-lg);
+  color: var(--color-text); font-weight: var(--weight-semibold);
+}
+.v2-mpesa-brand img {
+  display: block; flex: none; width: 82px; height: 38px; padding: 5px;
+  object-fit: contain; background: var(--neutral-0); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.v2-workspace-dialog--compact .v2-mpesa-brand { margin-bottom: var(--space-3); }
 .v2-workspace-dialog iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 .v2-wizard-progress { display: grid; gap: .45rem; margin: 0 0 1rem; }
 .v2-wizard-progress__labels { display: flex; justify-content: space-between; gap: .75rem; color: var(--color-text-secondary); font-size: .82rem; font-weight: 700; }
