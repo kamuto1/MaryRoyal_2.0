@@ -2131,18 +2131,18 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
   .v2-body .v2-notification-row { min-height: 64px; }
   .v2-body .v2-notification-row .v2-sheet__text { flex: 1; min-width: 0; }
   .v2-body .v2-notification-row .v2-sheet__text small { display: block; color: var(--color-text-secondary); margin-top: 2px; }
-  .v2-body .v2-stack--lg { gap: 16px; }
-  .v2-body .v2-card--pad { padding: 12px; }
-  .v2-body .v2-hero, .v2-body .v2-page-head { padding: 14px; gap: 10px; }
+  .v2-body .v2-stack--lg { gap: 13px; }
+  .v2-body .v2-card--pad { padding: 10px; }
+  .v2-body .v2-hero, .v2-body .v2-page-head { padding: 12px; gap: 9px; }
   .v2-body .v2-hero__title, .v2-body .v2-page-title { font-size: var(--text-2xl); }
   .v2-body .v2-hero__sub, .v2-body .v2-page-sub { font-size: var(--text-sm); line-height: 1.45; }
-  .v2-body .v2-grid { gap: 8px; }
-  .v2-body .v2-stat { padding: 10px; }
+  .v2-body .v2-grid { gap: 7px; }
+  .v2-body .v2-stat { padding: 9px; }
   .v2-body .v2-stat__value { font-size: var(--text-lg); overflow-wrap: normal; }
   .v2-body .v2-stat__label { font-size: var(--text-xs); letter-spacing: .035em; }
   .v2-body .v2-stat__icon { width: 25px; height: 25px; }
   .v2-body .v2-stat__icon svg { width: 16px; height: 16px; }
-  .v2-body .v2-btn { font-size: var(--text-sm); padding-inline: 12px; min-height: 42px; }
+  .v2-body .v2-btn { font-size: var(--text-sm); padding-inline: 11px; min-height: 44px; }
   .v2-body .v2-btn--sm { padding-inline: 9px; min-height: 38px; }
   .v2-body .v2-input, .v2-body .v2-select, .v2-body .v2-textarea {
     font-size: max(1rem, 16px);

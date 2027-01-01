@@ -957,17 +957,29 @@ async function loadReceiptDetails(receiptNo, user) {
   ) : null;
   const term = Number(termRow?.term || fallbackStructure?.term || 1);
   const invoiceYear = Number(termRow?.year || fallbackStructure?.year || payYear);
-  let feeItems = await queryAll(
-    `SELECT item->>'label' AS description,
-            COALESCE(NULLIF(item->>'condition', ''), 'School fees') AS category,
-            COALESCE(NULLIF(item->>($3), '')::numeric, 0) AS amount
-     FROM grade_fee_schedules s
-     CROSS JOIN LATERAL jsonb_array_elements(s.fee_items) AS item
-     WHERE s.grade = (SELECT c.grade FROM classes c WHERE c.id = $1)
-       AND s.year = $2
-       AND COALESCE(NULLIF(item->>($3), '')::numeric, 0) > 0
-     ORDER BY item->>'label'`, [receipt.class_id, invoiceYear, `term${term}`]
-  );
+  const [scheduledFeeItems, paidRes] = await Promise.all([
+    queryAll(
+      `SELECT item->>'label' AS description,
+              COALESCE(NULLIF(item->>'condition', ''), 'School fees') AS category,
+              COALESCE(NULLIF(item->>($3), '')::numeric, 0) AS amount
+       FROM grade_fee_schedules s
+       CROSS JOIN LATERAL jsonb_array_elements(s.fee_items) AS item
+       WHERE s.grade = (SELECT c.grade FROM classes c WHERE c.id = $1)
+         AND s.year = $2
+         AND COALESCE(NULLIF(item->>($3), '')::numeric, 0) > 0
+       ORDER BY item->>'label'`, [receipt.class_id, invoiceYear, `term${term}`]
+    ),
+    termRow ? queryOne(
+      `SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payments
+       WHERE learner_id = $1 AND payment_date BETWEEN $2::date AND $3::date`,
+      [receipt.learner_id, termRow.starts_on, termRow.ends_on]
+    ) : queryOne(
+      `SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payments
+       WHERE learner_id = $1 AND EXTRACT(YEAR FROM payment_date) = $2`,
+      [receipt.learner_id, invoiceYear]
+    )
+  ]);
+  let feeItems = scheduledFeeItems;
   if (!feeItems.length) {
     const structure = await queryOne(
       `SELECT description, amount FROM fee_structures WHERE class_id = $1 AND term = $2 AND year = $3`,
@@ -976,15 +988,6 @@ async function loadReceiptDetails(receiptNo, user) {
     if (structure) feeItems = [{ description: structure.description || 'School fees', category: 'School fees', amount: structure.amount }];
   }
   const totalFee = feeItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const paidRes = termRow ? await queryOne(
-    `SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payments
-     WHERE learner_id = $1 AND payment_date BETWEEN $2::date AND $3::date`,
-    [receipt.learner_id, termRow.starts_on, termRow.ends_on]
-  ) : await queryOne(
-    `SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payments
-     WHERE learner_id = $1 AND EXTRACT(YEAR FROM payment_date) = $2`,
-    [receipt.learner_id, invoiceYear]
-  );
   const totalPaid = Number(paidRes?.total_paid || 0);
   const feeAllocations = receipt.fee_allocations && typeof receipt.fee_allocations === 'object' && !Array.isArray(receipt.fee_allocations)
     ? receipt.fee_allocations : {};

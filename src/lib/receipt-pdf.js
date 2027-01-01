@@ -7,7 +7,7 @@ const money = value => `KES ${Number(value || 0).toLocaleString('en-KE', { minim
 const date = value => {
   if (!value) return '—';
   const parsed = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(parsed.getTime()) ? String(value) : new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', day: '2-digit', month: 'short', year: 'numeric' }).format(parsed);
+  return Number.isNaN(parsed.getTime()) ? String(value) : new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(parsed);
 };
 const titleCase = value => String(value || '—').toLocaleLowerCase('en').replace(/(^|[\s'-])\p{L}/gu, letter => letter.toLocaleUpperCase('en'));
 const generatedTimestamp = value => new Intl.DateTimeFormat('en-KE', {
@@ -51,6 +51,15 @@ function generateReceiptPdf(receipt, details = {}) {
     ['PAYER', receipt.payer_name || 'Parent / guardian'], ['PAYMENT STATUS', 'CONFIRMED & CLEARED']
   ];
   let y = 259;
+  function ensurePageSpace(height) {
+    if (y + height <= 765) return;
+    doc.addPage({ size: 'A4', margin: 38 });
+    y = 42;
+    doc.fillColor(blue).font('Helvetica-Bold').fontSize(10).text(school.name.toLocaleUpperCase('en'), left, y, { width: 330, ellipsis: true });
+    doc.fillColor(muted).font('Helvetica').fontSize(8).text(`${receipt.receipt_no || 'Receipt'} · Continued`, left + 340, y + 2, { width: 179, align: 'right' });
+    doc.moveTo(left, y + 18).lineTo(left + width, y + 18).strokeColor('#D7DFEC').stroke();
+    y += 28;
+  }
   for (let i = 0; i < detailFields.length; i += 2) {
     for (let col = 0; col < 2; col += 1) {
       const [label, value] = detailFields[i + col]; const x = left + col * 263;
@@ -65,46 +74,64 @@ function generateReceiptPdf(receipt, details = {}) {
     ? details.paymentAllocationItems
     : [{ section: receipt.fee_section || 'School fees', amount: receipt.amount }];
   doc.fillColor(blue).font('Helvetica-Bold').fontSize(9).text('PAYMENT ALLOCATION', left, y);
-  y += 14;
-  const allocationSummary = allocationItems.map(item => `${item.section}: ${money(item.amount)}`).join(' · ');
-  doc.fillColor(dark).font('Helvetica').fontSize(8).text(allocationSummary, left, y, { width });
-  y += doc.heightOfString(allocationSummary, { width, font: 'Helvetica', fontSize: 8 }) + 8;
-  doc.fillColor(blue).font('Helvetica-Bold').fontSize(10).text('TERM FEE SCHEDULE', left, y);
-  y += 19;
-  doc.roundedRect(left, y, width, 22, 4).fill('#E8F0FF');
-  doc.fillColor(blue).font('Helvetica-Bold').fontSize(7.5).text('DESCRIPTION', left + 10, y + 7);
-  doc.text('CATEGORY', left + 300, y + 7);
-  doc.text('AMOUNT', left + 420, y + 7, { width: 88, align: 'right' });
-  y += 22;
-  const items = Array.isArray(details.feeItems) && details.feeItems.length ? details.feeItems : [{ description: receipt.fee_section || 'School fees', category: 'Payment', amount: receipt.amount }];
-  for (const item of items.slice(0, 8)) {
-    doc.moveTo(left, y + 22).lineTo(left + width, y + 22).strokeColor('#E1E7F0').lineWidth(.5).stroke();
-    doc.fillColor(dark).font('Helvetica').fontSize(8).text(String(item.description || 'School fees'), left + 10, y + 7, { width: 280, ellipsis: true });
-    doc.fillColor(muted).font('Helvetica').fontSize(7.5).text(String(item.category || 'School fees'), left + 300, y + 7, { width: 112, ellipsis: true });
-    doc.fillColor(dark).font('Helvetica').fontSize(8).text(money(item.amount), left + 412, y + 7, { width: 96, align: 'right' });
-    y += 21;
+  y += 13;
+  if (!details.paymentAllocationRecorded) {
+    const legacyNote = 'This receipt predates section-level allocation details. The recorded fee sections and total are shown below.';
+    doc.fillColor(muted).font('Helvetica').fontSize(7).text(legacyNote, left, y, { width });
+    y += doc.heightOfString(legacyNote, { width, font: 'Helvetica', fontSize: 7 }) + 4;
   }
-  y += 9;
+  const allocationWidths = [left, left + 300, left + 410];
+  doc.roundedRect(left, y, width, 18, 3).fill('#E8F0FF');
+  doc.fillColor(blue).font('Helvetica-Bold').fontSize(7).text('FEE SECTION', allocationWidths[0] + 9, y + 6, { width: 280 });
+  doc.text('AMOUNT APPLIED', allocationWidths[1], y + 6, { width: 98, align: 'right' });
+  y += 18;
+  for (const item of allocationItems) {
+    ensurePageSpace(16);
+    doc.moveTo(left, y + 16).lineTo(left + width, y + 16).strokeColor('#E1E7F0').lineWidth(.5).stroke();
+    doc.fillColor(dark).font('Helvetica').fontSize(7.5).text(String(item.section || 'School fees'), left + 9, y + 5, { width: 280, ellipsis: true });
+    doc.fillColor(dark).font('Helvetica').fontSize(7.5).text(money(item.amount), allocationWidths[1], y + 5, { width: 98, align: 'right' });
+    y += 16;
+  }
+  y += 5;
+  doc.fillColor(blue).font('Helvetica-Bold').fontSize(10).text('TERM FEE SCHEDULE', left, y);
+  y += 15;
+  doc.roundedRect(left, y, width, 18, 3).fill('#E8F0FF');
+  doc.fillColor(blue).font('Helvetica-Bold').fontSize(7).text('DESCRIPTION', left + 9, y + 6, { width: 280 });
+  doc.text('CATEGORY', left + 300, y + 6, { width: 112 });
+  doc.text('AMOUNT', left + 412, y + 6, { width: 96, align: 'right' });
+  y += 18;
+  const items = Array.isArray(details.feeItems) && details.feeItems.length ? details.feeItems : [{ description: receipt.fee_section || 'School fees', category: 'Payment', amount: receipt.amount }];
+  for (const item of items) {
+    ensurePageSpace(16);
+    doc.moveTo(left, y + 16).lineTo(left + width, y + 16).strokeColor('#E1E7F0').lineWidth(.5).stroke();
+    doc.fillColor(dark).font('Helvetica').fontSize(7.5).text(String(item.description || 'School fees'), left + 9, y + 5, { width: 280, ellipsis: true });
+    doc.fillColor(muted).font('Helvetica').fontSize(7).text(String(item.category || 'School fees'), left + 300, y + 5, { width: 112, ellipsis: true });
+    doc.fillColor(dark).font('Helvetica').fontSize(7.5).text(money(item.amount), left + 412, y + 5, { width: 96, align: 'right' });
+    y += 16;
+  }
+  y += 7;
+  ensurePageSpace(65);
   const totals = [
     ['Total invoice', details.totalFee], ['Amount paid on this receipt', receipt.amount], ['Remaining term balance', details.balanceRemaining]
   ];
   for (const [label, amount] of totals) {
     doc.fillColor(label === 'Remaining term balance' && Number(amount) > 0 ? '#A92828' : dark).font(label === 'Remaining term balance' ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5).text(label, left + 270, y, { width: 150 });
     doc.fillColor(label === 'Remaining term balance' && Number(amount) > 0 ? '#A92828' : blue).font('Helvetica-Bold').fontSize(8.5).text(money(amount), left + 420, y, { width: 90, align: 'right' });
-    y += 17;
+    y += 15;
   }
   y += 7;
   doc.fillColor(muted).font('Helvetica').fontSize(7.5).text(`Receipt reference: ${receipt.reference || receipt.receipt_no}`, left, y, { width });
-  y += 17;
+  y += 14;
   const notice = `NOTICE: Fees once paid are non-refundable and non-transferable. Retain this receipt as proof of payment. Payment must be made through official ${school.name} channels.`;
   doc.fillColor(muted).font('Helvetica').fontSize(7).text(notice, left, y, { width });
-  y += doc.heightOfString(notice, { width, font: 'Helvetica', fontSize: 7 }) + 20;
+  y += doc.heightOfString(notice, { width, font: 'Helvetica', fontSize: 7 }) + 14;
+  ensurePageSpace(42);
   doc.moveTo(left, y).lineTo(left + 205, y).strokeColor('#8391A7').stroke();
   doc.moveTo(left + 314, y).lineTo(left + width, y).strokeColor('#8391A7').stroke();
   doc.fillColor(muted).font('Helvetica').fontSize(7).text('Bursar / Accountant', left, y + 5, { width: 205, align: 'center' });
   doc.text('Head Teacher / Director', left + 314, y + 5, { width: 205, align: 'center' });
-  doc.moveTo(left, 765).lineTo(left + width, 765).strokeColor('#D7DFEC').stroke();
-  doc.fillColor(muted).font('Helvetica').fontSize(7).text(`${school.name} · Official Finance Document · Generated ${generatedTimestamp(details.generatedAt || new Date())} EAT`, left, 774, { width, align: 'center' });
+  doc.moveTo(left, 795).lineTo(left + width, 795).strokeColor('#D7DFEC').stroke();
+  doc.fillColor(muted).font('Helvetica').fontSize(7).text(`${school.name} · Official Finance Document · Generated ${generatedTimestamp(details.generatedAt || new Date())} EAT`, left, 803, { width, align: 'center' });
   doc.end();
   return finished;
 }
