@@ -662,6 +662,11 @@ async function renderRecordPaymentForm(res, { formData = {}, error = null } = {}
   });
 }
 
+function respondWithPaymentValidationError(req, res, { formData = req.body, error }) {
+  if (wantsJson(req)) return res.status(422).json({ ok: false, message: error });
+  return renderRecordPaymentForm(res, { formData, error });
+}
+
 router.get('/payments/record', requireAuth, canViewFinance, async (req, res, next) => {
   try {
     const formData = { learner_id: req.query.learner_id || '', learner_search: '' };
@@ -732,12 +737,12 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
     const { learner_id, amount, method, payment_date, reference } = req.body;
     const errors = validateRequired(['learner_id', 'amount', 'method', 'payment_date'], req.body);
     if (errors.length > 0) {
-      return await renderRecordPaymentForm(res, { formData: req.body, error: errors.join(' ') });
+      return await respondWithPaymentValidationError(req, res, { error: errors.join(' ') });
     }
 
     const learnerId = typeof learner_id === 'string' ? learner_id : '';
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(learnerId)) {
-      return await renderRecordPaymentForm(res, {
+      return await respondWithPaymentValidationError(req, res, {
         formData: { ...req.body, learner_id: '' },
         error: 'Select an active learner from the search suggestions.'
       });
@@ -747,15 +752,15 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
       [learnerId]
     );
     if (!activeLearner) {
-      return await renderRecordPaymentForm(res, {
+      return await respondWithPaymentValidationError(req, res, {
         formData: { ...req.body, learner_id: '' },
         error: 'Select an active learner from the search suggestions.'
       });
     }
 
-    const parsedAmount = parseFloat(amount);
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      return await renderRecordPaymentForm(res, {
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return await respondWithPaymentValidationError(req, res, {
         formData: req.body,
         error: 'Payment amount must be greater than zero.'
       });
@@ -764,7 +769,7 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
     // Older callers post no section; tuition is the safe default.
     const selectedSections = normalizeFeeSections(req.body.fee_sections || req.body.fee_section, { defaultToTuition: true });
     if (!selectedSections) {
-      return await renderRecordPaymentForm(res, {
+      return await respondWithPaymentValidationError(req, res, {
         formData: req.body,
         error: `Choose one or more fee sections: ${RECORD_PAYMENT_FEE_SECTIONS.join(', ')}`
       });
@@ -773,9 +778,16 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
 
     const validMethods = ['cash', 'mpesa', 'bank', 'cheque', 'other'];
     if (!validMethods.includes(method)) {
-      return await renderRecordPaymentForm(res, {
+      return await respondWithPaymentValidationError(req, res, {
         formData: req.body,
         error: `Method must be one of: ${validMethods.join(', ')}`
+      });
+    }
+
+    if (!isValidDateOnly(String(payment_date))) {
+      return await respondWithPaymentValidationError(req, res, {
+        formData: req.body,
+        error: 'Choose a valid payment date.'
       });
     }
 
