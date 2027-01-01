@@ -40,6 +40,10 @@ function isValidDateOnly(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function wantsJson(req) {
+  return String(req.get('accept') || '').includes('application/json');
+}
+
 // ---------------------------------------------------------------------------
 // GET /finance/my-statement - Learner's own or parent's linked learner statements.
 // ---------------------------------------------------------------------------
