@@ -22,7 +22,7 @@ describe('DEC-052 role permission matrix', () => {
     expect(uploadLine).toContain("'head_teacher'");
     expect(uploadLine).toContain("'deputy'");
     expect(uploadLine).toContain("'senior_teacher'");
-    expect(curriculum).toMatch(/const VERIFY_ROLES = \['developer', 'head_teacher', 'deputy', 'director'\]/);
+    expect(curriculum).toMatch(/const VERIFY_ROLES = \['developer', 'head_teacher', 'deputy', 'senior_teacher', 'director'\]/);
     const schemes = read('src/routes/schemes.js');
     // Step 5 / DEC-057: the verifier set excludes the Director and the author.
     expect(schemes).toContain("requireRole('deputy', 'senior_teacher', 'head_teacher', 'developer')");
