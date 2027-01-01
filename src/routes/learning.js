@@ -13,7 +13,7 @@ const { removeLearningFiles, safeFileName, storeLearningFiles, uploadLearningFil
 const fileStorage = require('../lib/file-storage');
 
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
-const STAFF_REVIEW_ROLES = ['developer', 'director', 'head_teacher', 'deputy'];
+const STAFF_REVIEW_ROLES = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher'];
 const ASSIGNMENT_AUTHOR_ROLES = [...TEACHING_ROLES, 'director'];
 
 function measured(name, handler) {
@@ -297,7 +297,7 @@ async function getLearningHubCourses(user) {
     };
   }
 
-  const canReviewProgress = ['developer', 'director', 'head_teacher', 'deputy'].includes(user.role);
+  const canReviewProgress = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher'].includes(user.role);
   const courses = await queryAll(
     `WITH published_courses AS (
        SELECT course.id, course.author_id, course.title, course.category, course.grade_min, course.grade_max,
@@ -449,7 +449,7 @@ async function getLearningHubAssignments(user) {
 
 async function getLearningHubLiveClasses(user) {
   const learner = user.role === 'learner';
-  const leadership = ['developer', 'director', 'head_teacher', 'deputy'].includes(user.role);
+  const leadership = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher'].includes(user.role);
   const params = [];
   let scope = '';
   if (learner) {

@@ -369,7 +369,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       ];
     } else if (role === 'head_teacher') {
       Object.assign(extraData, await getHeadTeacherDashboardData());
-    } else if (role === 'deputy') {
+    } else if (['deputy', 'senior_teacher'].includes(role)) {
       const activeExams = await queryOne('SELECT COUNT(*)::int AS count FROM exams WHERE status = \'active\'');
       const classesCount = await queryOne('SELECT COUNT(*)::int AS count FROM classes');
       quickLinks = [
@@ -518,6 +518,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     const templates = {
       director: 'dashboard/director.njk',
       deputy: 'dashboard/deputy.njk',
+      senior_teacher: 'dashboard/deputy.njk',
       secretary: 'dashboard/secretary.njk',
       accountant: 'dashboard/accountant.njk',
       learner: 'dashboard/learner.njk',

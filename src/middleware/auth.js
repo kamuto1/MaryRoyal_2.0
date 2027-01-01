@@ -70,9 +70,10 @@ function roleAccess(roles, allowDirectorOperationalAccess) {
       return res.redirect('/login');
     }
     const role = req.session.user.role;
+    const deputyEquivalent = role === 'senior_teacher' && roles.includes('deputy');
     const directorHasOperationalAccess = allowDirectorOperationalAccess && role === 'director'
       && roles.some(allowedRole => allowedRole !== 'developer');
-    if (!roles.includes(role) && !directorHasOperationalAccess) {
+    if (!roles.includes(role) && !deputyEquivalent && !directorHasOperationalAccess) {
       // Keep role details out of the response: a denied user only needs to know
       // that access is limited, never which roles are allowed in.
       return res.status(403).render('error.njk', {

@@ -6,7 +6,7 @@ const { queryAll, transaction } = require('../db/connection');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
-const LIBRARY_MANAGERS = ['deputy', 'director'];
+const LIBRARY_MANAGERS = ['deputy', 'senior_teacher', 'director'];
 const LOAN_STATUS_LABELS = {
   awaiting_receipt: 'Awaiting teacher receipt',
   issued: 'Received by teacher',
@@ -317,7 +317,7 @@ router.post(
       return redirectMessage(res, 'error', 'This loan is not available to request a return.');
     }
     setOutcome('success');
-    return redirectMessage(res, 'success', 'Return requested. The deputy will confirm when the book is returned.');
+    return redirectMessage(res, 'success', 'Return requested. The Deputy Head Teacher or Senior Teacher will confirm when the book is returned.');
   })
 );
 

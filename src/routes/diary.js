@@ -82,7 +82,7 @@ router.get('/', requireAuth, requireDiaryAccess, async (req, res, next) => {
 
     if (isStaff) {
       limits = await getSenderLimits(user.id);
-      const isSeniorAdmin = ['director', 'head_teacher', 'deputy'].includes(user.role);
+    const isSeniorAdmin = ['director', 'head_teacher', 'deputy', 'senior_teacher'].includes(user.role);
 
       if (isSeniorAdmin) {
         // HT, Director, Deputy see all messages
@@ -197,7 +197,7 @@ async function composeHandler(req, res, next) {
     const user = req.session.user;
     const limits = await getSenderLimits(user.id);
 
-    const isSeniorAdmin = ['director', 'head_teacher', 'deputy'].includes(user.role);
+    const isSeniorAdmin = ['director', 'head_teacher', 'deputy', 'senior_teacher'].includes(user.role);
     // A teacher only works within their own school section (eye/lower/upper/jss).
     // profiles.section is copied onto the session at login; classes.section is
     // the matching ownership column. Admins without a section still see all.
@@ -628,7 +628,7 @@ router.get('/:id', requireAuth, requireDiaryAccess, async (req, res, next) => {
       return res.status(404).render('error.njk', { title: 'Not Found', message: 'Diary message not found.', code: 404 });
     }
 
-    const isSeniorAdmin = ['director', 'head_teacher', 'deputy'].includes(user.role);
+      const isSeniorAdmin = ['director', 'head_teacher', 'deputy', 'senior_teacher'].includes(user.role);
     const isSender = message.sender_id === user.id;
     let isRecipient = false;
     let recipientRecord = null;
@@ -726,11 +726,11 @@ router.post('/:id/reply', requireAuth, requireDiaryAccess, async (req, res, next
       return res.redirect(`/diary/${id}?error=` + encodeURIComponent('Reply text is required.'));
     }
 
-    // Deputy cannot reply (spec: "Deputy: compose to any; read all messages; cannot reply")
-    if (user.role === 'deputy') {
+    // Deputy-equivalent leadership roles may compose and read, but not reply.
+    if (['deputy', 'senior_teacher'].includes(user.role)) {
       return res.status(403).render('error.njk', {
         title: 'Access Denied',
-        message: 'The Deputy Head Teacher cannot reply to diary messages.',
+        message: 'The Deputy Head Teacher or Senior Teacher cannot reply to diary messages.',
         code: 403
       });
     }

@@ -495,6 +495,7 @@ router.get('/:id', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res
       title: `${staff.full_name} - Staff Profile`,
       staff,
       canViewStatutory,
+      canCompleteProfile: ['director', 'head_teacher'].includes(req.session.user.role),
       canEditProfile: EDIT_ROLES.includes(req.session.user.role) && staff.role !== 'developer',
       classTeacherClasses,
       teachingSubjects,
@@ -512,11 +513,10 @@ router.get('/:id', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res
 router.post('/:id/complete', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, next) => {
   try {
     const staffId = req.params.id;
-    const isSelf = req.session.user.id === staffId;
-    if (!isSelf && !['director', 'head_teacher', 'secretary'].includes(req.session.user.role)) {
+    if (!['director', 'head_teacher'].includes(req.session.user.role)) {
       return res.status(403).render('error.njk', {
         title: 'Access Denied', code: 403,
-        message: 'Only the Director, Head Teacher, Secretary or the staff member can complete this profile.'
+        message: 'Only the Director or Head Teacher can complete a staff profile.'
       });
     }
     const { qualifications, tsc_number, address, kra_pin, nssf_no, sha_no, bank_name, bank_account } = req.body;

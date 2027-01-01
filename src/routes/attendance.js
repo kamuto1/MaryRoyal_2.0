@@ -16,7 +16,7 @@ const {
 } = require('../lib/class_register');
 
 const STAFF_ROLES = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher', 'secretary', 'accountant', 'teacher'];
-const MANAGER_ROLES = ['deputy', 'head_teacher', 'director'];
+const MANAGER_ROLES = ['deputy', 'senior_teacher', 'head_teacher', 'director'];
 const TEACHER_ROLES = ['teacher', 'senior_teacher'];
 
 const AUDIT_ACTIONS = {
@@ -216,7 +216,7 @@ router.get('/', requireAuth, requireRole(...STAFF_ROLES), async (req, res, next)
       classes,
       today,
       canViewClassRegisters: REGISTER_ACCESS_ROLES.includes(user.role),
-      canViewDashboard: ['deputy', 'head_teacher', 'director', 'developer'].includes(user.role)
+      canViewDashboard: ['deputy', 'senior_teacher', 'head_teacher', 'director', 'developer'].includes(user.role)
     });
   } catch (err) {
     next(err);
@@ -227,7 +227,7 @@ router.get('/', requireAuth, requireRole(...STAFF_ROLES), async (req, res, next)
 // GET /attendance/dashboard - Deputy/HT dashboard: attendance rate per class for selected week, classes with no register today.
 // Must be defined before /attendance/:classId to prevent route conflict!
 // ---------------------------------------------------------------------------
-router.get('/dashboard', requireAuth, requireRole('deputy', 'head_teacher', 'director', 'developer'), async (req, res, next) => {
+router.get('/dashboard', requireAuth, requireRole('deputy', 'senior_teacher', 'head_teacher', 'director', 'developer'), async (req, res, next) => {
   try {
     const today = new Date().toISOString().split('T')[0];
 

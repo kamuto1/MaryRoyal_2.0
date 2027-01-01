@@ -107,7 +107,7 @@ function roleGroups(role, user, userPrivileges) {
       ] },
     ];
   }
-  if (role === 'deputy') {
+  if (role === 'deputy' || role === 'senior_teacher') {
     return [
       { label: 'Overview', items: [
         { href: '/dashboard', icon: 'home', label: 'School overview' },
@@ -295,7 +295,7 @@ function roleGroups(role, user, userPrivileges) {
 
 const PRIMARY_TABS = {
   teacher: ['/dashboard', '/attendance', '/classes', '/learning'],
-  senior_teacher: ['/dashboard', '/attendance', '/classes', '/learning'],
+  senior_teacher: ['/dashboard', '/exams', '/attendance/dashboard', '/lesson-plans/records'],
   non_teaching_staff: ['/dashboard', '/leave', '/complaints', '/welfare/member'],
   head_teacher: ['/dashboard', '/curriculum/dashboard', '/exams', '/learners'],
   deputy: ['/dashboard', '/exams', '/attendance/dashboard', '/lesson-plans/records'],

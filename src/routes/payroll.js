@@ -29,7 +29,7 @@ router.get('/', requireAuth, canViewPayroll, async (req, res, next) => {
               sp.allowances, sp.deductions, sp.updated_at AS last_updated
        FROM profiles p
        LEFT JOIN staff_payroll sp ON sp.staff_id = p.id
-       WHERE p.role IN ('teacher', 'head_teacher', 'deputy', 'secretary', 'accountant', 'director')
+       WHERE p.role IN ('teacher', 'senior_teacher', 'head_teacher', 'deputy', 'secretary', 'accountant', 'director')
          AND p.status = 'active'
        ORDER BY p.full_name ASC`
     );

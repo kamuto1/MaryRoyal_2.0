@@ -12,7 +12,7 @@ const {
 
 const router = express.Router();
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
-const LEADERSHIP_ROLES = ['developer', 'director', 'head_teacher', 'deputy'];
+const LEADERSHIP_ROLES = ['developer', 'director', 'head_teacher', 'deputy', 'senior_teacher'];
 const HOST_ROLES = [...TEACHING_ROLES, ...LEADERSHIP_ROLES];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

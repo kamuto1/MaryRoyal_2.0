@@ -75,7 +75,7 @@
     {% endif %}
   </div>
 
-  {% if staff.profile_completed === false %}
+  {% if staff.profile_completed === false and canCompleteProfile %}
   <section class="v2-card v2-stack v2-card--accent" aria-labelledby="staff-complete-heading">
     <h2 class="v2-card__title" id="staff-complete-heading">Complete staff profile</h2>
     <p class="v2-hint">The account was created with essential fields only. Add the remaining details below.</p>

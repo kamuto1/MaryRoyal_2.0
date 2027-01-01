@@ -13,8 +13,8 @@ const {
   validateAndSaveCalendar
 } = require('../lib/academic-calendar');
 
-const CALENDAR_ROLES = ['director', 'head_teacher', 'deputy'];
-const EDIT_TERM_ROLES = ['director', 'head_teacher', 'deputy'];
+const CALENDAR_ROLES = ['director', 'head_teacher', 'deputy', 'senior_teacher'];
+const EDIT_TERM_ROLES = ['director', 'head_teacher', 'deputy', 'senior_teacher'];
 const EDIT_PLACEMENT_ROLES = ['director', 'head_teacher'];
 
 function isUuid(value) {
@@ -91,10 +91,10 @@ router.post('/', requireAuth, requireRole(...EDIT_TERM_ROLES), async (req, res, 
     const terms = formTerms(req.body);
     const schoolYear = req.body.school_year;
     const requestedYear = Number.parseInt(schoolYear, 10);
-    const currentYearSettings = req.session.user.role === 'deputy' && Number.isInteger(requestedYear)
+    const currentYearSettings = ['deputy', 'senior_teacher'].includes(req.session.user.role) && Number.isInteger(requestedYear)
       ? await queryOne(`SELECT auto_promote FROM school_academic_years WHERE school_year = $1`, [requestedYear])
       : null;
-    const autoPromote = req.session.user.role === 'deputy'
+    const autoPromote = ['deputy', 'senior_teacher'].includes(req.session.user.role)
       ? Boolean(currentYearSettings?.auto_promote)
       : req.body.auto_promote === 'on';
     const saved = await validateAndSaveCalendar({

@@ -64,16 +64,16 @@ function highlightFor(pages, item) {
 
 const NO_TEXT_MESSAGE = 'This PDF has no readable text. Use a text-based copy.';
 const UPLOAD_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
-const CSV_UPLOAD_ROLES = ['developer', 'deputy', 'director'];
+const CSV_UPLOAD_ROLES = ['developer', 'deputy', 'senior_teacher', 'director'];
 const REVISED_CSV_UPLOAD_ROLES = ['developer'];
 const CSV_UPLOAD_VISIBLE_ROLES = REVISED_CSV_UPLOAD_ROLES;
 const LESSON_EDIT_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'teacher'];
 const REVIEW_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher'];
-const VERIFY_ROLES = ['developer', 'head_teacher', 'deputy', 'director'];
+const VERIFY_ROLES = ['developer', 'head_teacher', 'deputy', 'senior_teacher', 'director'];
 const APPROVE_ROLES = ['developer', 'head_teacher'];
 const PROGRESS_ROLES = ['developer', 'head_teacher', 'deputy', 'director', 'teacher', 'senior_teacher'];
 const TEACHING_ROLES = ['teacher', 'senior_teacher'];
-const DELIVERY_ROLES = [...TEACHING_ROLES, 'head_teacher', 'deputy', 'director', 'developer'];
+const DELIVERY_ROLES = [...TEACHING_ROLES, 'head_teacher', 'deputy', 'senior_teacher', 'director', 'developer'];
 const CURRICULUM_DOWNLOAD_ROLES = [...new Set([...CSV_UPLOAD_ROLES, ...TEACHING_ROLES])];
 
 function canApproveCurriculumSource(source, user) {
@@ -85,9 +85,9 @@ function canApproveCurriculumSource(source, user) {
   if (uploaderRole === 'senior_teacher') return user.role === 'deputy';
   if (uploaderRole === 'deputy') return user.role === 'head_teacher';
   if (uploaderRole === 'head_teacher') {
-    return user.role === 'deputy' || (source.source_type === 'school_design' && user.role === 'head_teacher');
+    return ['deputy', 'senior_teacher'].includes(user.role) || (source.source_type === 'school_design' && user.role === 'head_teacher');
   }
-  return ['developer', 'head_teacher', 'deputy'].includes(user.role)
+  return ['developer', 'head_teacher', 'deputy', 'senior_teacher'].includes(user.role)
     && (source.uploaded_by !== user.id || (source.source_type === 'school_design' && user.role === 'head_teacher'));
 }
 
@@ -2971,7 +2971,7 @@ router.post('/coverage', requireAuth, requireRole('teacher', 'senior_teacher', '
  * instead of a fabricated percentage. Teacher and behind-schedule sections
  * use the same real sources.
  */
-router.get('/dashboard', requireAuth, requireRole('head_teacher', 'developer', 'director', 'deputy'), async (req, res, next) => {
+router.get('/dashboard', requireAuth, requireRole('head_teacher', 'developer', 'director', 'deputy', 'senior_teacher'), async (req, res, next) => {
   try {
     // Approved curriculum catalogue (kept as the reference baseline).
     const totals = await queryOne(

@@ -1004,7 +1004,7 @@ router.post('/records/:schemeId/:lessonId', requireAuth, requireRole('teacher', 
       });
     }
     const actorRole = req.session.user.role;
-    const canManageDelivery = ['head_teacher', 'deputy', 'director', 'developer'].includes(actorRole);
+    const canManageDelivery = ['head_teacher', 'deputy', 'senior_teacher', 'director', 'developer'].includes(actorRole);
     const teacherId = ['teacher', 'senior_teacher'].includes(actorRole)
       ? req.session.user.id : String(req.body.teacher_id || '');
     const assignedTeacher = canManageDelivery && teacherId === req.session.user.id
