@@ -1937,23 +1937,25 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
 
 @media (min-width: 1024px) {
   :root {
-    --topbar-h: 54px;
-    --sidebar-w: 232px;
-    --content-max: 1220px;
-    --gutter-desktop: 22px;
-    --text-xs: 11px;
-    --text-sm: 13px;
-    --text-base: 14px;
-    --text-lg: 16px;
-    --text-xl: 19px;
-    --text-2xl: 24px;
-    --text-3xl: 30px;
-    --space-3: 10px;
-    --space-4: 14px;
-    --space-5: 18px;
-    --space-6: 20px;
-    --space-8: 28px;
-    --space-10: 34px;
+    --topbar-h: 50px;
+    --sidebar-w: 216px;
+    --content-max: 1280px;
+    --gutter-desktop: 20px;
+    --text-xs: 10px;
+    --text-sm: 12px;
+    --text-base: 13px;
+    --text-lg: 15px;
+    --text-xl: 18px;
+    --text-2xl: 22px;
+    --text-3xl: 28px;
+    --space-1: 3px;
+    --space-2: 6px;
+    --space-3: 8px;
+    --space-4: 12px;
+    --space-5: 16px;
+    --space-6: 18px;
+    --space-8: 24px;
+    --space-10: 30px;
   }
   .v2-btn { min-height: 40px; padding-inline: 12px; }
   .v2-btn--sm { min-height: 34px; }
