@@ -379,17 +379,24 @@
   });
 
   /* ---------------- Password visibility ---------------- */
-  $all('[data-v2-password-toggle], [data-password-toggle]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var target = btn.getAttribute('data-v2-password-toggle') || btn.getAttribute('data-password-toggle');
-      var input = doc.getElementById(target);
-      if (!input) return;
-      var show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
-      btn.setAttribute('aria-pressed', String(show));
+  doc.addEventListener('click', function (event) {
+    var btn = event.target.closest('[data-v2-password-toggle], [data-password-toggle]');
+    if (!btn) return;
+    var target = btn.getAttribute('data-v2-password-toggle') || btn.getAttribute('data-password-toggle');
+    var input = doc.getElementById(target);
+    if (!input) return;
+    var show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    var hiddenIcon = btn.querySelector('.v2-password__icon--hidden');
+    var visibleIcon = btn.querySelector('.v2-password__icon--visible');
+    if (hiddenIcon || visibleIcon) {
+      if (hiddenIcon) hiddenIcon.hidden = show;
+      if (visibleIcon) visibleIcon.hidden = !show;
+    } else {
       btn.textContent = show ? 'Hide' : 'Show';
-      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-    });
+    }
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
   });
 
   /* ---------------- Login submit progress ---------------- */

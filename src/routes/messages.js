@@ -76,7 +76,7 @@ router.get('/', requireAuth, async (req, res, next) => {
                   WHERE reply.message_id = m.id
                 ), '[]'::json) AS replies
          FROM anonymous_teacher_messages m
-         ORDER BY m.created_at DESC`
+         ORDER BY m.created_at DESC, m.id DESC`
       );
       return renderInbox(res, {
         messages,

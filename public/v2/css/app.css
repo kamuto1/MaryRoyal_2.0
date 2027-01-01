@@ -1936,7 +1936,38 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
 }
 
 @media (min-width: 1024px) {
-  :root { --topbar-h: 58px; --sidebar-w: 248px; --content-max: 1160px; --gutter-desktop: 26px; --text-base: 15px; --text-lg: 17px; --text-xl: 20px; --text-2xl: 25px; --text-3xl: 32px; }
+  :root {
+    --topbar-h: 54px;
+    --sidebar-w: 232px;
+    --content-max: 1220px;
+    --gutter-desktop: 22px;
+    --text-xs: 11px;
+    --text-sm: 13px;
+    --text-base: 14px;
+    --text-lg: 16px;
+    --text-xl: 19px;
+    --text-2xl: 24px;
+    --text-3xl: 30px;
+    --space-3: 10px;
+    --space-4: 14px;
+    --space-5: 18px;
+    --space-6: 20px;
+    --space-8: 28px;
+    --space-10: 34px;
+  }
+  .v2-btn { min-height: 40px; padding-inline: 12px; }
+  .v2-btn--sm { min-height: 34px; }
+  .v2-input, .v2-select, .v2-textarea { min-height: 40px; }
+  .v2-page-head { gap: var(--space-4); margin-bottom: var(--space-4); }
+  .v2-page-head__actions { flex: 1 1 360px; min-width: 0; max-width: 100%; justify-content: flex-end; }
+  .v2-page-head__actions > .v2-btn { min-width: 0; white-space: normal; }
+  .v2-card { padding: var(--space-3); }
+  .v2-table th, .v2-table td { padding-block: 8px; }
+  .v2-change-password { max-width: 390px !important; }
+  .v2-change-password > .v2-page-head { margin-bottom: var(--space-3); }
+  .v2-change-password > .v2-card { padding: var(--space-5); }
+  .v2-change-password .v2-btn--lg { min-height: 46px; }
+  .v2-sheet__head--menu { min-height: 48px; padding-block: 6px; }
 }
 .v2-workspace-dialog[open] { display: flex; flex-direction: column; }
 .v2-workspace-dialog--compact { width: min(490px, calc(100vw - 2rem)); height: min(720px, calc(100dvh - 2rem)); }
@@ -1950,6 +1981,10 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
 .v2-workspace-dialog__content { min-height: 0; flex: 1; overflow: auto; padding: var(--space-4); }
 .v2-workspace-dialog--payment .v2-workspace-dialog__content > #payment-form { display: grid; gap: var(--space-3); }
 .v2-workspace-dialog--payment .v2-wizard-actions { position: sticky; bottom: 0; z-index: 1; padding: var(--space-3) 0; margin: 0; background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.v2-workspace-dialog__payment-tools { display: flex; justify-content: flex-end; margin-top: var(--space-3); }
+.v2-workspace-dialog--payment .v2-wizard-progress { position: sticky; top: calc(-1 * var(--space-4)); z-index: 1; padding: var(--space-2) 0; background: var(--color-surface); }
+.v2-workspace-dialog--payment .v2-wizard-step { padding-bottom: var(--space-2); }
+.v2-workspace-dialog--payment .v2-alert--success { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .v2-workspace-dialog iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 .v2-wizard-progress { display: grid; gap: .45rem; margin: 0 0 1rem; }
 .v2-wizard-progress__labels { display: flex; justify-content: space-between; gap: .75rem; color: var(--color-text-secondary); font-size: .82rem; font-weight: 700; }

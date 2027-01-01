@@ -31,7 +31,7 @@ router.get('/', requireAuth, async (req, res, next) => {
          JOIN profiles p ON lr.staff_id = p.id
          LEFT JOIN leave_decisions ld ON ld.request_id = lr.id
          LEFT JOIN profiles dec_p ON ld.decided_by = dec_p.id
-         ORDER BY (CASE WHEN lr.status = 'pending' THEN 0 ELSE 1 END), lr.created_at DESC`
+         ORDER BY lr.created_at DESC, lr.id DESC`
       );
 
       const countRes = await queryOne(
@@ -49,7 +49,7 @@ router.get('/', requireAuth, async (req, res, next) => {
          LEFT JOIN leave_decisions ld ON ld.request_id = lr.id
          LEFT JOIN profiles dec_p ON ld.decided_by = dec_p.id
          WHERE lr.staff_id = $1
-         ORDER BY lr.created_at DESC`,
+         ORDER BY lr.created_at DESC, lr.id DESC`,
         [user.id]
       );
     }
@@ -290,7 +290,7 @@ router.get('/log', requireAuth, async (req, res, next) => {
        JOIN profiles p ON lr.staff_id = p.id
        LEFT JOIN leave_decisions ld ON ld.request_id = lr.id
        LEFT JOIN profiles dec_p ON ld.decided_by = dec_p.id
-       ORDER BY lr.created_at DESC`
+       ORDER BY lr.created_at DESC, lr.id DESC`
     );
 
     res.render('leave/list.njk', {

@@ -37,7 +37,7 @@ router.get('/', requireAuth, async (req, res, next) => {
          FROM complaints c
          JOIN profiles p ON c.from_user_id = p.id
          LEFT JOIN profiles recipient ON recipient.id = c.to_user_id
-         ORDER BY (CASE WHEN c.status = 'pending' THEN 0 WHEN c.status = 'reviewed' THEN 1 ELSE 2 END), c.created_at DESC`
+         ORDER BY c.created_at DESC, c.id DESC`
       );
     } else {
       complaints = await queryAll(
@@ -47,7 +47,7 @@ router.get('/', requireAuth, async (req, res, next) => {
          JOIN profiles p ON c.from_user_id = p.id
          LEFT JOIN profiles recipient ON recipient.id = c.to_user_id
          WHERE c.from_user_id = $1 OR c.to_user_id = $1
-         ORDER BY c.created_at DESC`,
+         ORDER BY c.created_at DESC, c.id DESC`,
         [user.id]
       );
     }

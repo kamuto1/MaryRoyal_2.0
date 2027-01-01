@@ -97,12 +97,12 @@ async function getTeacherDashboardData(userId) {
              'start_date', request.start_date,
              'end_date', request.end_date,
              'status', request.status
-           ) ORDER BY request.created_at DESC)
+           ) ORDER BY request.created_at DESC, request.id DESC)
            FROM (
-             SELECT leave_type, start_date, end_date, status, created_at
+             SELECT id, leave_type, start_date, end_date, status, created_at
              FROM leave_requests
              WHERE staff_id = $1
-             ORDER BY created_at DESC
+             ORDER BY created_at DESC, id DESC
              LIMIT 5
            ) request
          ), '[]'::jsonb) AS leave_requests`,
@@ -167,7 +167,7 @@ async function getHeadTeacherDashboardData() {
          FROM leave_requests lr
          JOIN profiles p ON p.id = lr.staff_id
          WHERE lr.status = 'pending'
-         ORDER BY lr.created_at ASC
+         ORDER BY lr.created_at DESC, lr.id DESC
          LIMIT 5`
       ),
       queryAll(
@@ -264,21 +264,21 @@ async function getDirectorDashboardData() {
          LIMIT 1`
       ),
       authQuery(
-        `SELECT request.leave_type, request.start_date, request.end_date, request.reason,
+        `SELECT request.id, request.leave_type, request.start_date, request.end_date, request.reason,
                 profile.full_name AS staff_name, profile.role AS staff_role
          FROM leave_requests request
          JOIN profiles profile ON profile.id = request.staff_id
          WHERE request.status = 'pending'
-         ORDER BY request.created_at ASC
+         ORDER BY request.created_at DESC, request.id DESC
          LIMIT 5`
       ),
       getSubjectProgress(),
       authQuery(
-        `SELECT activity.action, activity.table_name, activity.after_data, activity.created_at,
+        `SELECT activity.id, activity.action, activity.table_name, activity.after_data, activity.created_at,
                 profile.full_name AS actor_name, profile.role AS actor_role
          FROM audit_log activity
          JOIN profiles profile ON profile.id = activity.actor_id
-         ORDER BY activity.created_at DESC
+         ORDER BY activity.created_at DESC, activity.id DESC
          LIMIT 8`
       ),
       authQuery(
@@ -289,7 +289,7 @@ async function getDirectorDashboardData() {
          JOIN learners learner ON learner.id = p.learner_id
          LEFT JOIN classes class ON class.id = learner.class_id
          LEFT JOIN receipts r ON r.payment_id = p.id
-         ORDER BY p.payment_date DESC, p.created_at DESC
+         ORDER BY p.created_at DESC, p.id DESC
          LIMIT 5`
       )
     ]);
@@ -330,7 +330,7 @@ router.get('/children/:id', requireAuth, requireRole('parent'), async (req, res,
     const [payments, attendance, recentAttendance, reportCards] = await Promise.all([
       queryAll(`SELECT p.payment_date,p.amount,p.method,p.reference,r.receipt_no
         FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id
-        WHERE p.learner_id=$1 ORDER BY p.payment_date DESC,p.created_at DESC LIMIT 12`, [learner.id]),
+        WHERE p.learner_id=$1 ORDER BY p.created_at DESC,p.id DESC LIMIT 12`, [learner.id]),
       queryOne(`SELECT COUNT(*) AS total,COUNT(*) FILTER (WHERE ar.status='present') AS present
         FROM attendance_records ar JOIN attendance_registers ag ON ag.id=ar.register_id WHERE ar.learner_id=$1 AND EXTRACT(YEAR FROM ag.date)=$2`, [learner.id, getCurrentSchoolYear()]),
       queryAll(`SELECT ag.date,ar.status FROM attendance_records ar JOIN attendance_registers ag ON ag.id=ar.register_id
@@ -482,7 +482,7 @@ router.get('/', requireAuth, async (req, res, next) => {
              JOIN learner_guardians lg ON lg.learner_id=l.id
              LEFT JOIN receipts r ON r.payment_id=p.id
              WHERE lg.guardian_id=$1
-             ORDER BY p.payment_date DESC,p.created_at DESC LIMIT 8`, [guardian.id]
+             ORDER BY p.created_at DESC,p.id DESC LIMIT 8`, [guardian.id]
           );
         } else {
           extraData.learners = [];

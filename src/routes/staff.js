@@ -67,7 +67,7 @@ router.get('/', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res, n
       pIdx++;
     }
 
-    sql += ' ORDER BY p.role ASC, p.full_name ASC';
+    sql += ' ORDER BY p.created_at DESC, p.id DESC';
 
     const staffMembers = await queryAll(sql, params);
 
@@ -483,7 +483,7 @@ router.get('/:id', requireAuth, requireRole(...ALL_STAFF_ROLES), async (req, res
       `SELECT id, leave_type, start_date, end_date, reason, status, created_at
        FROM leave_requests
        WHERE staff_id = $1
-       ORDER BY created_at DESC
+       ORDER BY created_at DESC, id DESC
        LIMIT 5`,
       [staffId]
     );

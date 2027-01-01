@@ -229,11 +229,7 @@
     <button type="button" class="v2-sheet__backdrop" data-v2-sheet-close tabindex="-1" aria-label="Close menu"></button>
     <section class="v2-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="v2-sheet-title">
       <div class="v2-sheet__handle" aria-hidden="true"></div>
-      <div class="v2-sheet__head v2-sheet__head--simple">
-        <div class="v2-sheet__identity">
-          <span class="v2-sheet__identity-avatar">{{ ui.avatar(user.full_name, 'md') }}</span>
-          <span class="v2-sheet__identity-copy"><strong>{{ user.full_name }}</strong><small>{{ roleLabel }}</small></span>
-        </div>
+      <div class="v2-sheet__head v2-sheet__head--simple v2-sheet__head--menu">
         <h2 class="v2-sr-only" id="v2-sheet-title">{{ user.full_name }} account menu</h2>
         <button type="button" class="v2-iconbtn" data-v2-sheet-close aria-label="Close menu">{{ ui.icon('close', 20) }}</button>
       </div>

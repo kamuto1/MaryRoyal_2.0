@@ -74,7 +74,7 @@ router.get('/my-statement', requireAuth, requireRole('learner', 'parent'), async
     const payments = ids.length ? await queryAll(
       `SELECT p.learner_id,p.amount,p.method,p.reference,p.payment_date,r.receipt_no
        FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id
-       WHERE p.learner_id=ANY($1::uuid[]) ORDER BY p.created_at DESC, p.payment_date DESC`, [ids]
+       WHERE p.learner_id=ANY($1::uuid[]) ORDER BY p.created_at DESC, p.id DESC`, [ids]
     ) : [];
     const paymentsByLearner = Object.fromEntries(learners.map(learner => [learner.id, payments.filter(payment => payment.learner_id === learner.id)]));
     const parentPhone = user.role === 'parent'
@@ -197,7 +197,7 @@ router.get('/', requireAuth, canViewFinance, async (req, res, next) => {
        LEFT JOIN classes c ON l.class_id = c.id
        LEFT JOIN receipts r ON r.payment_id = p.id
        LEFT JOIN profiles u ON p.received_by = u.id
-       ORDER BY p.created_at DESC, p.payment_date DESC
+       ORDER BY p.created_at DESC, p.id DESC
        LIMIT 10`
     );
 
@@ -576,7 +576,7 @@ router.get('/payments', requireAuth, canViewFinance, async (req, res, next) => {
        LEFT JOIN receipts r ON r.payment_id = p.id
        LEFT JOIN profiles u ON p.received_by = u.id
        ${whereClause}
-       ORDER BY p.created_at DESC, p.payment_date DESC
+       ORDER BY p.created_at DESC, p.id DESC
        LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
       dataParams
     );

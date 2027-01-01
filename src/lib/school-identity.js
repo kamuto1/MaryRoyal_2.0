@@ -35,6 +35,7 @@ function getSchoolIdentity(rawConfig = process.env.SCHOOL_CONFIG_JSON) {
 
   return Object.freeze({
     name: text('name', DEFAULT_SCHOOL_IDENTITY.name),
+    loginName: text('loginName', text('name', DEFAULT_SCHOOL_IDENTITY.name).replace(/\s+Eye,.*$/i, '')),
     abbreviation: text('abbreviation', DEFAULT_SCHOOL_IDENTITY.abbreviation),
     address: text('address', DEFAULT_SCHOOL_IDENTITY.address),
     poBox: text('poBox', DEFAULT_SCHOOL_IDENTITY.poBox),

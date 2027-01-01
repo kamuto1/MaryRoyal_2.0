@@ -187,7 +187,7 @@ router.get('/parents', requireAuth, requireRole(...PARENT_DIRECTORY_ROLES), asyn
        ${searchClause}
        GROUP BY d.record_id, d.full_name, d.phone, d.email, d.relationship,
                 d.created_at, d.guardian_id, d.profile_id, p.username, p.status
-       ORDER BY d.full_name ASC, d.record_id ASC
+       ORDER BY d.created_at DESC, d.record_id DESC
        LIMIT $${searchParams.length + 1} OFFSET $${searchParams.length + 2}`,
       [...searchParams, limit, offset]
     );
@@ -738,7 +738,7 @@ router.get('/admissions', requireAuth, requireRole(...ADMISSION_ROLES), async (r
        FROM admissions a
        LEFT JOIN profiles p ON a.submitted_by = p.id
        LEFT JOIN learners l ON a.learner_id = l.id
-       ORDER BY COALESCE(a.updated_at, a.created_at) DESC`
+       ORDER BY a.created_at DESC, a.id DESC`
     ), queryOne(
       `SELECT
          (SELECT COUNT(*)::int FROM admissions WHERE status='approved') AS admitted,
@@ -1086,7 +1086,7 @@ router.get('/:id/payments.pdf', requireAuth, canViewFinance, async (req, res, ne
     const payments = await queryAll(
       `SELECT p.payment_date,p.amount,p.method,p.reference,p.fee_section,r.receipt_no,receiver.full_name AS received_by
        FROM payments p LEFT JOIN receipts r ON r.payment_id=p.id LEFT JOIN profiles receiver ON receiver.id=p.received_by
-       WHERE p.learner_id=$1 ORDER BY p.payment_date,p.created_at`, [learner.id]
+       WHERE p.learner_id=$1 ORDER BY p.created_at DESC, p.id DESC`, [learner.id]
     );
     const identity = req.app.locals.schoolIdentity;
     const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: `Fee transaction history ${learner.full_name}`, Author: identity.name } });
@@ -1285,7 +1285,7 @@ router.get('/:id', requireAuth, async (req, res, next) => {
        FROM payments p
        LEFT JOIN receipts r ON r.payment_id = p.id
        WHERE p.learner_id = $1
-       ORDER BY p.payment_date DESC, p.created_at DESC`,
+       ORDER BY p.created_at DESC, p.id DESC`,
       [learnerId]
     );
 
