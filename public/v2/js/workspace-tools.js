@@ -164,8 +164,9 @@
     event.preventDefault();
     var initialUrl = new URL(link.href, location.href);
     var paymentWizard = initialUrl.pathname === '/finance/payments/record';
+    var mpesaPrompt = initialUrl.pathname === '/finance/mpesa/prompt';
     var dialog = document.createElement('dialog');
-    dialog.className = 'v2-workspace-dialog' + (link.dataset.modalSize === 'compact' ? ' v2-workspace-dialog--compact' : '') + (paymentWizard ? ' v2-workspace-dialog--payment' : '');
+    dialog.className = 'v2-workspace-dialog' + ((link.dataset.modalSize === 'compact' || mpesaPrompt) ? ' v2-workspace-dialog--compact' : '') + (paymentWizard ? ' v2-workspace-dialog--payment' : '');
     dialog.setAttribute('aria-label', link.dataset.modalPage);
     var bar = document.createElement('div');
     bar.className = 'v2-workspace-dialog__bar';
@@ -204,9 +205,9 @@
         if (dialog.dataset.refreshBackgroundOnClose === '1') refreshBackgroundMain(link.href);
       }, 0);
     });
-    if (paymentWizard) {
+    if (paymentWizard || mpesaPrompt) {
       body.setAttribute('aria-live', 'polite');
-      body.innerHTML = '<p class="v2-small v2-muted" role="status">Loading payment form…</p>';
+      body.innerHTML = '<div class="v2-modal-loading" role="status" aria-label="Loading payment form"><span class="v2-modal-loading__brand"></span><span class="v2-modal-loading__line"></span><span class="v2-modal-loading__line"></span><span class="v2-modal-loading__line v2-modal-loading__line--short"></span></div>';
     } else {
       var frame = document.createElement('iframe');
       frame.title = link.dataset.modalPage;
@@ -218,12 +219,84 @@
     document.body.append(dialog);
     dialog.showModal();
     history.pushState(openState, '', location.pathname + location.search);
-    if (paymentWizard) {
+    if (paymentWizard || mpesaPrompt) {
       fetch(initialUrl, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } })
         .then(function (response) { if (!response.ok) throw new Error('Payment form could not be loaded.'); return response.text(); })
         .then(function (html) {
           if (!dialog.open) return;
           var parsed = new DOMParser().parseFromString(html, 'text/html');
+          if (mpesaPrompt) {
+            var promptFormSource = parsed.querySelector('#mpesa-prompt-form');
+            var promptBrandSource = parsed.querySelector('.v2-mpesa-brand');
+            if (!promptFormSource) throw new Error('M-Pesa prompt form is unavailable.');
+            var promptBrand = promptBrandSource ? promptBrandSource.cloneNode(true) : null;
+            var promptForm = promptFormSource.cloneNode(true);
+            promptForm.classList.add('v2-mpesa-prompt-form');
+            body.replaceChildren.apply(body, [promptBrand, promptForm].filter(Boolean));
+            var promptSearch = promptForm.querySelector('#mpesa-learner-search');
+            var promptLearner = promptForm.querySelector('#mpesa-learner');
+            var promptAmount = promptForm.querySelector('#mpesa-amount');
+            var promptHint = promptForm.querySelector('#mpesa-balance-hint');
+            var promptStatus = promptForm.querySelector('#mpesa-prompt-status');
+            var promptOptions = Array.from(promptForm.querySelectorAll('#mpesa-learner-options option'));
+            function syncPromptLearner() {
+              var selected = promptOptions.find(function (option) { return option.value.toLocaleLowerCase() === promptSearch.value.trim().toLocaleLowerCase(); });
+              promptLearner.value = selected ? selected.dataset.id : '';
+              var balance = Number(selected && selected.dataset.balance || 0);
+              if (balance > 0) promptAmount.max = String(Math.floor(balance));
+              promptHint.textContent = selected ? 'Outstanding balance · KES ' + new Intl.NumberFormat('en-KE').format(balance) : 'Choose a matching learner with an outstanding balance.';
+              promptSearch.setCustomValidity(promptSearch.value.trim() && !selected ? 'Choose a learner from the suggestions.' : '');
+            }
+            promptSearch.addEventListener('input', syncPromptLearner);
+            promptSearch.addEventListener('change', syncPromptLearner);
+            promptSearch.addEventListener('blur', syncPromptLearner);
+            promptForm.addEventListener('submit', function (submitEvent) {
+              submitEvent.preventDefault();
+              syncPromptLearner();
+              if (!promptForm.reportValidity() || !promptLearner.value) return;
+              var submit = promptForm.querySelector('button[type="submit"]');
+              var label = promptForm.querySelector('[data-prompt-label]');
+              submit.disabled = true; submit.setAttribute('aria-busy', 'true');
+              if (label) label.textContent = 'Waiting for payment…';
+              promptStatus.hidden = false; promptStatus.className = 'v2-callout';
+              promptStatus.textContent = 'Sending the prompt. Approve it on the parent’s phone.';
+              (async function () {
+                var response = await fetch(promptForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(promptForm)) });
+                var result = await response.json();
+                if (!response.ok) throw new Error(result.error || 'M-Pesa prompt failed.');
+                promptStatus.className = 'v2-callout v2-callout--success';
+                promptStatus.textContent = result.message || 'Prompt sent. Waiting for the parent to approve it on their phone.';
+                var settled = false;
+                for (var i = 0; i < 90; i += 1) {
+                  await new Promise(function (resolve) { setTimeout(resolve, 3000); });
+                  var check = await fetch('/finance/mpesa/staff-request/' + encodeURIComponent(result.requestId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                  if (!check.ok) throw new Error('Could not check payment status. Review the payments list.');
+                  var current = await check.json();
+                  if (current.status === 'paid') {
+                    settled = true; dialog.dataset.refreshBackgroundOnClose = '1';
+                    promptStatus.textContent = 'Payment confirmed. Receipt ' + (current.receipt_no || current.mpesa_receipt_number || 'issued') + ' is ready. You can close this form.';
+                    if (current.receipt_no) {
+                      var receiptLink = document.createElement('a'); receiptLink.className = 'v2-btn v2-btn--secondary v2-btn--sm';
+                      receiptLink.href = '/finance/receipts/' + encodeURIComponent(current.receipt_no) + '/pdf'; receiptLink.textContent = 'Download receipt';
+                      promptStatus.append(document.createTextNode(' '), receiptLink);
+                    }
+                    var closePrompt = document.createElement('button'); closePrompt.type = 'button'; closePrompt.className = 'v2-btn v2-btn--primary v2-btn--sm';
+                    closePrompt.textContent = 'Close form'; closePrompt.addEventListener('click', function () { closeDialog(false); });
+                    promptStatus.append(document.createTextNode(' '), closePrompt); break;
+                  }
+                  if (current.status === 'failed') throw new Error(current.result_description || 'Payment failed. Try again.');
+                  if (current.status === 'review') { settled = true; promptStatus.className = 'v2-callout v2-callout--warning'; promptStatus.textContent = 'Payment needs staff review.'; break; }
+                }
+                if (!settled) throw new Error('No response from user. The payment was not confirmed. Try again.');
+              })().catch(function (error) {
+                promptStatus.className = 'v2-callout v2-callout--danger'; promptStatus.textContent = error.message || 'M-Pesa prompt failed. Try again.';
+              }).finally(function () {
+                submit.disabled = false; submit.removeAttribute('aria-busy'); if (label) label.textContent = 'Send M-Pesa prompt';
+              });
+            });
+            syncPromptLearner();
+            return;
+          }
           var form = parsed.querySelector('#payment-form');
           if (!form) throw new Error('Payment form is unavailable.');
           body.replaceChildren(form.cloneNode(true));
@@ -272,14 +345,16 @@
               .then(function (promptHtml) {
                 var promptDoc = new DOMParser().parseFromString(promptHtml, 'text/html');
                 var promptForm = promptDoc.querySelector('#mpesa-prompt-form');
+                var promptBrand = promptDoc.querySelector('.v2-mpesa-brand');
                 if (!promptForm) throw new Error('M-Pesa prompt form is unavailable.');
+                promptForm.classList.add('v2-mpesa-prompt-form');
                 var back = document.createElement('button'); back.type = 'button'; back.className = 'v2-btn v2-btn--secondary'; back.textContent = 'Back to payment details';
                 back.addEventListener('click', function () {
                   body.dataset.modalMpesaOpened = '0';
                   title.textContent = 'Record fee payment';
                   body.replaceChildren(liveForm);
                 });
-                body.replaceChildren(back, promptForm.cloneNode(true));
+                body.replaceChildren.apply(body, [back, promptBrand && promptBrand.cloneNode(true), promptForm.cloneNode(true)].filter(Boolean));
                 title.textContent = 'Prompt parent to pay';
                 var livePrompt = body.querySelector('#mpesa-prompt-form');
                 var promptSearch = livePrompt.querySelector('#mpesa-learner-search');
@@ -347,6 +422,7 @@
                 var receiptDoc = new DOMParser().parseFromString(result.html, 'text/html');
                 if (result.response.redirected && /^\/finance\/receipts\//.test(new URL(result.response.url).pathname)) {
                   dialog.dataset.refreshBackgroundOnClose = '1';
+                  var receiptUrl = new URL(result.response.url);
                   var receipt = receiptDoc.querySelector('.mrs-receipt') || receiptDoc.querySelector('main#main');
                   body.replaceChildren();
                   if (receipt) body.append(receipt.cloneNode(true));
@@ -356,15 +432,23 @@
                   confirmation.setAttribute('role', 'status');
                   confirmation.textContent = 'Payment confirmed. The official receipt is ready. You can close this form.';
                   body.prepend(confirmation);
+                  var receiptActions = document.createElement('div');
+                  receiptActions.className = 'v2-actions';
+                  var downloadReceipt = document.createElement('a');
+                  downloadReceipt.className = 'v2-btn v2-btn--secondary';
+                  downloadReceipt.href = receiptUrl.pathname.replace(/\/$/, '') + '/pdf';
+                  downloadReceipt.textContent = 'Download official receipt PDF';
                   var closeForm = document.createElement('button');
                   closeForm.type = 'button'; closeForm.className = 'v2-btn v2-btn--primary'; closeForm.textContent = 'Close form';
                   closeForm.addEventListener('click', function () { closeDialog(false); });
-                  confirmation.append(document.createTextNode(' '), closeForm);
-                  setTimeout(function () { if (dialog.open) closeDialog(false); }, 5000);
+                  receiptActions.append(downloadReceipt, closeForm);
+                  body.append(receiptActions);
                   return;
                 }
                 var message = receiptDoc.querySelector('.v2-alert--danger');
-                if (message) { var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert'); alert.textContent = message.textContent.trim(); liveForm.prepend(alert); }
+                var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert');
+                alert.textContent = message ? message.textContent.trim() : (!result.response.ok ? 'Payment could not be recorded. The form is still open so you can review and retry.' : 'Payment was not confirmed. Review the details and try again.');
+                liveForm.prepend(alert);
                 confirm.disabled = false; confirm.removeAttribute('aria-busy');
               }).catch(function () { confirm.disabled = false; confirm.removeAttribute('aria-busy'); var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert'); alert.textContent = 'Payment could not be recorded. Please retry.'; liveForm.prepend(alert); });
           });
