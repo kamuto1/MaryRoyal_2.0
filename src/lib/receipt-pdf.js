@@ -130,8 +130,11 @@ function generateReceiptPdf(receipt, details = {}) {
   doc.moveTo(left + 314, y).lineTo(left + width, y).strokeColor('#8391A7').stroke();
   doc.fillColor(muted).font('Helvetica').fontSize(7).text('Bursar / Accountant', left, y + 5, { width: 205, align: 'center' });
   doc.text('Head Teacher / Director', left + 314, y + 5, { width: 205, align: 'center' });
-  doc.moveTo(left, 795).lineTo(left + width, 795).strokeColor('#D7DFEC').stroke();
-  doc.fillColor(muted).font('Helvetica').fontSize(7).text(`${school.name} · Official Finance Document · Generated ${generatedTimestamp(details.generatedAt || new Date())} EAT`, left, 803, { width, align: 'center' });
+  // Keep the footer inside PDFKit's printable bottom margin. Starting text at
+  // y=803 (the former position) made PDFKit create a mostly blank second page
+  // even when the receipt body fit comfortably on one page.
+  doc.moveTo(left, 780).lineTo(left + width, 780).strokeColor('#D7DFEC').stroke();
+  doc.fillColor(muted).font('Helvetica').fontSize(7).text(`${school.name} · Official Finance Document · Generated ${generatedTimestamp(details.generatedAt || new Date())} EAT`, left, 787, { width, align: 'center' });
   doc.end();
   return finished;
 }
