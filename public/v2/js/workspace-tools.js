@@ -398,7 +398,7 @@
               confirm.disabled = false;
               confirm.removeAttribute('aria-busy');
             }
-            fetch(liveForm.getAttribute('action') || location.href, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new FormData(liveForm) })
+            fetch(liveForm.getAttribute('action') || location.href, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams(new FormData(liveForm)) })
               .then(function (response) {
                 if (isSignInRedirect(response)) throw new Error('Your session has expired. Sign in again to continue.');
                 var type = response.headers.get('content-type') || '';
