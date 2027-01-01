@@ -1360,7 +1360,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
     lessons: total.lessons + Number(term.lesson_count),
     assessments: total.assessments + Number(term.assessment_count)
   }), { lessons: 0, assessments: 0 });
-  const statsQuery = queryOne(
+  const stats = await queryOne(
     `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE lesson_type = 'teaching')::int AS teaching,
             COUNT(*) FILTER (WHERE lesson_type = 'assessment')::int AS assessments,
@@ -1370,7 +1370,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
      WHERE scheme_id = $1 AND term = $2`,
     [selectedScheme.id, selectedTerm]
   );
-  const weekOptionsQuery = selectedTerm ? queryAll(
+  const allWeekOptions = selectedTerm ? await queryAll(
     `SELECT lesson.week, COUNT(*)::int AS lesson_count,
             COUNT(*) FILTER (WHERE lesson.lesson_type = 'assessment')::int AS assessment_count,
             COUNT(completion.lesson_id) FILTER (WHERE completion.delivery_status = 'completed')::int AS completed_count
@@ -1383,25 +1383,22 @@ async function getCurriculumAssistantView(req, query = req.query) {
      GROUP BY lesson.week
      ORDER BY lesson.week`,
     [selectedScheme.id, selectedTerm, req.session.user.id]
-  ) : Promise.resolve([]);
-  const sourceQuery = queryOne(
+  ) : [];
+  const source = await queryOne(
     `SELECT source.pdf_path, source.source_type, scheme.file_name
      FROM curriculum_schemes scheme
      JOIN curriculum_sources source ON source.id = scheme.source_id
      WHERE scheme.id = $1`,
     [selectedScheme.id]
   );
-  const subjectApprovalQuery = canManageApproval
-    ? queryOne(
+  const subjectApproval = canManageApproval
+    ? await queryOne(
       `SELECT * FROM curriculum_approvals
        WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND withdrawn_at IS NULL
        ORDER BY approved_at DESC LIMIT 1`,
       [selectedScheme.grade, selectedScheme.subject]
     )
-    : Promise.resolve(null);
-  const [stats, allWeekOptions, source, subjectApproval] = await Promise.all([
-    statsQuery, weekOptionsQuery, sourceQuery, subjectApprovalQuery
-  ]);
+    : null;
   const weekProgress = resolveWeekProgress(allWeekOptions, isTeachingRole);
   const weekOptions = weekProgress.weeks;
   const unlockedWeeks = new Set(weekOptions.map(row => Number(row.week)));
@@ -1440,7 +1437,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
   }
   const requestedLesson = String(query.lesson || '');
   const requestedLessonParam = params.length + 1;
-  const lessonRowsPromise = queryAll(
+  const lessonRows = await queryAll(
     `SELECT lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
             lesson.lesson_type, lesson.sub_strand,
             CASE WHEN completion.delivery_status = 'completed' THEN completion.completed_at END AS completed_at,
@@ -1455,7 +1452,7 @@ async function getCurriculumAssistantView(req, query = req.query) {
      ORDER BY lesson.week, lesson.lesson_no, lesson.lesson_id`,
     params
   );
-  const selectedLessonPromise = queryOne(
+  const selectedLessonRow = await queryOne(
     `SELECT lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
             lesson.lesson_type, lesson.strand, lesson.sub_strand, lesson.outcomes,
             lesson.key_questions, lesson.competencies, lesson.values_text,
@@ -1475,7 +1472,6 @@ async function getCurriculumAssistantView(req, query = req.query) {
      LIMIT 1`,
     [...params, requestedLesson]
   );
-  const [lessonRows, selectedLessonRow] = await Promise.all([lessonRowsPromise, selectedLessonPromise]);
   const requestedLessonIndex = lessonRows.findIndex(lesson => lesson.lesson_id === selectedLessonRow?.lesson_id);
   const selectedLessonIndex = requestedLessonIndex < 0 ? 0 : requestedLessonIndex;
   const lessons = lessonRows;
@@ -1672,7 +1668,7 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
     const selectedLesson = lessons.find(item => item.lesson_id === requestedLesson)?.lesson_id
       || lessons[0]?.lesson_id || '';
 
-    const selectedLessonPromise = selectedLesson ? queryOne(
+    const selectedLessonRow = selectedLesson ? await queryOne(
       `SELECT lesson.lesson_id, lesson.term, lesson.year, lesson.week, lesson.lesson_no,
               lesson.lesson_type, lesson.strand, lesson.sub_strand, lesson.outcomes,
               lesson.key_questions, lesson.competencies, lesson.values_text,
@@ -1688,8 +1684,8 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
         AND completion.user_id = $3
        WHERE lesson.scheme_id = $1 AND lesson.lesson_id = $2`,
       [scheme.id, selectedLesson, req.session.user.id]
-    ) : Promise.resolve(null);
-    const sourcePromise = queryOne(
+    ) : null;
+    const source = await queryOne(
       `SELECT source.pdf_path, source.source_type, scheme.file_name
        FROM curriculum_schemes scheme
        JOIN curriculum_sources source ON source.id = scheme.source_id
@@ -1697,17 +1693,14 @@ router.get('/assistant/options', requireAuth, requireRole(...PROGRESS_ROLES), tr
       [scheme.id]
     );
     const canManageApproval = ['developer', 'head_teacher'].includes(role);
-    const approvalPromise = canManageApproval && scheme.status === 'active'
-      ? queryOne(
+    const subjectApproval = canManageApproval && scheme.status === 'active'
+      ? await queryOne(
         `SELECT id FROM curriculum_approvals
          WHERE grade = $1 AND LOWER(subject) = LOWER($2) AND withdrawn_at IS NULL
          ORDER BY approved_at DESC LIMIT 1`,
         [scheme.grade, scheme.subject]
       )
-      : Promise.resolve(null);
-    const [selectedLessonRow, source, subjectApproval] = await Promise.all([
-      selectedLessonPromise, sourcePromise, approvalPromise
-    ]);
+      : null;
     const lessonIndex = lessons.findIndex(item => item.lesson_id === selectedLesson);
     const selectedContent = selectedLessonRow
       ? questionAndExperiencePoints(selectedLessonRow.key_questions, selectedLessonRow.learning_experiences)
