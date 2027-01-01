@@ -34,6 +34,6 @@ module.exports = defineConfig({
     command: 'node tests/e2e/start-server.cjs',
     url: `${baseURL}/login`,
     reuseExistingServer: false,
-    timeout: 15000,
+    timeout: 60000,
   },
 });

@@ -141,8 +141,10 @@
     }
     if (!link.dataset.modalPage) return;
     event.preventDefault();
+    var initialUrl = new URL(link.href, location.href);
+    var paymentWizard = initialUrl.pathname === '/finance/payments/record';
     var dialog = document.createElement('dialog');
-    dialog.className = 'v2-workspace-dialog' + (link.dataset.modalSize === 'compact' ? ' v2-workspace-dialog--compact' : '');
+    dialog.className = 'v2-workspace-dialog' + (link.dataset.modalSize === 'compact' ? ' v2-workspace-dialog--compact' : '') + (paymentWizard ? ' v2-workspace-dialog--payment' : '');
     dialog.setAttribute('aria-label', link.dataset.modalPage);
     var bar = document.createElement('div');
     bar.className = 'v2-workspace-dialog__bar';
@@ -150,38 +152,164 @@
     title.textContent = link.dataset.modalPage;
     var close = document.createElement('button');
     close.type = 'button';
-    close.className = 'v2-btn v2-btn--secondary v2-btn--sm';
-    close.textContent = 'Close';
-    close.addEventListener('click', function () { dialog.close(); });
+    close.className = 'v2-workspace-dialog__close';
+    close.setAttribute('aria-label', 'Close dialog');
+    close.textContent = '×';
     bar.append(title, close);
-    var frame = document.createElement('iframe');
-    frame.title = link.dataset.modalPage;
-    frame.src = link.href;
-    var initialUrl = new URL(link.href, location.href);
-    var pageChanged = false;
-    var paymentConfirmationShown = false;
-    frame.addEventListener('load', function () {
-      try {
-        frame.contentDocument.documentElement.classList.add('v2-embedded');
-        var current = new URL(frame.contentWindow.location.href);
-        pageChanged = current.origin === location.origin && (current.pathname !== initialUrl.pathname || current.search !== initialUrl.search);
-        if (current.origin === location.origin && initialUrl.pathname === '/finance/payments/record' && /^\/finance\/receipts\/[^/]+$/.test(current.pathname)) {
-          if (!paymentConfirmationShown) {
-            paymentConfirmationShown = true;
-            if (typeof window.v2Toast === 'function') window.v2Toast('Payment confirmed. The official receipt is ready.', 'success');
-            window.setTimeout(function () { if (dialog.open) dialog.close(); }, 2600);
-          }
-        }
-      } catch (_) {}
-    });
-    dialog.append(bar, frame);
-    document.body.append(dialog);
-    dialog.addEventListener('close', function () {
+    var body = document.createElement('div');
+    body.className = 'v2-workspace-dialog__content';
+    var openState = { mrsModal: true, path: location.pathname + location.search };
+    var closedFromPop = false;
+    var closing = false;
+    function restoreFocus() {
       dialog.remove();
-      if (pageChanged) location.reload();
-      else link.focus();
+      if (history.state && history.state.mrsModal) history.back();
+      if (link.isConnected) link.focus({ preventScroll: true });
+    }
+    function closeDialog(fromPop) {
+      if (!dialog.open || closing) return;
+      closing = true;
+      closedFromPop = Boolean(fromPop);
+      dialog.close();
+    }
+    close.addEventListener('click', function () { closeDialog(false); });
+    dialog.addEventListener('cancel', function (e) { e.preventDefault(); closeDialog(false); });
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) closeDialog(false); });
+    dialog.addEventListener('close', function () {
+      if (!closedFromPop && history.state && history.state.mrsModal) history.back();
+      if (link.isConnected) link.focus({ preventScroll: true });
+      setTimeout(function () { dialog.remove(); }, 0);
     });
+    if (paymentWizard) {
+      body.setAttribute('aria-live', 'polite');
+      body.innerHTML = '<p class="v2-small v2-muted" role="status">Loading payment form…</p>';
+    } else {
+      var frame = document.createElement('iframe');
+      frame.title = link.dataset.modalPage;
+      frame.src = link.href;
+      frame.addEventListener('load', function () { try { frame.contentDocument.documentElement.classList.add('v2-embedded'); } catch (_) {} });
+      body.append(frame);
+    }
+    dialog.append(bar, body);
+    document.body.append(dialog);
     dialog.showModal();
+    history.pushState(openState, '', location.pathname + location.search);
+    if (paymentWizard) {
+      fetch(initialUrl, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } })
+        .then(function (response) { if (!response.ok) throw new Error('Payment form could not be loaded.'); return response.text(); })
+        .then(function (html) {
+          if (!dialog.open) return;
+          var parsed = new DOMParser().parseFromString(html, 'text/html');
+          var form = parsed.querySelector('#payment-form');
+          if (!form) throw new Error('Payment form is unavailable.');
+          body.replaceChildren(form.cloneNode(true));
+          var liveForm = body.querySelector('#payment-form');
+          var learnerSearch = liveForm.querySelector('#learner_search');
+          var learnerId = liveForm.querySelector('#learner_id');
+          var learnerOptions = Array.from(liveForm.querySelectorAll('#learner-options option'));
+          function syncLearner() {
+            var match = learnerOptions.find(function (option) { return option.value === learnerSearch.value; });
+            learnerId.value = match ? match.dataset.learnerId : '';
+            learnerSearch.setCustomValidity(learnerSearch.value.trim() && !match ? 'Choose a learner from the matching suggestions.' : '');
+          }
+          learnerSearch.addEventListener('input', syncLearner);
+          learnerSearch.addEventListener('change', syncLearner);
+          syncLearner();
+          var promptButton = document.createElement('button');
+          promptButton.type = 'button'; promptButton.className = 'v2-btn v2-btn--secondary';
+          promptButton.textContent = 'Prompt parent via M-Pesa';
+          promptButton.dataset.modalMpesaOpen = '1';
+          liveForm.append(promptButton);
+          if (window.MRSInitWizard) window.MRSInitWizard(liveForm);
+          body.addEventListener('click', function (clickEvent) {
+            if (!clickEvent.target.closest('[data-modal-mpesa-open]')) return;
+            fetch('/finance/mpesa/prompt', { credentials: 'same-origin', cache: 'no-store' })
+              .then(function (response) { if (!response.ok) throw new Error('M-Pesa prompt form could not be loaded.'); return response.text(); })
+              .then(function (promptHtml) {
+                var promptDoc = new DOMParser().parseFromString(promptHtml, 'text/html');
+                var promptForm = promptDoc.querySelector('#mpesa-prompt-form');
+                if (!promptForm) throw new Error('M-Pesa prompt form is unavailable.');
+                var back = document.createElement('button'); back.type = 'button'; back.className = 'v2-btn v2-btn--secondary'; back.textContent = 'Back to payment details';
+                back.addEventListener('click', function () { body.replaceChildren(liveForm); });
+                body.replaceChildren(back, promptForm.cloneNode(true));
+                var livePrompt = body.querySelector('#mpesa-prompt-form');
+                var promptSearch = livePrompt.querySelector('#mpesa-learner-search');
+                var promptLearner = livePrompt.querySelector('#mpesa-learner');
+                var promptOptions = Array.from(livePrompt.querySelectorAll('#mpesa-learner-options option'));
+                promptSearch.addEventListener('input', function () {
+                  var match = promptOptions.find(function (option) { return option.value.toLocaleLowerCase() === promptSearch.value.trim().toLocaleLowerCase(); });
+                  promptLearner.value = match ? match.dataset.id : '';
+                });
+                livePrompt.addEventListener('submit', function (submitEvent) {
+                  submitEvent.preventDefault();
+                  var status = livePrompt.querySelector('#mpesa-prompt-status');
+                  var submit = livePrompt.querySelector('button[type="submit"]');
+                  var label = livePrompt.querySelector('[data-prompt-label]');
+                  submit.disabled = true; submit.setAttribute('aria-busy', 'true');
+                  if (label) label.textContent = 'Waiting for payment…';
+                  status.hidden = false; status.className = 'v2-callout'; status.textContent = 'Sending the prompt. Approve it on the parent’s phone.';
+                  fetch(livePrompt.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(livePrompt)) })
+                    .then(function (response) { return response.json().then(function (result) { if (!response.ok) throw new Error(result.error || 'M-Pesa prompt failed.'); return result; }); })
+                    .then(function (result) {
+                      status.className = 'v2-callout v2-callout--success'; status.textContent = result.message || 'Prompt sent. Waiting for the parent to approve it on their phone.';
+                      return (async function () {
+                        var settled = false;
+                        for (var i = 0; i < 90; i += 1) {
+                          await new Promise(function (resolve) { setTimeout(resolve, 3000); });
+                          var check = await fetch('/finance/mpesa/staff-request/' + encodeURIComponent(result.requestId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+                          if (!check.ok) throw new Error('Could not check payment status. Review the payments list.');
+                          var current = await check.json();
+                          if (current.status === 'paid') {
+                            settled = true;
+                            status.textContent = 'Payment confirmed. Receipt ' + (current.receipt_no || current.mpesa_receipt_number || 'issued') + ' is ready.';
+                            if (current.receipt_no) {
+                              var receiptLink = document.createElement('a');
+                              receiptLink.className = 'v2-btn v2-btn--secondary';
+                              receiptLink.href = '/finance/receipts/' + encodeURIComponent(current.receipt_no) + '/pdf';
+                              receiptLink.textContent = 'Download receipt PDF';
+                              status.append(document.createTextNode(' '), receiptLink);
+                            }
+                            break;
+                          }
+                          if (current.status === 'failed') throw new Error(current.result_description || 'Payment failed. Try again.');
+                          if (current.status === 'review') { settled = true; status.className = 'v2-callout v2-callout--warning'; status.textContent = 'Payment needs staff review.'; break; }
+                        }
+                        if (!settled) throw new Error('No response from user. The payment was not confirmed. Try again.');
+                      })();
+                    })
+                    .catch(function (error) { status.className = 'v2-callout v2-callout--danger'; status.textContent = error.message || 'M-Pesa prompt failed. Try again.'; })
+                    .finally(function () { submit.disabled = false; submit.removeAttribute('aria-busy'); if (label) label.textContent = 'Send M-Pesa prompt'; });
+                });
+              }).catch(function (error) { body.textContent = error.message; });
+          });
+          liveForm.addEventListener('submit', function (submitEvent) {
+            if (submitEvent.submitter !== liveForm.querySelector('[data-wizard-confirm]')) return;
+            submitEvent.preventDefault();
+            var confirm = submitEvent.submitter; confirm.disabled = true; confirm.setAttribute('aria-busy', 'true');
+            fetch(liveForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'text/html' }, body: new FormData(liveForm) })
+              .then(function (response) { return response.text().then(function (resultHtml) { return { response: response, html: resultHtml }; }); })
+              .then(function (result) {
+                var receiptDoc = new DOMParser().parseFromString(result.html, 'text/html');
+                if (result.response.redirected && /^\/finance\/receipts\//.test(new URL(result.response.url).pathname)) {
+                  var receipt = receiptDoc.querySelector('.mrs-receipt') || receiptDoc.querySelector('main#main');
+                  body.replaceChildren();
+                  if (receipt) body.append(receipt.cloneNode(true));
+                  if (typeof window.v2Toast === 'function') window.v2Toast('Payment confirmed. The official receipt is ready.', 'success');
+                  setTimeout(function () { closeDialog(false); }, 2600);
+                  return;
+                }
+                var message = receiptDoc.querySelector('.v2-alert--danger');
+                if (message) { var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert'); alert.textContent = message.textContent.trim(); liveForm.prepend(alert); }
+                confirm.disabled = false; confirm.removeAttribute('aria-busy');
+              }).catch(function () { confirm.disabled = false; confirm.removeAttribute('aria-busy'); var alert = document.createElement('div'); alert.className = 'v2-alert v2-alert--danger'; alert.setAttribute('role', 'alert'); alert.textContent = 'Payment could not be recorded. Please retry.'; liveForm.prepend(alert); });
+          });
+        }).catch(function (error) { body.textContent = error.message || 'Payment form could not be loaded.'; });
+    }
+    window.addEventListener('popstate', function onModalPop() {
+      if (!dialog.open) { window.removeEventListener('popstate', onModalPop); return; }
+      if (history.state && history.state.mrsModal) return;
+      closedFromPop = true; closeDialog(true); window.removeEventListener('popstate', onModalPop);
+    });
   });
   setInterval(function () {
     if (document.hidden || document.querySelector('dialog[open]') ||

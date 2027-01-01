@@ -34,6 +34,7 @@
         <div class="v2-field">
           <label class="v2-label" for="full_name">Full Name <span class="v2-req" aria-hidden="true">*</span></label>
           <input type="text" id="full_name" name="full_name" class="v2-input" value="{{ data.full_name }}" required placeholder="e.g. Samuel Mwangi">
+          {% if fieldErrors.full_name %}<small class="v2-field-error" role="alert">{{ fieldErrors.full_name }}</small>{% endif %}
         </div>
 
         <div class="v2-field">
@@ -44,11 +45,13 @@
             <option value="{{ c.id }}" {% if data.class_id == c.id or data.class_applied_for == c.id %}selected{% endif %}>{{ c.name }} ({{ c.grade | gradeLabel }})</option>
             {% endfor %}
           </select>
+          {% if fieldErrors.class_id %}<small class="v2-field-error" role="alert">{{ fieldErrors.class_id }}</small>{% endif %}
         </div>
 
         <div class="v2-field">
           <label class="v2-label" for="dob">Date of Birth <span class="v2-req" aria-hidden="true">*</span></label>
           <input type="date" id="dob" name="dob" class="v2-input" value="{{ data.dob }}" required>
+          {% if fieldErrors.dob %}<small class="v2-field-error" role="alert">{{ fieldErrors.dob }}</small>{% endif %}
         </div>
 
         <div class="v2-field">
@@ -58,6 +61,7 @@
             <option value="male" {% if data.gender == 'male' %}selected{% endif %}>Male</option>
             <option value="female" {% if data.gender == 'female' %}selected{% endif %}>Female</option>
           </select>
+          {% if fieldErrors.gender %}<small class="v2-field-error" role="alert">{{ fieldErrors.gender }}</small>{% endif %}
         </div>
 
         <div class="v2-field">
@@ -126,11 +130,13 @@
         <div class="v2-field">
           <label class="v2-label" for="guardian_name">Full Name <span class="v2-req" aria-hidden="true">*</span></label>
           <input type="text" id="guardian_name" name="guardian_name" class="v2-input" value="{{ data.guardian_name }}" required placeholder="Parent/Guardian full name">
+          {% if fieldErrors.guardian_name %}<small class="v2-field-error" role="alert">{{ fieldErrors.guardian_name }}</small>{% endif %}
         </div>
 
         <div class="v2-field">
           <label class="v2-label" for="guardian_phone">Phone Number <span class="v2-req" aria-hidden="true">*</span></label>
           <input type="tel" id="guardian_phone" name="guardian_phone" class="v2-input" value="{{ data.guardian_phone }}" required placeholder="0712345678" inputmode="tel">
+          {% if fieldErrors.guardian_phone %}<small class="v2-field-error" role="alert">{{ fieldErrors.guardian_phone }}</small>{% endif %}
         </div>
 
         <div class="v2-field">
@@ -266,12 +272,14 @@
         <div class="v2-field">
           <label class="v2-label" for="photo">Learner Photo (WebP/JPG/PNG, max 2MB)</label>
           <input type="file" id="photo" name="photo" class="v2-input" accept="image/*" style="height: auto; padding: var(--space-2);">
+          {% if fieldErrors.photo %}<small class="v2-field-error" role="alert">{{ fieldErrors.photo }}</small>{% endif %}
           {% if data.photo_path %}<p class="v2-hint">Current photo: <a href="{{ data.photo_path }}" target="_blank">View</a></p>{% endif %}
         </div>
 
         <div class="v2-field">
           <label class="v2-label" for="birth_cert">Birth Certificate (PDF/JPG/PNG, max 5MB)</label>
           <input type="file" id="birth_cert" name="birth_cert" class="v2-input" accept=".pdf,.jpg,.jpeg,.png" style="height: auto; padding: var(--space-2);">
+          {% if fieldErrors.birth_cert %}<small class="v2-field-error" role="alert">{{ fieldErrors.birth_cert }}</small>{% endif %}
           {% if data.birth_cert_path %}<p class="v2-hint">Current certificate: <a href="{{ data.birth_cert_path }}" target="_blank">View</a></p>{% endif %}
         </div>
       </div>

@@ -36,9 +36,16 @@ describe('remaining learner, finance and parent workflows', () => {
       residence: 'Obunga, Kisumu', guardian_name: 'Verification Guardian', guardian_phone: '0712345678',
       guardian_relationship: 'Parent'
     };
-    const draft = await secretary.post('/learners/admit').set('Accept', 'application/json').type('form').send({ ...details, action: 'save_draft' });
+    const wizardForm = await secretary.get('/learners/admit');
+    expect(wizardForm.status).toBe(200);
+    expect(wizardForm.text).not.toContain('data-wizard-flow="admission"');
+    expect(wizardForm.text).toContain('Save as Draft');
+    const draft = await secretary.post('/learners/admit').set('Accept', 'application/json').type('form').send({ full_name: details.full_name, action: 'save_draft' });
     expect(draft.status).toBe(200);
     expect(draft.body.ok).toBe(true);
+    const updatedDraft = await secretary.post('/learners/admit').set('Accept', 'application/json').type('form').send({ ...details, action: 'save_draft', draft_id: draft.body.draft_id });
+    expect(updatedDraft.status).toBe(200);
+    expect(updatedDraft.body.draft_id).toBe(draft.body.draft_id);
     const submitted = await secretary.post('/learners/admit').type('form').send({ ...details, action: 'submit', draft_id: draft.body.draft_id });
     expect(submitted.status).toBe(200);
     expect(submitted.text).toContain('Learner account created');
@@ -85,6 +92,7 @@ describe('remaining learner, finance and parent workflows', () => {
   it('validates multiple fee sections and records one payment across them', async () => {
     const accountant = await authenticateTestUser('accountant');
     const learner = await authQueryOne(`SELECT id FROM learners WHERE status='active' ORDER BY admission_no LIMIT 1`);
+    const startingPaymentCount = await authQueryOne(`SELECT COUNT(*)::int AS count FROM payments WHERE learner_id=$1 AND amount=100`, [learner.id]);
     const bypass = await authenticateTestUser('accountant');
     const skipped = await bypass.post('/finance/payments/record').type('form').send({
       _wizard_flow: 'fee-payment', learner_id: learner.id, amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition']
@@ -99,6 +107,12 @@ describe('remaining learner, finance and parent workflows', () => {
     });
     expect(step.status).toBe(200);
     expect(step.body.ok).toBe(true);
+    const review = await accountant.post('/finance/payments/record/validate-step').type('form').send({
+      _wizard_flow: 'fee-payment', _wizard_instance: 'fee-flow-1', _wizard_step: '3', learner_id: learner.id,
+      amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition', 'food']
+    });
+    expect(review.status).toBe(200);
+    expect(review.body.ok).toBe(true);
     const recorded = await accountant.post('/finance/payments/record').type('form').send({
       _wizard_flow: 'fee-payment', _wizard_instance: 'fee-flow-1', learner_id: learner.id, learner_search: 'selected', amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition', 'food']
     });
@@ -114,6 +128,13 @@ describe('remaining learner, finance and parent workflows', () => {
     expect(firstReceipt && firstReceipt[1]).toBe(receiptNo);
     const payment = await authQueryOne(`SELECT fee_section FROM payments WHERE learner_id=$1 AND amount=100 ORDER BY created_at DESC LIMIT 1`, [learner.id]);
     expect(payment.fee_section).toBe('Tuition, Food');
+    const replay = await accountant.post('/finance/payments/record').type('form').send({
+      _wizard_flow: 'fee-payment', _wizard_instance: 'fee-flow-1', learner_id: learner.id,
+      amount: '100', method: 'cash', payment_date: '2027-01-20', fee_sections: ['tuition', 'food']
+    });
+    expect(replay.status).toBe(400);
+    const receiptPaymentCount = await authQueryOne(`SELECT COUNT(*)::int AS count FROM payments WHERE learner_id=$1 AND amount=100`, [learner.id]);
+    expect(receiptPaymentCount.count).toBe(startingPaymentCount.count + 1);
 
     const recovery = await authenticateTestUser('accountant');
     const recoveredStep = await recovery.post('/finance/payments/record/validate-step').type('form').send({

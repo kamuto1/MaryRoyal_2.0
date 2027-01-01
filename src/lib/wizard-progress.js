@@ -42,8 +42,9 @@ function clearWizardProgress(req, flow) {
 
 function guardWizardSubmission(req, res, flow, totalSteps, message, view = 'error.njk') {
   if (!hasWizardProgress(req, flow, totalSteps)) {
-    if (view === 'redirect') return res.status(400).redirect(message);
-    return res.status(400).render(view, { title: 'Incomplete form', message, code: 400, flash_error: message, formData: req.body });
+    if (view === 'redirect') res.status(400).redirect(message);
+    else res.status(400).render(view, { title: 'Incomplete form', message, code: 400, flash_error: message, formData: req.body });
+    return true;
   }
   return null;
 }

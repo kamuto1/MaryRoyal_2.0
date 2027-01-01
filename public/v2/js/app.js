@@ -394,7 +394,7 @@
 
   /* ---------------- Login submit progress ---------------- */
   $all('form[data-v2-login-form]').forEach(function (form) {
-    form.addEventListener('submit', function () {
+    form.addEventListener('submit', async function (event) {
       if (form.dataset.submitting === '1') return;
       if (typeof form.checkValidity === 'function' && !form.checkValidity()) return;
       form.dataset.submitting = '1';
@@ -409,6 +409,60 @@
       if (progress) {
         progress.hidden = false;
         if (progressCopy) progressCopy.textContent = 'Checking your school account and signing you in securely…';
+      }
+
+      event.preventDefault();
+      try {
+        var response = await fetch(form.action, {
+          method: 'POST',
+          body: new URLSearchParams(new FormData(form)),
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' }
+        });
+        var responseBody = await response.text();
+        var result = null;
+        try { result = JSON.parse(responseBody); } catch (_) { /* Server-rendered error page is the no-JS fallback. */ }
+        if (result && result.success && (result.redirect === '/verify-2fa' || result.redirect === '/setup-2fa')) {
+          var factorResponse = await fetch(result.redirect, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+          if (!factorResponse.ok) throw new Error('Could not load the verification step.');
+          var markup = await factorResponse.text();
+          var parsed = new DOMParser().parseFromString(markup, 'text/html');
+          var nextCard = parsed.querySelector('.v2-auth__card');
+          var currentCard = form.closest('.v2-auth__card');
+          if (!nextCard || !currentCard) throw new Error('Could not load the verification step.');
+          nextCard.classList.add('v2-auth__card--arriving');
+          currentCard.replaceWith(doc.importNode(nextCard, true));
+          var replacement = doc.querySelector('.v2-auth__card');
+          history.pushState({ mrsAuthStep: true }, '', result.redirect);
+          if (parsed.title) doc.title = parsed.title;
+          if (replacement) {
+            window.requestAnimationFrame(function () { replacement.classList.remove('v2-auth__card--arriving'); });
+            var heading = replacement.querySelector('#verify-title, #setup-title');
+            var token = replacement.querySelector('[data-v2-otp], input[autocomplete="one-time-code"]');
+            if (heading) { heading.setAttribute('tabindex', '-1'); heading.focus(); }
+            else if (token) token.focus();
+            replacement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          return;
+        }
+        if (result && result.success && result.redirect) {
+          window.location.assign(result.redirect);
+          return;
+        }
+        if (responseBody) {
+          var errorDoc = new DOMParser().parseFromString(responseBody, 'text/html');
+          var errorCard = errorDoc.querySelector('.v2-auth__card');
+          var oldCard = form.closest('.v2-auth__card');
+          if (errorCard && oldCard) oldCard.replaceWith(doc.importNode(errorCard, true));
+          var alert = doc.querySelector('.v2-auth__card [role="alert"]');
+          if (alert) alert.focus();
+        } else {
+          throw new Error(result && result.message || 'Sign in failed.');
+        }
+      } catch (error) {
+        // Keep the regular server-rendered form as the reliable fallback.
+        form.dataset.submitting = '0';
+        form.submit();
       }
     });
   });

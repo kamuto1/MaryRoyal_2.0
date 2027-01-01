@@ -15,7 +15,7 @@ const { generateReceiptPdf } = require('../lib/receipt-pdf');
 const { generateMonthlyFinancePdf } = require('../lib/monthly-finance-report-pdf');
 const { generateReceiptNumber } = require('../lib/receipt-number');
 const { FEE_SECTIONS: RECORD_PAYMENT_FEE_SECTIONS, normalizeFeeSections } = require('../lib/fee-sections');
-const { guardWizardSubmission, hasWizardStep, recordWizardStep, wizardStepResponse } = require('../lib/wizard-progress');
+const { clearWizardProgress, guardWizardSubmission, hasWizardStep, recordWizardStep, wizardStepResponse } = require('../lib/wizard-progress');
 const JSZip = require('jszip');
 const PDFDocument = require('pdfkit');
 const { isMpesaConfigured } = require('../lib/mpesa-daraja');
@@ -689,6 +689,20 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
       if (Number.isNaN(date.getTime())) return res.status(400).json({ ok: false, message: 'Choose a valid payment date.' });
       return wizardStepResponse(req, res, 'fee-payment', 2, 3);
     }
+    if (step === '3') {
+      const learnerId = String(req.body.learner_id || '');
+      const amount = Number(req.body.amount);
+      const date = new Date(`${req.body.payment_date || ''}T00:00:00Z`);
+      const learner = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(learnerId)
+        ? await queryOne(`SELECT id FROM learners WHERE id=$1 AND status='active'`, [learnerId])
+        : null;
+      if (!learner || !Number.isFinite(amount) || amount <= 0 || !['cash', 'mpesa', 'bank', 'cheque', 'other'].includes(req.body.method)
+          || !normalizeFeeSections(req.body.fee_sections || req.body.fee_section) || Number.isNaN(date.getTime())) {
+        return res.status(400).json({ ok: false, message: 'Review the learner and payment details before confirming the receipt.' });
+      }
+      if (!hasWizardStep(req, 'fee-payment', 2)) return res.status(400).json({ ok: false, message: 'Complete the payment details before reviewing the receipt.' });
+      return wizardStepResponse(req, res, 'fee-payment', 3, 3);
+    }
     return res.status(400).json({ ok: false, message: 'This payment step is invalid.' });
   } catch (error) { return next(error); }
 });
@@ -791,7 +805,8 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
       return receiptNo;
     });
 
-    res.redirect(`/finance/receipts/${receiptResult}?payment=confirmed`);
+    clearWizardProgress(req, 'fee-payment');
+    return res.redirect(`/finance/receipts/${receiptResult}?payment=confirmed`);
   } catch (err) {
     next(err);
   }

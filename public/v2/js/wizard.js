@@ -31,6 +31,7 @@
     var status = form.querySelector('[data-wizard-status]');
     var progress = form.querySelector('[data-wizard-progress-bar]');
     var track = form.querySelector('[role="progressbar"][aria-label="Form steps"]');
+    var verifiedSubmit = false;
 
     function render(focus) {
       steps.forEach(function (step, index) {
@@ -116,6 +117,21 @@
       render(true);
     });
     if (back) back.addEventListener('click', function () { current = Math.max(current - 1, 0); render(true); });
+    form.addEventListener('submit', async function (event) {
+      if (verifiedSubmit || !event.submitter || !event.submitter.matches('[data-wizard-confirm]')) return;
+      if (!validateCurrent()) { event.preventDefault(); return; }
+      if (!form.dataset.wizardValidate) return;
+      event.preventDefault();
+      var confirmButton = event.submitter;
+      confirmButton.disabled = true;
+      confirmButton.setAttribute('aria-busy', 'true');
+      var valid = await verifyOnServer();
+      confirmButton.disabled = false;
+      confirmButton.removeAttribute('aria-busy');
+      if (!valid) return;
+      verifiedSubmit = true;
+      form.requestSubmit(confirmButton);
+    });
     form.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && form.closest('dialog')) form.closest('dialog').close();
     });
@@ -124,4 +140,5 @@
 
   document.querySelectorAll('form[data-wizard]').forEach(initialise);
   document.addEventListener('DOMContentLoaded', function () { document.querySelectorAll('form[data-wizard]').forEach(initialise); });
+  window.MRSInitWizard = initialise;
 })();

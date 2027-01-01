@@ -7,13 +7,18 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL || 'postgresq
 
 async function login(page, username, password = 'password') {
   await page.goto('/login');
+  const navigationCount = await page.evaluate(() => performance.getEntriesByType('navigation').length);
   // Playwright's local test server may omit Origin and Referrer on local form
   // posts; provide the exact current origin so the production guard is tested.
   await page.context().setExtraHTTPHeaders({ origin: new URL(page.url()).origin });
   await page.fill('input[name="username"]', username);
   await page.fill('input[name="password"]', password);
   await page.click('button[type="submit"]');
-  await page.waitForURL(url => url.pathname !== '/login', { timeout: 10000 });
+  await page.waitForFunction(() => window.location.pathname !== '/login', { timeout: 10000 });
+  if (['/verify-2fa', '/setup-2fa'].includes(new URL(page.url()).pathname)) {
+    const afterPasswordNavigationCount = await page.evaluate(() => performance.getEntriesByType('navigation').length);
+    if (afterPasswordNavigationCount !== navigationCount) throw new Error('Password-to-TOTP transition reloaded the login page.');
+  }
 
   if (page.url().includes('/privacy/accept')) {
     await page.check('#privacy-acknowledged');

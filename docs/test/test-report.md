@@ -35,3 +35,20 @@ Required wizard behavior still lacking dedicated automated browser assertions: B
 The focused database integration run against the isolated local test database passed all six tests: learner print-slip/full-form and admission ZIP; monthly finance PDF and daily receipt ZIP; multi-section fee payment plus wizard step-skipping rejection; parent child overview; Welfare Chair totals; and Head Teacher leave approval. The user also confirmed a live production M-Pesa prompt, successful payment, and printed receipt. The full integration suite was attempted earlier and remains non-clean because several assertions still target superseded UI wording/layout. No production database was reset or written by these tests.
 
 The parent dashboard report-card query was corrected by removing an invalid `DISTINCT`/`GROUP BY` combination. Wizard step completion is now tracked server-side for the converted flows. M-Pesa still needs an authorized live sandbox payment/callback; fixed-shell background navigation and full browser accessibility/mobile wizard checks remain open.
+
+## Feature-branch verification — 2027-01-01
+
+The checks below supersede the earlier blocked integration and browser checks for the focused attendance, admission, payment wizard, and login changes in `fix/register-admission-wizard`.
+
+| Check | Result |
+| --- | --- |
+| `tests/integration/attendance_rules.test.js` | 9 passed |
+| `tests/integration/remaining_workflows.test.js` | 11 passed |
+| `tests/integration/admission_uploads.test.js` | 3 passed |
+| Combined focused integration run | 23 passed; no unhandled errors |
+| `tests/e2e/payment_modal.spec.js` | 2 passed: Mobile Chrome 375px and Desktop Chrome 1280px |
+| `npm run build` | Passed |
+
+The admission form remains a full form as requested; the payment flow uses a three-step server-validated wizard. Browser checks cover modal closing without writes, Back preserving the entered amount, accessible focus restoration, and password-to-TOTP card replacement without a full-page navigation. Admission upload checks mock only private storage in-process and cover valid files, invalid MIME, and corrupt image data. The integration runner reset and seeded only the local dedicated test database.
+
+The school previously confirmed the real M-Pesa success path. This branch verification did not send another Safaricom prompt or simulate a real decline/no-response callback. The interface handles paid, failed, and timeout states, and surfaces the receipt link when callback status confirms payment. These results do not claim a whole-system role-by-role sweep or screen-reader audit.

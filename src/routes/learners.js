@@ -359,6 +359,34 @@ router.post(
       };
 
       const errors = [];
+      const fieldErrors = {};
+      const photoUpload = req.files?.photo?.[0];
+      const birthCertUpload = req.files?.birth_cert?.[0];
+      if (photoUpload && photoUpload.size > 2 * 1024 * 1024) {
+        errors.push('Learner photo must be 2 MB or smaller.');
+        fieldErrors.photo = 'Learner photo must be 2 MB or smaller.';
+      }
+      if (photoUpload && !/^image\/(?:jpeg|png|webp)$/i.test(photoUpload.mimetype || '')) {
+        errors.push('Learner photo must be a JPG, PNG or WebP image.');
+        fieldErrors.photo = 'Choose a JPG, PNG or WebP image.';
+      }
+      if (photoUpload && photoUpload.size <= 2 * 1024 * 1024 && /^image\/(?:jpeg|png|webp)$/i.test(photoUpload.mimetype || '')) {
+        try {
+          const metadata = await sharp(photoUpload.buffer).metadata();
+          if (!metadata.width || !metadata.height) throw new Error('Image dimensions are missing.');
+        } catch {
+          errors.push('Learner photo could not be read. Choose a valid JPG, PNG or WebP image.');
+          fieldErrors.photo = 'Choose a valid JPG, PNG or WebP image.';
+        }
+      }
+      if (birthCertUpload && birthCertUpload.size > 5 * 1024 * 1024) {
+        errors.push('Birth certificate must be 5 MB or smaller.');
+        fieldErrors.birth_cert = 'Birth certificate must be 5 MB or smaller.';
+      }
+      if (birthCertUpload && !/^(?:application\/pdf|image\/(?:jpeg|png|webp))$/i.test(birthCertUpload.mimetype || '')) {
+        errors.push('Birth certificate must be a PDF, JPG, PNG or WebP file.');
+        fieldErrors.birth_cert = 'Choose a PDF, JPG, PNG or WebP file.';
+      }
       if (action === 'submit') {
         if (!full_name || !full_name.trim()) errors.push('Learner full name is required.');
         if (!dob) errors.push('Date of birth is required.');
@@ -383,11 +411,23 @@ router.post(
       const classes = await queryAll('SELECT id, name, grade FROM classes ORDER BY grade ASC, name ASC');
 
       if (errors.length > 0) {
+        for (const message of errors) {
+          const field = /full name/i.test(message) ? 'full_name'
+            : /date of birth/i.test(message) ? 'dob'
+            : /gender/i.test(message) ? 'gender'
+            : /class assignment/i.test(message) ? 'class_id'
+            : /guardian.*name/i.test(message) ? 'guardian_name'
+            : /guardian.*phone/i.test(message) ? 'guardian_phone'
+            : /parent 2 phone/i.test(message) ? 'parent2_phone'
+            : /emergency.*phone/i.test(message) ? 'emergency_phone' : null;
+          if (field) fieldErrors[field] = message;
+        }
         return res.render('learners/admit.njk', {
           title: 'New Admission Form',
           classes,
           counties: kenyaCounties,
           errors,
+          fieldErrors,
           data: req.body,
           poBox: '7774 - 40100'
         });
