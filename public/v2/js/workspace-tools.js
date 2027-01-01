@@ -313,7 +313,7 @@
               promptStatus.hidden = false; promptStatus.className = 'v2-callout';
               promptStatus.textContent = 'Sending the prompt. Approve it on the parent’s phone.';
               (async function () {
-                var response = await fetch(promptForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(promptForm)) });
+                var response = await fetch(promptForm.getAttribute('action') || location.href, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(promptForm)) });
                 var result = await readPaymentJson(response, 'M-Pesa prompt failed.');
                 promptStatus.className = 'v2-callout v2-callout--success';
                 promptStatus.textContent = result.message || 'Prompt sent. Waiting for the parent to approve it on their phone.';
@@ -398,7 +398,7 @@
               confirm.disabled = false;
               confirm.removeAttribute('aria-busy');
             }
-            fetch(liveForm.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new FormData(liveForm) })
+            fetch(liveForm.getAttribute('action') || location.href, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new FormData(liveForm) })
               .then(function (response) {
                 if (isSignInRedirect(response)) throw new Error('Your session has expired. Sign in again to continue.');
                 var type = response.headers.get('content-type') || '';
