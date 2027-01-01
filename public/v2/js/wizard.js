@@ -51,6 +51,13 @@
         var field = form.elements.namedItem(output.dataset.wizardReviewFor);
         var value = field && field.value;
         if (field && field.tagName === 'SELECT' && field.selectedOptions.length) value = field.selectedOptions[0].textContent;
+        if (output.dataset.wizardReviewFor === 'amount' && Number.isFinite(Number(value)) && value !== '') {
+          value = 'KES ' + new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
+        }
+        if (output.dataset.wizardReviewFor === 'payment_date' && /^\d{4}-\d{2}-\d{2}$/.test(value || '')) {
+          var paymentDate = new Date(value + 'T00:00:00Z');
+          value = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(paymentDate);
+        }
         output.textContent = value || '—';
       });
       steps[current].querySelectorAll('[data-wizard-review-group]').forEach(function (output) {
