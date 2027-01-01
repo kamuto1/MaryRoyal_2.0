@@ -61,7 +61,15 @@ function generateReceiptPdf(receipt, details = {}) {
   }
 
   y += 4;
-  doc.fillColor(blue).font('Helvetica-Bold').fontSize(10).text('INVOICE PARTICULARS', left, y);
+  const allocationItems = Array.isArray(details.paymentAllocationItems) && details.paymentAllocationItems.length
+    ? details.paymentAllocationItems
+    : [{ section: receipt.fee_section || 'School fees', amount: receipt.amount }];
+  doc.fillColor(blue).font('Helvetica-Bold').fontSize(9).text('PAYMENT ALLOCATION', left, y);
+  y += 14;
+  const allocationSummary = allocationItems.map(item => `${item.section}: ${money(item.amount)}`).join(' · ');
+  doc.fillColor(dark).font('Helvetica').fontSize(8).text(allocationSummary, left, y, { width });
+  y += doc.heightOfString(allocationSummary, { width, font: 'Helvetica', fontSize: 8 }) + 8;
+  doc.fillColor(blue).font('Helvetica-Bold').fontSize(10).text('TERM FEE SCHEDULE', left, y);
   y += 19;
   doc.roundedRect(left, y, width, 22, 4).fill('#E8F0FF');
   doc.fillColor(blue).font('Helvetica-Bold').fontSize(7.5).text('DESCRIPTION', left + 10, y + 7);

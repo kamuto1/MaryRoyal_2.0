@@ -40,6 +40,29 @@ function isValidDateOnly(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function parsePaymentAllocations(body, selectedSections, totalAmount) {
+  if (body.fee_allocation_version !== '1') return { allocations: null, error: null };
+  const allocations = {};
+  let allocatedCents = 0;
+  for (const section of selectedSections) {
+    const rawAmount = body[`allocation_${section}`];
+    const amount = rawAmount == null || rawAmount === '' ? NaN : Number(rawAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return { allocations: null, error: `Enter the amount paid for ${section}.` };
+    }
+    const cents = Math.round(amount * 100);
+    allocations[section] = cents / 100;
+    allocatedCents += cents;
+  }
+  const paymentCents = Math.round(Number(totalAmount) * 100);
+  if (allocatedCents !== paymentCents) {
+    const allocated = (allocatedCents / 100).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const payment = (paymentCents / 100).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return { allocations: null, error: `Fee section amounts total KES ${allocated}; make the total amount KES ${payment}.` };
+  }
+  return { allocations, error: null };
+}
+
 function wantsJson(req) {
   return String(req.get('accept') || '').includes('application/json');
 }
@@ -693,10 +716,13 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
       if (!hasWizardStep(req, 'fee-payment', 1) && !recordWizardStep(req, 'fee-payment', 1, 3)) return res.status(400).json({ ok: false, message: 'Choose an active learner before entering payment details.' });
       const amount = Number(req.body.amount);
       const date = new Date(`${req.body.payment_date || ''}T00:00:00Z`);
+      const sections = normalizeFeeSections(req.body.fee_sections || req.body.fee_section);
       if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok: false, message: 'Enter a payment amount greater than zero.' });
       if (!['cash', 'mpesa', 'bank', 'cheque', 'other'].includes(req.body.method)) return res.status(400).json({ ok: false, message: 'Choose a valid payment method.' });
-      if (!normalizeFeeSections(req.body.fee_sections || req.body.fee_section)) return res.status(400).json({ ok: false, message: 'Choose at least one valid fee section.' });
-      if (Number.isNaN(date.getTime())) return res.status(400).json({ ok: false, message: 'Choose a valid payment date.' });
+      if (!sections) return res.status(400).json({ ok: false, message: 'Choose at least one valid fee section.' });
+      if (!isValidDateOnly(String(req.body.payment_date || '')) || Number.isNaN(date.getTime())) return res.status(400).json({ ok: false, message: 'Choose a valid payment date.' });
+      const allocation = parsePaymentAllocations(req.body, sections, amount);
+      if (allocation.error) return res.status(400).json({ ok: false, message: allocation.error });
       return wizardStepResponse(req, res, 'fee-payment', 2, 3);
     }
     if (step === '3') {
@@ -706,8 +732,10 @@ router.post('/payments/record/validate-step', requireAuth, canViewFinance, async
       const learner = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(learnerId)
         ? await queryOne(`SELECT id FROM learners WHERE id=$1 AND status='active'`, [learnerId])
         : null;
+      const sections = normalizeFeeSections(req.body.fee_sections || req.body.fee_section);
+      const allocation = sections ? parsePaymentAllocations(req.body, sections, amount) : { error: null };
       if (!learner || !Number.isFinite(amount) || amount <= 0 || !['cash', 'mpesa', 'bank', 'cheque', 'other'].includes(req.body.method)
-          || !normalizeFeeSections(req.body.fee_sections || req.body.fee_section) || Number.isNaN(date.getTime())) {
+          || !sections || !isValidDateOnly(String(req.body.payment_date || '')) || Number.isNaN(date.getTime()) || allocation.error) {
         return res.status(400).json({ ok: false, message: 'Review the learner and payment details before confirming the receipt.' });
       }
       if (!hasWizardStep(req, 'fee-payment', 2)) return res.status(400).json({ ok: false, message: 'Complete the payment details before reviewing the receipt.' });
@@ -790,15 +818,22 @@ router.post('/payments/record', requireAuth, canViewFinance, async (req, res, ne
         error: 'Choose a valid payment date.'
       });
     }
+    const allocationResult = parsePaymentAllocations(req.body, selectedSections, parsedAmount);
+    if (allocationResult.error) {
+      return await respondWithPaymentValidationError(req, res, {
+        formData: req.body,
+        error: allocationResult.error
+      });
+    }
 
     const payYear = new Date(payment_date).getFullYear() || new Date().getFullYear();
     const receiptResult = await transaction(async (client) => {
       // 1. Insert payment
       const pRes = await client.query(
-        `INSERT INTO payments (learner_id, amount, method, reference, payment_date, received_by, fee_section)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO payments (learner_id, amount, method, reference, payment_date, received_by, fee_section, fee_allocations)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
          RETURNING id`,
-        [learnerId, parsedAmount, method, reference ? reference.trim() : null, payment_date, req.session.user.id, section]
+        [learnerId, parsedAmount, method, reference ? reference.trim() : null, payment_date, req.session.user.id, section, JSON.stringify(allocationResult.allocations || {})]
       );
       const paymentId = pRes.rows[0].id;
 
@@ -874,7 +909,7 @@ async function loadReceiptDetails(receiptNo, user) {
   const receipt = await queryOne(
       `SELECT r.receipt_no, r.created_at AS receipt_date,
               p.id AS payment_id, p.amount, p.method, p.reference, p.payment_date, p.created_at AS recorded_at,
-              p.fee_section,
+              p.fee_section, p.fee_allocations,
               l.id AS learner_id, l.full_name AS learner_name, l.admission_no,
               c.id AS class_id, c.name AS class_name,
               u.full_name AS received_by_name, guardian.full_name AS payer_name
@@ -951,6 +986,15 @@ async function loadReceiptDetails(receiptNo, user) {
     [receipt.learner_id, invoiceYear]
   );
   const totalPaid = Number(paidRes?.total_paid || 0);
+  const feeAllocations = receipt.fee_allocations && typeof receipt.fee_allocations === 'object' && !Array.isArray(receipt.fee_allocations)
+    ? receipt.fee_allocations : {};
+  const paymentAllocationItems = Object.entries(feeAllocations)
+    .filter(([, amount]) => Number.isFinite(Number(amount)) && Number(amount) > 0)
+    .map(([section, amount]) => ({ section: section[0].toUpperCase() + section.slice(1), amount: Number(amount) }));
+  const paymentAllocationRecorded = paymentAllocationItems.length > 0;
+  if (!paymentAllocationRecorded) {
+    paymentAllocationItems.push({ section: receipt.fee_section || 'School fees', amount: Number(receipt.amount), recordedSplit: false });
+  }
   return {
     receipt,
     payYear,
@@ -959,6 +1003,8 @@ async function loadReceiptDetails(receiptNo, user) {
     feeItems,
     totalFee,
     totalPaid,
+    paymentAllocationItems,
+    paymentAllocationRecorded,
     balanceRemaining: totalFee - totalPaid,
     generatedAt: new Date()
   };

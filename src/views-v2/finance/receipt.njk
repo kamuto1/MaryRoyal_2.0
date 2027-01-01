@@ -30,8 +30,15 @@
       <div><dt>Date received</dt><dd>{{ receipt.payment_date | date('long') }}</dd></div><div><dt>Payment method</dt><dd>{{ receipt.method | capitalize }}</dd></div>
       <div><dt>Received by</dt><dd>{{ receipt.received_by_name or 'Accounts Office' }}</dd></div><div><dt>Payer</dt><dd>{{ receipt.payer_name or 'Parent / guardian' }}</dd></div>
     </dl>
+    <section class="mrs-receipt__particulars" aria-labelledby="receipt-allocation-title">
+      <h2 id="receipt-allocation-title">Payment allocation</h2>
+      {% if not paymentAllocationRecorded %}<p class="v2-hint">This receipt predates section-level allocation details. The recorded fee sections and total are shown below.</p>{% endif %}
+      <div class="v2-table-wrap"><table class="v2-table"><thead><tr><th>Fee section</th><th class="is-num">Amount applied</th></tr></thead><tbody>
+        {% for item in paymentAllocationItems %}<tr><td>{{ item.section }}</td><td class="is-num">{{ item.amount | currency }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>
     <section class="mrs-receipt__particulars" aria-labelledby="receipt-particulars-title">
-      <h2 id="receipt-particulars-title">Invoice particulars</h2>
+      <h2 id="receipt-particulars-title">Term fee schedule</h2>
       <div class="v2-table-wrap"><table class="v2-table"><thead><tr><th>Description</th><th>Category</th><th class="is-num">Amount</th></tr></thead><tbody>
         {% for item in feeItems %}<tr><td>{{ item.description or 'School fees' }}</td><td>{{ item.category or 'School fees' }}</td><td class="is-num">{{ item.amount | currency }}</td></tr>{% else %}<tr><td>{{ receipt.fee_section or 'School fees' }}</td><td>Payment</td><td class="is-num">{{ receipt.amount | currency }}</td></tr>{% endfor %}
       </tbody></table></div>

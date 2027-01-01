@@ -187,13 +187,14 @@ a:hover { color: var(--color-brand-hover); }
 .v2-sheet__handle { width: 40px; height: 4px; border-radius: var(--radius-full); background: var(--color-border-strong); margin: var(--space-2) auto 0; }
 .v2-sheet__head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-5); color: var(--neutral-0); background: linear-gradient(120deg, var(--brand-700), var(--brand-900)); border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
 .v2-sheet__title { font-size: var(--text-lg); font-weight: var(--weight-bold); }
-.v2-sheet__head--simple { color: var(--color-text); background: #edf4ff; border-bottom: 1px solid #d7e5ff; }
+.v2-sheet__head--simple { color: var(--color-text); background: var(--color-surface-2); border-bottom: 1px solid var(--color-border); }
 .v2-sheet__head--simple .v2-eyebrow { color: var(--color-brand-text); }
 .v2-sheet__identity { display: flex; align-items: center; gap: .85rem; min-width: 0; }
 .v2-sheet__identity-copy { display: grid; gap: .2rem; min-width: 0; }
 .v2-sheet__identity-copy strong { font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
+.v2-sheet__identity-copy h2 { margin: 0; color: var(--color-text); font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
 .v2-sheet__identity-copy small { color: var(--color-text-secondary); font-size: .82rem; }
-.v2-sheet__head--simple .v2-iconbtn { color: var(--color-brand-text); border-color: #c9d9fb; }
+.v2-sheet__head--simple .v2-iconbtn { color: var(--color-text-secondary); border-color: var(--color-border-strong); }
 .v2-sheet__scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-1) var(--space-4) var(--space-4); }
 .v2-sheet__group + .v2-sheet__group { margin-top: var(--space-4); }
 .v2-sheet__label {
@@ -951,6 +952,11 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
 .v2-fee-section-picker .v2-check:has(input:checked) { border-color: var(--color-brand-border); background: var(--color-brand-soft); }
 .v2-fee-section-picker__all { grid-column: 1 / -1; }
 .v2-fee-section-picker__all span { display: block; }
+.v2-fee-allocation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.v2-fee-allocation { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-subtle); color: var(--color-text-secondary); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.v2-fee-allocation__amount { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-tertiary); font-size: var(--text-xs); }
+.v2-fee-allocation__amount input { width: 100%; min-width: 0; min-height: 36px; padding: var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-sm); }
+.v2-fee-allocation__amount input:focus-visible { outline: 3px solid var(--color-brand-border); outline-offset: 1px; }
 .v2-alert ul { margin: 6px 0 0 18px; padding: 0; }
 .v2-profile-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 /* Attendance register button group */
@@ -2111,6 +2117,7 @@ body.v2-privacy-challenge .v2-auth__card--wide { gap: var(--space-5); }
     --tabbar-h: 56px;
   }
   .v2-body .v2-main { padding-left: var(--gutter-mobile); padding-right: var(--gutter-mobile); }
+  .v2-body .v2-fee-allocation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .v2-body .v2-appbar { gap: 2px; padding-inline: 5px; }
   .v2-body .v2-appbar__back { display: inline-grid; place-items: center; flex: none; width: 40px; height: 44px; color: var(--color-text-secondary); border-radius: var(--radius-md); text-decoration: none; }
   .v2-body .v2-appbar__back:hover { background: var(--color-surface-2); color: var(--color-text); }

@@ -35,6 +35,46 @@
       body.append(signIn);
     }
   }
+  function initPaymentAllocations(form) {
+    if (!form || form.dataset.feeAllocationReady === '1') return;
+    var amountInput = form.querySelector('#amount');
+    var sectionInputs = Array.from(form.querySelectorAll('[data-fee-section]'));
+    var allocationInputs = Array.from(form.querySelectorAll('[data-fee-allocation]'));
+    var review = form.querySelector('[data-fee-allocation-review]');
+    if (!amountInput || !sectionInputs.length || !allocationInputs.length) return;
+    form.dataset.feeAllocationReady = '1';
+    function update() {
+      var selected = sectionInputs.filter(function (input) { return input.checked; });
+      var selectedValues = selected.map(function (input) { return input.value; });
+      var totalCents = 0;
+      var hasAllocation = false;
+      var reviewLines = [];
+      allocationInputs.forEach(function (input) {
+        var isSelected = selectedValues.indexOf(input.dataset.feeAllocation) !== -1;
+        input.disabled = !isSelected;
+        input.required = isSelected;
+        if (!isSelected) return;
+        var raw = input.value.trim();
+        var value = raw === '' ? NaN : Number(raw);
+        if (raw !== '') hasAllocation = true;
+        if (Number.isFinite(value) && value > 0) totalCents += Math.round(value * 100);
+        var label = input.dataset.feeAllocation.charAt(0).toUpperCase() + input.dataset.feeAllocation.slice(1);
+        reviewLines.push(label + ': ' + (Number.isFinite(value) && value > 0
+          ? 'KES ' + new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+          : 'enter amount'));
+      });
+      amountInput.readOnly = hasAllocation;
+      if (hasAllocation) amountInput.value = (totalCents / 100).toFixed(2);
+      if (review) review.textContent = reviewLines.join(' · ') || 'Select fee sections and enter each amount';
+    }
+    sectionInputs.forEach(function (input) { input.addEventListener('change', update); });
+    allocationInputs.forEach(function (input) { input.addEventListener('input', update); });
+    var allSections = form.querySelector('[data-fee-sections-all]');
+    if (allSections) allSections.addEventListener('change', update);
+    update();
+  }
+  window.MRSInitPaymentAllocations = initPaymentAllocations;
+  document.querySelectorAll('#payment-form').forEach(initPaymentAllocations);
   function filterUrl(form) {
     var url = new URL(form.action, location.href);
     url.search = new URLSearchParams(new FormData(form)).toString();
@@ -376,6 +416,7 @@
           });
           feeSections.forEach(function (field) { field.addEventListener('change', syncAllFeeSections); });
           syncAllFeeSections();
+          initPaymentAllocations(liveForm);
           if (window.MRSInitWizard) window.MRSInitWizard(liveForm);
           liveForm.addEventListener('submit', function (submitEvent) {
             if (submitEvent.submitter !== liveForm.querySelector('[data-wizard-confirm]')) return;
